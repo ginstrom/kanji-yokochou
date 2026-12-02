@@ -1,0 +1,417 @@
+# Minigame progression (slices 1–4): implementation plan
+
+**Purpose.** Turn 習字 into a spaced-repetition おけいこ with a つぎへ control and a 字の かべ (kanji wall) of all 80 10級 kanji (slice 1). Add stroke guides for the other 77 kanji from KanjiVG, with scorer fixes, credits and kana-prompt writing items (slice 2). Replace the scripted garden with a 4×3 plot board, an inventory and harvests (slice 3). Add どんぐり, Mugi's shed shop, the sprinkler, the trowel and decorations (slice 4). The town trial stays the only 級 gate.
+
+**Source design.** [minigame-progression.md](../../designs/minigame-progression.md) (`399df9d`, approved by the user 2026-12-03), with the [architecture brief](../../architecture/minigame-progression.md) (`9ece025`) and the [feature record](../../features/minigame-progression.md). Plan written against `feature/kanken10-first-route` HEAD `e01fb12`. Requirement IDs R1–R22 and AC1–AC11 refer to the design; its §A copy is the source for every line of Japanese and must be copied exactly (all `provisional`).
+
+**User decision that overrides the design (feature record Q1, 2026-12-03).** Ranks earned while tracing (なぞり) are capped at **C**, on the wall and in rank records; B, A and S need writing without tracing (おてほん mode or a `write` card). The design's §6 "Ranks earned in なぞり are kept as today" and §8 Q1 recommendation are superseded. Contract C2 implements the cap; steps 02, 05, 07 and 09 test it. Harvest stays in (Q2). Points are **どんぐり** (Q3).
+
+**Progress log.** [log.md](log.md) holds run histories, measurements and review summaries.
+
+## Shared constraints (every step)
+
+- **Language and a11y.** All UI, `aria-label`s and errors are Japanese, copied from design §A. Player-facing kanji carry ruby via `ruby()` from `src/scenes.ts` under the global furigana setting, except the target of a `write` card, which never appears in the DOM. Tap targets ≥ 44 × 44 px. Layout fits 320 × 568 and 390 × 844 portrait with no horizontal scroll. Every new animation is instant under `prefers-reduced-motion: reduce`. Every swipe has a button. Rank frames carry their letter (colour is never the only signal). No harsh failure copy (no 不合格, no 「まちがい」).
+- **Trial isolation.** `trial.ts` gains no imports from `scheduler`, `ranks`, `play`, `rewards`, `catalog` or `garden`. `startRun`, `answerItem`, `finishRun`, `passes` and `grantCollar` read none of `srs`, `ranks`, `wallet`, `grants`, `inventory`, `placements`. Minigames never serve a `t10-` or `m10-` item.
+- **Pure logic stays pure.** `scheduler.ts`, `ranks.ts`, `visit.ts`, `play.ts`, `catalog.ts`, `rewards.ts`, `garden.ts`, `kanji-wall.ts`'s `wallCells`, `learning.ts`, `quests.ts` import no DOM and no `main.ts`. Minigames and views never write `Progress` fields owned by another module: evidence, cards and ranks go through `play.ts`; wallet, grants, inventory and placements through `rewards.ts`; plots through `garden.ts`.
+- **Saves.** Keys `kanji-no-sanpo:save` and `kanji-no-sanpo:playtest-save` only; furigana, sound and playtest-clock keys untouched. Every player action is one `saveUnlessBehind` write (the `persist()` in `main.ts`). Migrations are one-way, lose no v1–v3 field, and keep the `:unreadable` backup path. The day is the integer from `src/clock.ts`; no wall-clock time in saved state or logic.
+- **Tests.** Logic is test-first with Vitest (`npm test`), beside the code as `src/**/*.test.ts`, using `memoryStorage()` from `src/test-support/memory-storage.ts` and explicit `day` numbers. Save fixtures live in `src/test-support/fixtures/saves.ts` (extend it; keep existing fixtures). Tests must pass `npm run check`. Record a red run before the green run where practical, and say so when not.
+- **Verbose commands go through runlog:** `/Users/ryan/.claude/skills/orchestrator/scripts/runlog run --label "<NN engineer|reviewer>" -- <command>`. Commands that exist: `npm test`, `npm run check`, `npm run build` (check + vite build), `npm run sprites`, `npm run sprites:check`, `npm run content:check`, `npm run content:release-check` (exits 1 while provisional content is served; expected), `npm run dev` (port 5173), `npm run preview` (port 4173). Added by this plan: `npm run kanjivg:import` (step 11).
+- **Browser checks** use Playwright from `/Users/ryan/recursive/simulated-user/node_modules/playwright/index.mjs` (pattern: `$(git rev-parse --git-common-dir)/orchestrator/mobile-browser-qa.mjs` and `kanken10-browser-qa.mjs`), mobile Chromium (Pixel 7) and WebKit (iPhone 13), against `npm run preview` after `npm run build`. Scratch scripts and screenshots go under `$(git rev-parse --git-common-dir)/orchestrator/`, never the working tree. Stop servers you start. `kanken10-browser-qa.mjs` and `model-regressions.mjs` are reference only: do not edit them; their 習字-picker and garden-stage checks are expected to break at steps 05 and 16. Step 09 and step 24 write the new QA script `minigame-browser-qa.mjs` there.
+- **Art.** New sprites go through the existing pipeline (`art/*.sprite.toml` → `npm run sprites` → `src/assets/sprites/*.png`, nearest-neighbour), checked by `npm run sprites:check`.
+- **Branch and commits.** Implementation runs on a branch stacked on `feature/kanken10-first-route` (planner default PD1: `feature/minigame-progression`, created from the branch tip by the coordinator before step 01). One commit per step, message `Step NN: <title>`. Do not push.
+
+## Tasks
+
+| Step | File | Outcome | Depends on | Tier | Status |
+| --- | --- | --- | --- | --- | --- |
+| **Slice 1** | | **spaced 習字 and the wall** | | | |
+| 01 | [01-scheduler.md](01-scheduler.md) | Pure `scheduler.ts`: cards, SM-2-lite grading, same-day guard, queue, daily new limit | — | opus | pending |
+| 02 | [02-save-v4-ranks.md](02-save-v4-ranks.md) | Save v4 (`srs`, `ranks`, `grants`, `wallet`, `inventory`, `brush.study`), `ranks.ts` with the なぞり cap, `visit.ts`, `catalog.ts` IDs, `isBehind` rules; desk ranks read/write `ranks.shuji` | 01 | opus | pending |
+| 03 | [03-items-grade-cards.md](03-items-grade-cards.md) | Trial and errand items grade cards instead of writing `review`; trial-isolation test | 02 | sonnet | pending |
+| 04 | [04-play-session.md](04-play-session.md) | Pure `play.ts`: visit grade, `attempt`, `commit`, `createSession` (queue, relearn, focus) | 02, 03 | opus | pending |
+| 05 | [05-okeiko-order.md](05-okeiko-order.md) | 習字 adapter `minigames/shuji.ts`; おけいこ desk for `order` cards (queue line, つぎへ, toasts, rest, empty, resume); picker removed; 習字 wiring leaves `main.ts` | 04 | opus | pending |
+| 06 | [06-write-cards.md](06-write-cards.md) | `write` cards: kana prompt, no target in DOM, peek, reveal, correct view | 05 | opus | pending |
+| 07 | [07-kanji-wall.md](07-kanji-wall.md) | 字の かべ tab, `wallCells`, えらんだ 字 with toggle and return buttons, playtest line | 06 | sonnet | pending |
+| 08 | [08-brush-quest.md](08-brush-quest.md) | Daily `brush` quest, new `QuestTarget`, errand 「習字で なぞる」 → えらんだ 字 in なぞり | 07 | sonnet | pending |
+| 09 | [09-slice1-verification.md](09-slice1-verification.md) | Slice 1 browser QA (AC1–AC5, v3 → v4 saves, なぞり cap), full command pass | 08 | sonnet | pending |
+| **Slice 2** | | **stroke data** | | | |
+| 10 | [10-guide-registry-scorer.md](10-guide-registry-scorer.md) | `src/strokes/` guide registry, `BrushCharacter = Kanji10`, aspect-aware size check and normalisation, guide content checks | 09 | sonnet | pending |
+| 11 | [11-kanjivg-import.md](11-kanjivg-import.md) | Pinned KanjiVG vendoring, reproducible importer, 77 derived guides, type-based coaching, calibration gate, release check | 10 | opus | pending |
+| 12 | [12-credits.md](12-credits.md) | このゲームについて credits panel, wall footer link, README and `docs/assets.md` third-party section | 11 | sonnet | pending |
+| 13 | [13-write-prompts.md](13-write-prompts.md) | 77 provisional `p10-write-*` items; `write` cards for all 80 | 10 | sonnet | pending |
+| **Slice 3** | | **garden plots** | | | |
+| 14 | [14-garden-view-extract.md](14-garden-view-extract.md) | `main.ts` split: garden rendering and handlers move to `garden-view.ts`, no behaviour change | 09 | sonnet | pending |
+| 15 | [15-catalog-rewards.md](15-catalog-rewards.md) | `catalog.ts` entries and `rewards.ts` grant/inventory core (idempotent grants, seed counts) | 02 | sonnet | pending |
+| 16 | [16-garden-v5.md](16-garden-v5.md) | Garden v5 model and pure actions, save v5 migration (drops legacy fields), `isBehind` sown/harvested, opening rules; existing opening UI still plays | 14, 15 | opus | pending |
+| 17 | [17-plot-board.md](17-plot-board.md) | 4×3 board, selection, dig/sow/cover/water/fill, seed picker, opening flow §4.4, plot sprites | 16 | opus | pending |
+| 18 | [18-growth-harvest-inventory.md](18-growth-harvest-inventory.md) | Growth on visit days, harvest, もちもの dialog and 手帳 row, `garden` quest, review scenes water plots, growth sprites | 17 | sonnet | pending |
+| **Slice 4** | | **どんぐり, shop and rewards** | | | |
+| 19 | [19-donguri.md](19-donguri.md) | `earn`/`balance`, visit points, daily bonus, rank grants, harvest points, balance display and pop | 18 | sonnet | pending |
+| 20 | [20-direct-grants.md](20-direct-grants.md) | Quest and badge grants (seeds, こて, はなまるの ちょうちん), back pay and Mugi's letter note | 19 | sonnet | pending |
+| 21 | [21-shop.md](21-shop.md) | むぎの なや: `buy`, offers, confirm card, double-tap and two-tab safety, `shop` quest | 20 | opus | pending |
+| 22 | [22-tools.md](22-tools.md) | スプリンクラー `waterAll`, こて move mode | 21 | sonnet | pending |
+| 23 | [23-decorations.md](23-decorations.md) | Decorations: かざる/うごかす/しまう on grid and three house-front spots, scene art, sprites | 22 | sonnet | pending |
+| 24 | [24-final-verification.md](24-final-verification.md) | Slices 2–4 browser QA (AC6–AC11), v1–v4 → v5 fixtures, full command pass, README | 12, 13, 23 | sonnet | pending |
+
+**Execution order.** 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22 → 23 → 24.
+
+**Safe parallel groups** (only if the coordinator wants them): {13} with {11 → 12} (13 touches `curriculum-items.ts` and its tests only); {15} with {03 … 14} once 02 is done (15 touches only `catalog.ts`, `rewards.ts` and their tests); {14} with {10 → 13} (14 touches `main.ts` garden code and `garden-view.ts`; 10–13 touch brush, strokes, curriculum and neighborhood credits; if 12 and 14 both edit `main.ts`, land 14 first or rebase). Everything else is sequential.
+
+**Integration checkpoints.** After 02: a v3 browser save (with 雨 at B and sheets) loads as v4 and the old desk still plays. After 05: a fresh save that has planted opens 習字 on 雨 and つぎへ works across a reload. After 09: slice 1 shippable. After 11: all 80 kanji playable on the wall. After 16: every pre-feature garden stage loads as v5 and the opening still plays with the old UI. After 18: slice 3 shippable. After 24: whole plan.
+
+## Cross-step contracts
+
+Task files copy these unchanged. "Existing" means in the tree at `e01fb12`. A step may add exports; it may not rename or change one listed here without updating this index and every consuming task file.
+
+### C1. Scheduler (step 01) — `src/scheduler.ts`
+
+```ts
+export type Grade = "again" | "hard" | "good" | "easy";
+export interface Card { due: number; interval: number; ease: number; reps: number; lapses: number; lastDay: number | null }
+export interface SrsState {
+  cards: Partial<Record<KanjiSkill, Card>>;
+  intro: { day: number; kanji: Kanji10[] };   // kanji introduced on `day` (the daily-new counter)
+  done: number;                                // monotonic count of committed grades (two-tab check)
+}
+export const newPerDay = 5; export const relearnAfter = 3; export const maxInterval = 180;
+export const startEase = 2.5; export const minEase = 1.3; export const maxEase = 2.8;
+export function emptySrs(day: number): SrsState;
+export function gradeCard(card: Card | undefined, grade: Grade, day: number, opts: { inSession: boolean }): Card;
+export function practiceGrade(result: { outcome: Outcome; hinted: boolean; retried: boolean }): Grade | null;
+//   correct & !hinted & !retried → good; correct otherwise → hard; incorrect → again; unclear → null
+export function cardFromReview(review: Review): Card;   // v4 migration: interval by streak 0→1,1→1,2→3,3→7; reps = streak
+export interface QueueFilter { tasks: readonly Task[]; playable: (kanji: Kanji10, task: Task) => boolean }
+export interface QueueSession { shown: KanjiSkill[]; relearn: { skill: KanjiSkill; after: number }[]; count: number }
+export function emptySession(): QueueSession;
+export function noteShown(session: QueueSession, skill: KanjiSkill, grade: Grade | null): void;
+//   count++ and shown.push for any visit; decrements every relearn `after`; pushes { skill, after: relearnAfter } on "again"
+export type CardSource = "queue" | "new" | "focus";
+export function nextCard(state: { srs: SrsState; learning: LearningState }, day: number, filter: QueueFilter,
+  session: QueueSession): { skill: KanjiSkill; source: "queue" | "new" } | null;
+export function introduce(srs: SrsState, kanji: Kanji10, day: number): void;   // resets intro when intro.day !== day; idempotent per kanji
+export function newAllowance(srs: SrsState, day: number): number;              // newPerDay − kanji introduced today, ≥ 0
+export function remainingToday(state: { srs: SrsState; learning: LearningState }, day: number,
+  filter: QueueFilter): { due: number; fresh: number };   // due = due + eligible write cards; fresh = new kanji still allowed and available
+export function validSrs(value: unknown): boolean;
+```
+
+Grading table, queue order, first card 雨 and `write` eligibility are design §5.2 (restated in 01). `nextCard` does not mutate; callers `introduce` when they open a `"new"` card.
+
+### C2. Ranks with the なぞり cap (step 02) — `src/ranks.ts`
+
+```ts
+export const practiceRanks = ["D", "C", "B", "A", "S"] as const;      // moved from brush.ts; brush.ts re-exports
+export type PracticeRank = (typeof practiceRanks)[number];
+export interface RankProgress { cleared: number; best: number }       // moved from brush.ts
+export const minigames = ["shuji"] as const; export type MinigameId = (typeof minigames)[number];
+export interface Ranks { shuji: Partial<Record<Kanji10, RankProgress>> }
+export const rankGoals: Record<MinigameId, readonly number[]>;        // shuji: [50, 62, 73, 84, 92]
+export const traceCap = 2;                                             // tiers clearable while tracing: D and C
+export function emptyRanks(): Ranks;
+export function rankOf(ranks: Ranks, game: MinigameId, kanji: Kanji10): RankProgress;   // { cleared: 0, best: 0 } when absent
+export function bestRank(progress: RankProgress): PracticeRank | null;                   // highest cleared tier
+export function practicePercent(progress: RankProgress, game?: MinigameId): number;      // moved from brush.ts
+export function traceCapped(progress: RankProgress, traced: boolean): boolean;           // traced && cleared >= traceCap
+export function recordRankScore(ranks: Ranks, game: MinigameId, kanji: Kanji10, score: number,
+  opts: { traced: boolean }): PracticeRank | null;   // returns the tier cleared now, else null
+export function validRanks(value: unknown): boolean;
+```
+
+**Cap rule.** When `traced` and `cleared >= traceCap`, `recordRankScore` changes nothing (no clear, no `best` update) and returns null. A traced score can clear D or C as before. B, A and S clear only from untraced attempts (おてほん mode or a `write` card). Ranks above C already in a save are kept (planner default PD2).
+
+### C3. Save v4 (step 02) — `src/progress.ts`, `src/visit.ts`, `src/catalog.ts` IDs
+
+```ts
+// src/catalog.ts (IDs only in step 02; entries added in step 15)
+export const seedIds = ["flower", "komatsuna", "red-flower", "blue-flower", "daikon"] as const; export type SeedId = (typeof seedIds)[number];
+export const toolIds = ["sprinkler", "trowel"] as const; export type ToolId = (typeof toolIds)[number];
+export const decorationIds = ["scarecrow", "lantern", "tanuki", "lantern-hanamaru"] as const; export type DecorationId = (typeof decorationIds)[number];
+export type GrantId = `story:${string}` | `quest:${string}` | `badge:${string}` | `rank:shuji:${Kanji10}:${PracticeRank}`;
+export function validGrantId(id: string): id is GrantId;
+export interface Wallet { earned: number; spent: number; today: { day: number; cards: KanjiSkill[]; bonus: boolean } }
+export interface Inventory { seeds: Partial<Record<SeedId, number>>; tools: ToolId[]; decorations: DecorationId[] }
+
+// src/visit.ts
+export interface Visit {
+  card: KanjiSkill; source: CardSource;
+  checks: number; best: number | null; correct: boolean; firstCorrect: boolean;
+  peeked: boolean; traced: boolean; revealed: boolean;
+}
+export function validVisit(value: unknown): boolean;   // Visit | null
+
+// src/progress.ts — Progress v4 = v3 fields with version: 4, plus
+srs: SrsState; ranks: Ranks; grants: Partial<Record<GrantId, number>>;   // grant id → day granted
+wallet: Wallet; inventory: Inventory;
+// brush: BrushProgress gains study: Visit | null; `practice` is read only for migration and no longer written
+export function upgradeToV4(p: ProgressV3, day: number): Progress;
+```
+
+`upgradeToV4` (design §5.11): `srs.cards[skill] = cardFromReview(learning.skills[skill].review)` for each non-null review; for 雨・土・水 with `brush.practice[c]` and no `${c}:order` card, a card `{ reps: 1, interval: 1, ease: 2.5, lapses: 0, due: day, lastDay: day − 1 }`; `ranks.shuji = brush.practice`; `grants`: `quest:park` if `raincoat.earned`, `badge:collar-10` if the badge is held (rank grants are not seeded); `srs.done = 0`, `srs.intro = { day, kanji: [] }`; `wallet = { earned: 0, spent: 0, today: { day, cards: [], bonus: false } }`; `inventory = { seeds: {}, tools: [], decorations: [] }`; `brush.study = null`. `readSave` reads v1/v2/v3 → v4 and validates v4. Unknown grant IDs and catalog IDs are dropped by `sanitize`.
+
+**`isBehind` additions (run before the existing rules), step 02:** `stored` has a grant ID `next` lacks; `stored.wallet.earned > next.wallet.earned`; `stored.wallet.spent > next.wallet.spent`; `stored.srs.done > next.srs.done`. Step 16 adds `garden.sown` and `garden.harvested`.
+
+**Desk ranks (step 02, replaced in step 05).** `recordBrushAttempt(brush: BrushProgress, ranks: Ranks): void` writes `ranks.shuji` through `recordRankScore(…, { traced: brush.mode === "trace" })`; `rankProgress(ranks: Ranks, character: BrushCharacter): RankProgress`. `mountBrush(desk, current: () => BrushProgress, ranks: () => Ranks, persist, leave, onScored)`. When the cap blocks, the desk shows 「B からは、なぞらずに かいてみよう。」 (plan copy, `provisional`).
+
+### C4. Items grade cards (step 03) — `src/learning.ts`
+
+```ts
+export function recordAnswer(learning: LearningState, item: Pick<Item, "id" | "kanji" | "task" | "pool">,
+  result: { outcome: Outcome; hinted: boolean; retried: boolean }, day: number, srs: SrsState | null): void;
+```
+
+`SkillRecord.review` is never written again (left in place until v5 drops it). When `srs` is a state, a non-`unclear` answer also grades `srs.cards[`${kanji}:${task}`]` with `gradeCard(card, grade, day, { inSession: false })`, where `grade = practiceGrade(result)` for practice items and `practiceGrade({ outcome, hinted: false, retried: outcome === "incorrect" })` for trial and mock items. `srs: null` records evidence only (used by `play.ts`, which grades the card itself). `trial.ts` passes `p.srs` (a `Progress` field, no scheduler import). Grading here does not change `srs.done` (only minigame commits do).
+
+### C5. Play (step 04) — `src/play.ts`, plus helpers
+
+```ts
+export interface AttemptInput { score: number | null; correct?: boolean; mode: BrushMode; peeked: boolean }
+export interface AttemptResult { cleared: PracticeRank | null; capped: boolean }
+export interface CommitResult { grade: Grade; due: number; points: number; skill: KanjiSkill }   // points 0 until step 19
+export function visitGrade(visit: Visit): Grade | null;   // design §4.1 grade table; null = skip
+export function openVisit(p: Progress, skill: KanjiSkill, source: CardSource, day: number): Visit;   // sets brush.study; introduces a new kanji
+export function attempt(p: Progress, input: AttemptInput, day: number): AttemptResult;
+export function commit(p: Progress, day: number, session: QueueSession): CommitResult | null;   // null for a skip (card byte-identical)
+export function reveal(p: Progress): void;   // 「こたえを 見る」 on a write card: sets brush.study.revealed (the visit grades `again`); step 04 adds it
+export interface Session {
+  current(): Visit | null;
+  next(): Visit | null;                               // opens the next card (or null = empty state); commits nothing
+  focus(kanji: Kanji10, task?: Task): Visit;           // from the wall or a quest; introduces the kanji when it has no card
+  attempt(input: AttemptInput): AttemptResult;
+  commit(): CommitResult | null;
+  remaining(): { due: number; fresh: number };
+  ranks(): Readonly<Partial<Record<Kanji10, RankProgress>>>;
+  balance(): number;                                   // 0 until step 19
+  today(): { cards: number; cleared: { kanji: Kanji10; rank: PracticeRank }[] };   // in memory, this page load
+}
+export function createSession(deps: { current: () => Progress; day: () => number; game: MinigameId; filter: QueueFilter }): Session;
+// src/brush.ts (step 04): export function hasGuide(kanji: Kanji10): boolean;   // slice 1: 雨・土・水; step 10 makes it registry-based
+// src/curriculum-items.ts (step 04): export function practiceWriteItem(kanji: Kanji10): WriteItem | undefined;   // served practice write item
+// src/curriculum.ts (step 04): export function kanjiReading(kanji: Kanji10): string;   // moved from trial.ts readingOf (first kun, else on, okurigana removed)
+```
+
+The session never persists; the caller persists once after each mutating call. `attempt` on an `order` card records `recordBrushScored` (hinted `order`) for a non-null score and calls `recordRankScore` with `traced: mode === "trace"`. `commit` grades the card once (`gradeCard(…, { inSession: true })`), records a `write` visit through `recordAnswer(p.learning, practiceWriteItem(k), { outcome: correct ? "correct" : "incorrect", hinted: peeked || revealed, retried: !firstCorrect }, day, null)` (evidence only, so the card is graded once), increments `srs.done`, calls `noteShown`, and sets `brush.study = null`.
+
+### C6. Minigame adapter (step 05) — `src/minigames/types.ts`, `src/minigames/shuji.ts`
+
+```ts
+export interface Minigame { id: MinigameId; place: Place; tasks: readonly Task[];
+  content(kanji: Kanji10, task: Task): boolean; mount(host: HTMLElement, deps: MinigameDeps): MinigameView }
+export interface MinigameDeps { current: () => Progress; persist: () => boolean; leave: () => void; day: () => number }
+export type MinigameTarget = "study" | "wall" | { focus: Kanji10; task?: Task; mode?: BrushMode };
+export interface MinigameView { open(target: MinigameTarget): void; render(): void }
+export const shuji: Minigame;   // tasks ["order", "write"]; content: order → hasGuide(k); write → hasGuide(k) && !!practiceWriteItem(k)
+```
+
+`main.ts` mounts `shuji` on `#brush-desk` and calls `view.open(...)` from `goTo("brush")` (`"study"`), from `follow` and from the trial view's brush callback. `"wall"` is accepted from step 07 (before then it behaves as `"study"`).
+
+### C7. Wall (step 07) — `src/kanji-wall.ts`
+
+```ts
+export type WallState = "locked" | "untried" | "tried" | PracticeRank;
+export interface WallCell { kanji: Kanji10; state: WallState; playable: boolean }
+export function wallCells(p: Progress, game: MinigameId, playable: (kanji: Kanji10) => boolean): WallCell[];   // 80, ledger order
+export function mountWall(host: HTMLElement, deps: { current: () => Progress; day: () => number; game: MinigameId;
+  playable: (kanji: Kanji10) => boolean; open: (kanji: Kanji10) => void; credits?: () => void; playtest: boolean }): { render(): void };
+```
+
+`tried` = any card of the kanji for the game's tasks has a non-null `lastDay`, or a rank entry exists. State shows the stored best rank (なぞり-earned tiers are already capped at C by C2).
+
+### C8. Quests (step 08) — `src/quests.ts`
+
+```ts
+export type QuestTarget = { place: Place } | { brush: "study" } | { brush: { focus: Kanji10; mode?: BrushMode } }
+  | { trial: "run" } | { trial: "errand" };
+```
+
+`brush` entry: visible once the street is open; `new` while `remaining.due + remaining.fresh > 0` (status 「きょう あと {n}まい」), `tomorrow` otherwise; never `done`; no chips; target `{ brush: "study" }`. `QuestEntry.chips` is removed. Steps 18 and 21 add `garden` and `shop` (`QuestId` grows; priority `mugi, plant, sprout, homework, trial, studio, park, paint, memo, brush, garden, shop`).
+
+### C9. Stroke guides (step 10) — `src/strokes/`, `src/brush.ts`
+
+```ts
+// src/strokes/types.ts
+export interface StrokeGuide {
+  strokes: Ink;                                  // 400-unit plane, stroke order
+  numbers: Point[] | null;                       // stroke-number label positions (null: computed from stroke starts)
+  types: string[] | null;                        // KanjiVG kvg:type per stroke (null for hand guides)
+  turns: Partial<Record<number, number>>;        // stroke index → index of its bend point
+  coaching: readonly string[] | null;            // hand coaching per stroke (null: from types, step 11)
+  source: "hand" | "kanjivg"; reviewStatus: ReviewStatus;
+}
+// src/strokes/hand.ts: export const handGuides: Record<"雨" | "土" | "水", StrokeGuide>;   // moved verbatim, reviewStatus "approved"
+// src/strokes/index.ts
+export function guideFor(kanji: Kanji10): StrokeGuide | undefined;
+export function guidedKanji(): Kanji10[];       // ledger order
+// src/brush.ts
+export type BrushCharacter = Kanji10;           // widened; handCharacters = ["雨", "土", "水"] replaces brushCharacters
+export function hasGuide(kanji: Kanji10): boolean;   // guideFor(kanji) !== undefined
+// src/content-check.ts
+export function guideProblems(): string[];      // count = ledger strokes; points on plane; self ≥ 96; jitter ±8 (fixed seed) ≥ 50;
+                                                // reversed order null or < 50 where ≥ 2 differently shaped strokes
+export function unapprovedGuides(): Kanji10[];  // listed and failing by content:release-check
+```
+
+`brushLessons` is removed; callers use `guideFor(k)!.strokes`. 雨・土・水 scores are unchanged by the scorer fixes (regression test).
+
+### C10. KanjiVG data (step 11)
+
+- **Pinned release.** KanjiVG `r20260714` (published 2026-07-14), tag commit `d95a97627fd9fe5b2c8d06ca81e38149609c0c1e`. Release page https://github.com/KanjiVG/kanjivg/releases/tag/r20260714. Files fetched from `https://raw.githubusercontent.com/KanjiVG/kanjivg/r20260714/kanji/<5-digit lowercase hex code point>.svg` (for example 水 → `06c34.svg`), plus `COPYING` and `README.md` at the same tag. Licence: Creative Commons Attribution-Share Alike 3.0 (CC BY-SA 3.0), © Ulrich Apel, https://creativecommons.org/licenses/by-sa/3.0/.
+- `vendor/kanjivg/` holds the 77 SVGs unchanged, `COPYING`, `README.md` and `SOURCE.md` (tag, commit, URLs, retrieval date and a SHA-256 per file).
+- `scripts/kanjivg-import.mjs`: `--fetch` downloads the files at the pinned tag into `vendor/kanjivg/` and verifies or writes the SHA-256 list; default mode converts `vendor/kanjivg/*.svg` to `src/strokes/kanjivg-k10.json`; `--check` regenerates in memory and exits non-zero if the committed JSON differs. `npm run kanjivg:import` runs the default mode. Output is deterministic (sorted keys, ledger order).
+- `src/strokes/kanjivg-k10.json` shape (design §5.5): `{ source: "KanjiVG", release: "r20260714", commit, license: "CC BY-SA 3.0", attribution, changes, guides: { [kanji]: { strokes: [[[x, y], …], …], numbers: [[x, y], …], types: [...], turns: {...}, reviewStatus: "provisional" } } }`.
+
+### C11. Credits (step 12)
+
+`mountNeighborhood` returns `openCredits(): void`; `MinigameDeps`/`mountWall` receive it as `credits`. 手帳 おもいで gains the last row 「このゲームについて」.
+
+### C12. Garden view (step 14) — `src/garden-view.ts`
+
+```ts
+export interface GardenViewDeps { current: () => Progress; persist: () => boolean; day: () => number;
+  setTitle: (html: string) => void; feedback: (text: string) => void;
+  complete: (id: SceneId, message: string) => void; retry: (id: SceneId, message: string) => void }
+export interface GardenView { render(): string; handle(action: string, button: HTMLButtonElement): boolean; refresh(): void }
+export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenView;
+```
+
+`main.ts` keeps scene notes, `complete`, `retry` and routing, and delegates garden rendering, the soil swipe, `waterSprout` and garden button handling to the view. Later steps add deps (balance, shop, credits) additively.
+
+### C13. Catalog and rewards (step 15; 19–23 add) — `src/catalog.ts`, `src/rewards.ts`
+
+```ts
+// catalog.ts
+export type CatalogId = SeedId | ToolId | DecorationId;
+export interface CatalogEntry { id: CatalogId; kind: "seed" | "tool" | "decoration"; name: string; art: string;
+  stackable: boolean; unique: boolean; price: number | null }   // name is ruby HTML from §A.4
+export const catalog: Record<CatalogId, CatalogEntry>;            // prices design §5.8
+export const rates: { visit: 1; dailyBonus: 5; rank: Record<PracticeRank, number>; harvest: 3 };   // rank D3 C5 B8 A12 S20
+export interface GrantSpec { items: { id: CatalogId; count: number }[]; acorns: number; line: string | null }
+export function grantSpec(id: GrantId, p: Progress): GrantSpec | null;   // story:first-packets depends on garden.openingSeed
+// rewards.ts (step 15)
+export function grant(p: Progress, id: GrantId, day: number): GrantSpec | null;   // null when already granted or unknown
+export function owns(p: Progress, id: ToolId | DecorationId): boolean;
+export function seedCount(p: Progress, seed: SeedId): number;
+export function addSeeds(p: Progress, seed: SeedId, count: number): void;
+export function takeSeed(p: Progress, seed: SeedId): boolean;
+// rewards.ts (step 19)
+export type EarnReason = { visit: KanjiSkill } | { bonus: true } | { harvest: true };
+export function earn(p: Progress, reason: EarnReason, day: number): number;   // applies caps via wallet.today; returns どんぐり added
+export function balance(p: Progress): number;                                   // earned − spent
+// rewards.ts (step 20)
+export function backPay(p: Progress, day: number): GrantId[];                   // sets notes.backPay = day when non-empty
+// rewards.ts (step 21)
+export const shopOffers: readonly CatalogId[];   // §4.5 order: seeds, sprinkler, decorations
+export function buy(p: Progress, id: CatalogId): boolean;   // balance and uniqueness checked; spent += price
+// rewards.ts (step 23)
+export type FrontSpot = "door" | "post" | "fence";
+export type Spot = { cell: number } | { front: FrontSpot };
+export function place(p: Progress, id: DecorationId, spot: Spot): boolean;   // owned, free spot, no plot in cell; moves if already placed
+export function unplace(p: Progress, id: DecorationId): boolean;
+```
+
+`rewards.ts` imports only types from `garden.ts` (no runtime cycle); `garden.ts` may import `rewards.ts`.
+
+### C14. Garden v5 and save v5 (step 16) — `src/garden.ts`, `src/progress.ts`
+
+```ts
+export type Seed = SeedId;
+export type Opening = "choose" | "planting" | "planted" | "sprout" | "delivered";
+export type Growth = 0 | 1 | 2 | 3 | 4;                     // たね, め, はっぱ, つぼみ, とれごろ
+export interface Plot { cell: number; stage: "hole" | "seeded" | "covered" | "growing"; seed: Seed | null;
+  plantedOn: number | null; wateredOn: number | null; grewOn: number | null; growth: Growth }
+export interface Garden { opening: Opening; openingSeed: Seed | null; openingCell: number | null; plantedOn: number | null;
+  plots: Plot[]; sown: number; harvested: number }
+export const gridCells = 12; export const doorstepCells = [8, 9, 10, 11];
+export function plotAt(g: Garden, cell: number): Plot | undefined;
+export function openingPlot(g: Garden): Plot | undefined;
+export function dig(g: Garden, cell: number, blocked: boolean): Garden;
+export function fill(g: Garden, cell: number): Garden;
+export function sow(p: Progress, cell: number, seed: Seed): boolean;          // takeSeed + sown++
+export function cover(g: Garden, cell: number): Garden;
+export function water(g: Garden, cell: number, day: number): { garden: Garden; result: "planted" | "watered" | "float" | "none" };
+export function growPlots(g: Garden, day: number): { garden: Garden; grew: number };
+export function harvest(p: Progress, cell: number, day: number): Seed | null;   // growth 4; harvested++; +1 seed (step 18)
+export function waterAll(g: Garden, day: number): { garden: Garden; count: number };   // step 22
+export function move(p: Progress, from: number, to: number): boolean;                   // step 22, needs trowel
+// progress.ts — Progress v5 = v4 with version: 5, garden: Garden (v5), plus
+placements: { garden: Partial<Record<number, DecorationId>>; front: Partial<Record<FrontSpot, DecorationId>> };
+notes: { backPay: number | null };
+export function upgradeToV5(p: ProgressV4, day: number): Progress;   // design §5.11 table; drops brush.practice and SkillRecord.review
+```
+
+Opening rules (design §5.6): `isStreetOpen(garden)` = `opening ∈ {planted, sprout, delivered}`; `promoteGarden` moves `planted` → `sprout` on a later day and sets `place = "garden"`; `activeScene()` returns `plant` while `opening === "planting"` and the opening plot is seeded or covered, `sprout` while `opening === "sprout"`. Migration puts the opening plot in cell 8 and records `story:first-packets` for every save past `choose`, giving the other packet ×1.
+
+### C15. Copy added by this plan (provisional)
+
+- なぞり cap hint (02, 05): 「B からは、なぞらずに かいてみよう。」
+- Rank clear toast before slice 4 (05): 「{字} {R} クリア！」 (slice 4 appends 「 +{n}」 per §A.4).
+- Credits panel close button (12): 「とじる」.
+- Trowel move mode, empty cell accessible-name suffix (22): 「、ここに うつせる」.
+
+## Requirement mapping
+
+| Req / AC | Steps |
+| --- | --- |
+| R1 shared cards, two 習字 tasks | 01, 02, 04, 05, 06 |
+| R2 queue, 5 new/day, first card 雨 | 01, 04, 05 |
+| R3 つぎへ, one grade, skip | 04, 05 |
+| R4 resume visit and draft | 02 (`brush.study`), 05 |
+| R5 wall states | 07 (11 unlocks the 77) |
+| R6 えらんだ 字 | 04 (`focus`), 07 |
+| R7 per-minigame ranks, ladder, carry-over; **Q1 なぞり cap** | 02, 05, 07, 09 |
+| R8 evidence, trial isolation | 03, 04, 06 |
+| R9 daily brush quest | 08 |
+| R10 80 guides from pinned KanjiVG | 10, 11 |
+| R11 licence, credits, README, assets | 11, 12 |
+| R12 guide content checks, release check | 10, 11 |
+| R13 write prompts | 13 (06 builds the card) |
+| R14 grid, first packet, pocket | 15, 16, 17 |
+| R15 dig/sow/cover/water, float | 16, 17 |
+| R16 opening story preserved | 14, 16, 17 |
+| R17 growth, harvest | 16, 18 |
+| R18 もちもの | 15, 18 |
+| R19 どんぐり | 19 |
+| R20 shop | 21 |
+| R21 direct grants, back pay | 15, 19, 20 |
+| R22 sprinkler, trowel, decorations | 22, 23 |
+| AC1 | 01, 04, 05, 09 · AC2 04, 05, 09 · AC3 07, 09 · AC4 02, 03, 04, 06, 09 · AC5 08 · AC6 10–13, 24 · AC7 16, 17, 24 · AC8 16, 18 · AC9 19, 20, 21, 24 · AC10 22, 23, 24 · AC11 16, 24 |
+
+## Completion criteria (whole plan)
+
+- `npm test`, `npm run check`, `npm run build`, `npm run sprites:check`, `npm run content:check` and `node scripts/kanjivg-import.mjs --check` pass; `npm run content:release-check` exits 1 listing the provisional items, prompts and guides (expected until review).
+- Steps 09 and 24 browser QA pass on mobile Chromium and WebKit at 390 × 844 and 320 × 568, reduced motion on and off, furigana on and off.
+- Every step row is `done` with its commit hash; the planner defaults below are accepted or overridden.
+- Outside this plan and owned by the user: the phone playtest (design §7), handwriting calibration of the 77 derived guides (3 writers × 10 kanji), and stroke-order review of the derived guides and copy review before wider release.
+
+## Planner defaults and open questions
+
+None blocks. Each step proceeds on the stated default unless the coordinator decides otherwise.
+
+| PD | Issue (design ref) | Default used | Steps |
+| --- | --- | --- | --- |
+| PD1 | Branch: D8 says stack on `feature/kanken10-first-route`; the feature record leaves the branch open. | New branch `feature/minigame-progression` from the `feature/kanken10-first-route` tip. | all |
+| PD2 | なぞり cap (Q1) for ranks already saved: rank records do not store the mode they were earned in. | Keep saved ranks as they are (B/A/S earned by tracing before the change stay); the cap applies to every attempt from step 02 on. Back pay (step 20) pays the saved tiers. | 02, 20 |
+| PD3 | What counts as "without tracing" for B/A/S. | おてほん mode and `write` cards (and the legacy じぶんで mode until step 05 removes it). A visit that used なぞり at any check stays capped for checks in なぞり only; switching to おてほん in the same visit can clear B+. | 02, 04, 05 |
+| PD4 | How trial and errand items grade cards without `trial.ts` importing the scheduler (§5.2 vs §6). | `recordAnswer` takes `srs: SrsState | null` (C4); `trial.ts` passes `p.srs`; `play.ts` passes `null` and grades the card itself. | 03 |
+| PD5 | `write` eligibility: AC1 says "after `order` graded good or easy"; §5.2 says `reps ≥ 1` (a `hard` also sets reps). | §5.2 rule (`order` card `reps ≥ 1` and `lastDay < day`). AC1's test uses a good grade, so both hold. | 01 |
+| PD6 | `notes.backPay` (§5.7) is in no save version in §5.11. | Add `notes: { backPay: number \| null }` with `placements` in v5, so slice 4 needs no v6. | 16, 20 |
+| PD7 | v4 inventory seed IDs before the slice 3 catalog exists. | Step 02 defines all catalog IDs (C3); step 15 adds entries; `Seed` in `garden.ts` becomes `SeedId` in step 16. | 02, 15, 16 |
+| PD8 | Before step 07, the trial errand's 「習字で なぞる」 needs a focused visit. | Step 05 routes it to `session.focus(k)` in なぞり with つぎへ; step 08 switches it to `{ brush: { focus, mode: "trace" } }` with the wall's return buttons. | 05, 08 |
+| PD9 | 「きょう あがった ランク」 in the empty state has no saved source. | In-memory `Session.today()` for this page load; a reload shows only the card count from this load. | 04, 05 |
+| PD10 | Chip for a `write` card's first appearance (it is not a new kanji, A1). | 「ふくしゅう」; 「あたらしい 字」 only when the visit introduced the kanji. | 05, 06 |
+| PD11 | 「{n}つ そだったよ！」 "on the first garden render of a day" has no saved flag. | In-memory per page load and day: shown on the first garden render after `growPlots` reports growth. | 18 |
+| PD12 | When the collar lantern grant (`badge:collar-10`) fires, given `trial.ts` must not import rewards. | `backPay` runs on load, on day change and when leaving the trial view; a new pass is granted there and shown with the teacher's line on the next map or garden render. | 20 |
+| PD13 | Step 02 (v4) to step 16 (v5): the old garden union lives in v4. | v4 keeps the v3 garden shape unchanged; only v5 maps it. | 02, 16 |
+| PD14 | Who drafts the 77 kana prompts (§5.5 "designer or content author"). | The step 13 engineer drafts them under the stated rules with provenance `author "engineer-draft"`, `reviewStatus "provisional"`; copy review is the user's. | 13 |
+| PD15 | Shop opening from the garden before slice 4 art exists. | Steps 21–23 add the sprites they need; any missing art uses a labelled placeholder sprite checked by `sprites:check`. | 21–23 |
+| PD16 | Hand guides' `reviewStatus`. | `approved` (already reviewed in the first route); only derived guides start `provisional`. | 10, 11 |
+| PD17 | Stroke-number positions for hand guides. | Computed from each stroke's start point (as today); KanjiVG guides use converted `StrokeNumbers`. | 10, 11 |
+| PD18 | Main.ts split (architect). | 習字 orchestration leaves `main.ts` in step 05 (adapter); garden rendering in step 14 (pure move, no behaviour change) before the v5 rewrite. | 05, 14 |
+| PD19 | Cell numbers in 「{n}ばん」 (design sketch shows 11ばん for a doorstep cell). | `n` = cell index + 1 (1–12). | 17–23 |
+| PD20 | The full-board line 「あいている ところが ないよ。…」 refers to harvest and the trowel. | Shown from step 18 (harvest exists); step 22 needs no change. | 17, 18 |
+| PD21 | Write-item IDs for kanji sharing a kana reading (日/火 ひ, 木/気 き). | Append the on-reading: `p10-write-hi-nichi-01`, `p10-write-hi-ka-01`; pattern `/^p10-write-[a-z]+(-[a-z]+)?-01$/`. | 13 |
+| PD22 | A v3 save that already holds the collar badge gets `badge:collar-10` seeded at v4 (C3) but never received the lantern. | `backPay` adds the はなまるの ちょうちん once when the badge is held and it is not owned. | 20 |
+| PD23 | Two tabs making different purchases of equal total cost leave equal `spent`, so `isBehind` does not catch it (C3). | Accepted limitation; step 21 tests and records the behaviour, no `isBehind` change. Same class of gap for two tabs committing different cards at equal `srs.done`. | 02, 21 |
+
+## For implementers
+
+Update your step's **Status** and commit hash in the table above (and nothing else here). Record evidence (runlog IDs), deviations and blockers in your task file's **Execution record**. Put anything that accumulates across steps in [log.md](log.md).

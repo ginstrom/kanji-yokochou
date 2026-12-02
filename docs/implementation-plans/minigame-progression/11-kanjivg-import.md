@@ -1,0 +1,207 @@
+# Step 11: KanjiVG import for the other 77 kanji
+
+[Plan index](index.md) · [Design](../../designs/minigame-progression.md) §4.3, §5.5, R10–R12, AC6 · [Feature record](../../features/minigame-progression.md) (D3)
+
+## 1. Identity and objective
+
+**Step 11.** Vendor the 77 KanjiVG stroke files for the 10級 kanji other than 雨・土・水 from one pinned release, convert them with a reproducible development-time script into `src/strokes/kanjivg-k10.json`, load that file into the step 10 guide registry, derive coaching lines from KanjiVG stroke types, and extend the content checks to all 80 guides with the calibration gate. After this step all 80 kanji have a guide, the 字の かべ shows the 77 as playable (no more じゅんびちゅう for them), `order` cards can be served for them, and `npm run content:release-check` lists the 77 derived guides as `provisional`.
+
+The conversion is not part of `npm run build`. Its output is committed.
+
+## 2. Requirements and context
+
+- **R10.** Every one of the 80 kanji has an ordered stroke guide on the 400-unit plane, with stroke-number positions and per-stroke coaching. 雨・土・水 keep their hand-authored guides. The other 77 are converted from a pinned KanjiVG release at development time and committed as one data file.
+- **R11 (data part).** The KanjiVG-derived file carries its licence (CC BY-SA 3.0), attribution and a note of the changes. (The in-game credits panel, README and `docs/assets.md` are step 12.)
+- **R12.** A content check proves: 80 guides; each guide's stroke count equals the ledger count; every point lies on the plane; each guide scores ≥ 96 against itself and a jittered copy still clears D (≥ 50). Each derived guide has a `reviewStatus`, and the release check fails while any guide is `provisional`.
+- **AC6 (this step's part).** `npm run content:check` passes: 80 guides, counts equal the ledger, self-scores ≥ 96, jittered ≥ 50, every derived guide has provenance. `content:release-check` lists every `provisional` guide. Writing 森 (12 strokes), 一 (1 stroke) and 川 in model order clears D.
+- **D3 (user).** KanjiVG, CC BY-SA 3.0: attribution required, and the converted data is share-alike. The derived JSON is licensed CC BY-SA 3.0 as a whole; it stays a separate data file loaded as data, so the licence boundary is the file. `src/strokes/hand.ts` and the game code stay project-owned.
+- **Design §4.3, coaching for derived guides.** The hand coaching for 雨・土・水 stays. For the other 77 the coaching line comes from the KanjiVG stroke type (first character of `kvg:type`) of the worst stroke. Copy is `provisional` and must be copied exactly:
+
+| KanjiVG type (first character of `kvg:type`) | Line |
+| --- | --- |
+| ㇐ | 「{n}かくめの よこせんを たしかめよう。」 |
+| ㇑ | 「{n}かくめを まっすぐ したへ。」 |
+| ㇒ | 「{n}かくめは、ひだりしたへ はらおう。」 |
+| ㇏ | 「{n}かくめは、みぎしたへ はらおう。」 |
+| ㇔ | 「{n}かくめの てんの ばしょを たしかめよう。」 |
+| ㇕ ㇆ ㇗ ㇙ ㇇ ㇖ ㇄ ㇅ (turns) | 「{n}かくめは、まがる ところを たしかめよう。」 |
+| ㇚ ㇟ ㇁ (hooks) | 「{n}かくめは、おわりで はねよう。」 |
+| other | 「{n}かくめを おてほんと くらべてみよう。」 |
+
+  `{n}` is the 1-based stroke number in ASCII digits as the design shows. Some `kvg:type` values carry a suffix (for example `㇔/㇀` or `㇐a`); only the first character decides.
+- **Stroke-order review.** Each derived guide starts `reviewStatus: "provisional"`. A reviewer (the user, outside this step) checks the order against the standard school order that 漢検 marks (e.g. 右 starts with ノ, 左 with 一; 上 starts with the vertical) and sets `approved`. `content:release-check` lists every served guide that is not approved.
+- **Scorer.** `confidentRain` and the hand coaching stay specific to 雨・土・水. The aspect-aware size check and aspect-preserving normalisation for models with an aspect ratio above 3:1 come from step 10; this step relies on them (一 must score).
+- **Shared constraints** (index): tests with Vitest beside the code, explicit days, no wall clock; verbose commands through runlog; scratch files under `$(git rev-parse --git-common-dir)/orchestrator/`; one commit `Step 11: KanjiVG import for the other 77 kanji`; do not push. Pure modules (`src/strokes/*`, `content-check.ts`) import no DOM.
+- **Network and untrusted data.** Network fetches are allowed in this step, and only through `scripts/kanjivg-import.mjs --fetch` against the pinned URLs below. Downloaded files are untrusted data: the importer parses them as XML text with string/regex parsing; nothing in `vendor/kanjivg/` is ever executed, imported as a module, or passed to a shell or interpreter. Do not run any script that ships with KanjiVG (`kanjivg.py`, `*.pl`, `*.sh`). Only the 77 SVGs, `COPYING` and `README.md` are vendored.
+
+### Contract C10 (produce exactly this)
+
+- **Pinned release.** KanjiVG `r20260714` (published 2026-07-14), tag commit `d95a97627fd9fe5b2c8d06ca81e38149609c0c1e`. Release page https://github.com/KanjiVG/kanjivg/releases/tag/r20260714. Files fetched from `https://raw.githubusercontent.com/KanjiVG/kanjivg/r20260714/kanji/<5-digit lowercase hex code point>.svg` (for example 水 → `06c34.svg`), plus `COPYING` and `README.md` at the same tag. Licence: Creative Commons Attribution-Share Alike 3.0 (CC BY-SA 3.0), © Ulrich Apel, https://creativecommons.org/licenses/by-sa/3.0/.
+- `vendor/kanjivg/` holds the 77 SVGs unchanged, `COPYING`, `README.md` and `SOURCE.md` (tag, commit, URLs, retrieval date and a SHA-256 per file).
+- `scripts/kanjivg-import.mjs`: `--fetch` downloads the files at the pinned tag into `vendor/kanjivg/` and verifies or writes the SHA-256 list; default mode converts `vendor/kanjivg/*.svg` to `src/strokes/kanjivg-k10.json`; `--check` regenerates in memory and exits non-zero if the committed JSON differs. `npm run kanjivg:import` runs the default mode. Output is deterministic (sorted keys, ledger order).
+- `src/strokes/kanjivg-k10.json` shape (design §5.5): `{ source: "KanjiVG", release: "r20260714", commit, license: "CC BY-SA 3.0", attribution, changes, guides: { [kanji]: { strokes: [[[x, y], …], …], numbers: [[x, y], …], types: [...], turns: {...}, reviewStatus: "provisional" } } }`.
+
+## 3. Dependencies and prerequisites
+
+- **Step 10 (contract C9, copied unchanged):**
+
+```ts
+// src/strokes/types.ts
+export interface StrokeGuide {
+  strokes: Ink;                                  // 400-unit plane, stroke order
+  numbers: Point[] | null;                       // stroke-number label positions (null: computed from stroke starts)
+  types: string[] | null;                        // KanjiVG kvg:type per stroke (null for hand guides)
+  turns: Partial<Record<number, number>>;        // stroke index → index of its bend point
+  coaching: readonly string[] | null;            // hand coaching per stroke (null: from types, step 11)
+  source: "hand" | "kanjivg"; reviewStatus: ReviewStatus;
+}
+// src/strokes/hand.ts: export const handGuides: Record<"雨" | "土" | "水", StrokeGuide>;   // moved verbatim, reviewStatus "approved"
+// src/strokes/index.ts
+export function guideFor(kanji: Kanji10): StrokeGuide | undefined;
+export function guidedKanji(): Kanji10[];       // ledger order
+// src/brush.ts
+export type BrushCharacter = Kanji10;           // widened; handCharacters = ["雨", "土", "水"] replaces brushCharacters
+export function hasGuide(kanji: Kanji10): boolean;   // guideFor(kanji) !== undefined
+// src/content-check.ts
+export function guideProblems(): string[];      // count = ledger strokes; points on plane; self ≥ 96; jitter ±8 (fixed seed) ≥ 50;
+                                                // reversed order null or < 50 where ≥ 2 differently shaped strokes
+export function unapprovedGuides(): Kanji10[];  // listed and failing by content:release-check
+```
+
+  `brushLessons` is removed; callers use `guideFor(k)!.strokes`. 雨・土・水 scores are unchanged by the scorer fixes (regression test). After step 10, `guideFor` returns only the three hand guides, and the scorer already has the aspect-aware size check (an axis is checked only when the model spans ≥ 28% of the plane on it) and uniform normalisation for models with aspect ratio > 3:1.
+- **Existing (inspected at `e01fb12`):** `src/curriculum.ts` exports `kanji10` (80, ledger order), `ledger: Record<Kanji10, LedgerEntry>` with `strokes` (official stroke count), and `ReviewStatus = "provisional" | "approved" | "changes-requested" | "retired"`. `scripts/content-check.mjs` loads `src/content-check.ts` through Vite `ssrLoadModule` and, with `--release`, fails while unapproved served content exists. `package.json` has no `kanjivg:import` script yet.
+- **Steps 05–07 (slice 1):** the 習字 adapter's `content(kanji, "order")` is `hasGuide(kanji)` and the wall marks a kanji `locked` (じゅんびちゅう) exactly when it has no guide. No UI change is needed here for the 77 to become playable; verify it.
+- **Tools.** Node (`^20.19.0 || >=22.12.0`) with global `fetch` and `node:crypto`. No new npm dependency (parse SVG with regular expressions over the known KanjiVG structure; implement Bézier flattening yourself).
+
+**KanjiVG file structure** (verified on `06c34.svg` = 水 at the tag; 水 itself is hand-guided and not vendored):
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (C) 2009/2010/2011 Ulrich Apel.
+This work is distributed under the conditions of the Creative Commons
+Attribution-Share Alike 3.0 Licence. ...
+-->
+<svg ... viewBox="0 0 109 109">
+<g id="kvg:StrokePaths_06c34" style="fill:none;...">
+<g id="kvg:06c34" kvg:element="水" kvg:radical="general">
+	<path id="kvg:06c34-s1" kvg:type="㇚" d="M52.77,15.08c1.08,1.08,1.67,2.49,1.76,5.52c0.4,14.55-0.26,62.16-0.26,67.12c0,9.78-7.52,0.03-9.02-1.22"/>
+	<path id="kvg:06c34-s2" kvg:type="㇇" d="M17.5,45.75c1.75,0.62,..."/>
+	...
+</g>
+</g>
+<g id="kvg:StrokeNumbers_06c34" style="font-size:8;fill:#808080">
+	<text transform="matrix(1 0 0 1 43.75 15.38)">1</text>
+	...
+</g>
+</svg>
+```
+
+- Stroke paths are the `<path>` elements under `kvg:StrokePaths_<hex>` (possibly nested in several `<g>` element groups). Document order is stroke order; the `-sN` suffix of each `id` must equal its position (assert it).
+- Path data uses absolute and relative `M/m`, `C/c`, `S/s`, and occasionally `L/l`, `Z`; numbers may be separated by commas, spaces or a leading minus sign with no separator, as above.
+- Stroke-number labels are `<text transform="matrix(1 0 0 1 X Y)">N</text>` under `kvg:StrokeNumbers_<hex>`; the label position is (X, Y).
+
+## 4. Scope and implementation guidance
+
+### Files
+
+| File | Change |
+| --- | --- |
+| `vendor/kanjivg/` (new) | 77 SVGs named `<hex>.svg`, unchanged bytes; `COPYING`; `README.md`; `SOURCE.md`. |
+| `scripts/kanjivg-import.mjs` (new) | `--fetch`, default (convert), `--check` modes (C10). Pure Node, no Vite. |
+| `src/strokes/kanjivg-k10.json` (new) | Generated output, committed. CC BY-SA 3.0. |
+| `src/strokes/index.ts` (existing from step 10) | Import the JSON, validate it once at module load, convert to `StrokeGuide` (`source: "kanjivg"`, `coaching: null`), register for the 77. Hand guides win if both exist. |
+| `src/strokes/coaching.ts` (new, or inside `brush.ts`) | `typeCoaching(type: string, n: number): string` from the §4.3 table. |
+| `src/brush.ts` (existing) | `coachBrush` uses hand coaching when `coaching` is non-null, else `typeCoaching(types[i], i + 1)` for the worst stroke; turns from the guide. |
+| `src/content-check.ts` (existing) | `guideProblems()` covers all 80 and checks provenance (JSON header fields present, every derived guide has `reviewStatus`); `unapprovedGuides()` lists the 77 provisional ones. `coverageReport()` may add a guides line. |
+| `scripts/content-check.mjs` (existing) | Print `guideProblems()` as problems; with `--release`, list `unapprovedGuides()` and fail when non-empty. |
+| `package.json` | `"kanjivg:import": "node scripts/kanjivg-import.mjs"`. |
+| Tests | `src/strokes/kanjivg.test.ts` (or similar) and additions to `content-check.test.ts`, `brush.test.ts`. |
+
+### `--fetch` (reproduction of the vendored files)
+
+1. Compute the 77 targets: `kanji10` minus 雨・土・水, file name = code point as 5-digit lowercase hex (`k.codePointAt(0).toString(16).padStart(5, "0")`). Read `kanji10` without importing TypeScript: either parse `src/curriculum.ts` text for the `kanji10` array or keep a literal list in the script with a test asserting it equals `kanji10` minus the hand three. Pick one and document it at the top of the script.
+2. Download each file plus `COPYING` and `README.md` from `https://raw.githubusercontent.com/KanjiVG/kanjivg/r20260714/<path>` into a fresh temporary directory first, then move into `vendor/kanjivg/`. Fail on any non-200 response.
+3. Compute SHA-256 of each file. If `SOURCE.md` already lists hashes, verify equality and fail on mismatch; otherwise write `SOURCE.md` with: release tag, tag commit, release page URL, raw URL pattern, licence name and URL, copyright line, retrieval date (passed as `--date YYYY-MM-DD` or today), and a table `file | kanji | sha256`.
+4. Sanity-check each SVG before keeping it: starts with the XML declaration, contains `kvg:StrokePaths_<hex>` and `kvg:StrokeNumbers_<hex>`, and the copyright comment names Ulrich Apel and the CC BY-SA 3.0 licence.
+
+### Default mode (conversion), design §5.5
+
+1. **Read strokes in document order.** Extract every `<path ... kvg:type="T" d="D"/>` under `kvg:StrokePaths_<hex>`. Assert the count equals `ledger[k].strokes`; if not, stop with an error naming the kanji (do not drop or merge strokes).
+2. **Scale to the plane.** Map the 109-unit viewBox to the 400-unit plane with the same margins as the hand guides: content box about 60–340. Use one uniform transform for every kanji (e.g. `x' = 60 + (x − 4.5) × 280 / 100`, likewise for y, then clamp to 0–400), so KanjiVG's own placement and proportions are kept. Compare against the hand guides' extents (土 spans about 62–340) and keep the constants in one place at the top of the script.
+3. **Flatten and simplify.** Parse the path commands (absolute and relative `M`, `C`, `S`, `L`, `Z`), flatten cubic Béziers by fixed subdivision (e.g. 16 segments per curve), then simplify to at most 8 integer points per stroke: always keep the first and last points and the corner points (points where the direction turns by more than about 45°, including segment joins between curves), then fill remaining slots with Ramer–Douglas–Peucker until ≤ 8. Round to integers and drop consecutive duplicates; every stroke keeps at least 2 points.
+4. **Turns.** For strokes whose type's first character is a turn (㇕ ㇆ ㇗ ㇙ ㇇ ㇖ ㇄ ㇅) or a hook (㇚ ㇟ ㇁), record `turns[i]` = the index (in the simplified stroke) of the sharpest corner, excluding the first and last point. Omit `i` when no interior point exists.
+5. **Stroke numbers.** Convert each `StrokeNumbers` label position (X, Y from `matrix(1 0 0 1 X Y)`) with the same transform; order by the label text (1…n) and assert there are n labels.
+6. **Types.** Store `kvg:type` per stroke verbatim (the coaching uses its first character).
+
+Header fields: `source`, `release: "r20260714"`, `commit: "d95a97627fd9fe5b2c8d06ca81e38149609c0c1e"`, `license: "CC BY-SA 3.0"`, `attribution` copied from the release's notice (the SVG header comment line "Copyright (C) 2009/2010/2011 Ulrich Apel." plus the licence sentence, and the licence URL), `changes: "Paths flattened to polylines on a 400-unit plane; stroke numbers repositioned; no strokes added, removed or reordered."`. Every guide gets `reviewStatus: "provisional"`. Write with stable formatting (2-space JSON, guides in ledger order, keys in a fixed order, one trailing newline) so two runs produce byte-identical output. No timestamps in the JSON.
+
+### `--check`
+
+Regenerate in memory from `vendor/kanjivg/` and compare byte-for-byte with the committed JSON; also verify the vendored files' SHA-256 against `SOURCE.md`. Exit 1 with the first differing kanji on mismatch. This is the reproducibility check reviewers run.
+
+### Loader (`src/strokes/index.ts`)
+
+- Import the JSON statically (Vite JSON import). Validate the header (`source`, `release`, `license` exact values) and each guide (integer points 0–400, ≥ 2 points per stroke, `numbers.length === strokes.length`, `types.length === strokes.length`, turn indices in range, `reviewStatus` a valid `ReviewStatus`). Throw on invalid data in tests; at runtime an invalid guide is skipped (stays じゅんびちゅう) rather than crashing the game.
+- Convert `[[x, y], …]` to `Point` objects once.
+
+### Calibration gate and failures
+
+`guideProblems()` (C9) must report nothing for all 80: count equals `ledger[k].strokes`; every point on the plane; `brushScore(k, guide)` ≥ 96; the guide with every point jittered ±8 units (fixed seed, shared helper with step 10) scores ≥ 50; for each kanji with at least two strokes of different shape, the guide written in reverse stroke order is `null` or < 50.
+
+When a guide fails:
+
+1. Record the kanji, the failing check and its score in the execution record.
+2. Fix it by changing the **conversion globally** (transform constants, subdivision, corner threshold, point budget, turn detection) or the **scorer generally** within step 10's rules, never by hand-editing the JSON or special-casing one kanji in the converter. Rerun `npm run kanjivg:import` and the checks.
+3. A scorer change must not change 雨・土・水 scores (step 10's regression test must stay green).
+4. If a failure cannot be fixed generally (e.g. a reverse-order check on a kanji whose strokes are symmetric enough that reversal still scores ≥ 50), stop and report it as a blocker with the measurements and options, rather than weakening the gate.
+
+### Guidance and invariants
+
+- The JSON is the only KanjiVG-derived artifact in `src/`. Do not copy KanjiVG data into `.ts` files.
+- No change to `trial.ts` logic or trial content. The trial's `OrderItem` guides keep coming from `guideFor`.
+- The 77 become playable through `hasGuide`; `write` cards for them still need prompts (step 13), so they stay `order`-only until then.
+- Exclusions: credits panel, README and `docs/assets.md` (step 12); write prompts (step 13); stroke-order approval (user).
+
+## 5. Verification
+
+Write tests first where practical (Vitest, no network in tests: tests read the committed JSON and vendored files only).
+
+**Tests:**
+- Importer determinism: running the conversion function twice on the vendored files gives identical strings; the committed JSON equals the regenerated output (or rely on `--check` and say so).
+- Path parser: absolute/relative `M`, `C`, `S`, `L`, compact numbers like `1.76,5.52c0.4,14.55-0.26,62.16` parse correctly (unit test with the 水 path strings above as inline fixtures).
+- Simplifier: ≤ 8 integer points, first/last kept, a right-angle corner kept.
+- Loader: JSON header values; 77 guides, keys equal `kanji10` minus 雨・土・水; validation rejects an out-of-plane point and a missing `reviewStatus`.
+- `guidedKanji()` returns all 80 in ledger order; `hasGuide` true for all 80.
+- `typeCoaching` returns each §4.3 line for ㇐ ㇑ ㇒ ㇏ ㇔, one turn, one hook and an unknown type, with `{n}` filled; `coachBrush` uses hand coaching for 土 and type coaching for 森.
+- AC6 writing: the guides of 森 (12 strokes), 一 (1 stroke) and 川, passed through `brushScore` in model order (with a small fixed jitter), clear D (≥ 50).
+- `guideProblems()` is empty; `unapprovedGuides()` equals the 77 derived kanji; hand guides are not listed.
+- 雨・土・水 regression scores unchanged (step 10's test).
+
+**Commands** (through runlog):
+
+```
+R=/Users/ryan/.claude/skills/orchestrator/scripts/runlog
+$R run --label "11 engineer" -- node scripts/kanjivg-import.mjs --fetch --date 2026-12-03   # once; network
+$R run --label "11 engineer" -- npm run kanjivg:import
+$R run --label "11 engineer" -- node scripts/kanjivg-import.mjs --check
+$R run --label "11 engineer" -- npm test
+$R run --label "11 engineer" -- npm run check
+$R run --label "11 engineer" -- npm run build
+$R run --label "11 engineer" -- npm run content:check
+$R run --label "11 engineer" -- npm run content:release-check    # expected exit 1, lists the 77 guides and provisional items
+```
+
+**Browser check** (Playwright, mobile Chromium and WebKit at 390 × 844 and 320 × 568, against `npm run preview`; script under `$(git rev-parse --git-common-dir)/orchestrator/step11-qa.mjs`): the wall shows no じゅんびちゅう cell; tapping 森 opens it in えらんだ 字 with the お手本 and stroke numbers drawn; なぞり overlay shows; drawing 一 in model order clears D; a deliberately off stroke shows a §4.3 coaching line. Record the size of the built JSON chunk (expect about 25 KB).
+
+## 6. Completion criteria
+
+- [ ] `vendor/kanjivg/` holds the 77 unchanged SVGs, `COPYING`, `README.md` and `SOURCE.md` with tag, commit, URLs, licence, retrieval date and SHA-256 per file.
+- [ ] `scripts/kanjivg-import.mjs` has `--fetch`, default and `--check` modes; `npm run kanjivg:import` exists; `--check` passes on a clean tree.
+- [ ] `src/strokes/kanjivg-k10.json` has the C10 header and 77 `provisional` guides; loaded by `guideFor`; all 80 kanji have guides.
+- [ ] Type-based coaching implemented with the §4.3 copy exactly.
+- [ ] `guideProblems()` empty for all 80; `content:release-check` lists the 77 guides (exit 1 expected); all tests, `check`, `build`, `content:check` pass (runlog IDs recorded).
+- [ ] Browser check passes; the wall shows all 80 as playable.
+- [ ] Index row 11 set to `done` with the commit hash; commit `Step 11: KanjiVG import for the other 77 kanji`. Do not push.
+
+## 7. Execution record
