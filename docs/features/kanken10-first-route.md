@@ -4,11 +4,12 @@
 
 - Request. "Continue with [next-steps.md](../implementation-plans/project-bootstrap/next-steps.md), taking into account all the project docs. Goal: a fun, casual mobile game that prepares the player for the 漢字検定 in an approachable way."
 - Slug. `kanken10-first-route`. Scope: next-steps steps 2 (10級 ledger + reviewed pilot set) and 3 (town trial → collar badge → painter's 9級 workshop), plus phone-blocking fixes from step 1. Steps 4–6 follow as later features.
-- Phase. 5 Verification, fix round 2. Round 1 fixes `3e6bffd`..`75000b1` (B1 retry after unfinished errand, double-tap guard, canvas shift, ruby on 字, records; 304 tests runlog #255, browser QA #254). Overall review: changes needed (B1) → fixed; QA: pass; simulated user: completed, 雨 rejected for stroke order. Next: fix round 2 (user decisions below), then overall re-review.
-- Known gap. Host WebKit's simulated mouse misroutes under iPhone emulation, so WebKit browser QA draws with synthetic PointerEvents; real finger-writing on iPhone Safari needs a physical device check.
+- Phase. 6 Done (pending user actions). HEAD `a528a17` on `feature/kanken10-first-route`, not pushed. Gates: overall review round 2 clean (runlog #267–271, 322 tests); QA pass (report qa-1.md); simulated user completed route (simuser-1.md); browser QA 1,638 checks pass in Chromium+WebKit, 390/320, motion on/off (runlog #266).
+- Open for user. Physical playtest (Pixel 8, iPhone Safari; real finger input untested in WebKit here). Japanese review of 31 provisional items + new copy in the content appendix (`content:release-check` fails until done). Handwriting calibration: lookalikes 士→土 and 上→土 are accepted by the writing scorer (overall-reviewer-2.md N1). Go-ahead to push/PR. KanjiVG licence before step 4 of next-steps.
+- Next feature. [minigame-progression](minigame-progression.md) (queued).
 - Checkout. `/Users/ryan/personal/kanjimura`, branch `feature/kanken10-first-route` from baseline `1c40465` on `main`.
 - Status thread. `C0CMCLX2G8G`, ts `"1796200501.811499"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796200501811499
-- Watches. Design rounds 1–2 acked.
+- Watches. None open.
 - Open questions. Step 1 physical playtest is the user's (Pixel 8 / iPhone); blocks nothing in design.
 - Tiers. Designer opus. Planner opus. Engineer/reviewer per step: 01–04 sonnet/sonnet; 05–06 opus/opus (migration, assessment state); 07–09, 11, 13–14 sonnet/sonnet; 10 and 12 raised to opus/opus (cross-tab save guard + trial/result UI state). Overall review opus. Escalations: none.
 - Gates. Design approved by user 2026-12-02.
