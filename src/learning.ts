@@ -42,14 +42,19 @@ export function recordBrushScored(learning: LearningState, character: BrushChara
   skillOf(learning, `${character}:order`).hinted++;
 }
 
-/** Mock items (roadmap step 6) follow the trial rules. */
+/**
+ * Mock items (roadmap step 6) follow the trial rules. An `unclear` outcome never
+ * replaces a real answer in `items`, so it cannot reopen the first-unaided rule.
+ */
 export function recordAnswer(
   learning: LearningState,
   item: Pick<Item, "id" | "kanji" | "task" | "pool">,
   result: { outcome: Outcome; hinted: boolean; retried: boolean },
   day: number,
 ): void {
-  const seen = learning.items[item.id] !== undefined;
+  // An unclear outcome is scorer doubt, not evidence: it never counts as a prior answer.
+  const prior = learning.items[item.id];
+  const seen = prior !== undefined && prior.outcome !== "unclear";
   const record = skillOf(learning, `${item.kanji}:${item.task}`);
   const { outcome } = result;
   if (outcome === "unclear") {
@@ -65,7 +70,7 @@ export function recordAnswer(
       : { hinted: false, retried: outcome === "incorrect" };
     record.review = scheduleReview(record.review ?? undefined, attempt, day);
   }
-  learning.items[item.id] = { day, outcome, hinted: result.hinted };
+  if (outcome !== "unclear" || !seen) learning.items[item.id] = { day, outcome, hinted: result.hinted };
 }
 
 export function migrateLearning(p: { evidence: Progress["evidence"]; brush: BrushProgress }): LearningState {

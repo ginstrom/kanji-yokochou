@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { emptyLearning, migrateLearning, recordAnswer, recordBrushScored, recordExposure, validLearning } from "./learning";
 import type { LearningState } from "./learning";
-import type { Item } from "./curriculum-items";
+import type { Item, Pool } from "./curriculum-items";
+import type { Kanji10, Task } from "./curriculum";
+import { emptyBrush } from "./brush";
 
-const trial = (id: string, kanji = "雨", task = "read"): Pick<Item, "id" | "kanji" | "task" | "pool"> =>
-  ({ id: `t10-${task}-${id}`, kanji, task, pool: "trial" }) as never;
-const practice = (id: string, kanji = "雨", task = "read"): Pick<Item, "id" | "kanji" | "task" | "pool"> =>
-  ({ id: `p10-${task}-${id}`, kanji, task, pool: "practice" }) as never;
+type Answerable = Pick<Item, "id" | "kanji" | "task" | "pool">;
+const prefix = { trial: "t", practice: "p", mock: "m" } as const;
+const item = (pool: Pool) => (id: string, kanji: Kanji10 = "雨", task: Task = "read"): Answerable =>
+  ({ id: `${prefix[pool]}10-${task}-${id}`, kanji, task, pool });
+const trial = item("trial");
+const practice = item("practice");
+const mock = item("mock");
 const first = { outcome: "correct", hinted: false, retried: false } as const;
 
 describe("recordExposure", () => {
@@ -61,6 +66,18 @@ describe("practice answers", () => {
     expect(l.skills["雨:read"]?.review).toEqual({ due: 104, lastDay: 101, streak: 2 });
     expect(l.items["p10-read-a"]?.day).toBe(101);
   });
+  it("a hinted first answer then an unhinted correct one does not raise unaided", () => {
+    const l = emptyLearning();
+    recordAnswer(l, practice("a"), { outcome: "correct", hinted: true, retried: false }, 100);
+    recordAnswer(l, practice("a"), first, 101);
+    expect(l.skills["雨:read"]).toMatchObject({ hinted: 1, unaided: 0 });
+  });
+  it("an unclear first answer does not count as a prior answer", () => {
+    const l = emptyLearning();
+    recordAnswer(l, practice("a"), { outcome: "unclear", hinted: false, retried: false }, 100);
+    recordAnswer(l, practice("a"), first, 101);
+    expect(l.skills["雨:read"]).toMatchObject({ exposures: 1, unaided: 1 });
+  });
 });
 
 describe("trial answers", () => {
@@ -96,6 +113,26 @@ describe("trial answers", () => {
     expect(dues).toEqual([101, 104, 111]);
     expect(l.skills["雨:read"]?.review?.streak).toBe(3);
   });
+  it("correct ignores result.hinted and result.retried", () => {
+    const l = emptyLearning();
+    recordAnswer(l, trial("a"), { outcome: "correct", hinted: true, retried: true }, 100);
+    expect(l.skills["雨:read"]).toMatchObject({ hinted: 0, unaided: 1, missed: 0, review: { due: 101, lastDay: 100, streak: 1 } });
+  });
+  it("correct after an item's only prior record was unclear raises unaided", () => {
+    const l = emptyLearning();
+    recordAnswer(l, trial("a"), { outcome: "unclear", hinted: false, retried: false }, 100);
+    expect(l.items["t10-read-a"]).toEqual({ day: 100, outcome: "unclear", hinted: false });
+    recordAnswer(l, trial("a"), first, 101);
+    expect(l.skills["雨:read"]).toMatchObject({ exposures: 1, unaided: 1, review: { due: 102, streak: 1 } });
+  });
+  it("an unclear answer after a real one keeps the item answered", () => {
+    const l = emptyLearning();
+    recordAnswer(l, trial("a"), first, 100);
+    recordAnswer(l, trial("a"), { outcome: "unclear", hinted: false, retried: false }, 101);
+    expect(l.items["t10-read-a"]).toEqual({ day: 100, outcome: "correct", hinted: false });
+    recordAnswer(l, trial("a"), first, 102);
+    expect(l.skills["雨:read"]?.unaided).toBe(1);
+  });
   it("stores the latest result per item", () => {
     const l = emptyLearning();
     recordAnswer(l, trial("a"), { outcome: "incorrect", hinted: false, retried: false }, 100);
@@ -105,14 +142,27 @@ describe("trial answers", () => {
   });
 });
 
-const fixture = () => ({
+const fixture = (): Parameters<typeof migrateLearning>[0] => ({
   evidence: {
     plant: { variant: "x", day: 100, hinted: false, retried: false },
     sprout: { variant: "x", day: 101, hinted: false, retried: false },
     paint: { variant: "x", day: 102, hinted: false, retried: false },
   },
-  brush: { practice: { 雨: { cleared: 2, best: 0 }, 土: { cleared: 0, best: 40 } } },
-}) as never as Parameters<typeof migrateLearning>[0];
+  brush: { ...emptyBrush(), practice: { 雨: { cleared: 2, best: 0 }, 土: { cleared: 0, best: 40 } } },
+});
+
+describe("mock answers", () => {
+  it("follow the trial rules: correct is unaided and ignores hints", () => {
+    const l = emptyLearning();
+    recordAnswer(l, mock("a"), { outcome: "correct", hinted: true, retried: false }, 100);
+    expect(l.skills["雨:read"]).toMatchObject({ hinted: 0, unaided: 1, review: { due: 101, streak: 1 } });
+  });
+  it("follow the trial rules: incorrect counts a miss without hinted", () => {
+    const l = emptyLearning();
+    recordAnswer(l, mock("a"), { outcome: "incorrect", hinted: false, retried: false }, 100);
+    expect(l.skills["雨:read"]).toMatchObject({ hinted: 0, missed: 1, review: { due: 101, streak: 0 } });
+  });
+});
 
 describe("migrateLearning", () => {
   it("rebuilds exposures and hinted brush evidence", () => {
@@ -128,7 +178,7 @@ describe("migrateLearning", () => {
     expect(Object.values(s).every((r) => r?.unaided === 0 && r.review === null)).toBe(true);
   });
   it("returns an empty state for an empty save", () => {
-    expect(migrateLearning({ evidence: {}, brush: { practice: {} } } as never)).toEqual(emptyLearning());
+    expect(migrateLearning({ evidence: {}, brush: emptyBrush() })).toEqual(emptyLearning());
   });
   it("does not mutate its input", () => {
     const input = fixture();

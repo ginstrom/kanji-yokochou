@@ -59,7 +59,7 @@
 
 | Outcome | Effect via `recordAnswer` |
 | --- | --- |
-| `correct` | `unaided++` only if `learning.items[id]` was absent; `scheduleReview(review, {hinted:false, retried:false}, day)` |
+| `correct` | `unaided++` only if `learning.items[id]` was absent or its outcome is `unclear` (step 04 follow-up: `unclear` is not a prior answer); `scheduleReview(review, {hinted:false, retried:false}, day)` |
 | `incorrect` | `missed++`; `scheduleReview(review, {hinted:false, retried:true}, day)` (due next day) |
 | `unclear` | `exposures++` only; no review |
 

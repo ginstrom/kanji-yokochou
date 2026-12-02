@@ -131,7 +131,7 @@ export function migrateLearning(p: { evidence: Progress["evidence"]; brush: Brus
 export function validLearning(value: unknown): boolean;
 ```
 
-Rules = design §5.4 table (trial `unclear` → `exposures++` only; trial `correct` → `unaided++` only if `items[id]` was absent; trial `incorrect` → `missed++`, review due next day; practice → `hinted++` if hinted or retried, else `unaided++` only if never answered, `missed++` on outcome `incorrect`; review via existing `scheduleReview`). Old `reviews` and `evidence` are never touched.
+Rules = design §5.4 table (trial `unclear` → `exposures++` only; trial `correct` → `unaided++` only if `items[id]` was absent or `unclear` (an `unclear` outcome is not a prior answer and never replaces a real one in `items`; orchestrator decision after step 04 review); trial `incorrect` → `missed++`, review due next day; practice → `hinted++` if hinted or retried, else `unaided++` only if never answered, `missed++` on outcome `incorrect`; review via existing `scheduleReview`). Old `reviews` and `evidence` are never touched.
 
 ### C6. Save v3 and trial state (step 05)
 
