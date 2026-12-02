@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beginTrial, hintTiles, pipStates, resultRows, taskStamp, trialScreenFor, uncertainChoices, usedTiles } from "./trial-view";
+import { beginTrial, hintTiles, retryChoice, pipStates, resultRows, taskStamp, trialScreenFor, uncertainChoices, usedTiles } from "./trial-view";
 import { answerItem, currentItem, deferItem, emptyPending, finishRun, giveUpUnclear, retryWriting, startErrand, startRun } from "./trial";
 import type { TrialRun } from "./trial";
 import { newProgress } from "./progress";
@@ -115,6 +115,47 @@ describe("beginTrial (the intro's「はじめる」)", () => {
     const p = planted();
     expect(beginTrial(p, day)).toBe(true);
     expect(p.trial?.run).toBe(1);
+  });
+});
+
+describe("retryChoice (round 2: the retry hint and「もういちど うける」)", () => {
+  const failed = (): Progress => {
+    const p = started();
+    p.trial!.responses = Object.fromEntries(p.trial!.order.map((id) => [id, { outcome: "incorrect" as const, answer: "", score: null, day }]));
+    finishRun(p, day);
+    expect(p.errand).not.toBeNull();
+    return p;
+  };
+
+  it("hints that the homework unlocks the retry while it is open the same day", () => {
+    expect(retryChoice(failed(), day)).toBe("hint");
+  });
+
+  it("offers the retry once the homework is done", () => {
+    const p = failed();
+    p.errand!.done = true;
+    expect(retryChoice(p, day)).toBe("offer");
+  });
+
+  it("offers the retry on the next day even with the homework open", () => {
+    expect(retryChoice(failed(), day + 1)).toBe("offer");
+  });
+
+  it("offers nothing after a pass, during a run, or before any run", () => {
+    const passed = started();
+    passed.trial!.responses = Object.fromEntries(passed.trial!.order.map((id) => [id, { outcome: "correct" as const, answer: "", score: null, day }]));
+    finishRun(passed, day);
+    expect(retryChoice(passed, day + 1)).toBeNull();
+    expect(retryChoice(started(), day + 1)).toBeNull();
+    expect(retryChoice(planted(), day)).toBeNull();
+  });
+
+  it("still offers the retry while half-done homework is open the next day (B1)", () => {
+    const p = failed();
+    p.errand = { ...p.errand!, kanji: "雨", task: "read", items: ["p10-read-ame-01", "p10-read-tsuchi-01"] };
+    expect(startErrand(p, day)).toBe(true);
+    expect(retryChoice(p, day)).toBe("hint");
+    expect(retryChoice(p, day + 1)).toBe("offer");
   });
 });
 

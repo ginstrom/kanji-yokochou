@@ -311,6 +311,10 @@
 .suggestion-card p { margin: 0; }
 .suggestion-card button, .choices .wear-collar { border-color: #879779; background: #dce7d2; color: #2f4d36; }
 .suggestion-done { color: #43513f; }
+/* Round 2 (provisional copy): what the stamps mean, and how the retry unlocks. */
+.stamp-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; margin: 6px 0 0; color: #5a4c3c; font-size: 0.8rem; line-height: 1.5; }
+.stamp-legend span { white-space: nowrap; }
+.suggestion-card .retry-hint { color: #5a4c3c; font-size: 0.88rem; }
 
 @media (prefers-reduced-motion: no-preference) {
   .pip.just { animation: pip-stamp 0.32s ease-out; }

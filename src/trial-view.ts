@@ -12,8 +12,8 @@ import { attachInkInput, drawInk } from "./ink-pad";
 import type { Progress } from "./progress";
 import { ruby } from "./scenes";
 import {
-  answerItem, answeredCount, currentItem, deferItem, giveUpUnclear, isDeferred, maxWritingRetries, passes, restDue,
-  retryWriting, startErrand, startRun, trialId, useHint,
+  answerItem, answeredCount, collarBadge, currentItem, deferItem, giveUpUnclear, isDeferred, maxWritingRetries, passes, restDue,
+  retryUnlocked, retryWriting, startErrand, startRun, trialId, useHint,
 } from "./trial";
 import type { AnswerResult, AnswerValue, TaskTally, TrialRecord, TrialResponse, TrialRun } from "./trial";
 import { tasks } from "./curriculum";
@@ -42,6 +42,17 @@ export function trialScreenFor(p: Progress, screen: TrialScreen): TrialCard {
  */
 export function beginTrial(p: Progress, day: number): boolean {
   return p.trial?.kind === "trial" || startRun(p, day);
+}
+
+/**
+ * After a run that did not pass: "offer" the retry (「もういちど うける」) once it is unlocked, "hint" that the
+ * homework unlocks it while the homework is still open, otherwise nothing (decision a2d1fb0).
+ */
+export function retryChoice(p: Progress, day: number): "offer" | "hint" | null {
+  const record = p.trials[trialId];
+  if (!record || record.runs === 0 || p.badges[collarBadge] || p.trial?.kind === "trial") return null;
+  if (retryUnlocked(p, day)) return "offer";
+  return p.errand && !p.errand.done ? "hint" : null;
 }
 
 /** Buttons on the「よく 見えなかった」 card: retry while tries remain, defer once per item, else only「つぎへ」. */
@@ -140,6 +151,10 @@ const copy = {
   tryIt: "やってみる",
   homeworkTitle: "しゅくだい",
   homeworkDone: "しゅくだい できた",
+  // Round 2 (decision a2d1fb0), provisional copy listed in the content appendix.
+  retryHint: "しゅくだいを したら、また うけられるよ。",
+  retryTrial: "もういちど うける",
+  stampLegend: ["◎ ぜんぶ できた", "○ いくつか できた", "△ これから"],
   again: `もういちど ${ruby("見", "み")}てみよう。`,
   reveal: "こたえは これだよ。",
   hint: "ヒント",
@@ -420,15 +435,18 @@ export function mountTrial(section: HTMLElement, deps: {
           <span class="collar-pup"><img src="${pupArt}" alt=""><img src="${collarArt}" alt=""><img class="collar-glint" src="${collarGlint}" alt=""></span>
         </div>` : "";
     // On a pass the suggestion line is already in the teacher's words, so the card holds only the button.
+    const retry = passed ? null : retryChoice(p, deps.day());
+    const retryHtml = retry === "offer" ? `<button type="button" data-act="start">${copy.retryTrial}</button>`
+      : retry === "hint" ? `<p class="retry-hint">${copy.retryHint}</p>` : "";
     const card = errand
       ? `<div class="suggestion-card">${passed ? "" : `<p>${errand.line}</p>`}${errand.done
         ? `<p class="suggestion-done">${copy.homeworkDone}</p>`
-        : `<button type="button" data-act="errand">${passed ? copy.tryIt : copy.homework}</button>`}</div>`
-      : "";
+        : `<button type="button" data-act="errand">${passed ? copy.tryIt : copy.homework}</button>`}${retryHtml}</div>`
+      : retryHtml ? `<div class="suggestion-card">${retryHtml}</div>` : "";
     const leave = passed
       ? `<div class="choices single"><button type="button" class="wear-collar" data-act="leave">${copy.wear}</button></div>`
       : `<div class="choices single"><button type="button" data-act="leave">${copy.doneToMap}</button></div>`;
-    return `${ceremony}<ul class="result-rows">${rowsHtml}</ul>${card}${leave}`;
+    return `${ceremony}<ul class="result-rows">${rowsHtml}</ul><p class="stamp-legend">${copy.stampLegend.map((entry) => `<span>${entry}</span>`).join("")}</p>${card}${leave}`;
   }
 
   function drawResult(rows: ResultRow[]): void {
@@ -511,7 +529,10 @@ export function mountTrial(section: HTMLElement, deps: {
     }
     if (screen !== "intro" && closing !== null) {
       say.innerHTML = copy.homeworkDone;
-      body.innerHTML = `<div class="choices single"><button type="button" data-act="leave">${copy.doneToMap}</button></div>`;
+      body.innerHTML = retryChoice(p, deps.day()) === "offer"
+        ? `<div class="choices single"><button type="button" data-act="start">${copy.retryTrial}</button></div>
+          <div class="choices single"><button type="button" data-act="leave">${copy.doneToMap}</button></div>`
+        : `<div class="choices single"><button type="button" data-act="leave">${copy.doneToMap}</button></div>`;
       return;
     }
     if (card === "intro") {
