@@ -1,4 +1,4 @@
-import { brushCharacters, brushScore, validInk } from "./brush";
+import { brushCharacters, brushScore, shapeScore, validInk } from "./brush";
 import type { Ink } from "./brush";
 import { kanji10, ledger, tasks } from "./curriculum";
 import type { Kanji10, Task } from "./curriculum";
@@ -192,7 +192,7 @@ export function answerItem(p: Progress, itemId: ItemId, answer: AnswerValue, day
       return record(p, item, answer === item.answer ? "correct" : "incorrect", String(answer), null, undefined, day);
     case "write": {
       if (!isInk(answer) || !validInk(answer)) return "ignored"; // the save could not hold it
-      const score = brushScore(item.answer, answer);
+      const score = shapeScore(item.answer, answer); // shape only, any stroke order (decision a2d1fb0)
       if (score !== null && score >= writeAcceptScore) return record(p, item, "correct", "", score, answer, day);
       active.run.pending.draft = answer;
       markUncertain(p);
@@ -260,7 +260,7 @@ export function giveUpUnclear(p: Progress, day: number): AnswerResult {
   if (!active || active.item.task !== "write") return "ignored";
   const { pending } = active.run;
   if (!pending.uncertain || pending.tries < maxWritingRetries || canDefer(p)) return "ignored";
-  return record(p, active.item, "unclear", "", brushScore(active.item.answer, pending.draft), pending.draft, day);
+  return record(p, active.item, "unclear", "", shapeScore(active.item.answer, pending.draft), pending.draft, day);
 }
 
 const emptyTally = (): TaskTally => ({ correct: 0, total: 0, unclear: 0 });

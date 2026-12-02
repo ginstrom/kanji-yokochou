@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brushCharacters, brushLessons, brushScore, plane, rainGuide, strokeCountMismatch } from "./brush";
+import { brushCharacters, brushLessons, brushScore, plane, rainGuide, shapeScore, strokeCountMismatch } from "./brush";
 import type { Ink, Stroke } from "./brush";
 import { writeAcceptScore } from "./trial";
 
@@ -80,5 +80,63 @@ describe("brushScore at the trial's accept score (identity, not beauty)", () => 
     const { top, left, hook, middle, dot1, dot2, dot3, dot4 } = playtest;
     expect(brushScore("雨", [top, left, hook, middle, dot1, dot3, dot2, dot4])).toBeNull();
     expect(brushScore("雨", [top, middle, left, hook, dot1, dot2, dot3, dot4])).toBeNull();
+  });
+
+  describe("shapeScore (trial writing: shape only, any stroke order)", () => {
+    const { top, left, hook, middle, dot1, dot2, dot3, dot4 } = playtest;
+    const reversed = (stroke: Stroke): Stroke => [...stroke].reverse();
+    /** Splits each stroke into `parts` pieces, so another character's shape can reach the right stroke count. */
+    const split = (stroke: Stroke, parts: number): Stroke[] => Array.from({ length: parts }, (_, k) => {
+      const at = (t: number) => ({ x: Math.round(stroke[0].x + (stroke.at(-1)!.x - stroke[0].x) * t), y: Math.round(stroke[0].y + (stroke.at(-1)!.y - stroke[0].y) * t) });
+      return [at(k / parts), at((k + 1) / parts)];
+    });
+
+    it("accepts the playtester's 雨 with the dots row by row and with the centre vertical second", () => {
+      expect(shapeScore("雨", [top, left, hook, middle, dot1, dot3, dot2, dot4])).toBeGreaterThanOrEqual(writeAcceptScore);
+      expect(shapeScore("雨", [top, middle, left, hook, dot1, dot2, dot3, dot4])).toBeGreaterThanOrEqual(writeAcceptScore);
+      expect(shapeScore("雨", [top, middle, left, hook, dot1, dot3, dot2, dot4])).toBeGreaterThanOrEqual(writeAcceptScore);
+    });
+
+    it("scores the model order the same as brushScore", () => {
+      const ink = [top, left, hook, middle, dot1, dot2, dot3, dot4];
+      expect(shapeScore("雨", ink)).toBe(brushScore("雨", ink));
+    });
+
+    it("ignores the direction of a stroke", () => {
+      expect(shapeScore("雨", [top, left, hook, middle, reversed(dot1), dot2, reversed(dot3), dot4])).toBeGreaterThanOrEqual(writeAcceptScore);
+    });
+
+    it.each(brushCharacters)("accepts %s written by hand in any stroke order", (character) => {
+      seed = 13;
+      const shuffled = (ink: Ink): Ink => {
+        const out = [...ink];
+        for (let i = out.length - 1; i > 0; i--) {
+          const j = Math.floor(random() * (i + 1));
+          [out[i], out[j]] = [out[j], out[i]];
+        }
+        return out;
+      };
+      const scores = Array.from({ length: 200 }, () => shapeScore(character, shuffled(handwritten(brushLessons[character].guide))));
+      expect(scores.filter((score) => score !== null && score >= writeAcceptScore)).toHaveLength(200);
+    });
+
+    it.each(brushCharacters)("still needs the right stroke count for %s", (character) => {
+      const { guide } = brushLessons[character];
+      expect(shapeScore(character, guide.slice(1))).toBeNull();
+      expect(shapeScore(character, [...guide, [{ x: 200, y: 200 }, { x: 210, y: 210 }]])).toBeNull();
+    });
+
+    it("rejects another character's shape at the right stroke count", () => {
+      const soil = brushLessons["土"].guide, water = brushLessons["水"].guide;
+      // 土 padded to 8 strokes for 雨; 水 squeezed into 3 strokes for 土; 土 split to 4 strokes for 水.
+      expect(shapeScore("雨", [...split(soil[0], 3), ...split(soil[1], 3), ...split(soil[2], 2)])).toBeNull();
+      expect(shapeScore("土", [water[0], water[1], [water[2][0], water[3].at(-1)!]])).toBeNull();
+      expect(shapeScore("水", [soil[0], soil[1], ...split(soil[2], 2)])).toBeNull();
+      expect(shapeScore("土", [...rainGuide.slice(0, 2), rainGuide[3]])).toBeNull();
+    });
+
+    it("leaves 習字's brushScore strict about order", () => {
+      expect(brushScore("雨", [top, left, hook, middle, dot1, dot3, dot2, dot4])).toBeNull();
+    });
   });
 });

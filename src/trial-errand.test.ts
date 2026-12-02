@@ -250,6 +250,13 @@ describe("practice answering", () => {
     }
   });
 
+  it("keeps practice writing strict about stroke order (only the trial scores shape alone)", () => {
+    const write = "p10-write-ame-01";
+    const g = brushLessons["雨"].guide;
+    const p = practising([write]);
+    expect(answerItem(p, write, [g[0], g[3], g[1], g[2], g[4], g[6], g[5], g[7]], day0)).toBe("missed-once");
+  });
+
   it("scores order and count by equality and ignores a wrong answer type", () => {
     const order = practising(["p10-order-ame-01"]);
     expect(answerItem(order, "p10-order-ame-01", "5", day0)).toBe("ignored");

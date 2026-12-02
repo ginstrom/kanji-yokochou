@@ -262,14 +262,75 @@ export function brushScore(character: BrushCharacter, ink: Ink): number | null {
   if (character === "雨" && !confidentRain(ink)) return null;
   const { width, height } = bounds(ink);
   if (width < minExtent || height < minExtent) return null;
+  return scoreErrors(character, shapeErrors(normalize(ink), character), width, height);
+}
 
-  const errors = shapeErrors(normalize(ink), character);
+function scoreErrors(character: BrushCharacter, errors: number[], width: number, height: number): number | null {
   const worst = Math.max(...errors);
   if (worst > 0.36) return null;
   const mean = errors.reduce((sum, error) => sum + error, 0) / errors.length;
-  const modelBounds = bounds(guide);
+  const modelBounds = bounds(brushLessons[character].guide);
   const proportionError = Math.abs(Math.log(width * modelBounds.height / (height * modelBounds.width)));
   return Math.max(0, Math.round(100 * (1 - 1.7 * mean - 0.95 * worst - 0.28 * proportionError)));
+}
+
+/** One stroke against one model stroke, either way round: the ends, and the bend for strokes that turn. */
+function strokeError(stroke: Stroke, character: BrushCharacter, index: number): number {
+  const model = samples[character][index];
+  const turn = brushLessons[character].turns[index];
+  const ends = Math.min(
+    (distance(stroke[0], model[0]) + distance(stroke.at(-1)!, model.at(-1)!)) / 2,
+    (distance(stroke.at(-1)!, model[0]) + distance(stroke[0], model.at(-1)!)) / 2,
+  );
+  return turn === undefined ? ends : Math.max(ends, distanceFromStroke(model[turn], stroke) * 1.4);
+}
+
+/**
+ * Per model stroke, the error of the written stroke matched to it, choosing the matching (each written stroke used
+ * once) with the least total error. Order and direction do not matter; only the shape does.
+ */
+function matchedErrors(normalized: Ink, character: BrushCharacter): number[] {
+  const n = normalized.length;
+  const cost = normalized.map((stroke) => samples[character].map((_, model) => strokeError(stroke, character, model)));
+  // best[mask]: least total error matching model strokes 0..popcount(mask)-1 to the written strokes in mask.
+  const best = new Array<number>(1 << n).fill(Infinity);
+  const pick = new Array<number>(1 << n).fill(-1);
+  best[0] = 0;
+  for (let mask = 0; mask < 1 << n; mask++) {
+    if (best[mask] === Infinity) continue;
+    let model = 0;
+    for (let m = mask; m; m &= m - 1) model++;
+    if (model === n) continue;
+    for (let written = 0; written < n; written++) {
+      if (mask & (1 << written)) continue;
+      const next = mask | (1 << written);
+      const total = best[mask] + cost[written][model];
+      if (total < best[next]) {
+        best[next] = total;
+        pick[next] = written;
+      }
+    }
+  }
+  const errors = new Array<number>(n);
+  for (let mask = (1 << n) - 1, model = n - 1; model >= 0; model--) {
+    const written = pick[mask];
+    errors[model] = cost[written][model];
+    mask &= ~(1 << written);
+  }
+  return errors;
+}
+
+/**
+ * The trial's writing check (decision a2d1fb0): the shape only, in any stroke order or direction, as 漢検 writing
+ * questions are marked. The stroke count must still match. 習字 and errand practice keep the order-strict brushScore.
+ */
+export function shapeScore(character: BrushCharacter, ink: Ink): number | null {
+  if (ink.length !== brushLessons[character].guide.length) return null;
+  const { width, height } = bounds(ink);
+  if (width < minExtent || height < minExtent) return null;
+  const errors = matchedErrors(normalize(ink), character);
+  if (character === "雨" && !(errors.slice(0, 4).every((error) => error < 0.26) && errors.slice(4).every((error) => error < 0.3))) return null;
+  return scoreErrors(character, errors, width, height);
 }
 
 export function strokeCountMismatch(character: BrushCharacter, ink: Ink): number | null {

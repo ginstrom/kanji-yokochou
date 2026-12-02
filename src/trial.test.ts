@@ -338,7 +338,18 @@ describe("trial rules", () => {
       return { p, item: currentItem(p)! };
     };
 
-    it("marks reversed-stroke 水 and wrong-count ink uncertain without advancing", () => {
+    it("accepts a trial 雨 written in another stroke order (shape only, decision a2d1fb0)", () => {
+      const { p, item } = atWrite();
+      expect(item.id).toBe("t10-write-ame-01");
+      const g = brushLessons["雨"].guide;
+      const ink = [g[0], g[3], g[1], g[2], g[4], g[6], g[5], g[7]]; // centre vertical second, dots row by row
+      expect(brushScore("雨", ink)).toBeNull();
+      expect(answerItem(p, item.id, ink, day0)).toBe("advanced");
+      expect(p.trial!.responses[item.id]).toMatchObject({ outcome: "correct" });
+      expect(p.trial!.responses[item.id]!.score).toBeGreaterThanOrEqual(writeAcceptScore);
+    });
+
+    it("marks another character's shape and wrong-count ink uncertain without advancing", () => {
       const p = planted();
       p.trials = {}; // run 2 puts 水 in write-2; play to it directly with variant b
       expect(startRun(p, day0)).toBe(true);
@@ -349,7 +360,8 @@ describe("trial rules", () => {
       }
       const mizu = currentItem(p)!;
       expect(mizu.id).toBe("t10-write-mizu-01");
-      const reversed = [...brushLessons["水"].guide].reverse();
+      const soil = brushLessons["土"].guide;
+      const reversed = [soil[0], soil[1], [soil[2][0], { x: 200, y: 300 }], [{ x: 200, y: 300 }, soil[2][1]]]; // 土 in 4 strokes
       expect(answerItem(p, mizu.id, reversed, day0)).toBe("uncertain");
       expect(p.trial!.current).toBe(6);
       expect(p.trial!.pending).toMatchObject({ uncertain: true, draft: reversed });
