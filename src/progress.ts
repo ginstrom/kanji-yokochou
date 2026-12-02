@@ -207,3 +207,16 @@ export function readProgress(storage: Storage, key: string, day: number): Progre
 export function writeProgress(storage: Storage, key: string, progress: Progress): void {
   storage.setItem(key, JSON.stringify(progress));
 }
+
+export const unreadableSuffix = ":unreadable";
+
+// Keep the first unreadable save so a later persist() cannot destroy the only copy.
+export function backupUnreadableSave(storage: Storage, key: string): void {
+  try {
+    const raw = storage.getItem(key);
+    if (raw === null || storage.getItem(key + unreadableSuffix) !== null) return;
+    storage.setItem(key + unreadableSuffix, raw);
+  } catch {
+    // A blocked or full storage must not hide the unreadable-save message.
+  }
+}

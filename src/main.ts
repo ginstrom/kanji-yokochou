@@ -14,7 +14,7 @@ import type { Seed } from "./garden";
 import { mountNeighborhood, rankLabel } from "./neighborhood";
 import { renderMailbox, renderOrder, renderStudioDoor } from "./paint";
 import {
-  finishScene, markAttempt, newProgress, nextReview, playtestSaveKey, promoteGarden, readProgress, saveKey, writeProgress,
+  backupUnreadableSave, finishScene, markAttempt, newProgress, nextReview, playtestSaveKey, promoteGarden, readProgress, saveKey, writeProgress,
 } from "./progress";
 import type { Place } from "./progress";
 import { hints } from "./reading";
@@ -60,6 +60,7 @@ const soundKey = "kanji-no-sanpo:sound";
 const params = new URLSearchParams(location.search);
 const testEnabled = params.has("playtest");
 let previewRank = testEnabled && params.get("rank") === "9";
+const unreadableMessage = "きろくを よめなかったよ。まえの きろくは のこして あるよ。";
 const progressKey = testEnabled ? playtestSaveKey : saveKey;
 const clock = makeClock(testEnabled);
 let day = clock.today();
@@ -84,7 +85,8 @@ try {
   }
   showSaveStatus();
 } catch {
-  saveStatus.textContent = "きろくを よめなかったよ。";
+  backupUnreadableSave(localStorage, progressKey);
+  saveStatus.textContent = unreadableMessage;
 }
 try {
   showFurigana = localStorage.getItem(furiganaKey) !== "off";
@@ -729,7 +731,8 @@ window.addEventListener("storage", (event) => {
       if (resumeVisit()) persist();
       render();
     } catch {
-      saveStatus.textContent = "きろくを よめなかったよ。";
+      backupUnreadableSave(localStorage, progressKey);
+      saveStatus.textContent = unreadableMessage;
     }
   }
 });

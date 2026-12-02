@@ -1,7 +1,7 @@
 import teacher from "./assets/sprites/brush_teacher.png";
 import {
   addPoint, appendStroke, brushCharacters, brushLessons, brushScore, chooseBrushCharacter, clearDraft, coachBrush,
-  confidentRain, plane, practicePercent, practiceRanks, rankProgress, recordBrushAttempt, saveSheet,
+  confidentRain, plane, practicePercent, practiceRanks, rankProgress, recordBrushAttempt, saveSheet, strokeCountMismatch,
 } from "./brush";
 import type { BrushCharacter, BrushMode, BrushProgress, Ink, Point, Stroke } from "./brush";
 import { ruby } from "./scenes";
@@ -83,6 +83,7 @@ export function mountBrush(
       <p id="brush-correction"></p>
       <p id="brush-example">うすい てんせんが おてほんだよ。</p>
       <p id="brush-confidence" hidden>うすい せんが おてほんだよ。かたちを くらべてみよう。</p>
+      <p id="brush-count" hidden></p>
     </div>
     <button type="button" id="finish-practice" class="quiet-button" hidden>${ruby("今日", "きょう")}はここまで</button>
     <div class="choices brush-controls">
@@ -113,6 +114,7 @@ export function mountBrush(
   const correction = desk.querySelector<HTMLElement>("#brush-correction")!;
   const example = desk.querySelector<HTMLElement>("#brush-example")!;
   const confidence = desk.querySelector<HTMLElement>("#brush-confidence")!;
+  const countHint = desk.querySelector<HTMLElement>("#brush-count")!;
   const feedback = desk.querySelector<HTMLElement>("#brush-feedback")!;
   const status = desk.querySelector<HTMLElement>("#brush-status")!;
   const save = desk.querySelector<HTMLButtonElement>("#save-sheet")!;
@@ -203,7 +205,9 @@ export function mountBrush(
     const score = brush.checked ? brushScore(character, brush.draft) : null;
     const strongShape = score !== null && score >= 96;
     coaching = brush.checked && !strongShape ? coachBrush(character, brush.draft) : undefined;
-    lowConfidence = brush.checked && (character === "雨" ? !confidentRain(brush.draft) : score === null);
+    const mismatch = brush.checked ? strokeCountMismatch(character, brush.draft) : null;
+    lowConfidence = mismatch !== null ||
+      brush.checked && (character === "雨" ? !confidentRain(brush.draft) : score === null);
     const hasInk = brush.draft.length > 0;
     model.hidden = brush.mode !== "model";
     undo.disabled = !hasInk;
@@ -212,7 +216,9 @@ export function mountBrush(
     check.disabled = !hasInk;
     check.textContent = brush.checked ? "かきつづける" : "せんせいに みせる";
     feedback.hidden = !brush.checked;
-    confidence.hidden = !lowConfidence;
+    confidence.hidden = !lowConfidence || mismatch !== null;
+    countHint.hidden = mismatch === null;
+    if (mismatch !== null) countHint.textContent = `せんの かずが ちがうみたい。おてほんは ${mismatch}かくだよ。`;
     example.hidden = lowConfidence || strongShape;
     correction.textContent = strongShape ? "せんが きれいに そろったね。" : coaching?.message ?? "";
     correction.classList.toggle("brush-praise", strongShape);
@@ -264,7 +270,11 @@ export function mountBrush(
   }
 
   sheet.addEventListener("pointerdown", (event) => {
-    if (active || current().checked || event.button !== 0) return;
+    if (active || event.button !== 0) return;
+    if (current().checked) {
+      status.textContent = "かきつづける を おすと、また かけるよ。";
+      return;
+    }
     status.textContent = "";
     active = { pointer: event.pointerId, stroke: [point(event)] };
     sheet.setPointerCapture(event.pointerId);

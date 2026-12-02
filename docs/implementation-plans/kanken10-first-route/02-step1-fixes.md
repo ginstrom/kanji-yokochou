@@ -105,11 +105,27 @@ All four are expected to exit 0.
 
 ## 6. Completion criteria
 
-- [ ] `strokeCountMismatch`, `unreadableSuffix` and `backupUnreadableSave` are exported exactly as in C2, with passing tests.
-- [ ] S1 and S2 copy appear on the practice desk as described. The existing low-confidence and coaching behavior is unchanged when the stroke count is right.
-- [ ] Both `main.ts` catch paths back up before any persist and show the S4 line.
-- [ ] `npm test`, `npm run check`, `npm run build` and `model-regressions.mjs` pass. Runlog IDs are recorded below.
-- [ ] Browser checks for S1, S2 and S4 are done, with their notes or screenshots recorded.
-- [ ] Committed as `Step 02: Step 1 fixes (S1, S2, S4)`. Step 02 is marked `done` with its commit hash in [index.md](index.md).
+- [x] `strokeCountMismatch`, `unreadableSuffix` and `backupUnreadableSave` are exported exactly as in C2, with passing tests.
+- [x] S1 and S2 copy appear on the practice desk as described. The existing low-confidence and coaching behavior is unchanged when the stroke count is right.
+- [x] Both `main.ts` catch paths back up before any persist and show the S4 line.
+- [x] `npm test`, `npm run check`, `npm run build` and `model-regressions.mjs` pass. Runlog IDs are recorded below.
+- [x] Browser checks for S1, S2 and S4 are done, with their notes or screenshots recorded.
+- [x] Committed as `Step 02: Step 1 fixes (S1, S2, S4)`. Step 02 is marked `done` with its commit hash in [index.md](index.md).
 
 ## 7. Execution record
+
+**Engineer (sonnet), 2026-12-02.**
+
+- Housekeeping commit `bcb2461`: step 01 outcome line in `log.md`, step 01 section 6 boxes ticked, step 02 marked in progress.
+- Test-first: `src/brush.test.ts` (4 tests) and `src/progress.test.ts` (7 tests) failed first (runlog #15, 11 failures: functions missing), then passed.
+- Implemented per C2: `strokeCountMismatch`, `unreadableSuffix`, `backupUnreadableSave` (read and write both in `try/catch`). `brush-desk.ts` adds a `#brush-count` paragraph inside the status feedback block. A mismatch forces the numbered guide overlay and hides `#brush-confidence`. The S2 line shows on `pointerdown` while checked. Both `main.ts` catch paths back up `progressKey` and show the S4 line (shared `unreadableMessage` constant).
+- S4 note: `persist()` and the playtest migration write only `progressKey`, and the migration only reads `saveKey`. Backing up `progressKey` is therefore sufficient. If the failing read was `saveKey`, that key is never overwritten.
+- Initial-load catch runs before any `persist()` (confirmed).
+- Verification: `npm test` 18 passed (runlog #20), `npm run check` exit 0 (#21), `npm run build` exit 0 (#22), `model-regressions.mjs` exit 0 (#23).
+- Browser check (Playwright, Pixel 7 Chromium, `npm run dev`, script `.git/orchestrator/step02-qa.mjs`, screenshot `.git/orchestrator/reports/step02-s1.png`):
+  - 雨 with 9 strokes shows「…おてほんは 8かくだよ。」, and 土 with 2 strokes shows 3かく.
+  - A touch on the checked sheet shows the S2 line and adds no stroke. After「かきつづける」, drawing works.
+  - A corrupt playtest save shows the S4 line. `:unreadable` holds the first string, and a second corrupt value does not overwrite it.
+  - The normal key also backs up (`garbage`).
+  - No page errors. WebKit was not run; not required by the task.
+- No deviations. Later steps: step 09's `onBlocked` should carry the S2 line and the `#brush-count` element is the hook for S1.

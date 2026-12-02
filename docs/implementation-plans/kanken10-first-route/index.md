@@ -23,7 +23,7 @@
 | Step | File | Outcome | Depends on | Status |
 | --- | --- | --- | --- | --- |
 | 01 | [01-test-runner.md](01-test-runner.md) | Vitest + `npm test` + `memoryStorage()` helper | — | done (28e6438) |
-| 02 | [02-step1-fixes.md](02-step1-fixes.md) | S1 stroke-count message, S2 checked-sheet hint, S4 unreadable-save backup | 01 | in progress |
+| 02 | [02-step1-fixes.md](02-step1-fixes.md) | S1 stroke-count message, S2 checked-sheet hint, S4 unreadable-save backup | 01 | done (COMMIT) |
 | 03 | [03-curriculum-content.md](03-curriculum-content.md) | 80-char ledger, pilot item bank, coverage, content checks and scripts | 01 | pending |
 | 04 | [04-learning-evidence.md](04-learning-evidence.md) | Pure `learning.ts` evidence rules | 03 | pending |
 | 05 | [05-save-v3.md](05-save-v3.md) | Save v3 types, migration, validation, sanitizing; `trial` place; trial state types | 02, 04 | pending |

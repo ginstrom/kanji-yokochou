@@ -272,6 +272,11 @@ export function brushScore(character: BrushCharacter, ink: Ink): number | null {
   return Math.max(0, Math.round(100 * (1 - 1.7 * mean - 0.95 * worst - 0.28 * proportionError)));
 }
 
+export function strokeCountMismatch(character: BrushCharacter, ink: Ink): number | null {
+  const { length } = brushLessons[character].guide;
+  return ink.length > 0 && ink.length !== length ? length : null;
+}
+
 export function rankProgress(brush: BrushProgress, character = brush.character): RankProgress {
   return brush.practice[character] ?? { cleared: 0, best: 0 };
 }
