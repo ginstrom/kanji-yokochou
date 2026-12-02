@@ -4,7 +4,7 @@
 
 - Request. "Continue with [next-steps.md](../implementation-plans/project-bootstrap/next-steps.md), taking into account all the project docs. Goal: a fun, casual mobile game that prepares the player for the 漢字検定 in an approachable way."
 - Slug. `kanken10-first-route`. Scope: next-steps steps 2 (10級 ledger + reviewed pilot set) and 3 (town trial → collar badge → painter's 9級 workshop), plus phone-blocking fixes from step 1. Steps 4–6 follow as later features.
-- Phase. 4 Implementation. [Plan](../implementation-plans/kanken10-first-route/index.md), 14 steps. Done, reviewed clean: 01 `28e6438`, 02 `4a42a95`, 03 `93dee26`, 04 `1abd4de`, 05 `01ee6a1`, 06 `ba4fa89`, 07 `3691382`, 08 `654302b`, 09 `83e30a6`. Active: 10 engineer (opus).
+- Phase. 4 Implementation. [Plan](../implementation-plans/kanken10-first-route/index.md), 14 steps. Done, reviewed clean: 01–09 (see plan index), 10 `c07da1a`+fix `498d0cc` (2 rounds, B1 stale-tab run overwrite fixed). Active: 11 engineer (sonnet). Step 12 must extend the stale-tab guard to practice runs (to-do in its task file).
 - Checkout. `/Users/ryan/personal/kanjimura`, branch `feature/kanken10-first-route` from baseline `1c40465` on `main`.
 - Status thread. `C0CMCLX2G8G`, ts `"1796200501.811499"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796200501811499
 - Watches. Design rounds 1–2 acked.
@@ -29,3 +29,4 @@
 | Save-size test: 3 realistic inks < 100 KB, 3 max-size inks < 300 KB. | Orchestrator | Plan's 100 KB for max inks | Plan's bound was arithmetically impossible (~92 KB per max ink); localStorage allows ~5 MB. |
 | `unclear` is not a prior answer for the first-unaided rule. | Orchestrator | Literal 'absent before' rule | Scorer doubt is not evidence (design). |
 | A deferred writing item gets 2 fresh retries when it comes back at the end of the run (max 4 retries + 1 deferral total). | Orchestrator | Strict 2 per item (needs stored count) | Gentler for a casual playtest; no extra save field. |
+| Adopting a newer save from another tab stays silent (no message). | Orchestrator | Status line | Avoids unreviewed copy; rare case. |
