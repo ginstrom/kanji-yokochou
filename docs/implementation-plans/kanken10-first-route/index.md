@@ -29,7 +29,7 @@
 | 05 | [05-save-v3.md](05-save-v3.md) | Save v3 types, migration, validation, sanitizing; `trial` place; trial state types | 02, 04 | done (01ee6a1) |
 | 06 | [06-trial-rules.md](06-trial-rules.md) | Pure trial run lifecycle, scoring, pass rule, idempotent collar grant | 05 | done (ba4fa89) |
 | 07 | [07-suggest-errand.md](07-suggest-errand.md) | `suggest()`, errand creation, practice session rules | 06 | done (3691382) |
-| 08 | [08-quest-model.md](08-quest-model.md) | Pure `quests(progress, day)` with AC8 fixtures | 07 | done |
+| 08 | [08-quest-model.md](08-quest-model.md) | Pure `quests(progress, day)` with AC8 fixtures | 07 | done (654302b) |
 | 09 | [09-ink-pad-evidence-wiring.md](09-ink-pad-evidence-wiring.md) | `ink-pad.ts` extraction; scene exposure and brush evidence wired in `main.ts` | 05 | pending |
 | 10 | [10-trial-screen.md](10-trial-screen.md) | `trial` place UI: intro, 4 item types, uncertain card, rest card, resume | 06, 09 | pending |
 | 11 | [11-map-studio-collar.md](11-map-studio-collar.md) | Collar and 花丸 sprites, studio ribbon, painter door line, paint-stall change, pup collar | 06 | pending |
