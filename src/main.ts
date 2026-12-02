@@ -109,10 +109,19 @@ const brushes = mountBrush(desk, () => progress.brush, persist, showMap, (charac
   recordBrushScored(progress.learning, character);
   persist();
 });
+// The second tap of a double tap on the trial's leave button (「くびわを つける」) must not land on the map that replaces
+// it, for example on the new ペンキ工房 pin. Same 400 ms settle as inside the trial view.
+let mapSettleUntil = 0;
+map.addEventListener("click", (event) => {
+  if (performance.now() < mapSettleUntil) event.stopPropagation();
+}, true);
 const trialView = mountTrial(trialSection, {
   current: () => progress,
   persist: () => { persist(); },
-  leave: showMap,
+  leave: () => {
+    mapSettleUntil = performance.now() + 400;
+    showMap();
+  },
   day: () => day,
   soundOn: () => soundEnabled,
   brush: (character, mode) => {
