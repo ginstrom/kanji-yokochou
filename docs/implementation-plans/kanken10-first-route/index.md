@@ -31,7 +31,7 @@
 | 07 | [07-suggest-errand.md](07-suggest-errand.md) | `suggest()`, errand creation, practice session rules | 06 | done (3691382) |
 | 08 | [08-quest-model.md](08-quest-model.md) | Pure `quests(progress, day)` with AC8 fixtures | 07 | done (654302b) |
 | 09 | [09-ink-pad-evidence-wiring.md](09-ink-pad-evidence-wiring.md) | `ink-pad.ts` extraction; scene exposure and brush evidence wired in `main.ts` | 05 | done (83e30a6) |
-| 10 | [10-trial-screen.md](10-trial-screen.md) | `trial` place UI: intro, 4 item types, uncertain card, rest card, resume | 06, 09 | pending |
+| 10 | [10-trial-screen.md](10-trial-screen.md) | `trial` place UI: intro, 4 item types, uncertain card, rest card, resume | 06, 09 | done |
 | 11 | [11-map-studio-collar.md](11-map-studio-collar.md) | Collar and 花丸 sprites, studio ribbon, painter door line, paint-stall change, pup collar | 06 | pending |
 | 12 | [12-result-and-homework.md](12-result-and-homework.md) | Result screen, pass ceremony, suggestion card, errand practice UI | 07, 10, 11 | pending |
 | 13 | [13-notebook-quest-log.md](13-notebook-quest-log.md) | 手帳 quest log UI, `follow(target)`, dot, folds, memories, 80字の ちず | 08, 12 | pending |

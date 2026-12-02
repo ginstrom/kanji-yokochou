@@ -4,6 +4,7 @@ import komatsunaSprout from "./assets/sprites/sprout_komatsuna.png";
 import flowerGift from "./assets/sprites/gift_flower.png";
 import komatsunaGift from "./assets/sprites/gift_komatsuna.png";
 import coatPup from "./assets/sprites/pup_raincoat.png";
+import { chooseBrushCharacter } from "./brush";
 import { mountBrush } from "./brush-desk";
 import { makeClock, playtestClockKey, readClockOffset } from "./clock";
 import { greetingCard, mugiGreeting } from "./dialogue";
@@ -15,15 +16,17 @@ import { recordBrushScored, recordSceneExposure } from "./learning";
 import { mountNeighborhood, rankLabel } from "./neighborhood";
 import { renderMailbox, renderOrder, renderStudioDoor } from "./paint";
 import {
-  backupUnreadableSave, finishScene, markAttempt, newProgress, nextReview, playtestSaveKey, promoteGarden, readProgress, readSave, saveKey, writeProgress,
+  backupUnreadableSave, finishScene, markAttempt, newProgress, nextReview, playtestSaveKey, promoteGarden, readProgress, readSave, saveKey,
+  saveUnlessBehind, writeProgress,
 } from "./progress";
-import type { Place } from "./progress";
+import type { Place, Progress } from "./progress";
 import { hints } from "./reading";
 import type { Hint } from "./reading";
 import { colors, ruby, scenes } from "./scenes";
 import type { ChoiceAction, PaintColor, SceneId } from "./scenes";
 import { packets } from "./seed-packet";
 import { canVisit, parkScene } from "./street";
+import { mountTrial } from "./trial-view";
 
 const lane = document.querySelector<HTMLElement>("#lane-view")!;
 const map = document.querySelector<HTMLElement>("#map-view")!;
@@ -55,6 +58,7 @@ const furiganaState = document.querySelector<HTMLElement>("#furigana-state")!;
 const advanceDay = document.querySelector<HTMLButtonElement>("#advance-day")!;
 const previewChapter = document.querySelector<HTMLButtonElement>("#preview-chapter")!;
 const desk = document.querySelector<HTMLElement>("#brush-desk")!;
+const trialSection = document.querySelector<HTMLElement>("#trial-view")!;
 const furiganaKey = "kanji-no-sanpo:furigana";
 const soundKey = "kanji-no-sanpo:sound";
 
@@ -103,6 +107,18 @@ const brushes = mountBrush(desk, () => progress.brush, persist, showMap, (charac
   recordBrushScored(progress.learning, character);
   persist();
 });
+const trialView = mountTrial(trialSection, {
+  current: () => progress,
+  persist: () => { persist(); },
+  leave: showMap,
+  day: () => day,
+  soundOn: () => soundEnabled,
+  brush: (character, mode) => {
+    chooseBrushCharacter(progress.brush, character);
+    progress.brush.mode = mode;
+    goTo("brush");
+  },
+});
 const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, () => !!nextReview(progress, day), talkToMugi);
 const speechSound = makeDialogueSound();
 const sprouts = { flower: flowerSprout, komatsuna: komatsunaSprout };
@@ -146,16 +162,37 @@ function persistTrialReset(): void {
   if (persist()) saveStatus.textContent = trialResetMessage;
 }
 
-/** Saves progress and shows the save status. Returns false when the save failed. */
-function persist(): boolean {
+/**
+ * Saves progress and shows the save status. Returns false when the save failed. Storage is re-read first: when another
+ * tab already saved further progress (a badge, a finished run, more answers), this tab adopts that save instead of
+ * overwriting it. `force` skips that check for a deliberate restart.
+ */
+function persist(force = false): boolean {
   try {
-    writeProgress(localStorage, progressKey, progress);
+    if (force) writeProgress(localStorage, progressKey, progress);
+    else {
+      const newer = saveUnlessBehind(localStorage, progressKey, progress, day);
+      if (newer) {
+        adopt(newer);
+        render();
+        return true;
+      }
+    }
     showSaveStatus();
     return true;
   } catch {
     saveStatus.textContent = "きろく できなかったよ。";
     return false;
   }
+}
+
+/** Replaces this tab's progress with a save read from storage and clears transient messages. */
+function adopt(next: Progress): void {
+  progress = next;
+  showSaveStatus();
+  feedback.textContent = "";
+  neighborhood.speak("");
+  showGloss();
 }
 
 function activeScene(): SceneId | null {
@@ -307,10 +344,9 @@ function renderReview(): string {
 function render(): void {
   const opening = !progress.introSeen || replayingMoveIn;
   const conversationReplay = greetingReplay !== null;
-  // step 10 adds the trial view; until then a "trial" place stays on the map.
-  const onMap = !conversationReplay &&
-    (progress.mapOpen || progress.place === "trial" || !canVisit(progress.place, progress, chapter()));
+  const onMap = !conversationReplay && (progress.mapOpen || !canVisit(progress.place, progress, chapter()));
   const brushing = !onMap && !conversationReplay && progress.place === "brush";
+  const trialing = !onMap && !conversationReplay && progress.place === "trial";
   const { garden } = progress;
   const id = onMap || conversationReplay ? null : activeScene();
   const dryReview = id === "reviewDry" ||
@@ -325,11 +361,12 @@ function render(): void {
   moveIn.hidden = !opening;
   map.hidden = opening || !onMap;
   toolbar.hidden = opening || onMap;
-  lane.hidden = opening || onMap || brushing;
+  lane.hidden = opening || onMap || brushing || trialing;
   desk.hidden = opening || !brushing;
+  trialSection.hidden = opening || !trialing;
   backToMap.innerHTML = conversationReplay ? `‹ ${ruby("戻", "もど")}る` : `‹ ${ruby("地図", "ちず")}へ`;
   toolbarNotebook.hidden = conversationReplay;
-  restart.hidden = opening || conversationReplay || !progress.street.metMugi || brushing;
+  restart.hidden = opening || conversationReplay || !progress.street.metMugi || brushing || trialing;
   advanceDay.hidden = opening || conversationReplay || !testEnabled;
   previewChapter.hidden = opening || conversationReplay || !testEnabled || progress.chapter === 9;
   previewChapter.innerHTML = `テスト：${rankLabel(previewRank ? 10 : 9)}の${ruby("地図", "ちず")}`;
@@ -344,6 +381,10 @@ function render(): void {
   }
   if (brushing) {
     brushes.render();
+    return;
+  }
+  if (trialing) {
+    trialView.render();
     return;
   }
 
@@ -390,9 +431,15 @@ function goTo(place: Place): void {
   showGloss();
   persist();
   render();
-  const heading = place === "brush" ? desk.querySelector<HTMLElement>("#brush-title")! : title;
+  const heading = place === "brush" ? desk.querySelector<HTMLElement>("#brush-title")!
+    : place === "trial" ? trialSection.querySelector<HTMLElement>("#trial-title")! : title;
   heading.focus({ preventScroll: true });
   window.scrollTo(0, 0);
+}
+
+/** Opens the trial place: the active run, else the result or intro card. Step 13's 手帳 entry calls this. */
+function openTrial(): void {
+  goTo("trial");
 }
 
 function showMap(): void {
@@ -737,11 +784,7 @@ window.addEventListener("storage", (event) => {
     try {
       day = clock.today();
       const loaded = readSave(localStorage, progressKey, day);
-      progress = loaded.progress;
-      showSaveStatus();
-      feedback.textContent = "";
-      neighborhood.speak("");
-      showGloss();
+      adopt(loaded.progress);
       const resumed = resumeVisit();
       if (loaded.trialReset) persistTrialReset();
       else if (resumed) persist();
@@ -784,7 +827,7 @@ restart.addEventListener("click", () => {
   progress = newProgress();
   feedback.textContent = "";
   showGloss();
-  persist();
+  persist(true);
   render();
   moveInTitle.focus({ preventScroll: true });
   window.scrollTo(0, 0);

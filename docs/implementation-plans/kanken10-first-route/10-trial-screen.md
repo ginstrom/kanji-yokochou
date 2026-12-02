@@ -201,11 +201,31 @@ A second fixture with `"trial": null` and `"place": "trial"` must show the intro
 
 ## 6. Completion criteria
 
-- [ ] `src/trial-view.ts` matches C11 and renders intro, four item types, uncertain card, rest card, and the marked step-12 placeholder.
-- [ ] `#trial-view` section in `index.html`; `main.ts` routes `place === "trial"`; toolbar「‹ 地図へ」 pauses.
-- [ ] Browser checks 1–10 pass on mobile Chromium and WebKit; screenshots saved; runlog IDs recorded.
-- [ ] `npm test`, `npm run check`, `npm run build` pass (runlog IDs).
-- [ ] No change to `progress.brush` or the furigana key during a run; `recordBrushAttempt` is not called from the trial.
-- [ ] Index row 10 set to `done` with the commit hash; commit `Step 10: Trial screen`.
+- [x] `src/trial-view.ts` matches C11 and renders intro, four item types, uncertain card, rest card, and the marked step-12 placeholder.
+- [x] `#trial-view` section in `index.html`; `main.ts` routes `place === "trial"`; toolbar「‹ 地図へ」 pauses.
+- [x] Browser checks 1–10 pass on mobile Chromium and WebKit; screenshots saved; runlog IDs recorded.
+- [x] `npm test`, `npm run check`, `npm run build` pass (runlog IDs).
+- [x] No change to `progress.brush` or the furigana key during a run; `recordBrushAttempt` is not called from the trial.
+- [x] Index row 10 set to `done` with the commit hash; commit `Step 10: Trial screen`.
 
 ## 7. Execution record
+
+Engineer (opus), 2026-12-02. Housekeeping commit 75ad768 (step 09 log line, brush-desk indentation).
+
+**Built.** `src/trial-view.ts` (C11 unchanged, plus pure helpers `trialScreenFor`, `uncertainChoices`, `pipStates`, `usedTiles`), `src/trial.css`, `#trial-view` in `index.html`, `main.ts` routing (`trialing` branch, `goTo("trial")` focuses `#trial-title`, internal `openTrial()` for step 13, restart hidden on the trial). Step-12 placeholder marked `// step 12 replaces this`. `deps.brush` is wired in main (select character + mode, open 習字) but not called yet.
+
+**Stale-tab guard (step 06 review N3).** `progress.ts` gains `isBehind(next, stored)` (stored holds a badge `next` lacks, a lower chapter number, more finished trial runs, or more answered items in the same active run) and `saveUnlessBehind(storage, key, progress, day)`, which re-reads storage before writing and returns the stored save instead of writing when this tab is behind. `main.ts` `persist()` uses it and adopts the stored save (same path as the `storage` listener, via a new `adopt()`); the restart button forces the write. No new copy is shown when a save is adopted.
+
+**Tests (test-first).** Guard: red runlog #144 (`isBehind is not a function`), green #145. View helpers: red #146 (stubs threw), green #148 (one test fixed in #147: the first writing item comes after the rest card). Double-tap ink defect: QA assertion red with the fix removed, green #155.
+
+**Verification.** `npm test` #159 (266 passed), `npm run check` #160, `npm run build` #161, all exit 0. Browser QA `.git/orchestrator/step10-qa.mjs` against `npm run preview`: runlog #155, all pass in Chromium (Pixel 7) and WebKit (iPhone 13): checks 1–9 at 320×568, check 10 at 390×844 in both engines (also uncertain and rest cards), reduced motion on/off (pip stamp animates only under no-preference), furigana on/off (`.assessed` has no `rt`; surrounding 日 keeps ruby), intro fixture → はじめる gives the run-1 order, 「‹ 地図へ」 pauses, `progress.brush` and the furigana key unchanged, and a two-page stale-tab check (page B blocks storage events, page A writes a badge, B's tile tap adopts the stored save and the badge survives). Screenshots: `.git/orchestrator/reports/step10/`. Preview server stopped.
+
+**Decisions and deviations.**
+- Number items use choose + 「これで こたえる」 (not single-tap submit).
+- Focus: card changes (submit, rest, retry, defer, つぎへ, はじめる) focus `#trial-title`; edits inside an item (tile, けす, number, もどす, かきなおす) put focus back on the same control (or submit) so keyboard users are not thrown to the heading on every tap.
+- After a card change, taps and new strokes are ignored for 400 ms. Without this, the second tap of a double tap on「これで こたえる」 could hit「あとで かく」 or ink a dot on the next writing sheet (the second case was seen in QA and fixed).
+- 「かきなおす」 clears the trial draft without a confirm dialog (one character; the desk's confirm stays).
+- Heading copy「まちの おためし（10級）」 from the appendix quest title; pips have the label「8もんの うち Nもん おわったよ」; the empty answer row says「まだ えらんで いないよ」; order canvas label「ふとい あかい せんが ある かん字の え」. These are not in the appendix; the reviewer may want them checked as provisional copy.
+- The count glyph font stack lives in CSS (no kanji font names in the markup).
+
+**For later steps.** Step 12 replaces the `result` card in `render()` and can use `trialScreenFor`. Step 13 calls `openTrial()` or `trialView.render("intro")`. A practice-kind run already renders through the same item views (no hints yet).

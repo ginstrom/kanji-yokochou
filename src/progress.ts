@@ -12,7 +12,7 @@ import { migrateLearning, validLearning } from "./learning";
 import type { LearningState } from "./learning";
 import { itemById } from "./curriculum-items";
 import type { ItemId } from "./curriculum-items";
-import { validBadges, validErrand, validTrialRecords, validTrialState } from "./trial";
+import { answeredCount, trialId, validBadges, validErrand, validTrialRecords, validTrialState } from "./trial";
 import type { BadgeId, Errand, TrialId, TrialRecord, TrialRun } from "./trial";
 
 export const saveKey = "kanji-no-sanpo:save";
@@ -272,6 +272,36 @@ export function readProgress(storage: Storage, key: string, day: number): Progre
 
 export function writeProgress(storage: Storage, key: string, progress: Progress): void {
   storage.setItem(key, JSON.stringify(progress));
+}
+
+/**
+ * True when writing `next` would lose progress that `stored` already holds: a badge, a later chapter, a finished
+ * trial run, or more answered items in the same active run. A stale second tab must adopt `stored` instead.
+ */
+export function isBehind(next: Progress, stored: Progress): boolean {
+  if (Object.keys(stored.badges).some((badge) => !(badge in next.badges))) return true;
+  if (stored.chapter < next.chapter) return true;
+  const runs = (p: Progress) => p.trials[trialId]?.runs ?? 0;
+  if (runs(stored) !== runs(next)) return runs(stored) > runs(next);
+  return !!stored.trial && !!next.trial && stored.trial.kind === next.trial.kind &&
+    stored.trial.run === next.trial.run && answeredCount(stored.trial) > answeredCount(next.trial);
+}
+
+/**
+ * Re-reads storage before saving (step 06 review N3). Writes `progress` and returns null, unless the stored save is
+ * further along (`isBehind`): then nothing is written and the stored progress is returned for the caller to adopt.
+ * An unreadable stored save is overwritten (it was backed up when loaded). Throws when the write itself fails.
+ */
+export function saveUnlessBehind(storage: Storage, key: string, progress: Progress, day: number): Progress | null {
+  let stored: Progress | null = null;
+  try {
+    stored = storage.getItem(key) === null ? null : readSave(storage, key, day).progress;
+  } catch {
+    stored = null;
+  }
+  if (stored && isBehind(progress, stored)) return stored;
+  writeProgress(storage, key, progress);
+  return null;
 }
 
 export const unreadableSuffix = ":unreadable";

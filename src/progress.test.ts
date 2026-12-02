@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  backupUnreadableSave, newProgress, places, playtestSaveKey, readProgress, readSave, saveKey, unreadableSuffix, upgradeToV3,
-  writeProgress,
+  backupUnreadableSave, isBehind, newProgress, places, playtestSaveKey, readProgress, readSave, saveKey, unreadableSuffix, upgradeToV3,
+  saveUnlessBehind, writeProgress,
 } from "./progress";
+import type { Progress } from "./progress";
 import { emptyLearning, migrateLearning } from "./learning";
 import { playtestClockKey } from "./clock";
 import type { Ink } from "./brush";
@@ -291,5 +292,103 @@ describe("save v3", () => {
     it("bounds a v3 save with three max-size inks under 300 KB", () => {
       expect(withInks(maxInk)).toBeLessThan(300_000);
     });
+  });
+});
+
+const loadV3 = (save: unknown): Progress =>
+  readSave(memoryStorage({ [saveKey]: JSON.stringify(save) }), saveKey, fixtureDay).progress;
+
+// Step 06 review N3: a stale second tab must not overwrite a badge or trial progress earned in another tab.
+describe("saveUnlessBehind", () => {
+  const fresh = (): Progress => loadV3(v3Save());
+  const stale = (): Progress => {
+    const p = fresh();
+    p.badges = {};
+    p.chapter = 10;
+    return p;
+  };
+
+  it("writes when storage is empty", () => {
+    const storage = memoryStorage();
+    const progress = fresh();
+    expect(saveUnlessBehind(storage, saveKey, progress, fixtureDay)).toBeNull();
+    expect(readProgress(storage, saveKey, fixtureDay)).toEqual(progress);
+  });
+
+  it("writes over an older save and over the same save", () => {
+    const storage = memoryStorage({ [saveKey]: JSON.stringify(stale()) });
+    const progress = fresh();
+    expect(saveUnlessBehind(storage, saveKey, progress, fixtureDay)).toBeNull();
+    expect(readProgress(storage, saveKey, fixtureDay)).toEqual(progress);
+    progress.trial!.pending.tiles = ["あ"];
+    expect(saveUnlessBehind(storage, saveKey, progress, fixtureDay)).toBeNull();
+    expect(readProgress(storage, saveKey, fixtureDay).trial!.pending.tiles).toEqual(["あ"]);
+  });
+
+  it("keeps a badge earned in another tab and returns the stored save to adopt", () => {
+    const stored = fresh();
+    const storage = memoryStorage({ [saveKey]: JSON.stringify(stored) });
+    const before = storage.getItem(saveKey);
+    const adopted = saveUnlessBehind(storage, saveKey, stale(), fixtureDay);
+    expect(storage.getItem(saveKey)).toBe(before);
+    expect(adopted).toEqual(stored);
+    expect(adopted!.badges["collar-10"]).toEqual({ day: 153, run: 1 });
+  });
+
+  it("writes over an unreadable save (it was backed up at load)", () => {
+    const storage = memoryStorage({ [saveKey]: "{broken" });
+    expect(saveUnlessBehind(storage, saveKey, fresh(), fixtureDay)).toBeNull();
+    expect(readProgress(storage, saveKey, fixtureDay).version).toBe(3);
+  });
+
+  it("throws when the write fails, so the caller can show the save error", () => {
+    const storage = memoryStorage({}, { failWrites: true });
+    expect(() => saveUnlessBehind(storage, saveKey, fresh(), fixtureDay)).toThrow();
+  });
+});
+
+describe("isBehind", () => {
+  const base = (): Progress => loadV3({ ...v3Save(), badges: {}, chapter: 10 });
+
+  it("is false for identical saves and for a save that is further along", () => {
+    const stored = base();
+    expect(isBehind(base(), stored)).toBe(false);
+    const ahead = base();
+    ahead.badges = { "collar-10": { day: 160, run: 2 } };
+    ahead.chapter = 9;
+    expect(isBehind(ahead, stored)).toBe(false);
+  });
+
+  it("is true when the stored save holds a badge the next save lacks", () => {
+    const stored = base();
+    stored.badges = { "collar-10": { day: 160, run: 2 } };
+    expect(isBehind(base(), stored)).toBe(true);
+  });
+
+  it("is true when the stored save opened a later chapter", () => {
+    const stored = base();
+    stored.chapter = 9;
+    expect(isBehind(base(), stored)).toBe(true);
+  });
+
+  it("is true when the stored save finished more trial runs", () => {
+    const stored = base();
+    stored.trials["trial-k10-town"]!.runs = 2;
+    stored.trial = null;
+    expect(isBehind(base(), stored)).toBe(true);
+  });
+
+  it("is true when the same active run has more answered items in storage", () => {
+    const stored = base();
+    stored.trial!.responses["t10-write-ame-01"] = { outcome: "correct", answer: "", score: 70, day: 154 };
+    stored.trial!.current = 5;
+    expect(isBehind(base(), stored)).toBe(true);
+  });
+
+  it("is false when the active runs differ (a new run in this tab)", () => {
+    const stored = base();
+    stored.trial!.run = 1;
+    stored.trial!.responses["t10-write-ame-01"] = { outcome: "correct", answer: "", score: 70, day: 154 };
+    expect(isBehind(base(), stored)).toBe(false);
   });
 });
