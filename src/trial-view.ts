@@ -109,7 +109,6 @@ const copy = {
   next: "つぎへ",
   resume: "つづける",
   toMap: `${ruby("地図", "ちず")}へ もどる`,
-  done: "おつかれさま！",
   doneToMap: `${ruby("地図", "ちず")}へ`,
   sheet: "こたえを かく かみ",
   order: "ふとい あかい せんが ある かん字の え",
