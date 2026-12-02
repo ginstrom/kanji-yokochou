@@ -101,6 +101,12 @@ export const v2Saves = {
   chapter9: { ...delivered, chapter: 9 },
 };
 
+/** An early v2 save written before street, chapter, homeDoor, introSeen and mapOpen existed. */
+export const olderV2Save = () => {
+  const { street, chapter, homeDoor, introSeen, mapOpen, ...rest } = planted;
+  return rest;
+};
+
 /** Fields a v2 save must keep exactly through the upgrade. */
 export const keptFields = [
   "garden", "street", "attempts", "evidence", "reviews", "raincoat", "paint", "reviewPaint", "mailbox", "homeDoor",

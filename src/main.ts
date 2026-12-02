@@ -137,17 +137,20 @@ function showSaveStatus(): void {
 }
 
 // Content changed under an active trial run: save the sanitized progress once so the message does not recur.
+// The message replaces the status only after a successful save, so it never hides 「きろく できなかったよ。」.
 function persistTrialReset(): void {
-  persist();
-  saveStatus.textContent = trialResetMessage;
+  if (persist()) saveStatus.textContent = trialResetMessage;
 }
 
-function persist(): void {
+/** Saves progress and shows the save status. Returns false when the save failed. */
+function persist(): boolean {
   try {
     writeProgress(localStorage, progressKey, progress);
     showSaveStatus();
+    return true;
   } catch {
     saveStatus.textContent = "きろく できなかったよ。";
+    return false;
   }
 }
 
@@ -740,8 +743,9 @@ window.addEventListener("storage", (event) => {
       feedback.textContent = "";
       neighborhood.speak("");
       showGloss();
-      if (resumeVisit()) persist();
+      const resumed = resumeVisit();
       if (loaded.trialReset) persistTrialReset();
+      else if (resumed) persist();
       render();
     } catch {
       backupUnreadableSave(localStorage, progressKey);
@@ -789,6 +793,7 @@ restart.addEventListener("click", () => {
 
 renderFurigana();
 renderSound();
-if (resumeVisit() || trialReset) persist();
-if (trialReset) saveStatus.textContent = trialResetMessage;
+const resumed = resumeVisit();
+if (trialReset) persistTrialReset();
+else if (resumed) persist();
 render();

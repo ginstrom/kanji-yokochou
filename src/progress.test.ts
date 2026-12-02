@@ -7,7 +7,7 @@ import { emptyLearning, migrateLearning } from "./learning";
 import { playtestClockKey } from "./clock";
 import type { Ink } from "./brush";
 import { memoryStorage } from "./test-support/memory-storage";
-import { fixtureDay, keptFields, maxInk, v1Saves, v2Saves, v3Save } from "./test-support/fixtures/saves";
+import { fixtureDay, keptFields, maxInk, olderV2Save, v1Saves, v2Saves, v3Save } from "./test-support/fixtures/saves";
 
 describe("backupUnreadableSave", () => {
   it("uses the :unreadable suffix", () => {
@@ -103,6 +103,19 @@ describe("save v3", () => {
         expect(progress.learning).toEqual(migrateLearning(save as never));
       });
     }
+
+    it("loads an older v2 save missing optional fields with defaults", () => {
+      const save = olderV2Save();
+      for (const field of ["street", "chapter", "homeDoor", "introSeen", "mapOpen"]) expect(save).not.toHaveProperty(field);
+      const { progress, trialReset } = load(save);
+      expect(trialReset).toBe(false);
+      expect(progress).toMatchObject({
+        version: 3, chapter: 10, homeDoor: null, introSeen: true, mapOpen: true, painterPreview: false,
+        street: { metMugi: true, greetingLine: null, discoveries: [] },
+        garden: save.garden, evidence: save.evidence, reviews: save.reviews,
+        studyGrade: 10, trial: null, trials: {}, badges: {}, errand: null,
+      });
+    });
 
     it("seeds learning from scene evidence and brush ranks", () => {
       const { learning } = load(v2Saves.delivered).progress;
