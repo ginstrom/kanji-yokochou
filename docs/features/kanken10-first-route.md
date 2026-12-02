@@ -4,7 +4,7 @@
 
 - Request. "Continue with [next-steps.md](../implementation-plans/project-bootstrap/next-steps.md), taking into account all the project docs. Goal: a fun, casual mobile game that prepares the player for the 漢字検定 in an approachable way."
 - Slug. `kanken10-first-route`. Scope: next-steps steps 2 (10級 ledger + reviewed pilot set) and 3 (town trial → collar badge → painter's 9級 workshop), plus phone-blocking fixes from step 1. Steps 4–6 follow as later features.
-- Phase. 4 Implementation. [Plan](../implementation-plans/kanken10-first-route/index.md), 14 steps. Done: 01 (`28e6438`, review clean, runlog 8–10), 02 (`4a42a95`, review clean, runlog 24–27). Active: 03 engineer (watch `kanken10-first-route-03-engineer-1`).
+- Phase. 4 Implementation, paused on usage limit. [Plan](../implementation-plans/kanken10-first-route/index.md), 14 steps. Done and reviewed clean: 01 (`28e6438`), 02 (`4a42a95`), 03 (`93dee26`; 72→73 doc fix in `556fbb1`). Step 04 engineer finished (`1abd4de`, runlog 42–44; no separate red run) but NOT yet reviewed. Next action: brief a sonnet reviewer for step 04, range a86727f..6c78179; then step 05 on opus. No open watches.
 - Checkout. `/Users/ryan/personal/kanjimura`, branch `feature/kanken10-first-route` from baseline `1c40465` on `main`.
 - Status thread. `C0CMCLX2G8G`, ts `"1796200501.811499"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796200501811499
 - Watches. Design rounds 1–2 acked.
