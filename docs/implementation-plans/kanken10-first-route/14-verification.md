@@ -205,3 +205,34 @@ Also run `node $(git rev-parse --git-common-dir)/orchestrator/model-regressions.
 **Deviations.** No product defects found; no source fixes beyond the housekeeping commit. Old untracked QA scripts were not edited or run (`mobile-browser-qa.mjs`, `street/map/move-in/dialogue-brush-browser-qa.mjs` assert save v2 or `#notebook-practice`); the step QA scripts (`step02`-`step12`, `notebook-*`) were left as they are. The script flexes two assumptions from the plan: item 1 of run 1 has no other kanji, so "ruby kept on surrounding words" is checked on item 2; the 手帳 focus check dispatches a storage event to trigger a rebuild.
 
 **Open gaps (pending for the user, not done):** physical-device coverage (Pixel 8 Android Chrome, iPhone Safari); handwriting calibration (3 writers x 5 attempts each of 雨・土・水, lookalikes 士/氷 and wrong stroke counts, acceptance at thresholds 30/40/50, targets >= 85% legible accepted within 3 tries and <= 10% wrong accepted, then tune `writeAcceptScore`); physical phone playtest of the pilot run (time per run, pauses, uncertain writing items, whether the suggestion made sense); S3 retest (whether a player who stops before clearing D finds「‹ 地図へ」).
+
+**Verification fixes (2026-12-03, engineer).** Fix round after the plan's overall review (`.git/orchestrator/reports/overall-reviewer-1.md`), QA round 1 (`qa-1.md`) and the simulated user (`simuser-1.md`). Commits:
+
+| Finding | Fix | Commit |
+| --- | --- | --- |
+| B1 (overall, blocking): the intro's「はじめる」 resumed half-done homework instead of starting the unlocked retry | `beginTrial(p, day)` in `trial-view.ts`: resume only a trial-kind run, otherwise `startRun`. Unit tests (half-done errand + next day → trial run 2, errand cleared, learning unchanged; locked retry changes nothing; active run resumes) and browser case `homework` (red on the old build: "got practice run 0") | 3e6bffd |
+| Simulated user: 雨 refused every time | Investigated; no scorer change (see below). Tests pin acceptance for 雨・土・水 | 267d6c1 |
+| QA minor 1: double tap on「くびわを つける」 opened ペンキ工房 | `main.ts` ignores map clicks for 400 ms after the trial view leaves. Browser case `leave` (second tap aimed at the studio pin; red before the fix) | b35009a |
+| Simulated user: the sheet jumped ~50 px (2x screenshot) around「おてほんを ちらっと 見る」 | Cause: after a miss the speech line changes from the two-line prompt to the one-line「もういちど 見てみよう。」 (26 CSS px); the peek itself never moved anything. `.trial-say` reserves two lines plus a ruby row (WebKit grows the ruby-carrying prompt line by 9 px once 字 has ruby). Browser case `peek` (red before: 376 → 350; WebKit 390 → 381 before the follow-up) | 6982c89, 747df61 |
+| N1: 字 in「かん字」 without ruby | Read, count and write prompts ruby 字; their ruby-stripped text still equals the appendix; content:check passes. `copy.order` (aria-label only) stays plain | c98dc2e |
+| N2/N3: step 14 record and README list | Boxes ticked, log entry has 729ac7d and the review note; README list joined | 9cafc8c |
+
+**Choice for the open practice run (B1).** `startRun` already replaces a practice run and clears the errand (design §5.5, "the homework belongs to the previous run"). The practice items answered before the switch recorded their evidence when answered (§5.4), so starting the retry loses nothing and counts nothing twice; unanswered practice items record nothing. The test asserts `learning` is byte-identical before and after「はじめる」.
+
+**雨 investigation.** The scorer accepts plausible correct writing in the model stroke order and refuses the same shape in another order, because `brushScore` compares stroke i with model stroke i (and `confidentRain` gates 雨 the same way).
+- Pure: 400 jittered model-order inks per character (dense sampling, ±3 px wobble, per-stroke nudges, resize and shift) were all accepted at the tight and normal levels; 395/400 for 雨 at a loose level. Committed tests use 200 per character, all ≥ `writeAcceptScore`, and keep the stroke-count requirement.
+- The playtester's own 雨, read off screenshot g1 (and h1) onto the 400-unit plane, scores 65 (h1: 61) in the model order and `null` with the dots taken row by row or the centre vertical second.
+- Browser replay of g1 with the simulated user's own CDP touch routine (10 moves per segment, 12 ms apart) on Chromium, and synthetic pointer events on WebKit: model order accepted (score 65) on both; the other two orders give the「よく 見えなかった」 card on both. All 8 strokes were recorded in every replay, and the g1 screenshot shows all 8 strokes, so no stroke was lost to the 400 ms settle guard.
+- Conclusion: not the harness and not the threshold; the simulated user most likely did not use the standard order (they reported trying several). The saved profile only kept their later deliberate-fail run, so their exact order cannot be recovered. Whether the trial should accept a correct shape written in a non-standard order is a design question (order is assessed separately by the order items), left to the orchestrator.
+
+| Command (state 747df61) | Result | runlog |
+| --- | --- | --- |
+| `npm test` | exit 0, 304 passed | #255 |
+| `npm run check` | exit 0 | #256 |
+| `npm run build` | exit 0 | #253 |
+| `npm run content:check` | exit 0 | #257 |
+| `npm run sprites:check` | exit 0 | #258 |
+| `npm run content:release-check` | exit 1 as expected (31 provisional served items) | #259 |
+| `kanken10-browser-qa.mjs` (preview :4184, stopped) | ALL PASS, 1574 checks, both engines, both sizes, both motions; new cases `homework`, `leave`, `peek` | #254 (#252 failed on WebKit `peek`, fixed by 747df61) |
+
+The browser QA script (`.git/orchestrator/kanken10-browser-qa.mjs`, untracked) gained the three cases above; `CASES` now defaults to all seven. Replay scripts for the 雨 investigation: scratchpad `ame/replay.mjs`, `ame/peek.mjs` (outside the repository).
