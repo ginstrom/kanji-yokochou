@@ -4,7 +4,7 @@
 
 - Request. "Continue with [next-steps.md](../implementation-plans/project-bootstrap/next-steps.md), taking into account all the project docs. Goal: a fun, casual mobile game that prepares the player for the 漢字検定 in an approachable way."
 - Slug. `kanken10-first-route`. Scope: next-steps steps 2 (10級 ledger + reviewed pilot set) and 3 (town trial → collar badge → painter's 9級 workshop), plus phone-blocking fixes from step 1. Steps 4–6 follow as later features.
-- Phase. 4 Implementation, paused on usage limit. [Plan](../implementation-plans/kanken10-first-route/index.md), 14 steps. Done and reviewed clean: 01 (`28e6438`), 02 (`4a42a95`), 03 (`93dee26`; 72→73 doc fix in `556fbb1`). Step 04 engineer finished (`1abd4de`, runlog 42–44; no separate red run) but NOT yet reviewed. Next action: brief a sonnet reviewer for step 04, range a86727f..6c78179; then step 05 on opus. No open watches.
+- Phase. 4 Implementation. [Plan](../implementation-plans/kanken10-first-route/index.md), 14 steps. Done, reviewed clean: 01 `28e6438`, 02 `4a42a95`, 03 `93dee26`, 04 `1abd4de` (+fix `13e9923`), 05 `01ee6a1` (opus review, runlog 75–79). Active: 06 engineer (opus).
 - Checkout. `/Users/ryan/personal/kanjimura`, branch `feature/kanken10-first-route` from baseline `1c40465` on `main`.
 - Status thread. `C0CMCLX2G8G`, ts `"1796200501.811499"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796200501811499
 - Watches. Design rounds 1–2 acked.
@@ -25,3 +25,6 @@
 | Writing remains required to pass; unclear after 2 retries + 1 deferral counts as not correct. | User | Exclude unclear | 10級 assesses writing. |
 | 手帳 becomes a quest log (trial and しゅくだい are entries). | User | Separate trial section | User request at design gate. |
 | Accept planner defaults Q1–Q16 (e.g. studio ribbon clears on painting; release check stays a separate script). | Orchestrator | — | Consistent with the approved design; none changes player-facing scope. |
+| Legacy v1 saves at sprout/delivered stay unloadable (v1 demo ended at planting). | Orchestrator | Extend v1 builder | No real saves exist at those steps. |
+| Save-size test: 3 realistic inks < 100 KB, 3 max-size inks < 300 KB. | Orchestrator | Plan's 100 KB for max inks | Plan's bound was arithmetically impossible (~92 KB per max ink); localStorage allows ~5 MB. |
+| `unclear` is not a prior answer for the first-unaided rule. | Orchestrator | Literal 'absent before' rule | Scorer doubt is not evidence (design). |
