@@ -420,7 +420,7 @@ function render(): void {
       title.innerHTML = `ペンキ${ruby("工房", "こうぼう")}`;
       actions.innerHTML = (progress.homeDoor === null
         ? `<p class="painter-line"><span class="painter-name">ペンキやさん</span>「となりに ひっこして きたよ！ さいしょの おしごとは、きみの いえの ${ruby("戸", "と")}だね。」</p>` : "")
-        + renderStudioDoor(progress.homeDoor);
+        + renderStudioDoor(progress.homeDoor, progress.homeDoor !== null);
       break;
     case "review": actions.innerHTML = renderReview(); break;
   }

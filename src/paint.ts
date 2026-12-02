@@ -51,8 +51,9 @@ export function renderMailbox(body: PaintColor, decal: PaintColor | null): strin
   </div>`;
 }
 
-export function renderStudioDoor(color: PaintColor | null): string {
-  return `<p class="intro">おうちの ${ruby("戸", "と")}を、すきな いろに ぬろう。</p>
+/** The studio's door picker. `intro` is off while the painter's invitation line already says the same thing. */
+export function renderStudioDoor(color: PaintColor | null, intro = true): string {
+  return `${intro ? `<p class="intro">おうちの ${ruby("戸", "と")}を、すきな いろに ぬろう。</p>` : ""}
     <div class="paint-station">
       <div class="door-art" data-color="${color ?? "bare"}" aria-hidden="true"></div>
       <div class="paint-picks"><fieldset><legend>${ruby("戸", "と")}の いろ</legend>${palette("home-door", color)}</fieldset></div>
