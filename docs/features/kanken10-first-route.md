@@ -4,7 +4,7 @@
 
 - Request. "Continue with [next-steps.md](../implementation-plans/project-bootstrap/next-steps.md), taking into account all the project docs. Goal: a fun, casual mobile game that prepares the player for the 漢字検定 in an approachable way."
 - Slug. `kanken10-first-route`. Scope: next-steps steps 2 (10級 ledger + reviewed pilot set) and 3 (town trial → collar badge → painter's 9級 workshop), plus phone-blocking fixes from step 1. Steps 4–6 follow as later features.
-- Phase. 5 Verification. All 14 steps done (01–13 reviewed clean; 14 `729ac7d` covered by the overall review). Running in parallel: overall review (opus), QA (sonnet, port 4181), simulated user (sonnet, port 4182). Reports go to `.git/orchestrator/reports/{overall-reviewer-1,qa-1,simuser-1}.md`.
+- Phase. 5 Verification, fix round 2. Round 1 fixes `3e6bffd`..`75000b1` (B1 retry after unfinished errand, double-tap guard, canvas shift, ruby on 字, records; 304 tests runlog #255, browser QA #254). Overall review: changes needed (B1) → fixed; QA: pass; simulated user: completed, 雨 rejected for stroke order. Next: fix round 2 (user decisions below), then overall re-review.
 - Known gap. Host WebKit's simulated mouse misroutes under iPhone emulation, so WebKit browser QA draws with synthetic PointerEvents; real finger-writing on iPhone Safari needs a physical device check.
 - Checkout. `/Users/ryan/personal/kanjimura`, branch `feature/kanken10-first-route` from baseline `1c40465` on `main`.
 - Status thread. `C0CMCLX2G8G`, ts `"1796200501.811499"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796200501811499
@@ -32,3 +32,6 @@
 | A deferred writing item gets 2 fresh retries when it comes back at the end of the run (max 4 retries + 1 deferral total). | Orchestrator | Strict 2 per item (needs stored count) | Gentler for a casual playtest; no extra save field. |
 | Adopting a newer save from another tab stays silent (no message). | Orchestrator | Status line | Avoids unreviewed copy; rare case. |
 | Keep the 「ペンキやさん」 speaker tag in the studio; hide the old studio intro line while the painter's invitation shows. | Orchestrator | Drop tag | Tag matches existing naming; avoids repeated line and 320 px orphan. |
+| Add one-line legends for 習字 ranks (D→S) and ◎○△ result stamps (provisional copy). | User | Leave as is | Simulated learner didn't understand them. |
+| Keep retry rule; add hint 「しゅくだいを したら、また うけられるよ。」 and offer もういちど うける when the errand finishes. | User | Retry anytime; keep as designed | Learner looked for a retry button. |
+| Trial writing scores shape only, regardless of stroke order; stroke order stays assessed by its own items and 習字 stays order-strict. | User | Decide at calibration; strict everywhere | Matches 漢検 writing questions. |
