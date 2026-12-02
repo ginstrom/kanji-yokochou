@@ -1,5 +1,6 @@
 import type { Garden } from "./garden";
 import type { Place, Progress } from "./progress";
+import type { SceneId } from "./scenes";
 
 export const discoveries = ["daikon", "frog"] as const;
 export type Discovery = (typeof discoveries)[number];
@@ -30,4 +31,11 @@ export function canVisit(place: Place, progress: Progress, chapter: Chapter): bo
     default:
       return isStreetOpen(progress.garden);
   }
+}
+
+/** The park notice to show today: the closed sign first, then the inside notice from the next day on. */
+export function parkScene(progress: Progress, day: number): SceneId | null {
+  const first = progress.evidence.parkClosed;
+  if (!first) return "parkClosed";
+  return day > first.day && !progress.evidence.parkInside ? "parkInside" : null;
 }

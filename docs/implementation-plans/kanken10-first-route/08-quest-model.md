@@ -169,3 +169,20 @@ All three must pass. Because `parkScene` moved, also run `node "$(git rev-parse 
 - [ ] Index row 08 is set to `done` with the commit hash. Commit message: `Step 08: Quest model`.
 
 ## 7. Execution record
+
+**Step 08 work.**
+- Housekeeping commit a4d1cfa (step 07 outcome line in `log.md`) preceded the step.
+- Red: runlog #114 (`src/quests.test.ts` failed on the missing `./quests` module). Green: #115 (37 tests). Full: `npm test` 240 passed (#124), `npm run check` exit 0 (#123), `npm run build` exit 0 (#125), `npm run content:check` exit 0 (#122); `model-regressions.mjs` PASS.
+- Tests are in `src/quests.test.ts`: F1-F10 (open order, done order, dot), the F6/F7/F8 trial and homework status lines, the 8/8 cap, single-entry state rules, memo, brush chips and target, targets, no mutation, arity 2, `practiceQuest`, `parkScene`, and a title and status copy check with ruby on every kanji.
+- `parkScene(progress, day)` moved to `src/street.ts`; `main.ts` calls it from `activeScene()` (the only call site). No behavior change.
+- Budgets: no paid calls.
+
+**Assumptions and deviations.**
+- No disagreement with the AC8 table; all ten rows derive as written.
+- A08-1: the `brush` `doing` status and the `tomorrow`/`done` statuses the table marks "—" are empty strings. For `brush` doing, step 13 renders the chips instead of text.
+- A08-2: `homework` `new` status is `errand.line` (already built with ruby by `suggest`); `done`/`doing` statuses come from the table. `practiceQuest` returns the `done` entry while the errand is done, as the task says.
+- A08-3: `trial` `tomorrow` requires a recorded run with `passedOn === null` and `!retryUnlocked`; its second-line status shows while an errand is open and not done. In F7 the errand is open, so it is the homework line.
+- A08-4: `questCopy` is `{ headings: { now, more(n), done(n), memories }, chips: Record<QuestState, string>, dotLabel, empty }`. `dotLabel` carries ruby on 手帳; the other strings have no kanji.
+- A08-5: statuses and titles are HTML with one `<ruby>` per word (for example `お<ruby>知<rt>し</rt></ruby>らせ`); the copy test strips `<rt>` and tags to compare with the appendix.
+
+**For later steps.** Step 13 gets the order from `quests()` (open entries then done) and does the folding. The `brush` target is the lowest-ranked character; chips exist whenever `brush` is not done. `quests` reads `progress.chapter` and `badges` only.

@@ -22,7 +22,7 @@ import type { Hint } from "./reading";
 import { colors, ruby, scenes } from "./scenes";
 import type { ChoiceAction, PaintColor, SceneId } from "./scenes";
 import { packets } from "./seed-packet";
-import { canVisit } from "./street";
+import { canVisit, parkScene } from "./street";
 
 const lane = document.querySelector<HTMLElement>("#lane-view")!;
 const map = document.querySelector<HTMLElement>("#map-view")!;
@@ -154,19 +154,13 @@ function persist(): boolean {
   }
 }
 
-function parkScene(): SceneId | null {
-  const first = progress.evidence.parkClosed;
-  if (!first) return "parkClosed";
-  return day > first.day && !progress.evidence.parkInside ? "parkInside" : null;
-}
-
 function activeScene(): SceneId | null {
   switch (progress.place) {
     case "garden":
       if (progress.garden.stage === "seeds" || progress.garden.stage === "covered") return "plant";
       return progress.garden.stage === "sprout" ? "sprout" : null;
     case "park":
-      return parkScene();
+      return parkScene(progress, day);
     case "paint":
       return progress.evidence.paint ? null : "paint";
     case "review":
