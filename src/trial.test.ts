@@ -289,7 +289,7 @@ describe("trial rules", () => {
   });
 
   describe("answerItem", () => {
-    it("ignores a non-current ID, a repeat, a mismatched answer type and a practice run, leaving state equal", () => {
+    it("ignores a non-current ID, a repeat, a mismatched answer type and a trial item on a practice run, leaving state equal", () => {
       const p = started();
       const [first, second] = p.trial!.order;
       let before = clone(p);
@@ -304,7 +304,7 @@ describe("trial rules", () => {
       const practice = planted();
       practice.trial = { ...clone(p).trial!, kind: "practice", run: 0, order: ["p10-read-ame-01"], current: 0, responses: {} };
       const snap = clone(practice);
-      expect(answerItem(practice, "p10-read-ame-01", "あめ", day0)).toBe("ignored");
+      expect(answerItem(practice, first, "あめ", day0)).toBe("ignored"); // not the practice run's current item
       expect(practice).toEqual(snap);
       expect(answerItem(planted(), first, "あめ", day0)).toBe("ignored");
     });

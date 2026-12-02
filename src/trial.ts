@@ -1,12 +1,13 @@
-import { brushScore, validInk } from "./brush";
+import { brushCharacters, brushScore, validInk } from "./brush";
 import type { Ink } from "./brush";
-import { kanji10, tasks } from "./curriculum";
+import { kanji10, ledger, tasks } from "./curriculum";
 import type { Kanji10, Task } from "./curriculum";
-import { itemById, served, trialSlots } from "./curriculum-items";
+import { itemById, items, served, suggestionLines, trialSlots } from "./curriculum-items";
 import type { Item, ItemId } from "./curriculum-items";
 import { recordAnswer } from "./learning";
 import type { Outcome } from "./learning";
 import type { Progress } from "./progress";
+import { ruby } from "./scenes";
 import { canVisit } from "./street";
 
 export const trialId = "trial-k10-town";
@@ -177,6 +178,7 @@ function activeTrialItem(p: Progress): { run: TrialRun; item: Item } | null {
 const isInk = (answer: AnswerValue): answer is Ink => Array.isArray(answer);
 
 export function answerItem(p: Progress, itemId: ItemId, answer: AnswerValue, day: number): AnswerResult {
+  if (p.trial?.kind === "practice") return answerPractice(p, itemId, answer, day);
   const active = activeTrialItem(p);
   if (!active || active.item.id !== itemId || active.run.pending.uncertain) return "ignored";
   const { item } = active;
@@ -294,13 +296,8 @@ export function finishRun(p: Progress, day: number): void {
     last, variantsSeen, lastRun: { order: run.order, responses: run.responses },
   };
   if (passed) grantCollar(p, day, run.run);
-  p.errand = nextErrand(p, run.run, passed, day);
+  p.errand = suggest(p, run, passed, day);
   p.trial = null;
-}
-
-// Step 07 seam: replace with suggest().
-function nextErrand(_p: Progress, _run: number, _passed: boolean, _day: number): Errand | null {
-  return null; // step 07: suggest()
 }
 
 /** Grants the collar exactly once and opens chapter 9. Only `finishRun` on a passing trial-kind run calls it. */
@@ -308,4 +305,126 @@ export function grantCollar(p: Progress, day: number, run: number): void {
   if (p.badges[collarBadge]) return;
   p.badges[collarBadge] = { day, run };
   p.chapter = 9;
+}
+
+// ---------------------------------------------------------------- Suggestion and errand (design §4.3, §5.4, §5.5)
+
+const taskPriority: readonly Task[] = ["write", "read", "order", "count"];
+const domainOf = (task: Task): "write" | "read" | "move" => (task === "write" || task === "read" ? task : "move");
+const slotIndex = (id: ItemId): number => trialSlots.findIndex((slot) => slot.variants.some((variant) => variant === id));
+
+/** First `kun` reading, else first `on`, with okurigana in parentheses removed. */
+function readingOf(kanji: Kanji10): string {
+  const entry = ledger[kanji];
+  return (entry.kun[0] ?? entry.on[0]).replace(/\(.*?\)/g, "");
+}
+
+/** The しゅくだい line for an errand; `{字}` becomes ruby because the kanji is not being assessed here. */
+export function errandLine(errand: Pick<Errand, "kanji" | "task">, readingKnown: boolean): string {
+  const template = errand.task === "write" ? (readingKnown ? suggestionLines.readThenWrite : suggestionLines.write)
+    : suggestionLines[errand.task];
+  return template.replaceAll("{字}", ruby(errand.kanji, readingOf(errand.kanji)));
+}
+
+const practiceItems = (): Item[] => Object.values(items).filter((item) => item.pool === "practice" && served(item));
+
+/** All practice items for the kanji and task; else up to 2 for the task, walking 雨, 土, 水, then the bank's kanji. */
+function errandItems(kanji: Kanji10, task: Task): ItemId[] {
+  const pool = practiceItems().filter((item) => item.task === task);
+  const same = pool.filter((item) => item.kanji === kanji);
+  if (same.length > 0) return same.map((item) => item.id);
+  const walk = [...new Set<Kanji10>(["雨", "土", "水", ...pool.map((item) => item.kanji)])];
+  return walk.flatMap((k) => pool.filter((item) => item.kanji === k)).slice(0, 2).map((item) => item.id);
+}
+
+/** Picks the errand target for a finished run, or `null` for a pass with nothing missed. Reads `p`, never writes it. */
+export function suggest(
+  p: Progress, run: Pick<TrialRun, "order" | "responses">, passed: boolean, day: number,
+): Errand | null {
+  const ranked = (list: Item[]): Item[] => [...list].sort((a, b) =>
+    taskPriority.indexOf(a.task) - taskPriority.indexOf(b.task) || slotIndex(a.id) - slotIndex(b.id));
+  const all = [...new Set(run.order)].map((id) => itemById(id)).filter((item): item is Item => item !== undefined);
+  const missed = all.filter((item) => {
+    const outcome = run.responses[item.id]?.outcome;
+    return outcome === "incorrect" || outcome === "unclear";
+  });
+  let target: Item | undefined = ranked(missed)[0];
+  if (!target) {
+    if (passed) return null;
+    // Defensive: the domain floor failed. Take the first failing domain in task priority, its first item in slot order.
+    const failing = taskPriority.find((task) => {
+      const domain = all.filter((item) => domainOf(item.task) === domainOf(task));
+      return domain.length > 0 && !domain.some((item) => run.responses[item.id]?.outcome === "correct");
+    });
+    target = failing && all.filter((item) => domainOf(item.task) === domainOf(failing))
+      .sort((a, b) => slotIndex(a.id) - slotIndex(b.id))[0];
+    if (!target) return null;
+  }
+  const { kanji, task } = target;
+  const readingKnown = all.some((item) => item.task === "read" && item.kanji === kanji &&
+    run.responses[item.id]?.outcome === "correct") || (p.learning.skills[`${kanji}:read`]?.unaided ?? 0) > 0;
+  return {
+    kanji, task, items: errandItems(kanji, task), line: errandLine({ kanji, task }, readingKnown),
+    createdOn: day, done: false, brushLink: task === "order" && oneOf(brushCharacters, kanji),
+  };
+}
+
+/** Starts the open errand as a practice run on the trial screen. Resuming a saved practice run is the caller's job. */
+export function startErrand(p: Progress, day: number): boolean {
+  const { errand } = p;
+  if (!errand || errand.done || p.trial !== null) return false;
+  p.trial = {
+    kind: "practice", trial: trialId, run: 0, order: [...errand.items], current: 0, responses: {},
+    pending: emptyPending(), restSeen: true, startedOn: day,
+  };
+  p.place = "trial";
+  return true;
+}
+
+/** Marks the reading or writing hint as used on the current practice item; the trial never offers hints. */
+export function useHint(p: Progress): void {
+  if (p.trial?.kind === "practice") p.trial.pending.hinted = true;
+}
+
+function answerPractice(p: Progress, itemId: ItemId, answer: AnswerValue, day: number): AnswerResult {
+  const run = p.trial!;
+  const item = currentItem(p);
+  if (!item || item.id !== itemId || run.responses[itemId] !== undefined) return "ignored";
+  let correct: boolean;
+  let text = "";
+  let score: number | null = null;
+  switch (item.task) {
+    case "read":
+      if (typeof answer !== "string") return "ignored";
+      correct = item.accepted.includes(answer);
+      text = answer;
+      break;
+    case "order":
+    case "count":
+      if (typeof answer !== "number") return "ignored";
+      correct = answer === item.answer;
+      text = String(answer);
+      break;
+    case "write":
+      if (!isInk(answer) || !validInk(answer)) return "ignored";
+      score = brushScore(item.answer, answer);
+      correct = score !== null && score >= writeAcceptScore;
+      break;
+  }
+  const { pending } = run;
+  if (!correct && pending.tries === 0) {
+    run.pending = { ...pending, tries: 1, tiles: [], choice: null, draft: [] };
+    return "missed-once";
+  }
+  const outcome: Outcome = correct ? "correct" : "incorrect";
+  run.responses[itemId] = { outcome, answer: text, score, day };
+  recordAnswer(p.learning, item, { outcome, hinted: pending.hinted, retried: pending.tries > 0 || !correct }, day);
+  run.current++;
+  if (run.current >= run.order.length) {
+    if (p.errand) p.errand.done = true;
+    p.trial = null;
+    return "finished";
+  }
+  run.pending = emptyPending();
+  return "advanced";
 }

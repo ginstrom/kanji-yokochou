@@ -204,3 +204,20 @@ Commands (via runlog), all of which must pass:
 - [ ] The step 07 row in [index.md](index.md) is set to `done` with the commit hash. Commit message: `Step 07: Suggestion, errand and practice session rules`.
 
 ## 7. Execution record
+
+**Step 07 work.**
+- Housekeeping commit 5880fdb (step 06 review N1-N3) preceded the step.
+- Red: runlog #105 (30 of 32 new tests failing on missing exports). Green: `npm test` 203 passed (#108); `npm run check` (#107) exit 0; `npm run build` and `npm run content:check` exit 0; `model-regressions.mjs` PASS.
+- Tests are in `src/trial-errand.test.ts`: all 14 worked-expectation rows, the defensive domain-floor branch (two hand-built runs), slot-order-vs-deferral ranking, ruby lines, `finishRun` integration, `startErrand`, practice answering, finishing and the retry unlock.
+- Budgets: no paid calls.
+
+**Assumptions and deviations.**
+- A07-1: `{字}` uses the first `kun` reading (else first `on`) with parentheses removed; it reads correctly for all eight kanji in the worked table.
+- A07-2: the fallback walk crosses kanji (雨, 土, 水, then bank order), capped at 2 items; confirmed by the 花/赤/白 rows.
+- Deliberate change to a step 06 test: "ignores ... a practice run" asserted that `answerItem` ignores any practice run. Step 07 gives practice runs their own rules, so it now asserts that a trial item ID on a practice run is ignored.
+- Practice responses store no ink (the run is discarded when it ends); `score` is kept for writing.
+- Defensive domain-floor branch: a domain counts as failing only when the run holds items of it and none is `correct`; if no failing domain has an item, `suggest` returns `null`.
+- `suggest` reads `p` only for `learning.skills[k:read].unaided`; `finishRun` assigns the result.
+
+**For later steps.** `errandLine(errand, readingKnown)` takes no `p`; callers (08, 12) compute `readingKnown` themselves (a correct reading in the run, or `skills[k:read].unaided > 0`). The first practice miss returns `"missed-once"`; the UI must capture the item and answer before the final `answerItem`, as the task says.
+
