@@ -307,7 +307,7 @@ export function mountBrush(
   return {
     render(): void {
       pad.cancel();
-    active = null;
+      active = null;
       status.textContent = "";
       render();
       renderGallery();
