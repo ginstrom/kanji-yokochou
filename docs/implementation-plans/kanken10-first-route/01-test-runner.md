@@ -65,12 +65,12 @@ Expected: `npm test` runs the two new test files and passes; deliberately breaki
 
 ## 6. Completion criteria
 
-- [ ] `vitest` in `devDependencies`, lockfile updated, `npm test` script present.
-- [ ] `vitest.config.ts` with Node environment and `src/**/*.test.ts` include.
-- [ ] `src/test-support/memory-storage.ts` matches C1 exactly, with its own passing tests.
-- [ ] `src/reading.test.ts` smoke tests `scheduleReview` and passes.
-- [ ] `npm test`, `npm run check`, `npm run build` pass; runlog IDs recorded below.
-- [ ] One commit `Step 01: Test runner`; index row 01 set to `done` with the commit hash.
+- [x] `vitest` in `devDependencies`, lockfile updated, `npm test` script present.
+- [x] `vitest.config.ts` with Node environment and `src/**/*.test.ts` include.
+- [x] `src/test-support/memory-storage.ts` matches C1 exactly, with its own passing tests.
+- [x] `src/reading.test.ts` smoke tests `scheduleReview` and passes.
+- [x] `npm test`, `npm run check`, `npm run build` pass; runlog IDs recorded below.
+- [x] One commit `Step 01: Test runner`; index row 01 set to `done` with the commit hash.
 
 ## 7. Execution record
 
