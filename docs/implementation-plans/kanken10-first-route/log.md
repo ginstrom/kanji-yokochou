@@ -5,3 +5,4 @@ Accumulating records for the [implementation plan](index.md): run histories, mea
 | Date | Step | Entry |
 | --- | --- | --- |
 | 2026-12-02 | 01 | Test runner: done (28e6438). Engineer sonnet, reviewer sonnet; verdict clean, 1 review round. Reviewer reran `npm test`, `npm run check` and `npm run build`, all green. Note: the section 6 checkboxes were left unticked and are now ticked. |
+| 2026-12-02 | 02 | Step 1 fixes (S1, S2, S4): done (4a42a95). Engineer sonnet, reviewer sonnet; verdict clean, 1 review round. Reviewer runlog #24-27 green. Non-blocking: S1/S2 desk behavior has no automated test; covered by the engineer's Playwright check. |
