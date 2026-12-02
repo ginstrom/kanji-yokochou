@@ -57,6 +57,8 @@
   font-size: 0.95rem;
   font-weight: 650;
   line-height: 1.7;
+  /* Room for two lines, so a shorter line (「もういちど 見てみよう。」) does not move the writing sheet up. */
+  min-height: calc(2 * 1.7em + 18px);
 }
 
 .trial-say::before {
