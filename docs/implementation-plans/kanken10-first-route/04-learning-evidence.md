@@ -98,9 +98,17 @@ Both exit 0. Optionally confirm `node "$(git rev-parse --git-common-dir)/orchest
 
 ## 6. Completion criteria
 
-- [ ] `src/learning.ts` exports exactly the C5 contract and imports only types/values from `curriculum.ts`, `curriculum-items.ts`, `reading.ts`, `brush.ts` and the `Progress` type.
-- [ ] `src/learning.test.ts` covers every §5.4 row, repeat items, review stretching, migration and validation; `npm test` and `npm run check` pass (runlog IDs recorded below).
-- [ ] No other source files changed.
-- [ ] Committed as `Step 04: Learning evidence`; index row 04 set to `done` with the commit hash.
+- [x] `src/learning.ts` exports exactly the C5 contract and imports only types/values from `curriculum.ts`, `curriculum-items.ts`, `reading.ts`, `brush.ts` and the `Progress` type.
+- [x] `src/learning.test.ts` covers every §5.4 row, repeat items, review stretching, migration and validation; `npm test` and `npm run check` pass (runlog IDs recorded below).
+- [x] No other source files changed.
+- [x] Committed as `Step 04: Learning evidence`; index row 04 set to `done` with the commit hash.
 
 ## 7. Execution record
+
+Engineer (sonnet), 2026-12-02. Orchestrator accepted planner defaults Q1-Q16.
+
+- Housekeeping commit 556fbb1 first (step 03 log line; read gap 72 to 73 in the content appendix and 03 task file; content-check note removed; the code comment in `curriculum.test.ts` reworded). The design `kanken10-first-route.md` §5 contains no "72", so nothing changed there.
+- Added `src/learning.ts` (C5) and `src/learning.test.ts` (19 tests). Tests and code were written in one pass, so a separate red run was not recorded.
+- Results: `npm test` 75 passed (runlog #40, before the final rename); `npm run check` exit 0 (#41); final reruns and `npm run build` recorded in the report. `model-regressions.mjs` run (see report).
+- Decisions: `"mock"` items follow the trial rules. Practice `unclear` is exposure only, like trial. Practice `incorrect` always adds `missed++`; `hinted++` when hinted or retried; review uses the caller's `{hinted, retried}`. `hinted` is stored on `items[id]` from `result.hinted`. `validLearning` checks item keys against `/^[ptm]10-(read|write|order|count)-.+$/`.
+- Later steps: `recordAnswer` expects the step 07 caller to pass `retried: true` on a second miss.

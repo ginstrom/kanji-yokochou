@@ -1,0 +1,105 @@
+import type { BrushCharacter, BrushProgress } from "./brush";
+import { brushCharacters } from "./brush";
+import { kanji10, sceneKanji, tasks } from "./curriculum";
+import type { KanjiSkill } from "./curriculum";
+import type { Item, ItemId } from "./curriculum-items";
+import type { Progress } from "./progress";
+import { scheduleReview } from "./reading";
+import type { Review } from "./reading";
+
+export type Outcome = "correct" | "incorrect" | "unclear";
+export interface SkillRecord {
+  exposures: number;
+  firstSeen: number | null;
+  lastSeen: number | null;
+  hinted: number;
+  unaided: number;
+  missed: number;
+  review: Review | null;
+}
+export interface LearningState {
+  skills: Partial<Record<KanjiSkill, SkillRecord>>;
+  items: Partial<Record<ItemId, { day: number; outcome: Outcome; hinted: boolean }>>;
+}
+
+export const emptyLearning = (): LearningState => ({ skills: {}, items: {} });
+
+function skillOf(learning: LearningState, skill: KanjiSkill): SkillRecord {
+  return (learning.skills[skill] ??= { exposures: 0, firstSeen: null, lastSeen: null, hinted: 0, unaided: 0, missed: 0, review: null });
+}
+
+function expose(record: SkillRecord, day: number): void {
+  record.exposures++;
+  record.firstSeen = record.firstSeen === null ? day : Math.min(record.firstSeen, day);
+  record.lastSeen = record.lastSeen === null ? day : Math.max(record.lastSeen, day);
+}
+
+export function recordExposure(learning: LearningState, skill: KanjiSkill, day: number): void {
+  expose(skillOf(learning, skill), day);
+}
+
+export function recordBrushScored(learning: LearningState, character: BrushCharacter): void {
+  skillOf(learning, `${character}:order`).hinted++;
+}
+
+/** Mock items (roadmap step 6) follow the trial rules. */
+export function recordAnswer(
+  learning: LearningState,
+  item: Pick<Item, "id" | "kanji" | "task" | "pool">,
+  result: { outcome: Outcome; hinted: boolean; retried: boolean },
+  day: number,
+): void {
+  const seen = learning.items[item.id] !== undefined;
+  const record = skillOf(learning, `${item.kanji}:${item.task}`);
+  const { outcome } = result;
+  if (outcome === "unclear") {
+    expose(record, day);
+  } else {
+    const practice = item.pool === "practice";
+    const hinted = practice && (result.hinted || result.retried);
+    if (outcome === "incorrect") record.missed++;
+    if (hinted) record.hinted++;
+    else if (outcome === "correct" && !seen) record.unaided++;
+    const attempt = practice
+      ? { hinted: result.hinted, retried: result.retried }
+      : { hinted: false, retried: outcome === "incorrect" };
+    record.review = scheduleReview(record.review ?? undefined, attempt, day);
+  }
+  learning.items[item.id] = { day, outcome, hinted: result.hinted };
+}
+
+export function migrateLearning(p: { evidence: Progress["evidence"]; brush: BrushProgress }): LearningState {
+  const learning = emptyLearning();
+  for (const [scene, entry] of Object.entries(p.evidence) as [keyof typeof sceneKanji, { day: number }][]) {
+    for (const kanji of sceneKanji[scene] ?? []) recordExposure(learning, `${kanji}:read`, entry.day);
+  }
+  for (const c of brushCharacters) {
+    const cleared = p.brush.practice[c]?.cleared ?? 0;
+    if (cleared > 0) skillOf(learning, `${c}:order`).hinted = cleared;
+  }
+  return learning;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const int = (v: unknown): v is number => Number.isSafeInteger(v);
+const count = (v: unknown): boolean => int(v) && v >= 0;
+const dayOrNull = (v: unknown): boolean => v === null || int(v);
+const skillKey = (key: string): boolean => {
+  const [kanji, task, ...rest] = key.split(":");
+  return rest.length === 0 && knownKanji(kanji) && (tasks as readonly string[]).includes(task);
+};
+const knownKanji = (k: string): boolean => (kanji10 as readonly string[]).includes(k);
+const itemKey = /^[ptm]10-(read|write|order|count)-.+$/;
+
+export function validLearning(value: unknown): boolean {
+  if (!isRecord(value) || !isRecord(value.skills) || !isRecord(value.items)) return false;
+  const skillsOk = Object.entries(value.skills).every(([key, r]) =>
+    skillKey(key) && isRecord(r) && count(r.exposures) && count(r.hinted) && count(r.unaided) && count(r.missed) &&
+    dayOrNull(r.firstSeen) && dayOrNull(r.lastSeen) &&
+    (r.review === null || (isRecord(r.review) && int(r.review.due) && int(r.review.lastDay) && int(r.review.streak) &&
+      r.review.streak >= 0 && r.review.streak <= 3)));
+  const itemsOk = Object.entries(value.items).every(([key, r]) =>
+    itemKey.test(key) && isRecord(r) && int(r.day) && (r.outcome === "correct" || r.outcome === "incorrect" || r.outcome === "unclear") &&
+    typeof r.hinted === "boolean");
+  return skillsOk && itemsOk;
+}
