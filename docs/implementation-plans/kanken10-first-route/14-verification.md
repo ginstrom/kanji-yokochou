@@ -1,0 +1,186 @@
+# Step 14: End-to-end verification and README
+
+[Plan index](index.md) · [Design](../../designs/kanken10-first-route.md) (§7 Verification) · [Content appendix](../../designs/kanken10-first-route-content.md)
+
+## 1. Identity and objective
+
+**Step 14 — Verification.** Prove the whole 10級 first route works in real mobile browsers in normal play. Run the full command set and update the README. Record what only the user can do (handwriting calibration, physical phone playtest, S3 retest) as pending. This step changes code only to fix defects that block a check, and records each fix as a deviation.
+
+## 2. Requirements and context
+
+The checks below come from design §7 "Browser QA" and the acceptance criteria:
+
+- **AC3 (R6, R7, R14).** On mobile Chromium and WebKit at 320 × 568, a player completes a run.
+  - Reloading on item 3 returns to item 3 with the tiles in the same order.
+  - Reloading during a writing item keeps the ink.
+  - With furigana on, a reading item has no `<rt>` inside the assessed term.
+  - A writing item's DOM (`#trial-view`, including attributes and `aria-label`s) does not contain the target kanji.
+- **AC4 (R8).** Ink that scores below 40, or has the wrong stroke count, shows the uncertain card (「うーん、よく 見えなかったよ。」).
+  - 「もういちど かく」 clears the paper. There are at most 2 retries.
+  - 「あとで かく」 moves the item to the end exactly once.
+  - When neither choice remains, only「つぎへ」 is offered and the item is recorded as `unclear`.
+- **AC5 (R9, R10).** A scripted run with 5 correct shows four task rows and the not-passed line「あと すこし！…」. The word 不合格 never appears.
+  - The 手帳 `homework` entry targets the expected kanji and task, following the `suggest()` priority write > read > order > count, then slot order.
+  - The retry stays locked (the `trial` entry is `tomorrow`) until the errand is done or the clock advances one day (playtest「テスト：つぎの ひへ」).
+- **AC6 (R11, R12).** A passing run in normal play (no `?rank`) grants `badges["collar-10"]`, `chapter: 9` and the studio pin with its 「あたらしい」 ribbon.
+  - Each of these leaves exactly one badge: double-tapping the final answer, reloading on the result screen, and finishing the same run in two tabs (two pages in one browser context).
+  - Toggling the preview under `?playtest` never changes `progress.chapter` or `badges`.
+  - Per Q2, the ribbon clears when the door is painted. It does not clear on a plain visit. The pup shows `has-collar`, and the painter's door line appears while `homeDoor === null`.
+- **AC8 (R16).** Open 手帳 at each fixture state at 320 × 568 and 390 × 844. The fixtures, the order of open entries (`doing` → `new` → `tomorrow`, then the fixed story priority) and the expected results are listed in [step 08](08-quest-model.md). The checks:
+  - The promise, the rank and up to 4 open entries are visible without horizontal scroll.
+  - Each open entry taps through to the right place, brush character, trial item or errand.
+  - The dot (`has-new`, `aria-label`「手帳（あたらしい ことが あるよ）」) appears with `new` entries and clears when none remain.
+  - Status lines stay within 2 lines with furigana on and off.
+  - The folds (`<details>`) toggle by keyboard. Open rows are `button`s named by title and status. `tomorrow` and `done` rows are not focusable.
+  - The save JSON gains no quest fields.
+- **Regressions.**
+  - Paint stall: the「となりの おみせを みる」 preview is hidden once `chapter()` ≤ 9 (Q12) and shows「となりの おみせが ひらいたよ。地図から いってみよう。」 instead.
+  - 習字: `brush.practice` (D–S ranks and meters) is byte-identical before and after a trial.
+  - The normal save (`kanji-no-sanpo:save`) and the playtest save (`kanji-no-sanpo:playtest-save`) stay separate.
+  - Reduced motion on and off: the ribbon bobs and the collar animates only under `no-preference`.
+  - No page errors, and no horizontal scroll on any screen.
+- **Commands** (design §7): `npm test`, `npm run check`, `npm run build`, `npm run sprites:check`, `npm run content:check` (exit 0), `npm run content:release-check` (expected non-zero while the pilot is provisional, R15).
+
+Shared constraints from the index that apply here:
+
+- All UI and labels are Japanese, tap targets are ≥ 44 px, and nothing scrolls horizontally at 320 px.
+- Run verbose commands through runlog.
+- Keep browser scratch files and screenshots under the git common dir, never in the working tree.
+- Do not edit or "fix" the old untracked `*-browser-qa.mjs` scripts. They assert save v2 and `#notebook-practice`, so they are expected to fail now.
+
+## 3. Dependencies and prerequisites
+
+- **Step 13 must be done**, which implies steps 01–12. This step depends on the existing UI and contracts from those steps, copied unchanged from the index:
+  - **C11:** `#trial-view`, the intro「はじめる」, item renderers, the uncertain card, the rest card after 4 distinct items, and the result screen.
+  - **C12:** the studio pin `data-new`, `.scene-pup.has-collar`, and the sprites `collar_10.png` and `stamp_hanamaru.png`.
+  - **C13:** the 手帳 quest log, `follow(target)`, `[data-open-notebook].has-new`, and `#notebook-practice` removed.
+  - **C6/C7:** save `version: 3`, `trial`, `trials["trial-k10-town"]`, `badges["collar-10"]`, `errand`, and `pending.draft`/`tiles`.
+- **Fixtures.** Seed saves by writing v3 JSON to localStorage and reloading, the same way the existing QA scripts seed v1/v2 saves. For AC3–AC6, also play the route from a fresh save in normal mode: greet Mugi, plant, open 手帳, take the trial.
+- **Correct answers.** Take them from `items` in `src/curriculum-items.ts` (step 03), using the appendix IDs.
+- **Writing ink.** Use each character's `brushLessons[c].guide` strokes, scaled to the sheet's client rect. These score `correct`. For uncertain ink, use a wrong stroke count, such as the guide minus one stroke.
+- **Tools.**
+  - Playwright: `/Users/ryan/recursive/simulated-user/node_modules/playwright/index.mjs` (`chromium`, `webkit`, `devices`).
+  - Touch drawing: the `gesture()` helper pattern in `$(git rev-parse --git-common-dir)/orchestrator/mobile-browser-qa.mjs`. Chromium uses CDP touch, and WebKit uses mouse.
+  - runlog: `/Users/ryan/.claude/skills/orchestrator/scripts/runlog`.
+- **No open blockers.** Q2 and Q12 defaults apply.
+
+## 4. Scope and implementation guidance
+
+**Files touched:**
+
+- New, untracked: `$(git rev-parse --git-common-dir)/orchestrator/kanken10-browser-qa.mjs`
+- Tracked: `README.md`, `docs/implementation-plans/kanken10-first-route/log.md`, this file's execution record, and this step's row in `index.md`
+- Source files only for blocking-defect fixes
+
+**QA script:**
+
+- `node <script> [baseUrl]`, default `http://127.0.0.1:4173/`.
+- Launch `chromium` and `webkit`, each with a device descriptor (`devices["Pixel 7"]`, `devices["iPhone 13"]`) overridden to viewport 390×844, then 320×568.
+- Run each viewport with `reducedMotion: "reduce"` and with `"no-preference"`.
+- Use `timezoneId: "Asia/Tokyo"`.
+- Collect `pageerror` and console errors, and fail on any.
+- Assert no horizontal scroll (`scrollWidth <= innerWidth`) on every screen visited.
+- Save full-page screenshots to `$(git rev-parse --git-common-dir)/orchestrator/reports/kanken10/<engine>-<w>x<h>-<motion>-<case>.png`.
+- Print `PASS <case>` lines and exit non-zero on the first failure.
+
+Keep the matrix affordable. Run the full AC3–AC6 play-through once per engine at 320×568 with reduced motion off. Run the AC8 fixture sweep, the R14 checks and the overflow checks at all 8 combinations. Run the motion-specific assertions (ribbon bob, collar animation) at both motion settings.
+
+**Cases (one function each):**
+
+1. **Normal route to the trial.** Fresh normal save (no `?playtest`, no `?rank`):
+   - The trial entry is hidden before planting. After planting, it is visible as `new` in the top 4.
+   - Tapping it shows the intro, and「はじめる」 starts item 1.
+2. **AC3 resume and R14.**
+   - On reading items with furigana on: `#trial-view` contains no `rt` inside the underlined assessed term.
+   - Toggle furigana off and on. The setting key changes, but the term never has ruby.
+   - On writing items: `textContent` and attributes of `#trial-view` exclude the target kanji.
+   - Reload on item 3: same item, same tile order (compare button texts), and same partially built answer.
+   - Reload mid-writing: the stroke count in `trial.pending.draft` is preserved and redrawn.
+   - Reload on an order item with a chosen number and on a count item.
+3. **AC4 uncertain flow.**
+   - Submit wrong-stroke-count ink: the uncertain card appears.
+   - Reload: the card is still there.
+   - 「もういちど かく」 gives an empty sheet. Twice is the maximum.
+   - 「あとで かく」 appends the item once (`order` has the ID twice). No defer button after that.
+   - When both are exhausted, only「つぎへ」 remains, and the response outcome is `unclear`.
+4. **AC5 not passed.**
+   - Answer to get 5 correct. Check: four result rows with stamps, the not-passed line, no 不合格 anywhere, and the expected errand kanji and task in `save().errand` and in the 手帳 `homework` row.
+   - The trial row is `tomorrow` (not a button).
+   - Complete the errand: the trial becomes `new`「もういちど うけられるよ」.
+   - In a second playtest context, advancing one day also unlocks it.
+   - Run 2 uses the b variants (compare `order` with `trialSlots`).
+5. **AC6 pass and idempotence.**
+   - Pass in normal play. Double-tap the final submit, then check `badges` has one key and `chapter === 9`.
+   - Reload on the result screen: still one badge.
+   - Two pages in one context finish the same seeded last-item run: one badge.
+   - Map: 9級 label, studio pin visible with `data-new`, `.scene-pup.has-collar`, and the 手帳 collar stamp.
+   - Visit the studio: the painter door line shows, and the ribbon is still present after the visit (Q2).
+   - Paint the door: the ribbon is gone, and the `studio` quest is in the done fold.
+6. **Preview isolation.** Under `?playtest`, toggle「テスト：9級の ちず」 both ways. `progress.chapter` and `badges` are unchanged, and the quest list is identical with the preview on.
+7. **AC8 fixtures.** Use the step 08 fixture saves at each viewport:
+   - Assert the entry ids, chips and order (data attributes or row text), the fold count「ほかにも ◯こ」, the dot on both buttons, and focusability.
+   - Tap each open entry and assert the landing: `progress.place`, the brush character `aria-pressed`, the trial item, or the errand header「しゅくだい」.
+   - Status lines are ≤ 2 lines (`getClientRects`/line-height) with furigana on and off.
+8. **Regressions.**
+   - Snapshot `brush.practice` before and after a trial: they are equal.
+   - The paint-stall preview is hidden at chapter 9 and shows the opened-shop line.
+   - The normal and playtest keys stay independent.
+   - Set an unreadable save. On load, `kanji-no-sanpo:save:unreadable` holds the raw string and the S4 message shows.
+
+**Fixes.** If a check fails because of a product defect, fix it in the smallest scope. Add or extend a Vitest test when the defect is in pure logic. Record each fix as a deviation in the execution record. A defect that needs a design decision is a blocker: stop and report it with options.
+
+**README:**
+
+- **Phone playtest section:**
+  - The town trial opens from 手帳 after planting (「まちの おためし（10級）」). Players can stop anywhere and resume with「つづきから」.
+  - Passing earns the 10級 collar and opens ペンキ工房 in normal play.
+  - 「テスト：9級の ちず」 is a preview only and never earns the badge.
+  - Note the しゅくだい errand and that the retry unlocks on errand completion or the next day.
+- **Development section:**
+  - `npm test` (Vitest)
+  - `npm run content:check` (ledger, item checks, coverage report)
+  - `npm run content:release-check` (fails while any served item is `provisional`, so run it before wider release)
+- Keep the existing tone and do not restructure.
+
+**Exclusions.** No new features. Do not touch the design docs. Do not modify the old QA scripts. Do not push.
+
+## 5. Verification
+
+Run each of these via runlog (`/Users/ryan/.claude/skills/orchestrator/scripts/runlog run --label "14 engineer" -- <cmd>`):
+
+| Command | Expected |
+| --- | --- |
+| `npm test` | exit 0 |
+| `npm run check` | exit 0 |
+| `npm run build` | exit 0 |
+| `npm run sprites:check` | exit 0 |
+| `npm run content:check` | exit 0. The coverage report matches the appendix per-task rows (Q3). |
+| `npm run content:release-check` | **non-zero**. Lists all provisional served items. Record the item count and run ID as expected output. |
+| `npm run preview` (start unwrapped in the background, stop afterwards), then `node $(git rev-parse --git-common-dir)/orchestrator/kanken10-browser-qa.mjs` | All `PASS` lines, exit 0, for both engines × 2 viewports × 2 motion settings as scoped above |
+
+Also run `node $(git rev-parse --git-common-dir)/orchestrator/model-regressions.mjs`. It should still pass. If it fails only on intended v3 or quest-log changes, record that rather than editing it.
+
+**Pending for the user** (record in log.md and in the execution record as *pending*, never as *done*):
+
+- **Handwriting calibration** (design §7):
+  - At least 3 writers × 5 finger-written attempts each of 雨・土・水 on phones.
+  - Plus lookalikes and wrong characters: 士 for 土, 氷 for 水, and wrong stroke counts.
+  - Report the acceptance rate at thresholds 30, 40 and 50, and the false-accept rate.
+  - Targets: ≥ 85% of legible samples accepted within 3 tries, and ≤ 10% of wrong characters accepted.
+  - Then tune `writeAcceptScore` and record it in the feature record.
+- **Physical phone playtest:**
+  - A player finishes the pilot run with one reload between items and earns the workshop in normal play.
+  - Record the time per run, where the player paused, the number of uncertain writing items, and whether the suggestion made sense in the player's own words.
+- **S3 for the step 1 retest:** check whether a player who stops before clearing D finds「‹ 地図へ」 (`今日はここまで` appears only after a tier clears).
+
+## 6. Completion criteria
+
+- [ ] `kanken10-browser-qa.mjs` exists under the git common dir's `orchestrator/` and passes on Chromium and WebKit at 390×844 and 320×568, reduced motion on and off. Screenshots are in `orchestrator/reports/kanken10/`.
+- [ ] All six commands ran via runlog with the expected exits (release-check non-zero), and their run IDs are recorded.
+- [ ] The README playtest and development sections are updated.
+- [ ] log.md has a dated entry with run IDs, a matrix summary, the provisional item count, and the three pending-for-user items.
+- [ ] Any product fixes are committed with their tests and listed as deviations.
+- [ ] The index row for step 14 is `done` with the commit hash. The commit is `Step 14: End-to-end verification and README` (README, log.md, this file, index row, and any fixes).
+
+## 7. Execution record
+
