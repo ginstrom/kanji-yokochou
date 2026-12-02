@@ -129,14 +129,28 @@ Save screenshots of checks 1, 2 and 3 at 320 × 568 in both engines to `$(git re
 
 ## 6. Completion criteria
 
-- [ ] `collar_10` (2 frames) and `stamp_hanamaru` sprites exist as TOML + exported PNG and `sprites:check` passes.
-- [ ] Studio ribbon shown exactly while badge held and `homeDoor === null`. Label unchanged. Bob only without reduced motion.
-- [ ] Painter door line shown in the studio while `homeDoor === null`. Painting clears line and ribbon.
-- [ ] Paint stall hides the preview button and shows the opened message once `chapter() <= 9`.
-- [ ] `.scene-pup.has-collar` on every place while badge held, with and without raincoat.
-- [ ] `collarStamp()` exported for step 13.
-- [ ] Preview toggle never changes saved `chapter` or `badges`. Preview shows no ribbon or collar.
-- [ ] `npm test`, `npm run check`, `npm run build`, `npm run sprites:check` pass (runlog IDs recorded). Browser checks 1–6 pass in both engines at both sizes.
-- [ ] Q2 and Q12 decisions recorded below. Index row 11 set to `done` with the commit hash.
+- [x] `collar_10` (2 frames) and `stamp_hanamaru` sprites exist as TOML + exported PNG and `sprites:check` passes.
+- [x] Studio ribbon shown exactly while badge held and `homeDoor === null`. Label unchanged. Bob only without reduced motion.
+- [x] Painter door line shown in the studio while `homeDoor === null`. Painting clears line and ribbon.
+- [x] Paint stall hides the preview button and shows the opened message once `chapter() <= 9`.
+- [x] `.scene-pup.has-collar` on every place while badge held, with and without raincoat.
+- [x] `collarStamp()` exported for step 13.
+- [x] Preview toggle never changes saved `chapter` or `badges`. Preview shows no ribbon or collar.
+- [x] `npm test`, `npm run check`, `npm run build`, `npm run sprites:check` pass (runlog IDs recorded). Browser checks 1–6 pass in both engines at both sizes.
+- [x] Q2 and Q12 decisions recorded below. Index row 11 set to `done` with the commit hash.
 
 ## 7. Execution record
+
+Engineer: sonnet. Baseline `npm test` green (269 before the new tests).
+
+- **Sprites.** `art/collar_10.sprite.toml` (resident canvas, frames `main` and `glint`; red band at the neck, gold tag, aligned to both `trainee.png` and `trainee_coat.png`) and `art/stamp_hanamaru.sprite.toml` (icon canvas, `outline = "auto"`, a red ring with a light scalloped inner edge). `npm run sprites` exports `collar_10.png`, `collar_10__main.png`, `collar_10__glint.png`, `stamp_hanamaru.png` and updates `sprites.json` and the manifest. No new canvas was needed.
+- **Test-first.** `src/street.test.ts` tests `studioIsNew(progress)` (4 cases); it failed before the function existed and passes now.
+- **Code.**
+  - `street.ts`: `studioIsNew`.
+  - `neighborhood.ts`: `renderMap` toggles `data-new` from `studioIsNew`. The ribbon (`.pin-new`, `aria-hidden`) sits in the pin outside `.pin-label`. `renderPlace` adds `has-collar` and a `.pup-collar` overlay inside `.scene-pup`, or inside the garden portrait so it moves with the portrait hop. `collarStamp()` returns the 花丸 stamp `<img>` with alt「10きゅうの しるし」.
+  - `main.ts`: the studio shows the painter line above the door palette while `homeDoor === null`. The paint stall shows the mailbox plus the opened message whenever `chapter() <= 9`, and ignores a stale `painterPreview`.
+  - CSS: ribbon, collar overlay, `.painter-line`, `.shop-opened`. The ribbon bob (1.2 s) and collar glint run only under `prefers-reduced-motion: no-preference`.
+- **Decisions.** Q2: painting the door clears the ribbon (derived from `homeDoor`, no new field). Q12: the stall uses `chapter()`, so the playtest preview shows the opened message. It is display only; the toggle test confirms saved `chapter` stays 10 and `badges` stays `{}`.
+- **Deviations.** The painter line has a small「ペンキやさん」name tag above it, which is not in the appendix copy. The existing intro line「おうちの 戸を…」stays below it. `docs/features/kanken10-first-route.md` had an uncommitted change that is not mine; it is left out of the commit.
+- **Verification.** runlog #187 `sprites:check`, #188 `npm test` (273 passed), #189 `npm run check`, #190 `npm run build`; all exit 0. Browser QA `.git/orchestrator/step11-qa.mjs` against `npm run preview`: 472 checks passed across Chromium (Pixel 7) and WebKit (iPhone 13), 390×844 and 320×568, reduce and no-preference. They cover checks 1 to 6, the label bounding box matching a no-badge save, no horizontal scroll, the animation names per motion setting, and no page errors. Screenshots are in `.git/orchestrator/reports/kanken10/11/`.
+- **For later steps.** Step 13 calls `collarStamp()` (class `collar-stamp`, no size set; style it there). The stamp PNG is 16×16 at the icon scale.

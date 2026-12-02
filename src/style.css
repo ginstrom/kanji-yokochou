@@ -666,3 +666,7 @@ h2 {
   0%,100% { opacity: .38; transform: scale(.62); }
   50% { opacity: 1; transform: scale(1.25); }
 }
+
+.painter-line { max-width: 36ch; margin-bottom: 10px; padding: 8px 10px; border: 2px solid #a38762; border-radius: 3px; background: #f3e6c8; line-height: 1.7; }
+.painter-name { display: block; color: #8e5a4a; font-size: .8rem; font-weight: 800; }
+.shop-opened { max-width: 36ch; margin-top: 10px; padding: 8px 10px; border: 2px solid #a38762; border-radius: 3px; background: #f3e6c8; line-height: 1.7; }

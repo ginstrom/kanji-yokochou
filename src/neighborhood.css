@@ -216,6 +216,29 @@
   content: "";
 }
 
+.pin-new {
+  position: absolute;
+  top: 4px;
+  inset-inline: 0;
+  z-index: 2;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 1px 7px 2px;
+  border: 2px solid #55412e;
+  background: #bc5752;
+  box-shadow: 2px 2px #55412e55;
+  color: #fff4da;
+  font-size: .68rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  pointer-events: none;
+  image-rendering: pixelated;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 50%, 100% 100%, 0 100%, 4px 50%);
+}
+.pin-new[hidden], .map-pin:not([data-new]) .pin-new { display: none; }
+
 .map-glints { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .map-glints i {
   position: absolute;
@@ -310,6 +333,8 @@
 }
 .scene-mugi .speaker-portrait { width: 95%; }
 .scene-pup img, .speaker-portrait img { width: 100%; }
+.pup-collar, .pup-collar img { position: absolute; inset: 0; pointer-events: none; }
+.pup-collar .collar-glint { opacity: 0; }
 .speaker-portrait { position: relative; display: block; }
 .speaker-portrait .talking-frame { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .scene-mugi:focus-visible { outline-color: #fff4da; }
@@ -493,6 +518,8 @@
   .map-glints i:nth-child(3) { animation-delay: -1.8s; }
   .map-pin .pin-illustration { animation: arrive 240ms ease-out; }
   .map-pin.has-letter::after, .mugi-prompt, .scene-mugi .speaker-portrait, .scene-discovery img { animation: hop 3.4s steps(1, end) infinite; }
+  .map-pin[data-new] .pin-new { animation: bob 1.2s ease-in-out infinite; }
+  .has-collar .collar-glint { animation: glint 3.4s steps(1, end) infinite; }
   .scene-chime { animation: chime 3s ease-in-out infinite; }
   .pond-ring { animation: ripple 2s ease-in-out infinite; }
   [data-weather="rain"] .scene-rain span { animation: rainfall 710ms var(--delay) linear infinite; }
@@ -520,6 +547,14 @@
 @keyframes hop {
   0%, 84%, 100% { transform: translateY(0); }
   86%, 93% { transform: translateY(-3px); }
+}
+@keyframes bob {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -3px; }
+}
+@keyframes glint {
+  0%, 80%, 100% { opacity: 0; }
+  84%, 92% { opacity: 1; }
 }
 @keyframes chime {
   0%, 100% { transform: rotate(-8deg); }

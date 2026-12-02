@@ -30,6 +30,46 @@
       24
     ]
   },
+  "collar_10": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      9,
+      17,
+      8,
+      4
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "collar_10.png",
+    "frames": {
+      "glint": {
+        "bounds": [
+          9,
+          17,
+          8,
+          4
+        ],
+        "file": "collar_10__glint.png"
+      },
+      "main": {
+        "bounds": [
+          9,
+          17,
+          8,
+          4
+        ],
+        "file": "collar_10__main.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
   "daikon": {
     "anchor": [
       8,
@@ -643,6 +683,37 @@
           12
         ],
         "file": "sprout_komatsuna.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "stamp_hanamaru": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      1,
+      14,
+      14
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "stamp_hanamaru.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          1,
+          14,
+          14
+        ],
+        "file": "stamp_hanamaru.png"
       }
     },
     "size": [

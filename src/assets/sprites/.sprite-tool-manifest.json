@@ -2,6 +2,9 @@
   "targets": {
     "frames:sprites": [
       "brush_teacher.png",
+      "collar_10.png",
+      "collar_10__glint.png",
+      "collar_10__main.png",
       "daikon.png",
       "gift_flower.png",
       "gift_komatsuna.png",
@@ -23,6 +26,7 @@
       "sprites.json",
       "sprout_flower.png",
       "sprout_komatsuna.png",
+      "stamp_hanamaru.png",
       "trainee.png",
       "trainee_coat.png",
       "trainee_coat_talk.png",

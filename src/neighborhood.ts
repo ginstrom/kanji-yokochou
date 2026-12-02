@@ -6,6 +6,9 @@ import paintPin from "./assets/sprites/map_paint.png";
 import parkPin from "./assets/sprites/map_park.png";
 import pondPin from "./assets/sprites/map_pond.png";
 import studioPin from "./assets/sprites/map_studio.png";
+import collarGlint from "./assets/sprites/collar_10__glint.png";
+import collarArt from "./assets/sprites/collar_10.png";
+import hanamaru from "./assets/sprites/stamp_hanamaru.png";
 import worldArt from "./assets/sprites/lane_world.png";
 import pup from "./assets/sprites/trainee.png";
 import pupTalking from "./assets/sprites/trainee_talk.png";
@@ -27,7 +30,7 @@ import type { Speaker } from "./dialogue";
 import { mailboxArt } from "./paint";
 import type { Place, Progress } from "./progress";
 import { ruby } from "./scenes";
-import { canVisit } from "./street";
+import { canVisit, studioIsNew } from "./street";
 import type { Chapter, Discovery } from "./street";
 
 export const rankLabel = (number: Chapter) => `${number}${ruby("級", "きゅう")}`;
@@ -57,8 +60,13 @@ function image(art: string, className = ""): string {
   return `<img src="${art}" class="${className}" alt="" draggable="false">`;
 }
 
-function portrait(speaker: Speaker, resting: string, talking: string): string {
-  return `<span class="speaker-portrait" data-portrait="${speaker}">${image(resting)}${image(talking, "talking-frame")}</span>`;
+/** The 花丸 stamp for the 手帳 rank block (step 13 places it). */
+export function collarStamp(): string {
+  return `<img src="${hanamaru}" class="collar-stamp" alt="10きゅうの しるし" draggable="false">`;
+}
+
+function portrait(speaker: Speaker, resting: string, talking: string, overlay = ""): string {
+  return `<span class="speaker-portrait" data-portrait="${speaker}">${image(resting)}${image(talking, "talking-frame")}${overlay}</span>`;
 }
 
 export function mountNeighborhood(
@@ -89,7 +97,7 @@ export function mountNeighborhood(
     ${pinIds.map((id) => {
       const { art, label } = pins[id];
       return `<button type="button" class="map-pin" data-place="${id}">
-        <span class="pin-illustration">${image(art)}</span>
+        <span class="pin-illustration">${image(art)}</span>${id === "studio" ? '<span class="pin-new" aria-hidden="true">あたらしい</span>' : ""}
         <span class="pin-label">${label}<span aria-hidden="true" class="pin-next">›</span></span>
       </button>`;
     }).join("")}`;
@@ -102,6 +110,7 @@ export function mountNeighborhood(
     for (const button of buttons) {
       const place = button.dataset.place as Pin;
       button.hidden = !canVisit(place, state, chapter());
+      if (place === "studio") button.toggleAttribute("data-new", studioIsNew(state));
       button.classList.toggle("has-letter", place === "garden" && state.garden.stage === "sprout");
     }
   }
@@ -116,8 +125,10 @@ export function mountNeighborhood(
     const { garden } = state;
     const pupArt = state.raincoat.wearing ? coat : pup;
     const pupMouth = state.raincoat.wearing ? coatTalking : pupTalking;
-    const avatar = `<span class="scene-pup ${state.raincoat.wearing ? "coat-badge" : ""}">${place === "garden"
-      ? portrait("pup", pupArt, pupMouth) : image(pupArt)}</span>`;
+    const collared = !!state.badges["collar-10"];
+    const collar = collared ? `<span class="pup-collar" aria-hidden="true">${image(collarArt)}${image(collarGlint, "collar-glint")}</span>` : "";
+    const avatar = `<span class="scene-pup ${state.raincoat.wearing ? "coat-badge" : ""} ${collared ? "has-collar" : ""}">${place === "garden"
+      ? portrait("pup", pupArt, pupMouth, collar) : image(pupArt) + collar}</span>`;
     const hanging = state.brush.sheets.find(({ id }) => id === state.brush.hanging);
     let props = "";
     switch (place) {

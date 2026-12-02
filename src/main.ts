@@ -316,6 +316,14 @@ function renderPark(id: SceneId | null): string {
 function renderPaint(id: SceneId | null): string {
   if (id === "paint") return renderOrder(progress.paint);
 
+  if (chapter() <= 9) {
+    title.innerHTML = `${ruby("家", "うち")}のポスト`;
+    const { body, flower } = progress.mailbox;
+    return `<p class="intro">おうちの ポストを すきな いろに ぬろう。</p>
+      ${renderMailbox(body, flower)}
+      <p class="shop-opened">となりの おみせが ひらいたよ。${ruby("地図", "ちず")}から いってみよう。</p>`;
+  }
+
   if (progress.painterPreview) {
     title.innerHTML = `${ruby("隣", "となり")}のお${ruby("店", "みせ")}`;
     return `<div class="shop-sign">
@@ -410,7 +418,9 @@ function render(): void {
       break;
     case "studio":
       title.innerHTML = `ペンキ${ruby("工房", "こうぼう")}`;
-      actions.innerHTML = renderStudioDoor(progress.homeDoor);
+      actions.innerHTML = (progress.homeDoor === null
+        ? `<p class="painter-line"><span class="painter-name">ペンキやさん</span>「となりに ひっこして きたよ！ さいしょの おしごとは、きみの いえの ${ruby("戸", "と")}だね。」</p>` : "")
+        + renderStudioDoor(progress.homeDoor);
       break;
     case "review": actions.innerHTML = renderReview(); break;
   }

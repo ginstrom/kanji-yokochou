@@ -33,6 +33,11 @@ export function canVisit(place: Place, progress: Progress, chapter: Chapter): bo
   }
 }
 
+/** The studio pin wears its ribbon while the collar is held and the front door is still unpainted. */
+export function studioIsNew(progress: Progress): boolean {
+  return !!progress.badges["collar-10"] && progress.homeDoor === null;
+}
+
 /** The park notice to show today: the closed sign first, then the inside notice from the next day on. */
 export function parkScene(progress: Progress, day: number): SceneId | null {
   const first = progress.evidence.parkClosed;
