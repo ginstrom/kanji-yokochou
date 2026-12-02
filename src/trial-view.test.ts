@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { hintTiles, pipStates, resultRows, taskStamp, trialScreenFor, uncertainChoices, usedTiles } from "./trial-view";
-import { answerItem, currentItem, deferItem, emptyPending, giveUpUnclear, retryWriting, startRun } from "./trial";
+import { beginTrial, hintTiles, pipStates, resultRows, taskStamp, trialScreenFor, uncertainChoices, usedTiles } from "./trial-view";
+import { answerItem, currentItem, deferItem, emptyPending, finishRun, giveUpUnclear, retryWriting, startErrand, startRun } from "./trial";
 import type { TrialRun } from "./trial";
 import { newProgress } from "./progress";
 import type { Progress } from "./progress";
@@ -66,6 +66,55 @@ describe("trialScreenFor", () => {
     };
     expect(trialScreenFor(p, "auto")).toBe("result");
     expect(trialScreenFor(p, "intro")).toBe("intro");
+  });
+});
+
+describe("beginTrial (the intro's「はじめる」)", () => {
+  /** A failed run on `day`, then the errand started and its first item answered: homework left half done. */
+  const halfDoneErrand = (): Progress => {
+    const p = started();
+    p.trial!.responses = Object.fromEntries(p.trial!.order.map((id) => [id, { outcome: "incorrect" as const, answer: "", score: null, day }]));
+    finishRun(p, day);
+    expect(p.errand).not.toBeNull();
+    p.errand = { ...p.errand!, kanji: "雨", task: "read", items: ["p10-read-ame-01", "p10-read-tsuchi-01"] };
+    expect(startErrand(p, day)).toBe(true);
+    const item = currentItem(p)!;
+    if (item.task === "write") throw new Error("fixture expects a non-writing errand");
+    const value = item.task === "read" ? item.accepted[0] : item.answer;
+    expect(answerItem(p, item.id, value, day)).toBe("advanced");
+    return p;
+  };
+
+  it("starts the unlocked retry instead of resuming half-done homework, keeping the homework's evidence once", () => {
+    const p = halfDoneErrand();
+    const learning = JSON.stringify(p.learning);
+    expect(beginTrial(p, day + 1)).toBe(true);
+    expect(p.trial?.kind).toBe("trial");
+    expect(p.trial?.run).toBe(2);
+    expect(p.trial?.responses).toEqual({});
+    expect(p.errand).toBeNull();
+    expect(JSON.stringify(p.learning)).toBe(learning);
+  });
+
+  it("does nothing while the retry is still locked, leaving the homework open", () => {
+    const p = halfDoneErrand();
+    const before = JSON.stringify(p);
+    expect(beginTrial(p, day)).toBe(false);
+    expect(JSON.stringify(p)).toBe(before);
+  });
+
+  it("resumes an active trial run without restarting it", () => {
+    const p = started();
+    answer(p);
+    const run = JSON.stringify(p.trial);
+    expect(beginTrial(p, day + 5)).toBe(true);
+    expect(JSON.stringify(p.trial)).toBe(run);
+  });
+
+  it("starts the first run from no run at all", () => {
+    const p = planted();
+    expect(beginTrial(p, day)).toBe(true);
+    expect(p.trial?.run).toBe(1);
   });
 });
 

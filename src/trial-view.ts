@@ -35,6 +35,15 @@ export function trialScreenFor(p: Progress, screen: TrialScreen): TrialCard {
   return p.trials[trialId]?.lastRun ? "result" : "intro";
 }
 
+/**
+ * The intro's「はじめる」: resume an active trial-kind run, otherwise start a new one. An open practice (しゅくだい) run
+ * never blocks the unlocked retry: `startRun` replaces it and clears the errand (design §5.5). Its answered items
+ * already recorded their evidence when answered, so nothing is lost or counted twice.
+ */
+export function beginTrial(p: Progress, day: number): boolean {
+  return p.trial?.kind === "trial" || startRun(p, day);
+}
+
 /** Buttons on the「よく 見えなかった」 card: retry while tries remain, defer once per item, else only「つぎへ」. */
 export function uncertainChoices(run: TrialRun): UncertainChoice[] {
   const choices: UncertainChoice[] = [];
@@ -605,7 +614,7 @@ export function mountTrial(section: HTMLElement, deps: {
     const { act, tile, choice } = button.dataset;
 
     if (act === "start") {
-      if (trial || startRun(p, deps.day())) transition();
+      if (beginTrial(p, deps.day())) transition();
       else render("auto");
       return;
     }
