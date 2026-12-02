@@ -190,6 +190,23 @@ describe("practice answering", () => {
     expect(p.learning.skills["雨:read"]!.unaided).toBe(1);
   });
 
+  it("grades the card good for a first-try answer, hard after a miss or a hint", () => {
+    const first = practising([ame]);
+    answerItem(first, ame, "あめ", day0);
+    expect(first.srs.cards["雨:read"]).toMatchObject({ reps: 1, due: day0 + 1, lastDay: day0 });
+    const hardOf = (p: P) => p.srs.cards["雨:read"]!;
+    const missed = practising([ame]);
+    answerItem(missed, ame, "ちがう", day0);
+    expect(missed.srs.cards["雨:read"]).toBeUndefined();
+    answerItem(missed, ame, "あめ", day0);
+    const hinted = practising([ame]);
+    useHint(hinted);
+    answerItem(hinted, ame, "あめ", day0);
+    expect(hardOf(missed)).toEqual(hardOf(hinted));
+    expect(hardOf(missed).ease).toBeLessThan(2.5 + 1e-9); // hard on a new card keeps the start ease
+    expect(missed.srs.done).toBe(0);
+  });
+
   it("the first miss nudges without evidence, the second reveals and records", () => {
     const p = practising([ame, tsuchi]);
     Object.assign(p.trial!.pending, { tiles: ["あ"], choice: 2, draft: smallInk(1) });
@@ -204,7 +221,8 @@ describe("practice answering", () => {
     expect(p.trial!.pending.tries).toBe(0);
     const skill = p.learning.skills["雨:read"]!;
     expect([skill.missed, skill.hinted, skill.unaided]).toEqual([1, 1, 0]);
-    expect(skill.review!.due).toBe(day0 + 1);
+    expect(skill.review).toBeNull();
+    expect(p.srs.cards["雨:read"]).toMatchObject({ due: day0 + 1, reps: 0, lastDay: day0 });
   });
 
   it("a hint then a correct answer is hinted, not unaided; the hint survives a reload", () => {

@@ -117,3 +117,11 @@ $R run --label "03 engineer" -- npm run content:check
 - [ ] Index row 03 set to `done` with the commit hash; commit `Step 03: Trial and errand items grade cards`.
 
 ## 7. Execution record
+
+Engineer (sonnet), 2026-12-03, base `20db9d5`.
+
+- Red: runlog #304 (`vitest run` on the three test files): 15 failures, all for the missing card grading and the old `review` write. Green: #305 `npm test` (452 passed), #309 after the test-import fix (452 passed); #310 `npm run check`, #311 `npm run build`, #308 `npm run content:check` all exit 0. (#306 and #307 failed `tsc` on a `node:fs` import in my test; replaced with a Vite `?raw` import.)
+- `recordAnswer` has the C4 signature; the `review` write and the `scheduleReview` import are gone; practice items use `practiceGrade(result)`, trial and mock items the trial mapping; `unclear` and `srs: null` write no card. `trial.ts` changed only by passing `p.srs` at both call sites (no new imports; the static import test in `trial.test.ts` guards this).
+- Tests: old `review` assertions in `learning.test.ts`, `trial.test.ts` and `trial-errand.test.ts` were replaced by card or `review: null` assertions; the "stretches reviews over three new items" test was removed (that schedule no longer exists). The AC4 test lives in `trial.test.ts` (describe "card grading and isolation"), using `v4FullSave()` srs, ranks, wallet and grants for state B and a plain planted `newProgress()` for A; it compares the trial fields after startRun, every answer (including a failed writing path) and finishRun.
+- Readers of `SkillRecord.review`: none for decisions. Only `validLearning` (validation) and `progress.ts:99` (step 02 migration into cards) read it.
+- Deviation: the index row carries no commit hash because the single step commit cannot name itself; the orchestrator can add it. No manual `npm run dev` localStorage check was done (no browser in this run); the tests cover the same path.

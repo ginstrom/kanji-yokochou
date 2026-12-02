@@ -206,7 +206,7 @@ function record(
 ): AnswerResult {
   const run = p.trial!;
   run.responses[item.id] = { outcome, answer, score, ...(ink ? { ink } : {}), day };
-  recordAnswer(p.learning, item, { outcome, hinted: false, retried: false }, day);
+  recordAnswer(p.learning, item, { outcome, hinted: false, retried: false }, day, p.srs);
   return advance(p, day);
 }
 
@@ -418,7 +418,7 @@ function answerPractice(p: Progress, itemId: ItemId, answer: AnswerValue, day: n
   }
   const outcome: Outcome = correct ? "correct" : "incorrect";
   run.responses[itemId] = { outcome, answer: text, score, day };
-  recordAnswer(p.learning, item, { outcome, hinted: pending.hinted, retried: pending.tries > 0 || !correct }, day);
+  recordAnswer(p.learning, item, { outcome, hinted: pending.hinted, retried: pending.tries > 0 || !correct }, day, p.srs);
   run.current++;
   if (run.current >= run.order.length) {
     if (p.errand) p.errand.done = true;

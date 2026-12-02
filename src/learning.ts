@@ -5,7 +5,8 @@ import type { KanjiSkill } from "./curriculum";
 import type { SceneId } from "./scenes";
 import type { Item, ItemId } from "./curriculum-items";
 import type { Progress } from "./progress";
-import { scheduleReview } from "./reading";
+import { gradeCard, practiceGrade } from "./scheduler";
+import type { SrsState } from "./scheduler";
 import type { Review } from "./reading";
 
 export type Outcome = "correct" | "incorrect" | "unclear";
@@ -51,12 +52,15 @@ export function recordBrushScored(learning: LearningState, character: BrushChara
 /**
  * Mock items (roadmap step 6) follow the trial rules. An `unclear` outcome never
  * replaces a real answer in `items`, so it cannot reopen the first-unaided rule.
+ * A non-unclear answer also grades the skill's scheduler card when `srs` is given (outside the session,
+ * never due today); `null` records evidence only (play.ts grades the card itself).
  */
 export function recordAnswer(
   learning: LearningState,
   item: Pick<Item, "id" | "kanji" | "task" | "pool">,
   result: { outcome: Outcome; hinted: boolean; retried: boolean },
   day: number,
+  srs: SrsState | null,
 ): void {
   // An unclear outcome is scorer doubt, not evidence: it never counts as a prior answer.
   const prior = learning.items[item.id];
@@ -71,10 +75,12 @@ export function recordAnswer(
     if (outcome === "incorrect") record.missed++;
     if (hinted) record.hinted++;
     else if (outcome === "correct" && !seen) record.unaided++;
-    const attempt = practice
-      ? { hinted: result.hinted, retried: result.retried }
-      : { hinted: false, retried: outcome === "incorrect" };
-    record.review = scheduleReview(record.review ?? undefined, attempt, day);
+    if (srs) {
+      // The shared scheduler card is the only review schedule; `SkillRecord.review` is no longer written.
+      const grade = practiceGrade(practice ? result : { outcome, hinted: false, retried: outcome === "incorrect" });
+      const key: KanjiSkill = `${item.kanji}:${item.task}`;
+      if (grade) srs.cards[key] = gradeCard(srs.cards[key], grade, day, { inSession: false });
+    }
   }
   if (outcome !== "unclear" || !seen) learning.items[item.id] = { day, outcome, hinted: result.hinted };
 }

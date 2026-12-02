@@ -11,7 +11,8 @@ import { brushLessons, brushScore } from "./brush";
 import type { Ink } from "./brush";
 import { newProgress } from "./progress";
 import { canVisit } from "./street";
-import { maxInk, smallInk, v3Save } from "./test-support/fixtures/saves";
+import { maxInk, smallInk, v3Save, v4FullSave } from "./test-support/fixtures/saves";
+import trialSource from "./trial.ts?raw";
 
 const run = () => v3Save().trial;
 const records = () => v3Save().trials;
@@ -612,7 +613,11 @@ describe("trial rules", () => {
       play(p, day0, (item) => !missed.includes(item.id));
       expect(p.badges[collarBadge]).toBeUndefined();
       expect(p.learning.skills["雨:read"]).toMatchObject({ unaided: 1, missed: 0 });
-      expect(p.learning.skills["土:read"]).toMatchObject({ unaided: 0, missed: 1, review: { due: day0 + 1 } });
+      expect(p.learning.skills["土:read"]).toMatchObject({ unaided: 0, missed: 1, review: null });
+      expect(p.srs.cards["土:read"]).toMatchObject({ due: day0 + 1, reps: 0 });
+      expect(p.srs.cards["雨:read"]).toMatchObject({ reps: 1, lastDay: day0 });
+      expect(p.srs.cards["土:write"]).toBeUndefined(); // unclear grades nothing
+      expect(p.srs.done).toBe(0);
       expect(p.learning.skills["雨:write"]).toMatchObject({ unaided: 1, missed: 0 }); // write-1 (雨) correct
       expect(p.learning.skills["土:write"]).toMatchObject({ exposures: 1, unaided: 0, missed: 0, review: null }); // write-2 unclear
       expect(p.learning.items["t10-write-tsuchi-02"]).toMatchObject({ outcome: "unclear" });
@@ -631,6 +636,63 @@ describe("trial rules", () => {
       const p = started();
       play(p, day0, (item) => item.task !== "write");
       expect(p.learning.skills["雨:write"]).toMatchObject({ exposures: 1, unaided: 0, missed: 0, review: null });
+    });
+  });
+
+  describe("card grading and isolation", () => {
+    const trialFields = (p: P) => JSON.stringify({ trial: p.trial, trials: p.trials, badges: p.badges, chapter: p.chapter, errand: p.errand });
+
+    it("a correct trial item grades a good card and an incorrect one grades again", () => {
+      const p = started();
+      const [first, second] = p.trial!.order;
+      const a = itemById(first)!;
+      answerItem(p, a.id, good(a), day0);
+      const b = itemById(second)!;
+      answerItem(p, b.id, bad(b), day0);
+      expect(p.srs.cards[`${a.kanji}:${a.task}`]).toMatchObject({ reps: 1, lastDay: day0, due: day0 + 1 });
+      expect(p.srs.cards[`${b.kanji}:${b.task}`]).toMatchObject({ reps: 0, lapses: 0, due: day0 + 1, lastDay: day0 });
+    });
+
+    it("AC4: the trial fields are byte-identical with and without srs, ranks and wallet state", () => {
+      const fresh = (): P => { const q = planted(); return q; };
+      const populated = (): P => {
+        const q = planted();
+        const full = v4FullSave();
+        q.srs = structuredClone(full.srs) as P["srs"];
+        q.ranks = structuredClone(full.ranks) as P["ranks"];
+        q.wallet = structuredClone(full.wallet) as P["wallet"];
+        q.grants = structuredClone(full.grants) as P["grants"];
+        return q;
+      };
+      const a = fresh();
+      const b = populated();
+      const same = (label: string) => expect(trialFields(b), label).toBe(trialFields(a));
+      expect(startRun(a, day0)).toBe(true);
+      expect(startRun(b, day0)).toBe(true);
+      same("startRun");
+      const wrong = ["t10-read-do-01", "t10-order-ame-01"];
+      let i = 0;
+      while (a.trial) {
+        const item = currentItem(a)!;
+        expect(currentItem(b)!.id).toBe(item.id);
+        for (const q of [a, b]) {
+          if (item.task === "write" && i % 2 === 1) failWriting(q, day0);
+          else answerItem(q, item.id, wrong.includes(item.id) ? bad(item) : good(item), day0);
+        }
+        same(`answer ${i}`);
+        i++;
+        expect(i).toBeLessThan(40);
+      }
+      expect(b.trial).toBeNull();
+      same("finishRun");
+      expect(Object.keys(b.srs.cards).length).toBeGreaterThan(2); // b really did grade cards
+    });
+
+    it("trial.ts imports nothing from the scheduler, ranks, play, rewards, catalog or garden", () => {
+      const imports = [...trialSource.matchAll(/from\s+"(\.[^"]+)"/g)].map((m) => m[1]);
+      for (const banned of ["./scheduler", "./ranks", "./play", "./rewards", "./catalog", "./garden"]) {
+        expect(imports).not.toContain(banned);
+      }
     });
   });
 
