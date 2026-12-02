@@ -1,8 +1,8 @@
-**漢字横丁** is a portrait mobile game for learners preparing for the 日本漢字能力検定 (漢検). You play a Shiba pup who moves into a Japanese shopping street. Choose the 級 you want to sit and the town gives you reasons to practice what it tests. Read the mail, plant the garden, learn to write with a brush, and grow from a 10級 beginner into the dog a newcomer asks for directions. A walk takes about ninety seconds. The street you build over many walks belongs to you.
+**漢字横丁** is a portrait mobile game for Japanese elementary-school children preparing for the kanji test, and it stays accessible to foreign learners. You play a Shiba pup who moves into a Japanese shopping street. Choose the 級 you want to study and the town gives you reasons to practice what it tests. Read the mail, plant the garden, learn to write with a brush, and grow from a 10級 beginner into the dog a newcomer asks for directions. A walk takes about ninety seconds. The street you build over many walks belongs to you.
 
 # Opening story
 
-Before the pup unrolls the futon, they unpack a battered notebook. On the first page, in their best handwriting, is a promise: 「いつか、漢検１級に合格する。」 Below it are two attempts at the same character and a hole where the eraser went through the paper. The pup has moved here for 修行. There is a 習字教室 across the lane, and the teacher’s letter said to bring a brush and come by once they had met the neighbors.
+Before the pup unrolls the futon, they unpack a battered notebook. On the first page, in their best handwriting, is a promise: 「いつか、いちばん 上の 級に 合格する。」 Below it are two attempts at the same character and a hole where the eraser went through the paper. The pup has moved here for 修行. There is a 習字教室 across the lane, and the teacher’s letter said to bring a brush and come by once they had met the neighbors.
 
 A radish pokes through a hole in the fence. A grey-muzzled dog peers after it. 「引っこしてきた子？　何しに来たの？」 The pup stands a little straighter. 「修行です！」 Mugi considers this. 「そう。じゃ、この袋、何のたねかわかる？」 She fishes two seed packets out of her apron. The pup had pictured a rather more impressive first day of training.
 
@@ -16,7 +16,7 @@ At the next visit a sprout has pushed up beside the doorstep. A note tied to the
 
 Tap a neighbor or an object with unfinished business. Read a sign, message, label, or short passage where it lives. Make one decision that changes the scene. A mistake produces a small, reversible consequence and a chance to inspect the words that mattered. Finish two or three interactions, then plant, paint, wear, or hang what you earned.
 
-Frame one place per portrait screen. Keep choices near the thumb and Japanese text large enough to read against plain paper. Tap a word for furigana or meaning. Keep audio optional and give every spoken clue a text equivalent. Save after each action so pocketing the phone halfway through a walk costs nothing. The brush desk opens a separate full-screen sheet with undo within easy reach. Start with a mobile web build and test finger writing on small phones before choosing native distribution.
+Frame one place per portrait screen. Keep choices near the thumb and Japanese text large enough to read against plain paper. Show kanji with furigana the player can toggle, rather than pure hiragana, and tap a word for meaning. Use natural Japanese that children meet in daily life, and raise the grade level of the text as the 級 rises. Keep audio optional and give every spoken clue a text equivalent. Save after each action so pocketing the phone halfway through a walk costs nothing. The brush desk opens a separate full-screen sheet with undo within easy reach. Start with a mobile web build and test finger writing on small phones before choosing native distribution.
 
 # First chapter at 10級
 
@@ -30,7 +30,9 @@ These errands sketch the opening of the 80-character chapter. Other walks bring 
 
 # The street across twelve ranks
 
-Chapter names below indicate the rank being studied. Completing the 10級 town trial earns the 10級 collar badge and opens the painter’s 9級 chapter. Later chapters follow the same rule. All badges are in-game achievements. The official grade sequence and examination domains guide the curriculum. [漢検 grade overview](https://www.kanken.or.jp/kanken/grades/overview/)
+Chapter names below indicate the rank being studied. Completing the 10級 town trial earns the 10級 collar badge and opens the painter’s 9級 chapter. Later chapters follow the same rule. All badges are in-game achievements. The test’s published grade sequence, contents and past questions guide coverage, but all material in the game is original. The product never uses the test’s name or the term 漢字検定. [Published grade overview](https://www.kanken.or.jp/kanken/grades/overview/)
+
+Players can start at any available 級, and onboarding asks where to start. A stretch goal is 飛び級, or suggesting a lower level when the content is clearly mismatched. At first, 10級 and 9級 are free on iPhone and Android. Paid or additional free chapters may follow later, and players add a chapter and continue. At the start the player names the pup instead of keeping the fixed こいぬ (planned, not built).
 
 | Chapter | New arrival or place | A playable errand and its lasting reward |
 | - | - | - |
@@ -87,7 +89,7 @@ A player can try a town trial early. Draw fresh items from a fixed, reviewed ban
 
 The pup starts at 10級. Players who already read Japanese can set a higher study target and take a short placement check. They keep their opening story and can revisit easier material. For each target 級, map the official character list and assessment domains to encounters, spaced reviews, and unseen practice questions. Track gaps by task as well as character. At 10級, the scope includes 80 characters and covers reading, writing from a prompt, and stroke order and count. [Official grade criteria and sample questions](https://www.kanken.or.jp/kanken/grades/overview/)
 
-A pocket-sized 漢検手帳 answers “What should I practice next?” For example, the pup reads 雨 in a park notice and later supplies あめ unaided for「雨がふる」. On another day the teacher dictates「あめがふる」and the player writes the first word on blank paper. If they hesitate, the notebook can say「雨は読めたね。こんどは書いてみよう。」 and offer a short writing errand. The player can close the notebook and play cards whenever they like.
+A pocket-sized 漢字手帳 answers “What should I practice next?” For example, the pup reads 雨 in a park notice and later supplies あめ unaided for「雨がふる」. On another day the teacher dictates「あめがふる」and the player writes the first word on blank paper. If they hesitate, the notebook can say「雨は読めたね。こんどは書いてみよう。」 and offer a short writing errand. The player can close the notebook and play cards whenever they like.
 
 A resumable town trial earns the collar badge. A separate optional mock exam uses fresh, reviewed questions, the grade’s published format and time limit, and unaided answers. Show the raw score, the grade’s published passing benchmark, results by domain, and how much remains untested. Offer a focused practice walk and a fresh form after a few days. During prototype testing, check whether players improve on held-out questions after playing and whether the notebook points them toward their actual weak areas.
 
