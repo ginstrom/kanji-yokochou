@@ -4,12 +4,12 @@
 
 - Request. "Continue with [next-steps.md](../implementation-plans/project-bootstrap/next-steps.md), taking into account all the project docs. Goal: a fun, casual mobile game that prepares the player for the 漢字検定 in an approachable way."
 - Slug. `kanken10-first-route`. Scope: next-steps steps 2 (10級 ledger + reviewed pilot set) and 3 (town trial → collar badge → painter's 9級 workshop), plus phone-blocking fixes from step 1. Steps 4–6 follow as later features.
-- Phase. 4 Implementation. [Plan](../implementation-plans/kanken10-first-route/index.md), 14 steps. Done, reviewed clean: 01–09 (see plan index), 10 `c07da1a`+fix `498d0cc` (2 rounds, B1 stale-tab run overwrite fixed). Active: 11 engineer (sonnet). Step 12 must extend the stale-tab guard to practice runs (to-do in its task file).
+- Phase. 4 Implementation. [Plan](../implementation-plans/kanken10-first-route/index.md), 14 steps. Done, reviewed clean: 01–09, 10 (`498d0cc`, 2 rounds), 11 `2667fa1`. Active: 12 engineer (opus; includes practice-run stale-tab guard).
 - Checkout. `/Users/ryan/personal/kanjimura`, branch `feature/kanken10-first-route` from baseline `1c40465` on `main`.
 - Status thread. `C0CMCLX2G8G`, ts `"1796200501.811499"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796200501811499
 - Watches. Design rounds 1–2 acked.
 - Open questions. Step 1 physical playtest is the user's (Pixel 8 / iPhone); blocks nothing in design.
-- Tiers. Designer opus. Planner opus. Engineer/reviewer per step: 01–04 sonnet/sonnet; 05–06 opus/opus (migration, assessment state); 07–09, 11–14 sonnet/sonnet; 10 raised to opus/opus (cross-tab badge guard + trial UI state). Overall review opus. Escalations: none.
+- Tiers. Designer opus. Planner opus. Engineer/reviewer per step: 01–04 sonnet/sonnet; 05–06 opus/opus (migration, assessment state); 07–09, 11, 13–14 sonnet/sonnet; 10 and 12 raised to opus/opus (cross-tab save guard + trial/result UI state). Overall review opus. Escalations: none.
 - Gates. Design approved by user 2026-12-02.
 - Prior feature. [project-bootstrap](project-bootstrap.md).
 
@@ -30,3 +30,4 @@
 | `unclear` is not a prior answer for the first-unaided rule. | Orchestrator | Literal 'absent before' rule | Scorer doubt is not evidence (design). |
 | A deferred writing item gets 2 fresh retries when it comes back at the end of the run (max 4 retries + 1 deferral total). | Orchestrator | Strict 2 per item (needs stored count) | Gentler for a casual playtest; no extra save field. |
 | Adopting a newer save from another tab stays silent (no message). | Orchestrator | Status line | Avoids unreviewed copy; rare case. |
+| Keep the 「ペンキやさん」 speaker tag in the studio; hide the old studio intro line while the painter's invitation shows. | Orchestrator | Drop tag | Tag matches existing naming; avoids repeated line and 320 px orphan. |
