@@ -188,6 +188,18 @@ Practice items may offer a hint. A wrong answer in practice gets a gentle nudge 
 
 `{字}` is shown with ruby under the global setting, because it is not being assessed at that moment.
 
+### Verification round 2 copy (provisional, added 2026-12-03, decision a2d1fb0)
+
+Added after the simulated-learner playtest. Like the rest of this file, it needs the native reviewer's check.
+
+| Where | Copy |
+| --- | --- |
+| Under the 習字 rank meter | 「D→C→B→A→S の じゅんに うまく なるよ。」 |
+| Trial result, under the stamp rows | 「◎ ぜんぶ できた」「○ いくつか できた」「△ これから」 (three entries on one line, wrapping between entries) |
+| Not-passed result, under「しゅくだいを する」, while the retry is still locked | 「しゅくだいを したら、また うけられるよ。」 |
+| Not-passed result once the retry unlocks, and the しゅくだい closing card (「しゅくだい できた」) | Button「もういちど うける」 |
+| Trial prompts (round 1, N1) | 字 in「かん字」 now carries ruby (じ); the wording is unchanged |
+
 ## 手帳 quest log copy (provisional)
 
 These are the section headings, chips and entry text. Kanji carry ruby under the global setting. Status lines never reveal a scene's answer. For example, the plant entry says to read Mugi's note and does not say "cover, then water".
