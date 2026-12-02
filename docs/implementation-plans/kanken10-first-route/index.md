@@ -24,7 +24,7 @@
 | --- | --- | --- | --- | --- |
 | 01 | [01-test-runner.md](01-test-runner.md) | Vitest + `npm test` + `memoryStorage()` helper | — | done (28e6438) |
 | 02 | [02-step1-fixes.md](02-step1-fixes.md) | S1 stroke-count message, S2 checked-sheet hint, S4 unreadable-save backup | 01 | done (4a42a95) |
-| 03 | [03-curriculum-content.md](03-curriculum-content.md) | 80-char ledger, pilot item bank, coverage, content checks and scripts | 01 | done (HASH) |
+| 03 | [03-curriculum-content.md](03-curriculum-content.md) | 80-char ledger, pilot item bank, coverage, content checks and scripts | 01 | done (93dee26) |
 | 04 | [04-learning-evidence.md](04-learning-evidence.md) | Pure `learning.ts` evidence rules | 03 | pending |
 | 05 | [05-save-v3.md](05-save-v3.md) | Save v3 types, migration, validation, sanitizing; `trial` place; trial state types | 02, 04 | pending |
 | 06 | [06-trial-rules.md](06-trial-rules.md) | Pure trial run lifecycle, scoring, pass rule, idempotent collar grant | 05 | pending |
