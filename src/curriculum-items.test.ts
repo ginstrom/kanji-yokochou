@@ -98,9 +98,18 @@ describe("trial slots", () => {
 });
 
 describe("copy", () => {
+  const text = (html: string) => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+
   it("keeps appendix prompts verbatim", () => {
-    expect(trialPrompts.read).toBe("―せんの かん字の よみかたを、もじを ならべて こたえてね。");
-    expect(trialPrompts.order).toBe("ふとい あかい せんは、なんばんめに かくかな？");
+    expect(text(trialPrompts.read)).toBe("―せんの かん字の よみかたを、もじを ならべて こたえてね。");
+    expect(text(trialPrompts.order)).toBe("ふとい あかい せんは、なんばんめに かくかな？");
+  });
+
+  it("puts ruby on every kanji in the trial prompts", () => {
+    for (const prompt of Object.values(trialPrompts)) {
+      expect(prompt.replace(/<ruby>.*?<\/ruby>/g, "")).not.toMatch(/\p{Script=Han}/u);
+    }
+    expect(trialPrompts.write).toContain("かん<ruby>字");
   });
 
   it("keeps placeholders and puts ruby on every kanji in result copy", () => {

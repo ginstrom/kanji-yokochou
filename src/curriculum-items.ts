@@ -99,10 +99,10 @@ export const trialSlots: readonly TrialSlot[] = [
 ];
 
 export const trialPrompts: Record<Task, string> = {
-  read: "―せんの かん字の よみかたを、もじを ならべて こたえてね。",
+  read: `―せんの かん${ruby("字", "じ")}の よみかたを、もじを ならべて こたえてね。`,
   order: "ふとい あかい せんは、なんばんめに かくかな？",
-  count: "この かん字は、ぜんぶで なんかくで かくかな？",
-  write: "□に はいる かん字を、かみに かいてね。",
+  count: `この かん${ruby("字", "じ")}は、ぜんぶで なんかくで かくかな？`,
+  write: `□に はいる かん${ruby("字", "じ")}を、かみに かいてね。`,
 };
 
 export function served(item: Item): boolean {
