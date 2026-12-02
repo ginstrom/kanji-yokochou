@@ -73,3 +73,11 @@ Expected: `npm test` runs the two new test files and passes; deliberately breaki
 - [ ] One commit `Step 01: Test runner`; index row 01 set to `done` with the commit hash.
 
 ## 7. Execution record
+
+### Execution record (engineer)
+
+- Installed `vitest@5.1.2` (exact pin, dev); peer `vite ^6.4||^7||^8` covers `vite@8.4.0`. Added script `test` = `vitest run`, `vitest.config.ts` (node env, `src/**/*.test.ts`).
+- Red: `npm test` failed on the missing `./memory-storage` module (reading tests passed, 3). Green: 2 files, 7 tests pass.
+- Broke an assertion once: `npm test` exited 1; reverted.
+- Final runs (runlog): `npm test` #8 exit 0; `npm run check` #9 exit 0; `npm run build` #10 exit 0. `dist/` has no test code (grep for vitest/memoryStorage found nothing).
+- No deviations. `memoryStorage(initial?, options?: { failWrites?: boolean })` throws an `Error` named `QuotaExceededError`. Later steps: `import { memoryStorage } from "./test-support/memory-storage"`.

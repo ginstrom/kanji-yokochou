@@ -12,10 +12,12 @@
     "build": "npm run check && vite build",
     "preview": "vite preview",
     "sprites": "sprite build --project art",
-    "sprites:check": "sprite build --check --project art"
+    "sprites:check": "sprite build --check --project art",
+    "test": "vitest run"
   },
   "devDependencies": {
     "typescript": "6.0.3",
-    "vite": "8.4.0"
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
   }
 }
