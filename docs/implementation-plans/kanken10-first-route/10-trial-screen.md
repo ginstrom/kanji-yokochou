@@ -42,6 +42,8 @@ Requirements satisfied (fully or the UI half): **R6** (one item at a time, resum
 | Storage write fails | Play continues in memory; existing「きろく できなかったよ。」 status shows (from `persist()`). |
 | Two tabs | Existing `storage` listener reloads progress and re-renders; the view must render purely from `current()`. |
 
+**Note (step 06 review N3): stale second tab.** A stale tab that saves before it reloads could overwrite a badge earned in another tab (badge lost, ceremony replays). Step 10's reload-and-save order must guard against it: re-read storage before persisting, and never write a save with fewer badges or lower progress than storage already holds.
+
 ## 3. Dependencies and prerequisites
 
 - **Step 06** (`src/trial.ts` rules) and its types from step 05. Contract C7, unchanged:

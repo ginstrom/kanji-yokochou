@@ -223,12 +223,15 @@ function advance(p: Progress, day: number): AnswerResult {
 
 /** Shows the uncertain card: the draft stays for the record, and answering is blocked until it is resolved. */
 export function markUncertain(p: Progress): void {
-  if (p.trial) p.trial.pending.uncertain = true;
+  const active = activeTrialItem(p);
+  if (active?.item.task === "write") active.run.pending.uncertain = true;
 }
 
 export function retryWriting(p: Progress): boolean {
-  const pending = p.trial?.pending;
-  if (!pending?.uncertain || pending.tries >= maxWritingRetries) return false;
+  const active = activeTrialItem(p);
+  if (active?.item.task !== "write") return false;
+  const { pending } = active.run;
+  if (!pending.uncertain || pending.tries >= maxWritingRetries) return false;
   pending.draft = [];
   pending.uncertain = false;
   pending.tries++;

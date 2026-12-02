@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   answerItem, answeredCount, collarBadge, currentItem, deferItem, emptyPending, finishRun, giveUpUnclear,
-  grantCollar, isDeferred, maxWritingRetries, passes, pickVariants, restAfter, restDue, retryUnlocked, retryWriting, startRun,
+  grantCollar, isDeferred, markUncertain, maxWritingRetries, passes, pickVariants, restAfter, restDue, retryUnlocked, retryWriting, startRun,
   trialId, trialReady, validBadges, validErrand, validTrialRecords, validTrialState, writeAcceptScore,
 } from "./trial";
 import type { AnswerResult, AnswerValue } from "./trial";
-import { trialSlots } from "./curriculum-items";
+import { itemById, trialSlots } from "./curriculum-items";
 import type { Item, ItemId } from "./curriculum-items";
 import { brushLessons, brushScore } from "./brush";
 import type { Ink } from "./brush";
@@ -410,6 +410,78 @@ describe("trial rules", () => {
       expect(reloaded.trials[trialId]!.lastRun!.responses[item.id]).toEqual({
         outcome: "unclear", answer: "", score: null, ink: draft, day: day0,
       });
+    });
+
+    it("markUncertain and retryWriting do nothing outside a write item awaiting an answer", () => {
+      const none = planted();
+      markUncertain(none);
+      expect(retryWriting(none)).toBe(false);
+      expect(none.trial).toBeNull();
+
+      const practice = started();
+      practice.trial!.kind = "practice";
+      const before = clone(practice);
+      markUncertain(practice);
+      expect(practice).toEqual(before);
+      practice.trial!.pending.uncertain = true;
+      const flagged = clone(practice);
+      expect(retryWriting(practice)).toBe(false);
+      expect(practice).toEqual(flagged);
+
+      const reading = started();
+      expect(currentItem(reading)!.task).not.toBe("write");
+      const fresh = clone(reading);
+      markUncertain(reading);
+      expect(reading).toEqual(fresh);
+      reading.trial!.pending.uncertain = true;
+      const stuck = clone(reading);
+      expect(retryWriting(reading)).toBe(false);
+      expect(reading).toEqual(stuck);
+
+      const { p, item } = atWrite();
+      p.trial!.responses[item.id] = { outcome: "correct", answer: "", score: 90, day: day0 };
+      const answered = clone(p);
+      markUncertain(p);
+      expect(p).toEqual(answered);
+    });
+
+    it("deferring both writing items sends both to the end, each with 2 fresh retries, and grants one badge", () => {
+      const p = started();
+      const writes: ItemId[] = [];
+      while (writes.length < 2) {
+        const item = currentItem(p)!;
+        if (item.task !== "write") { answerItem(p, item.id, good(item), day0); continue; }
+        writes.push(item.id);
+        expect(answerItem(p, item.id, bad(item), day0)).toBe("uncertain");
+        expect(deferItem(p)).toBe(true);
+      }
+      while (p.trial!.current < 8) answerItem(p, currentItem(p)!.id, good(currentItem(p)!), day0);
+      expect(p.trial!.order.slice(-2)).toEqual(writes);
+      expect(p.trial!.order).toHaveLength(10);
+      expect(p.trial!.order.slice(0, 8).filter((id) => writes.includes(id))).toHaveLength(2);
+
+      const [first, second] = writes.map((id) => itemById(id)!);
+      expect(currentItem(p)!.id).toBe(first.id);
+      expect(p.trial!.pending).toMatchObject({ tries: 0, deferred: true, uncertain: false });
+      for (let n = 0; n < 2; n++) {
+        expect(answerItem(p, first.id, bad(first), day0)).toBe("uncertain");
+        expect(retryWriting(p)).toBe(true);
+      }
+      expect(answerItem(p, first.id, bad(first), day0)).toBe("uncertain");
+      expect(retryWriting(p)).toBe(false);
+      expect(giveUpUnclear(p, day0)).toBe("advanced");
+
+      expect(currentItem(p)!.id).toBe(second.id);
+      expect(p.trial!.pending).toMatchObject({ tries: 0, deferred: true, uncertain: false });
+      for (let n = 0; n < 2; n++) {
+        expect(answerItem(p, second.id, bad(second), day0)).toBe("uncertain");
+        expect(retryWriting(p)).toBe(true);
+      }
+      expect(answerItem(p, second.id, good(second), day0)).toBe("finished");
+      expect(p.trial).toBeNull();
+      expect(p.trials[trialId]!.passedOn).toBe(day0);
+      expect(Object.keys(p.badges)).toEqual([collarBadge]);
+      expect(p.badges[collarBadge]).toEqual({ day: day0, run: 1 });
     });
 
     it("signals rest after the 4th distinct answer until it is seen", () => {

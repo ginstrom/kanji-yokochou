@@ -188,7 +188,7 @@ Both must exit 0.
 - Budgets: no paid calls.
 
 **Deviations and notes for later steps.**
-- After a deferral the pending state is reset (`advance` uses `emptyPending()` as the task file says), so the deferred occurrence gets a fresh 2 retries. Design §4.1 line 107 says "at most 2 retries per item"; honoring that literally would need a stored per-item tries count. Flagged for the coordinator; current behaviour follows the task file.
+- After a deferral the pending state is reset (`advance` uses `emptyPending()` as the task file says), so the deferred occurrence gets a fresh 2 retries. Design §4.1 line 107 says "at most 2 retries per item"; honoring that literally would need a stored per-item tries count. Decided (decision log, 9f36370): a deferred item gets 2 fresh retries (max 4 retries + 1 deferral total); current behaviour is correct.
 - `pending.deferred` is set to `isDeferred(run, id)` on every advance, so it is true at the deferred occurrence and survives reload.
 - `finishRun` is a no-op unless `p.trial` is a trial-kind run with every distinct item answered. `passedOn` keeps an earlier pass date on a later non-pass (cannot occur in practice: no run starts after a pass).
 - `giveUpUnclear` stores `score = brushScore(target, pending.draft)` (recomputed; `Pending` has no score field).
