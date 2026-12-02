@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  brushCharacters, brushLessons, brushScore, emptyBrush, plane, practicePercent, practiceRanks, rainGuide, rankProgress, readBrush,
+  brushCharacters, brushLessons, brushScore, emptyBrush, hasGuide, plane, practicePercent, practiceRanks, rainGuide, rankProgress, readBrush,
   recordBrushAttempt, shapeScore, strokeCountMismatch, validBrush,
 } from "./brush";
 import type { Ink, Stroke } from "./brush";
+import { kanji10 } from "./curriculum";
 import * as ranksModule from "./ranks";
 import type { Ranks } from "./ranks";
 import { writeAcceptScore } from "./trial";
@@ -214,5 +215,11 @@ describe("desk ranks (step 02: ranks.shuji with the なぞり cap)", () => {
   it("readBrush defaults study to null", () => {
     const { study, ...old } = emptyBrush();
     expect(readBrush(old as never).study).toBeNull();
+  });
+});
+
+describe("hasGuide", () => {
+  it("is true for 雨・土・水 only in slice 1", () => {
+    expect(kanji10.filter((k) => hasGuide(k))).toEqual(["雨", "水", "土"]);
   });
 });

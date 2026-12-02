@@ -1,3 +1,4 @@
+import type { Kanji10 } from "./curriculum";
 import { practicePercent, practiceRanks, rankOf, recordRankScore, validRankProgress } from "./ranks";
 import type { PracticeRank, RankProgress, Ranks } from "./ranks";
 import { validVisit } from "./visit";
@@ -15,6 +16,11 @@ export type Ink = Stroke[];
 export type BrushMode = "recall" | "model" | "trace";
 export const brushCharacters = ["雨", "土", "水"] as const;
 export type BrushCharacter = (typeof brushCharacters)[number];
+
+/** Whether the kanji has a stroke guide the desk can play (slice 1: 雨・土・水; step 10 reads the guide registry). */
+export function hasGuide(kanji: Kanji10): boolean {
+  return (brushCharacters as readonly Kanji10[]).includes(kanji);
+}
 
 interface Sheet {
   id: number;

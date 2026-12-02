@@ -103,6 +103,12 @@ const ledgerRows = {
 
 export const ledger: Record<Kanji10, LedgerEntry> = ledgerRows;
 
+/** First `kun` reading, else first `on`, with okurigana in parentheses removed. */
+export function kanjiReading(kanji: Kanji10): string {
+  const entry = ledger[kanji];
+  return (entry.kun[0] ?? entry.on[0]).replace(/\(.*?\)/g, "");
+}
+
 // The 10級 characters in each scene's note (今日 is a special reading and is not counted).
 export const sceneKanji: Record<SceneId, Kanji10[]> = {
   plant: ["土", "水"],

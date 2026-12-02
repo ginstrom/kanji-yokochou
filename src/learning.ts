@@ -1,7 +1,7 @@
-import type { BrushCharacter, BrushProgress } from "./brush";
+import type { BrushProgress } from "./brush";
 import { brushCharacters } from "./brush";
 import { kanji10, sceneKanji, tasks } from "./curriculum";
-import type { KanjiSkill } from "./curriculum";
+import type { Kanji10, KanjiSkill } from "./curriculum";
 import type { SceneId } from "./scenes";
 import type { Item, ItemId } from "./curriculum-items";
 import type { Progress } from "./progress";
@@ -45,7 +45,7 @@ export function recordSceneExposure(learning: LearningState, id: SceneId, day: n
   for (const k of sceneKanji[id]) recordExposure(learning, `${k}:read`, day);
 }
 
-export function recordBrushScored(learning: LearningState, character: BrushCharacter): void {
+export function recordBrushScored(learning: LearningState, character: Kanji10): void {
   skillOf(learning, `${character}:order`).hinted++;
 }
 

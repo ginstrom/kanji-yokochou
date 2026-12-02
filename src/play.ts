@@ -1,0 +1,162 @@
+import { brushCharacters, chooseBrushCharacter } from "./brush";
+import type { BrushCharacter, BrushMode } from "./brush";
+import type { Kanji10, KanjiSkill, Task } from "./curriculum";
+import { practiceWriteItem } from "./curriculum-items";
+import { recordAnswer, recordBrushScored } from "./learning";
+import type { Progress } from "./progress";
+import { rankOf, recordRankScore, traceCapped } from "./ranks";
+import type { MinigameId, PracticeRank, RankProgress } from "./ranks";
+import { emptySession, gradeCard, introduce, nextCard, noteShown, remainingToday } from "./scheduler";
+import type { CardSource, Grade, QueueFilter, QueueSession } from "./scheduler";
+import type { Visit } from "./visit";
+
+// Minigame visits and sessions (design §4.1–§4.2, contract C5): the only writer of evidence, cards and ranks
+// for minigame results. Pure: no DOM, no saves; callers persist once after each mutating call.
+
+export interface AttemptInput { score: number | null; correct?: boolean; mode: BrushMode; peeked: boolean }
+export interface AttemptResult { cleared: PracticeRank | null; capped: boolean }
+export interface CommitResult { grade: Grade; due: number; points: number; skill: KanjiSkill }   // points 0 until step 19
+
+/** The 習字 tasks: a kanji with a card for any of them is not new. */
+const shujiTasks: readonly Task[] = ["order", "write"];
+const game: MinigameId = "shuji";
+
+const splitSkill = (skill: KanjiSkill): [Kanji10, Task] => skill.split(":") as [Kanji10, Task];
+const isBrushCharacter = (kanji: Kanji10): kanji is BrushCharacter =>
+  (brushCharacters as readonly Kanji10[]).includes(kanji);
+
+/** Design §4.1 grade table for the whole visit; null = skip (no check yet). */
+export function visitGrade(visit: Visit): Grade | null {
+  if (visit.checks === 0) return null;
+  if (splitSkill(visit.card)[1] === "write") {
+    if (visit.revealed || !visit.correct) return "again";
+    if (visit.peeked) return "hard";
+    return visit.firstCorrect ? "easy" : "good";
+  }
+  if (visit.best === null) return "again";
+  if (visit.traced || visit.best < 50) return "hard";
+  return visit.best >= 84 ? "easy" : "good";
+}
+
+/** Opens a visit in `brush.study`. A new kanji (or a focused one with no 習字 card) is introduced now. */
+export function openVisit(p: Progress, skill: KanjiSkill, source: CardSource, day: number): Visit {
+  const [kanji] = splitSkill(skill);
+  const visit: Visit = {
+    card: skill, source, checks: 0, best: null, correct: false, firstCorrect: false,
+    peeked: false, traced: false, revealed: false,
+  };
+  p.brush.study = visit;
+  const hasCard = shujiTasks.some((task) => p.srs.cards[`${kanji}:${task}`] !== undefined);
+  if (source === "new" || (source === "focus" && !hasCard)) introduce(p.srs, kanji, day);
+  if (isBrushCharacter(kanji)) chooseBrushCharacter(p.brush, kanji);
+  return visit;
+}
+
+/** One check on the open visit. Order checks record hinted evidence; write evidence waits for the commit. */
+export function attempt(p: Progress, input: AttemptInput, day: number): AttemptResult {
+  void day;   // part of the contract; checks are not dated (evidence is dated at commit)
+  const visit = p.brush.study;
+  if (!visit) return { cleared: null, capped: false };
+  const [kanji, task] = splitSkill(visit.card);
+  visit.checks++;
+  visit.traced ||= input.mode === "trace";
+  visit.peeked ||= input.peeked;
+  // A write card is never tracing (PD3 applies to order sheets only).
+  const traced = task !== "write" && input.mode === "trace";
+  if (task === "write" && input.correct && !visit.correct) {
+    visit.correct = true;
+    visit.firstCorrect = visit.checks === 1 && !visit.peeked;
+  }
+  if (input.score === null) return { cleared: null, capped: false };
+  visit.best = Math.max(visit.best ?? 0, input.score);
+  if (task !== "write") recordBrushScored(p.learning, kanji);
+  const capped = traceCapped(rankOf(p.ranks, game, kanji), traced);
+  const cleared = recordRankScore(p.ranks, game, kanji, input.score, { traced });
+  return { cleared, capped };
+}
+
+/** 「こたえを 見る」 on the open visit: it grades `again`. */
+export function reveal(p: Progress): void {
+  if (p.brush.study) p.brush.study.revealed = true;
+}
+
+/** Commits one grade for the open visit against `day` and closes it. A skip changes no card and returns null. */
+export function commit(p: Progress, day: number, session: QueueSession): CommitResult | null {
+  const visit = p.brush.study;
+  if (!visit) return null;
+  const skill = visit.card;
+  const grade = visitGrade(visit);
+  p.brush.study = null;
+  noteShown(session, skill, grade);
+  if (grade === null) return null;
+  const card = gradeCard(p.srs.cards[skill], grade, day, { inSession: true });
+  p.srs.cards[skill] = card;
+  const [kanji, task] = splitSkill(skill);
+  const item = task === "write" ? practiceWriteItem(kanji) : undefined;
+  if (item) {
+    // Evidence only (srs null): the card was graded once above. No correct check is a plain miss.
+    const result = visit.correct
+      ? { outcome: "correct" as const, hinted: visit.peeked || visit.revealed, retried: !visit.firstCorrect }
+      : { outcome: "incorrect" as const, hinted: false, retried: false };
+    recordAnswer(p.learning, item, result, day, null);
+  }
+  p.srs.done++;
+  return { grade, due: card.due, points: 0, skill };
+}
+
+export interface Session {
+  current(): Visit | null;
+  next(): Visit | null;                               // opens the next card (or null = empty state); commits nothing
+  focus(kanji: Kanji10, task?: Task): Visit;           // from the wall or a quest; introduces the kanji when it has no card
+  attempt(input: AttemptInput): AttemptResult;
+  commit(): CommitResult | null;
+  remaining(): { due: number; fresh: number };
+  ranks(): Readonly<Partial<Record<Kanji10, RankProgress>>>;
+  balance(): number;                                   // 0 until step 19
+  today(): { cards: number; cleared: { kanji: Kanji10; rank: PracticeRank }[] };   // in memory, this page load
+}
+
+export function createSession(deps: { current: () => Progress; day: () => number; game: MinigameId; filter: QueueFilter }): Session {
+  const queue = emptySession();
+  let cards = 0;
+  const cleared: { kanji: Kanji10; rank: PracticeRank }[] = [];
+
+  const commitOpen = (): CommitResult | null => {
+    const result = commit(deps.current(), deps.day(), queue);
+    if (result) cards++;
+    return result;
+  };
+
+  return {
+    current: () => deps.current().brush.study,
+    next() {
+      const p = deps.current();
+      if (p.brush.study) return p.brush.study;
+      const day = deps.day();
+      const found = nextCard({ srs: p.srs, learning: p.learning }, day, deps.filter, queue);
+      return found ? openVisit(p, found.skill, found.source, day) : null;
+    },
+    focus(kanji, task = "order") {
+      const skill: KanjiSkill = `${kanji}:${task}`;
+      const open = deps.current().brush.study;
+      if (open?.card === skill) return open;
+      if (open) commitOpen();   // graded when it has checks, dropped ungraded otherwise
+      return openVisit(deps.current(), skill, "focus", deps.day());
+    },
+    attempt(input) {
+      const p = deps.current();
+      const kanji = p.brush.study ? splitSkill(p.brush.study.card)[0] : null;
+      const result = attempt(p, input, deps.day());
+      if (kanji && result.cleared) cleared.push({ kanji, rank: result.cleared });
+      return result;
+    },
+    commit: commitOpen,
+    remaining() {
+      const p = deps.current();
+      return remainingToday({ srs: p.srs, learning: p.learning }, deps.day(), deps.filter);
+    },
+    ranks: () => deps.current().ranks[deps.game],
+    balance: () => 0,
+    today: () => ({ cards, cleared: [...cleared] }),
+  };
+}

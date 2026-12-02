@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { brushLessons } from "./brush";
 import { kanji10 } from "./curriculum";
-import { itemById, items, resultLines, served, suggestionLines, tileLayout, trialPrompts, trialSlots, type ReadItem } from "./curriculum-items";
+import { itemById, items, practiceWriteItem, resultLines, served, suggestionLines, tileLayout, trialPrompts, trialSlots, type ReadItem } from "./curriculum-items";
 
 const all = Object.values(items);
 const readItems = all.filter((item): item is ReadItem => item.task === "read");
@@ -145,5 +145,14 @@ describe("tileLayout", () => {
   it("differs from the written order for some items", () => {
     expect(readItems.some((item) => tileLayout(item).join("") !== item.tiles.join(""))).toBe(true);
     expect(new Set(readItems.map((item) => tileLayout(item).join("|"))).size).toBeGreaterThan(1);
+  });
+});
+
+describe("practiceWriteItem", () => {
+  it("returns the served practice write item for a kanji, else undefined", () => {
+    expect(practiceWriteItem("雨")?.id).toBe("p10-write-ame-01");
+    expect(practiceWriteItem("土")?.id).toBe("p10-write-tsuchi-01");
+    expect(practiceWriteItem("水")?.id).toBe("p10-write-mizu-01");
+    expect(practiceWriteItem("火")).toBeUndefined();
   });
 });

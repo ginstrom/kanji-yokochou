@@ -109,6 +109,12 @@ export function served(item: Item): boolean {
   return item.provenance.reviewStatus === "provisional" || item.provenance.reviewStatus === "approved";
 }
 
+/** The served practice `write` item for a kanji (the prompt and evidence record of its `write` card). */
+export function practiceWriteItem(kanji: Kanji10): WriteItem | undefined {
+  return bank.find((item): item is WriteItem =>
+    item.pool === "practice" && item.task === "write" && item.answer === kanji && served(item));
+}
+
 function seedFrom(text: string): number {
   let hash = 2166136261;
   for (let i = 0; i < text.length; i += 1) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);

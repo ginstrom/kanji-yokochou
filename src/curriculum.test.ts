@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coverage, coverageSummary, kanji10, ledger, sceneKanji, tasks } from "./curriculum";
+import { coverage, coverageSummary, kanji10, kanjiReading, ledger, sceneKanji, tasks } from "./curriculum";
 
 const official = "一右雨円王音下火花貝学気九休玉金空月犬見五口校左三山子四糸字耳七車手十出女小上森人水正生青夕石赤千川先早草足村大男竹中虫町天田土二日入年白八百文木本名目立力林六";
 
@@ -81,5 +81,14 @@ describe("coverage", () => {
     sameSet(exposureOnly, ["一", "二", "犬", "花"]);
     expect(cells.水.read).toEqual({ exposure: true, practice: 2, trial: 1 });
     expect(cells.右.count).toEqual({ exposure: false, practice: 0, trial: 0 });
+  });
+});
+
+describe("kanjiReading", () => {
+  it("is the first kun reading, else the first on, without okurigana", () => {
+    expect(kanjiReading("雨")).toBe("あめ");
+    expect(kanjiReading("休")).toBe("やす");
+    expect(kanjiReading("王")).toBe("おう");
+    expect(kanjiReading("一")).toBe("ひと");
   });
 });

@@ -236,3 +236,17 @@ $R run --label "04 engineer" -- npm run content:check
 - [ ] Index row 04 set to `done` with the commit hash; commit `Step 04: play.ts visits and the minigame session`.
 
 ## 7. Execution record
+
+Engineer (opus), 2026-12-03, base `5d1158f`.
+
+- Baseline: runlog #323 `npm test` (452 passed).
+- Red: #324 `npm test`: 3 helper tests failed (`hasGuide`, `practiceWriteItem`, `kanjiReading` not functions) and `src/play.test.ts` failed to load (no `src/play.ts`). The play tests were written as one file before `play.ts`, so their red is the missing module rather than one failing assertion per behaviour.
+- Green: #325 `npm test` (489 passed). Final state: #331 `npm test` (489 passed), #332 `npm run check`, #333 `npm run build`, #334 `npm run content:check`, all exit 0. (#327–#330 were a quoting mistake in my shell loop, exit 127, not run.)
+- Contract C5 exported as written, plus the additive `reveal(p)`. `play.ts` imports no DOM, `main.ts` or `trial.ts`; `trial.ts` only swapped its private `readingOf` for `kanjiReading` (the `errandLine` tests pass unchanged).
+- Manual `npm run dev` desk check not done: no desk or UI file changed (`brush.ts` gained `hasGuide` only; `learning.ts` only widened a parameter type).
+- Deviations:
+  1. **Write evidence for a visit with no correct check** records `{ outcome: "incorrect", hinted: false, retried: false }`, not C5's literal `hinted: peeked || revealed, retried: !firstCorrect`. Literally, `retried` is always true for such a visit, so `recordAnswer` would add `hinted` as well as `missed`; R8 and §5 say "no correct check → missed". Correct visits use the C5 values as written.
+  2. **Focus introduction** calls `introduce` when the kanji has no `order` or `write` card, without the "not in `srs.intro.kanji`" condition: `introduce` is already idempotent for today, and a stale list from an earlier day (kanji opened and skipped then) would otherwise keep a card-less kanji from counting toward today's 5 (R6).
+  3. `recordBrushScored`'s parameter is widened from `BrushCharacter` to `Kanji10` (type only; the desk's calls are unchanged) so `attempt` can record an `order` check without a cast. Step 10 widens `BrushCharacter` anyway.
+- Skips (step 01 reviewer note): the task file has `openVisit` introduce a `"new"` kanji when the visit opens, and a skip leaves only `srs.cards`, `srs.done`, `learning` and `ranks` unchanged. So, as written, a new kanji opened and skipped uses one of today's 5 slots, and once anything is introduced 雨 is no longer forced first. The task file does not discuss these consequences explicitly; implemented as written.
+- For later steps: `attempt`'s `traced` for ranks is `mode === "trace"` on `order` cards only; the visit's `traced` flag follows the C5 rule (`mode === "trace"` on any card), so the desk should never send `trace` on a `write` card. `Session.focus` commits (or drops) a different open visit through the session, so it counts toward `today().cards`. The session's `QueueSession` is in memory only.

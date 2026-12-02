@@ -1,6 +1,6 @@
 import { brushCharacters, brushScore, shapeScore, validInk } from "./brush";
 import type { Ink } from "./brush";
-import { kanji10, ledger, tasks } from "./curriculum";
+import { kanji10, kanjiReading, tasks } from "./curriculum";
 import type { Kanji10, Task } from "./curriculum";
 import { itemById, items, served, suggestionLines, trialSlots } from "./curriculum-items";
 import type { Item, ItemId } from "./curriculum-items";
@@ -313,17 +313,11 @@ const taskPriority: readonly Task[] = ["write", "read", "order", "count"];
 const domainOf = (task: Task): "write" | "read" | "move" => (task === "write" || task === "read" ? task : "move");
 const slotIndex = (id: ItemId): number => trialSlots.findIndex((slot) => slot.variants.some((variant) => variant === id));
 
-/** First `kun` reading, else first `on`, with okurigana in parentheses removed. */
-function readingOf(kanji: Kanji10): string {
-  const entry = ledger[kanji];
-  return (entry.kun[0] ?? entry.on[0]).replace(/\(.*?\)/g, "");
-}
-
 /** The しゅくだい line for an errand; `{字}` becomes ruby because the kanji is not being assessed here. */
 export function errandLine(errand: Pick<Errand, "kanji" | "task">, readingKnown: boolean): string {
   const template = errand.task === "write" ? (readingKnown ? suggestionLines.readThenWrite : suggestionLines.write)
     : suggestionLines[errand.task];
-  return template.replaceAll("{字}", ruby(errand.kanji, readingOf(errand.kanji)));
+  return template.replaceAll("{字}", ruby(errand.kanji, kanjiReading(errand.kanji)));
 }
 
 const practiceItems = (): Item[] => Object.values(items).filter((item) => item.pool === "practice" && served(item));
