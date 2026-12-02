@@ -27,7 +27,7 @@
 | 03 | [03-curriculum-content.md](03-curriculum-content.md) | 80-char ledger, pilot item bank, coverage, content checks and scripts | 01 | done (93dee26) |
 | 04 | [04-learning-evidence.md](04-learning-evidence.md) | Pure `learning.ts` evidence rules | 03 | done (1abd4de) |
 | 05 | [05-save-v3.md](05-save-v3.md) | Save v3 types, migration, validation, sanitizing; `trial` place; trial state types | 02, 04 | done (01ee6a1) |
-| 06 | [06-trial-rules.md](06-trial-rules.md) | Pure trial run lifecycle, scoring, pass rule, idempotent collar grant | 05 | done (see git log: `Step 06: Trial run rules and collar grant`) |
+| 06 | [06-trial-rules.md](06-trial-rules.md) | Pure trial run lifecycle, scoring, pass rule, idempotent collar grant | 05 | done (ba4fa89) |
 | 07 | [07-suggest-errand.md](07-suggest-errand.md) | `suggest()`, errand creation, practice session rules | 06 | pending |
 | 08 | [08-quest-model.md](08-quest-model.md) | Pure `quests(progress, day)` with AC8 fixtures | 07 | pending |
 | 09 | [09-ink-pad-evidence-wiring.md](09-ink-pad-evidence-wiring.md) | `ink-pad.ts` extraction; scene exposure and brush evidence wired in `main.ts` | 05 | pending |
