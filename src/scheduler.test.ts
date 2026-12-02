@@ -102,6 +102,14 @@ describe("gradeCard", () => {
     expect(gradeCard(short, "good", 3, inSession)).toMatchObject({ interval: 2, due: 5 });
   });
 
+  it("floors non-again intervals at 1 for a reviewing card with interval 0", () => {
+    const odd: Card = { due: 7, interval: 0, ease: 2.5, reps: 1, lapses: 0, lastDay: 5 };
+    for (const opts of [inSession, outside]) {
+      expect(gradeCard(odd, "hard", 7, opts)).toEqual({ due: 8, interval: 1, ease: 2.35, reps: 2, lapses: 0, lastDay: 7 });
+      expect(gradeCard(odd, "easy", 7, opts)).toEqual({ due: 8, interval: 1, ease: 2.65, reps: 2, lapses: 0, lastDay: 7 });
+    }
+  });
+
   it("clamps ease to 1.3–2.8", () => {
     expect(gradeCard(card(5, { ease: 1.4 }), "again", 5, inSession).ease).toBe(minEase);
     expect(gradeCard(card(5, { ease: 1.35 }), "hard", 5, inSession).ease).toBe(minEase);

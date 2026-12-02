@@ -177,3 +177,10 @@ Behaviour later steps should know:
 - Write eligibility (PD5, `lastDay < day`) means that if the `order` card is reviewed today, its `write` card waits for a day when the `order` card is not reviewed. It still appears no earlier than the day after the first `order` grade (AC1).
 - Relearn entries are held out of the due and new lists until their counter reaches 0, or until nothing else is left. A relearn entry for a skill the filter cannot play is ignored.
 - Kanji are new when they have no card for any **filter** task, are not in today's `intro.kanji`, and `order` is a playable filter task.
+
+**Review round 1 (opus reviewer, runs #278–280 at `f69dd6f`): clean.** Report: `.git/orchestrator/reports/01-reviewer-1.md`. Deviations 1 (same-day guard only while `due > day`) and 2 (non-`again` interval floor of 1) accepted as correct against the design. Follow-ups in commit `Step 01: review follow-ups`:
+
+- N1: test "floors non-again intervals at 1 for a reviewing card with interval 0" (reps 1, interval 0; `hard` and `easy`, in and out of session). With the floor removed it fails (#281); restored, it passes.
+- N3: the restated same-day guard in `03-items-grade-cards.md` (§2) and `07-kanji-wall.md` (§2 and the C1 note) now says it applies only while the card's `due > day`, citing this record.
+- Index row 01 carries `f69dd6f`; outcome line appended to `log.md`.
+- Final runs: #282 `npm test` exit 0, 363 passed; #283 `npm run check` exit 0.

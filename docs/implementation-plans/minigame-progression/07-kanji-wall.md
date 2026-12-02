@@ -51,7 +51,7 @@
   - When the kanji also has a playable `write` card (`shuji.content(k, "write")`), a small toggle 「おてほんで / じぶんで」 (shown only in えらんだ 字) switches between its `order` and `write` cards. Switching before any check is free (no grade, card JSON unchanged); after a check, switching first commits the current visit, then opens the other card with `focus(kanji, task)`.
   - In えらんだ 字, つぎへ is replaced by 「‹ かべに もどる」 and 「おけいこに もどる ›」. Both commit the visit's grade (skip if no check), show the usual つぎへ toast (「また すぐ でるよ」 / 「あした また」 / 「{n}日ご に また」), then show the wall or the next queue card respectively.
   - A kanji opened from the wall that has no card yet is introduced now (`focus` calls `introduce`) and counts toward today's 5 new kanji, so the queue introduces fewer automatically.
-  - Focused practice obeys the same-day guard of `gradeCard`: a second non-`again` visit on the same day does not lengthen the interval again (it can only shorten).
+  - Focused practice obeys the same-day guard of `gradeCard`: a second non-`again` visit on the same day does not lengthen the interval again (it can only shorten). The guard applies only while the card's `due > day`; a card failed (`again`) earlier today is graded normally on its next visit ([step 01 execution record](01-scheduler.md#7-execution-record)).
   - Leaving with 「‹ 地図へ」 keeps the open focus visit in `brush.study` (source `"focus"`), as for queue visits; on return the desk resumes it in えらんだ 字 with the return buttons.
 - **Playtest line.** In `?playtest`, a line under the wall header shows 「due {d} ・ new {n}/5 ・ cards {c}」: d = `remaining.due`, n = kanji introduced today (`srs.intro.kanji.length` when `srs.intro.day === day`, else 0), c = number of cards in `srs.cards`.
 - **Copy (§A.2, provisional, copy exactly; ruby shown as 字(よみ)).**
@@ -115,7 +115,7 @@ export function remainingToday(state: { srs: SrsState; learning: LearningState }
   filter: QueueFilter): { due: number; fresh: number };   // due = due + eligible write cards; fresh = new kanji still allowed and available
 ```
 
-  Same-day guard (inside `gradeCard`): if `lastDay === day` and the new grade is not `again`, the card keeps its current interval and due.
+  Same-day guard (inside `gradeCard`): if `lastDay === day`, `due > day` and the new grade is not `again`, the card keeps its current interval and due (it can only shorten) ([step 01 execution record](01-scheduler.md#7-execution-record)).
 
 - **Contract C3 (step 02), `src/visit.ts`** (unchanged):
 

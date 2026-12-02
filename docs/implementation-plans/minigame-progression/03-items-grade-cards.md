@@ -43,7 +43,7 @@ export function practiceGrade(result: { outcome: Outcome; hinted: boolean; retri
 //   correct & !hinted & !retried → good; correct otherwise → hard; incorrect → again; unclear → null
 ```
 
-`gradeCard` with `inSession: false` never schedules a card due today (`again` → due day + 1), and applies the same-day guard (a second non-again grade on the same `lastDay` cannot lengthen the interval).
+`gradeCard` with `inSession: false` never schedules a card due today (`again` → due day + 1), and applies the same-day guard (a second non-again grade on the same `lastDay` cannot lengthen the interval). The guard applies only while the card's `due > day`; a card already due today again (after `again`) is graded normally ([step 01 execution record](01-scheduler.md#7-execution-record)).
 
 - **Step 02 (contract C3):** `Progress` is v4 and carries `srs: SrsState`, `ranks: Ranks`, `grants`, `wallet: Wallet`, `inventory: Inventory`, `brush.study`. `newProgress()` returns v4 with `srs = emptySrs(day)`-shaped state. Fixtures for v4 saves exist in `src/test-support/fixtures/saves.ts`.
 - **Existing code (inspected at `e01fb12`):**
