@@ -34,7 +34,7 @@
 | 10 | [10-trial-screen.md](10-trial-screen.md) | `trial` place UI: intro, 4 item types, uncertain card, rest card, resume | 06, 09 | done (c07da1a) |
 | 11 | [11-map-studio-collar.md](11-map-studio-collar.md) | Collar and 花丸 sprites, studio ribbon, painter door line, paint-stall change, pup collar | 06 | done (2667fa1) |
 | 12 | [12-result-and-homework.md](12-result-and-homework.md) | Result screen, pass ceremony, suggestion card, errand practice UI | 07, 10, 11 | done (e7cac4c) |
-| 13 | [13-notebook-quest-log.md](13-notebook-quest-log.md) | 手帳 quest log UI, `follow(target)`, dot, folds, memories, 80字の ちず | 08, 12 | done (see commit) |
+| 13 | [13-notebook-quest-log.md](13-notebook-quest-log.md) | 手帳 quest log UI, `follow(target)`, dot, folds, memories, 80字の ちず | 08, 12 | done (a10037f) |
 | 14 | [14-verification.md](14-verification.md) | End-to-end mobile Chromium + WebKit QA at 390×844 and 320×568, full command pass, README | 13 | pending |
 
 **Execution order.** 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12 → 13 → 14.
