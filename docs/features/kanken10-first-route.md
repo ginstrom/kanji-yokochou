@@ -4,7 +4,7 @@
 
 - Request. "Continue with [next-steps.md](../implementation-plans/project-bootstrap/next-steps.md), taking into account all the project docs. Goal: a fun, casual mobile game that prepares the player for the 漢字検定 in an approachable way."
 - Slug. `kanken10-first-route`. Scope: next-steps steps 2 (10級 ledger + reviewed pilot set) and 3 (town trial → collar badge → painter's 9級 workshop), plus phone-blocking fixes from step 1. Steps 4–6 follow as later features.
-- Phase. 4 Implementation. [Plan](../implementation-plans/kanken10-first-route/index.md), 14 steps. Done, reviewed clean: 01–09, 10 (`498d0cc`, 2 rounds), 11 `2667fa1`, 12 `e7cac4c`. Active: 13 engineer (sonnet).
+- Phase. 5 Verification. All 14 steps done (01–13 reviewed clean; 14 `729ac7d` covered by the overall review). Running in parallel: overall review (opus), QA (sonnet, port 4181), simulated user (sonnet, port 4182). Reports go to `.git/orchestrator/reports/{overall-reviewer-1,qa-1,simuser-1}.md`.
 - Known gap. Host WebKit's simulated mouse misroutes under iPhone emulation, so WebKit browser QA draws with synthetic PointerEvents; real finger-writing on iPhone Safari needs a physical device check.
 - Checkout. `/Users/ryan/personal/kanjimura`, branch `feature/kanken10-first-route` from baseline `1c40465` on `main`.
 - Status thread. `C0CMCLX2G8G`, ts `"1796200501.811499"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796200501811499
