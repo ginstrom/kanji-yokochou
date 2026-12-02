@@ -28,3 +28,4 @@
 | Legacy v1 saves at sprout/delivered stay unloadable (v1 demo ended at planting). | Orchestrator | Extend v1 builder | No real saves exist at those steps. |
 | Save-size test: 3 realistic inks < 100 KB, 3 max-size inks < 300 KB. | Orchestrator | Plan's 100 KB for max inks | Plan's bound was arithmetically impossible (~92 KB per max ink); localStorage allows ~5 MB. |
 | `unclear` is not a prior answer for the first-unaided rule. | Orchestrator | Literal 'absent before' rule | Scorer doubt is not evidence (design). |
+| A deferred writing item gets 2 fresh retries when it comes back at the end of the run (max 4 retries + 1 deferral total). | Orchestrator | Strict 2 per item (needs stored count) | Gentler for a casual playtest; no extra save field. |
