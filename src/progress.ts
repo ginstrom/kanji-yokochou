@@ -8,10 +8,16 @@ import { emptyBrush, readBrush, validBrush } from "./brush";
 import type { BrushProgress } from "./brush";
 import { discoveries } from "./street";
 import type { Chapter, Street } from "./street";
+import { migrateLearning, validLearning } from "./learning";
+import type { LearningState } from "./learning";
+import { itemById } from "./curriculum-items";
+import type { ItemId } from "./curriculum-items";
+import { validBadges, validErrand, validTrialRecords, validTrialState } from "./trial";
+import type { BadgeId, Errand, TrialId, TrialRecord, TrialRun } from "./trial";
 
 export const saveKey = "kanji-no-sanpo:save";
 export const playtestSaveKey = "kanji-no-sanpo:playtest-save";
-export const places = ["garden", "park", "paint", "brush", "pond", "studio", "review"] as const;
+export const places = ["garden", "park", "paint", "brush", "pond", "studio", "review", "trial"] as const;
 export type Place = (typeof places)[number];
 
 export interface Painting {
@@ -21,7 +27,7 @@ export interface Painting {
 }
 
 export interface Progress {
-  version: 2;
+  version: 3;
   garden: Garden;
   place: Place;
   mapOpen: boolean;
@@ -40,9 +46,30 @@ export interface Progress {
   lastReviewDay: number | null;
   brush: BrushProgress;
   street: Street;
+  studyGrade: 10;
+  learning: LearningState;
+  trial: TrialRun | null;
+  trials: Partial<Record<TrialId, TrialRecord>>;
+  badges: Partial<Record<BadgeId, { day: number; run: number }>>;
+  errand: Errand | null;
 }
 
+type V3Field = "studyGrade" | "learning" | "trial" | "trials" | "badges" | "errand";
+/** The v2 save shape (also the v1 builder's output), before `upgradeToV3`. */
+export type ProgressV2 = Omit<Progress, "version" | V3Field> & { version: 2 };
+
 export function newProgress(): Progress {
+  return upgradeToV3(newV2());
+}
+
+/** Adds the v3 fields; `learning` is rebuilt from scene evidence and brush ranks. Does not mutate `p`. */
+export function upgradeToV3(p: ProgressV2): Progress {
+  return {
+    ...p, version: 3, studyGrade: 10, learning: migrateLearning(p), trial: null, trials: {}, badges: {}, errand: null,
+  };
+}
+
+function newV2(): ProgressV2 {
   return {
     version: 2,
     garden: { stage: "choose" },
@@ -174,34 +201,73 @@ function validProgress(value: Record<string, unknown>): boolean {
     (lastReviewDay === null || dayNumber(lastReviewDay)) && validBrush(brush);
 }
 
-export function readProgress(storage: Storage, key: string, day: number): Progress {
+// Optional v2 fields get their defaults; the v3 fields pass through untouched.
+function normalize(saved: Record<string, unknown>): Record<string, unknown> {
+  const garden = readGarden(saved.garden);
+  const street = saved.street as Street | undefined;
+  return {
+    painterPreview: false, chapter: 10, homeDoor: null, introSeen: true, mapOpen: saved.place !== "brush", ...saved, garden,
+    brush: readBrush(saved.brush as BrushProgress),
+    street: {
+      metMugi: street?.metMugi ?? (garden.stage !== "choose"), greetingLine: street?.greetingLine ?? null,
+      discoveries: street?.discoveries ?? [],
+    },
+  };
+}
+
+function validV3(saved: Record<string, unknown>): boolean {
+  return validProgress(saved) && saved.studyGrade === 10 && validLearning(saved.learning) &&
+    validTrialState(saved.trial) && validTrialRecords(saved.trials) && validBadges(saved.badges) &&
+    validErrand(saved.errand);
+}
+
+const knownItem = (id: string): boolean => itemById(id) !== undefined;
+
+/**
+ * Drops item IDs the current bank no longer has (design §4.4). Finished `trials` records are kept as they are.
+ * Returns true when an active run had to be discarded.
+ */
+function sanitize(progress: Progress): boolean {
+  progress.learning.items = Object.fromEntries(
+    Object.entries(progress.learning.items).filter(([id]) => knownItem(id)),
+  ) as LearningState["items"];
+  if (progress.errand) {
+    const items = progress.errand.items.filter(knownItem) as ItemId[];
+    progress.errand = items.length > 0 ? { ...progress.errand, items } : null;
+  }
+  const trialReset = progress.trial !== null && !progress.trial.order.every(knownItem);
+  if (trialReset) progress.trial = null;
+  return trialReset;
+}
+
+/** Reads any v1, v2 or v3 save as v3 without writing to storage. Throws on an unreadable or invalid save. */
+export function readSave(storage: Storage, key: string, day: number): { progress: Progress; trialReset: boolean } {
   const raw = storage.getItem(key);
-  if (raw === null) return newProgress();
+  if (raw === null) return { progress: newProgress(), trialReset: false };
 
   const saved: unknown = JSON.parse(raw);
   if (record(saved)) {
     if (saved.version === 1) {
       // The opening demo kept no planting date. A planted legacy garden can resume at the return visit.
-      const progress = newProgress();
+      const progress = newV2();
       progress.garden = readGarden(saved, day - 1);
       progress.introSeen = true;
       progress.street.metMugi = progress.garden.stage !== "choose";
-      return progress;
+      return { progress: upgradeToV3(progress), trialReset: false };
     }
     if (saved.version === 2 && validProgress(saved)) {
-      const garden = readGarden(saved.garden);
-      const street = saved.street as Street | undefined;
-      return {
-        painterPreview: false, chapter: 10, homeDoor: null, introSeen: true, mapOpen: saved.place !== "brush", ...saved, garden,
-        brush: readBrush(saved.brush as BrushProgress),
-        street: {
-          metMugi: street?.metMugi ?? (garden.stage !== "choose"), greetingLine: street?.greetingLine ?? null,
-          discoveries: street?.discoveries ?? [],
-        },
-      } as Progress;
+      return { progress: upgradeToV3(normalize(saved) as unknown as ProgressV2), trialReset: false };
+    }
+    if (saved.version === 3 && validV3(saved)) {
+      const progress = normalize(saved) as unknown as Progress;
+      return { progress, trialReset: sanitize(progress) };
     }
   }
   throw new Error("Unrecognized walk save");
+}
+
+export function readProgress(storage: Storage, key: string, day: number): Progress {
+  return readSave(storage, key, day).progress;
 }
 
 export function writeProgress(storage: Storage, key: string, progress: Progress): void {

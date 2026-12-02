@@ -315,7 +315,7 @@ export function saveSheet(brush: BrushProgress): void {
   clearDraft(brush);
 }
 
-function validInk(value: unknown): boolean {
+export function validInk(value: unknown): boolean {
   return Array.isArray(value) && value.length <= maxStrokes && value.every((stroke: unknown) =>
     Array.isArray(stroke) && stroke.length > 0 && stroke.length <= maxPoints && stroke.every((point) =>
       Number.isInteger(point?.x) && point.x >= 0 && point.x <= plane &&

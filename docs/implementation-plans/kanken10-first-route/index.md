@@ -26,7 +26,7 @@
 | 02 | [02-step1-fixes.md](02-step1-fixes.md) | S1 stroke-count message, S2 checked-sheet hint, S4 unreadable-save backup | 01 | done (4a42a95) |
 | 03 | [03-curriculum-content.md](03-curriculum-content.md) | 80-char ledger, pilot item bank, coverage, content checks and scripts | 01 | done (93dee26) |
 | 04 | [04-learning-evidence.md](04-learning-evidence.md) | Pure `learning.ts` evidence rules | 03 | done (1abd4de) |
-| 05 | [05-save-v3.md](05-save-v3.md) | Save v3 types, migration, validation, sanitizing; `trial` place; trial state types | 02, 04 | pending |
+| 05 | [05-save-v3.md](05-save-v3.md) | Save v3 types, migration, validation, sanitizing; `trial` place; trial state types | 02, 04 | done |
 | 06 | [06-trial-rules.md](06-trial-rules.md) | Pure trial run lifecycle, scoring, pass rule, idempotent collar grant | 05 | pending |
 | 07 | [07-suggest-errand.md](07-suggest-errand.md) | `suggest()`, errand creation, practice session rules | 06 | pending |
 | 08 | [08-quest-model.md](08-quest-model.md) | Pure `quests(progress, day)` with AC8 fixtures | 07 | pending |

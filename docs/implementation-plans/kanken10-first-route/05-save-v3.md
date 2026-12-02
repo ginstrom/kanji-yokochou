@@ -142,10 +142,25 @@ $R run --label "05 engineer" -- node "$(git rev-parse --git-common-dir)/orchestr
 
 ## 6. Completion criteria
 
-- [ ] Contract C6 exported exactly as written (types, constants, functions, `places` with `"trial"`, `readSave`, `readProgress`, `upgradeToV3`, exported `validInk`).
-- [ ] All tests above pass; `npm test`, `npm run check`, `npm run build` and `model-regressions.mjs` pass (runlog IDs recorded).
-- [ ] Manual v2 → v3 load confirmed for both save keys.
-- [ ] A `place: "trial"` save renders the map without errors.
-- [ ] Index row 05 set to `done` with the commit hash; commit `Step 05: Save v3, trial state types and the trial place`.
+- [x] Contract C6 exported exactly as written (types, constants, functions, `places` with `"trial"`, `readSave`, `readProgress`, `upgradeToV3`, exported `validInk`).
+- [x] All tests above pass; `npm test`, `npm run check`, `npm run build` and `model-regressions.mjs` pass (runlog IDs recorded).
+- [x] Manual v2 → v3 load confirmed for both save keys.
+- [x] A `place: "trial"` save renders the map without errors.
+- [x] Index row 05 set to `done` with the commit hash; commit `Step 05: Save v3, trial state types and the trial place`.
 
 ## 7. Execution record
+
+Engineer (opus), 2026-12-02. Orchestrator accepted planner defaults Q1–Q16.
+
+- **Housekeeping** (commit `13e9923`, before this step): step 04 log line; `unclear` is no longer a prior answer for the first-unaided rule in `learning.ts` and never overwrites a real answer in `items[id]` (red #49, green #50); added the requested learning tests and removed the `as never` fixture casts (#52–53); 07 states the practice `retried: true` caller contract; step 04's final run IDs recorded. Index C5 and the 06 evidence table updated to match.
+- **Built (test-first):** `src/trial.ts` (C6 types, constants, `emptyPending`, four validators; red #54, green #55); save v3 in `src/progress.ts` (`places` + `"trial"`, v3 `Progress`, exported `ProgressV2`, `upgradeToV3`, `readSave`, `readProgress` wrapper, v3 validation, sanitizing; red #56, green #58); `validInk` exported from `brush.ts`; fixtures in `src/test-support/fixtures/saves.ts`; tests in `src/trial.test.ts` and `src/progress.test.ts`.
+- **main.ts:** initial load and the `storage` listener use `readSave`; on `trialReset` the sanitized save is persisted once and `#save-status` shows「おためしを はじめから にしたよ。」 (set after the startup `persist()` so `showSaveStatus` does not overwrite it). `activeScene()` returns `null` for `"trial"`; `render()` keeps `place === "trial"` on the map (`// step 10` note). Both backup catch paths unchanged. The sessionStorage preview migration still calls `readProgress`.
+- **Verification:** `npm test` 143 passed (#66); `npm run check` exit 0 (#67); `npm run build` exit 0 (#68); `model-regressions.mjs` PASS (#69); `npm run content:check` exit 0 (#70). Manual check scripted as `.git/orchestrator/step05-qa.mjs` (untracked, fixtures exported to `step05-fixtures.json`) against `vite preview` on port 4179, mobile Chromium and WebKit: v2 → v3 after one action for both keys with garden and brush intact; corrupt string backed up to `:unreadable` with the S4 message; a `place: "trial"` v3 save renders the map with no page errors; an active run with an unknown ID is reset, persisted and shows the message. All 12 checks PASS (#74). Server stopped.
+
+**Deviations**
+
+1. **v1 `sprout`/`delivered` fixtures.** The existing v1 builder rejects these stages (`readGarden(saved, day - 1)` only accepts sprout/delivered when no `plantedOn` is forced); the v1 opening demo ended at planting. Kept the existing builder unchanged, as §5.8 says; the tests assert those two fixtures still throw. The other four stages load to v3.
+2. **Save size.** One ink at the brush caps (32 strokes × 161 points) serializes to about 92 KB, so the task's "< 100 KB with two max inks plus a max draft" cannot hold (measured 276 KB). Tests instead assert three realistic inks (12 strokes × 60 points) stay < 100 KB, and three max-size inks stay < 300 KB (far below the ~5 MB localStorage quota). Caps unchanged. Recommendation for later steps: none needed unless the orchestrator wants a smaller cap for stored trial inks.
+3. **Validator choices** (routine): item IDs in `order`/`responses`/`errand.items` need only be strings (unknown ones are sanitized, not rejected); an ID may appear at most twice in `order`; responses must be keyed by IDs in `order`; `kind: "trial"` requires `run ≥ 1`, `kind: "practice"` requires `run === 0`; `0 ≤ current < order.length`; `score` is `null` or 0–100; a tally needs `correct + unclear ≤ total` and all four tasks; a badge needs `run ≥ 1`.
+
+**For later steps:** `upgradeToV3` takes the exported `ProgressV2`. `readSave` never writes. A v3 save is normalized with the same v2 defaults before sanitizing. The old untracked browser QA scripts in `.git/orchestrator/` that assert `version: 2` will now fail (expected; not edited).

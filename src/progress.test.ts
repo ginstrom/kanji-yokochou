@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { backupUnreadableSave, playtestSaveKey, saveKey, unreadableSuffix } from "./progress";
+import {
+  backupUnreadableSave, newProgress, places, playtestSaveKey, readProgress, readSave, saveKey, unreadableSuffix, upgradeToV3,
+  writeProgress,
+} from "./progress";
+import { emptyLearning, migrateLearning } from "./learning";
+import { playtestClockKey } from "./clock";
+import type { Ink } from "./brush";
 import { memoryStorage } from "./test-support/memory-storage";
+import { fixtureDay, keptFields, maxInk, v1Saves, v2Saves, v3Save } from "./test-support/fixtures/saves";
 
 describe("backupUnreadableSave", () => {
   it("uses the :unreadable suffix", () => {
@@ -43,5 +50,233 @@ describe("backupUnreadableSave", () => {
     const storage = memoryStorage({ [playtestSaveKey]: "bad" });
     backupUnreadableSave(storage, playtestSaveKey);
     expect(storage.getItem(playtestSaveKey + unreadableSuffix)).toBe("bad");
+  });
+});
+
+describe("save v3", () => {
+  const load = (save: unknown, key = saveKey, day = fixtureDay) =>
+    readSave(memoryStorage({ [key]: JSON.stringify(save) }), key, day);
+
+  it("adds the trial place", () => {
+    expect(places).toContain("trial");
+  });
+
+  it("starts new saves at v3 with empty trial fields", () => {
+    expect(newProgress()).toMatchObject({
+      version: 3, studyGrade: 10, learning: emptyLearning(), trial: null, trials: {}, badges: {}, errand: null,
+    });
+  });
+
+  it("returns a new save when the key is absent", () => {
+    expect(readSave(memoryStorage(), saveKey, fixtureDay)).toEqual({ progress: newProgress(), trialReset: false });
+  });
+
+  describe("v1", () => {
+    for (const [stage, save] of Object.entries(v1Saves)) {
+      // The v1 opening demo ended at planting; the existing v1 builder rejects later stages, and still does.
+      if (stage === "sprout" || stage === "delivered") {
+        it(`still rejects stage ${stage}, which the v1 demo could not reach`, () => {
+          expect(() => load(save)).toThrow("Unrecognized garden save");
+        });
+        continue;
+      }
+      it(`loads stage ${stage} as v3`, () => {
+        const { progress } = load(save);
+        expect(progress.version).toBe(3);
+        expect(progress.garden.stage).toBe(stage);
+        if (progress.garden.stage === "planted") expect(progress.garden.plantedOn).toBe(fixtureDay - 1);
+        expect(progress.introSeen).toBe(true);
+        expect(progress.street.metMugi).toBe(stage !== "choose");
+        expect(progress).toMatchObject({ studyGrade: 10, learning: emptyLearning(), trial: null, trials: {}, badges: {}, errand: null });
+      });
+    }
+  });
+
+  describe("v2", () => {
+    for (const [name, save] of Object.entries(v2Saves)) {
+      it(`upgrades ${name} keeping every v2 field`, () => {
+        const { progress, trialReset } = load(save);
+        expect(trialReset).toBe(false);
+        expect(progress.version).toBe(3);
+        for (const field of keptFields) expect(progress[field], field).toEqual(save[field]);
+        expect(progress).toMatchObject({ studyGrade: 10, trial: null, trials: {}, badges: {}, errand: null });
+        expect(progress.learning).toEqual(migrateLearning(save as never));
+      });
+    }
+
+    it("seeds learning from scene evidence and brush ranks", () => {
+      const { learning } = load(v2Saves.delivered).progress;
+      expect(learning.skills["雨:read"]).toMatchObject({ exposures: 3, firstSeen: 151, lastSeen: 152 });
+      expect(learning.skills["雨:order"]?.hinted).toBe(3);
+      expect(learning.items).toEqual({});
+    });
+
+    it("keeps chapter 9 without granting a badge (A4)", () => {
+      const { progress } = load(v2Saves.chapter9);
+      expect(progress.chapter).toBe(9);
+      expect(progress.badges).toEqual({});
+    });
+
+    it("upgradeToV3 adds the v3 defaults without changing its input", () => {
+      const input = structuredClone(v2Saves.delivered) as unknown as Parameters<typeof upgradeToV3>[0];
+      const copy = structuredClone(input);
+      const upgraded = upgradeToV3(input);
+      expect(input).toEqual(copy);
+      expect(upgraded).toEqual({
+        ...copy, version: 3, studyGrade: 10, learning: migrateLearning(copy), trial: null, trials: {}, badges: {}, errand: null,
+      });
+    });
+  });
+
+  describe("v3", () => {
+    it("loads the full fixture unchanged", () => {
+      const save = v3Save();
+      expect(load(save)).toEqual({ progress: save, trialReset: false });
+    });
+
+    it("round-trips through writeProgress and readSave", () => {
+      const storage = memoryStorage();
+      const progress = load(v3Save()).progress;
+      writeProgress(storage, saveKey, progress);
+      expect(readSave(storage, saveKey, fixtureDay)).toEqual({ progress, trialReset: false });
+      expect(readProgress(storage, saveKey, fixtureDay)).toEqual(progress);
+    });
+
+    it("round-trips a v2 save after upgrading, under the playtest key too", () => {
+      for (const key of [saveKey, playtestSaveKey]) {
+        const storage = memoryStorage({ [key]: JSON.stringify(v2Saves.delivered) });
+        const first = readProgress(storage, key, fixtureDay);
+        writeProgress(storage, key, first);
+        expect(JSON.parse(storage.getItem(key)!).version).toBe(3);
+        expect(readProgress(storage, key, fixtureDay)).toEqual(first);
+      }
+    });
+
+    it("accepts a save on the trial place with no run (map fallback)", () => {
+      expect(load({ ...v3Save(), trial: null }).progress.place).toBe("trial");
+    });
+
+    it("does not write to storage", () => {
+      const storage = memoryStorage({ [saveKey]: JSON.stringify({ ...v3Save(), learning: { skills: {}, items: { "t10-read-gone-01": { day: 1, outcome: "correct", hinted: false } } } }) });
+      const before = storage.getItem(saveKey);
+      readSave(storage, saveKey, fixtureDay);
+      expect(storage.getItem(saveKey)).toBe(before);
+      expect(storage.length).toBe(1);
+    });
+
+    describe("sanitizing unknown item IDs", () => {
+      it("drops unknown learning items", () => {
+        const save = v3Save();
+        const items = { ...save.learning.items, "t10-read-gone-01": { day: 1, outcome: "correct", hinted: false } };
+        const { progress, trialReset } = load({ ...save, learning: { ...save.learning, items } });
+        expect(progress.learning.items).toEqual(save.learning.items);
+        expect(progress.learning.skills).toEqual(save.learning.skills);
+        expect(trialReset).toBe(false);
+      });
+
+      it("resets an active run containing an unknown ID", () => {
+        const save = v3Save();
+        const order = [...save.trial.order.slice(0, 7), "t10-order-gone-01"];
+        const { progress, trialReset } = load({ ...save, trial: { ...save.trial, order } });
+        expect(progress.trial).toBeNull();
+        expect(trialReset).toBe(true);
+        expect(progress.trials).toEqual(save.trials);
+      });
+
+      it("keeps a finished record whose lastRun has an unknown ID", () => {
+        const save = v3Save();
+        const record = save.trials["trial-k10-town"];
+        const trials = { "trial-k10-town": { ...record, lastRun: { ...record.lastRun, order: [...record.lastRun.order, "t10-read-gone-01"] } } };
+        const { progress, trialReset } = load({ ...save, trials });
+        expect(progress.trials).toEqual(trials);
+        expect(trialReset).toBe(false);
+      });
+
+      it("filters unknown errand items and keeps the known ones", () => {
+        const save = v3Save();
+        const { progress } = load({ ...save, errand: { ...save.errand, items: ["p10-read-gone-01", "p10-read-ame-01"] } });
+        expect(progress.errand).toEqual({ ...save.errand, items: ["p10-read-ame-01"] });
+      });
+
+      it("drops an errand left with no known items", () => {
+        const save = v3Save();
+        const { progress, trialReset } = load({ ...save, errand: { ...save.errand, items: ["p10-read-gone-01"] } });
+        expect(progress.errand).toBeNull();
+        expect(trialReset).toBe(false);
+      });
+    });
+
+    describe("rejects invalid v3 fields", () => {
+      const save = v3Save();
+      const cases: [string, unknown][] = [
+        ["bad studyGrade", { ...save, studyGrade: 9 }],
+        ["missing studyGrade", { ...save, studyGrade: undefined }],
+        ["bad badge key", { ...save, badges: { "collar-9": { day: 1, run: 1 } } }],
+        ["current out of range", { ...save, trial: { ...save.trial, current: 8 } }],
+        ["invalid ink in pending.draft", { ...save, trial: { ...save.trial, pending: { ...save.trial.pending, draft: [[{ x: -1, y: 0 }]] } } }],
+        ["pending.tries 3", { ...save, trial: { ...save.trial, pending: { ...save.trial.pending, tries: 3 } } }],
+        ["bad learning", { ...save, learning: { skills: {}, items: [] } }],
+        ["bad trials", { ...save, trials: { "trial-k10-town": { runs: -1 } } }],
+        ["bad errand", { ...save, errand: { ...save.errand, task: "draw" } }],
+        ["bad v2-shaped field", { ...save, place: "moon" }],
+        ["missing trial", { ...save, trial: undefined }],
+        ["unknown version", { ...save, version: 4 }],
+      ];
+      for (const [name, value] of cases) {
+        it(name, () => {
+          expect(() => load(value)).toThrow();
+        });
+      }
+    });
+  });
+
+  describe("unreadable save", () => {
+    it("throws on a corrupt v3 string and the backup keeps the first copy", () => {
+      const storage = memoryStorage({ [saveKey]: '{"version":3,' });
+      expect(() => readSave(storage, saveKey, fixtureDay)).toThrow();
+      backupUnreadableSave(storage, saveKey);
+      expect(storage.getItem(saveKey + unreadableSuffix)).toBe('{"version":3,');
+      storage.setItem(saveKey, "later");
+      backupUnreadableSave(storage, saveKey);
+      expect(storage.getItem(saveKey + unreadableSuffix)).toBe('{"version":3,');
+    });
+
+    it("throws on a valid-JSON v3 save that fails validation, so main.ts backs it up", () => {
+      const raw = JSON.stringify({ ...v3Save(), studyGrade: 9 });
+      const storage = memoryStorage({ [playtestSaveKey]: raw });
+      expect(() => readSave(storage, playtestSaveKey, fixtureDay)).toThrow();
+      backupUnreadableSave(storage, playtestSaveKey);
+      expect(storage.getItem(playtestSaveKey + unreadableSuffix)).toBe(raw);
+    });
+  });
+
+  it("leaves the furigana, sound and clock keys byte-identical after load and write", () => {
+    const others = {
+      "kanji-no-sanpo:furigana": "off", "kanji-no-sanpo:sound": "off", [playtestClockKey]: "3",
+    };
+    const storage = memoryStorage({ ...others, [saveKey]: JSON.stringify(v2Saves.delivered) });
+    writeProgress(storage, saveKey, readProgress(storage, saveKey, fixtureDay));
+    for (const [key, value] of Object.entries(others)) expect(storage.getItem(key)).toBe(value);
+  });
+
+  describe("save size", () => {
+    const withInks = (ink: () => Ink) => {
+      const save = v3Save();
+      const responses = {
+        ...save.trial.responses,
+        "t10-write-ame-01": { outcome: "correct", answer: "", score: 60, ink: ink(), day: 154 },
+        "t10-write-tsuchi-01": { outcome: "unclear", answer: "", score: 20, ink: ink(), day: 154 },
+      };
+      const big = { ...save, trial: { ...save.trial, current: 5, responses, pending: { ...save.trial.pending, draft: ink() } } };
+      return new TextEncoder().encode(JSON.stringify(load(big).progress)).length;
+    };
+    // Two written answers plus a draft, each 12 strokes × 60 points (a dense real kanji), stay under 100 KB.
+    it("keeps a v3 save with three realistic inks under 100 KB", () => {
+      expect(withInks(() => maxInk().slice(0, 12).map((stroke) => stroke.slice(0, 60)))).toBeLessThan(100_000);
+    });
+    // Deviation: three inks at the brush caps (32 × 161 points) are ~92 KB each, so 100 KB is unreachable there.
+    it("bounds a v3 save with three max-size inks under 300 KB", () => {
+      expect(withInks(maxInk)).toBeLessThan(300_000);
+    });
   });
 });

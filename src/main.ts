@@ -14,7 +14,7 @@ import type { Seed } from "./garden";
 import { mountNeighborhood, rankLabel } from "./neighborhood";
 import { renderMailbox, renderOrder, renderStudioDoor } from "./paint";
 import {
-  backupUnreadableSave, finishScene, markAttempt, newProgress, nextReview, playtestSaveKey, promoteGarden, readProgress, saveKey, writeProgress,
+  backupUnreadableSave, finishScene, markAttempt, newProgress, nextReview, playtestSaveKey, promoteGarden, readProgress, readSave, saveKey, writeProgress,
 } from "./progress";
 import type { Place } from "./progress";
 import { hints } from "./reading";
@@ -61,6 +61,7 @@ const params = new URLSearchParams(location.search);
 const testEnabled = params.has("playtest");
 let previewRank = testEnabled && params.get("rank") === "9";
 const unreadableMessage = "きろくを よめなかったよ。まえの きろくは のこして あるよ。";
+const trialResetMessage = "おためしを はじめから にしたよ。";
 const progressKey = testEnabled ? playtestSaveKey : saveKey;
 const clock = makeClock(testEnabled);
 let day = clock.today();
@@ -71,8 +72,9 @@ let replayingMoveIn = false;
 let greetingReplay: number | null = null;
 let replayScroll = 0;
 
+let trialReset = false;
 try {
-  progress = readProgress(localStorage, progressKey, day);
+  ({ progress, trialReset } = readSave(localStorage, progressKey, day));
   // The first phone preview kept its clock in the tab and shared the original save key.
   if (testEnabled && localStorage.getItem(progressKey) === null && readClockOffset(localStorage) === null) {
     const earlierDays = readClockOffset(sessionStorage);
@@ -134,6 +136,12 @@ function showSaveStatus(): void {
   saveStatus.textContent = progress.garden.stage === "choose" ? "" : "つづきから あそべるよ。";
 }
 
+// Content changed under an active trial run: save the sanitized progress once so the message does not recur.
+function persistTrialReset(): void {
+  persist();
+  saveStatus.textContent = trialResetMessage;
+}
+
 function persist(): void {
   try {
     writeProgress(localStorage, progressKey, progress);
@@ -163,6 +171,7 @@ function activeScene(): SceneId | null {
     case "brush":
     case "pond":
     case "studio":
+    case "trial":
       return null;
   }
 }
@@ -297,7 +306,9 @@ function renderReview(): string {
 function render(): void {
   const opening = !progress.introSeen || replayingMoveIn;
   const conversationReplay = greetingReplay !== null;
-  const onMap = !conversationReplay && (progress.mapOpen || !canVisit(progress.place, progress, chapter()));
+  // step 10 adds the trial view; until then a "trial" place stays on the map.
+  const onMap = !conversationReplay &&
+    (progress.mapOpen || progress.place === "trial" || !canVisit(progress.place, progress, chapter()));
   const brushing = !onMap && !conversationReplay && progress.place === "brush";
   const { garden } = progress;
   const id = onMap || conversationReplay ? null : activeScene();
@@ -723,12 +734,14 @@ window.addEventListener("storage", (event) => {
   } else if (event.key === progressKey) {
     try {
       day = clock.today();
-      progress = readProgress(localStorage, progressKey, day);
+      const loaded = readSave(localStorage, progressKey, day);
+      progress = loaded.progress;
       showSaveStatus();
       feedback.textContent = "";
       neighborhood.speak("");
       showGloss();
       if (resumeVisit()) persist();
+      if (loaded.trialReset) persistTrialReset();
       render();
     } catch {
       backupUnreadableSave(localStorage, progressKey);
@@ -776,5 +789,6 @@ restart.addEventListener("click", () => {
 
 renderFurigana();
 renderSound();
-if (resumeVisit()) persist();
+if (resumeVisit() || trialReset) persist();
+if (trialReset) saveStatus.textContent = trialResetMessage;
 render();
