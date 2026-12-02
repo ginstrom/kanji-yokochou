@@ -148,3 +148,32 @@ No browser check is needed: nothing user-visible changes. Confirm by `git diff -
 - [ ] Index row 01 set to `done` with the commit hash; commit `Step 01: Scheduler core` on the implementation branch (PD1). Do not push.
 
 ## 7. Execution record
+
+**Round 1 (engineer, opus, 2026-12-03), from `bad64a8`.**
+
+Runs (runlog):
+
+| Run | Command | Result |
+| --- | --- | --- |
+| #272 | `npm test` (baseline) | exit 0, 322 passed |
+| #273 | `npm test` (red, before the stub) | exit 1, `scheduler.test.ts` cannot import `./scheduler` |
+| #274 | `npm test` (red, contract stub that throws) | exit 1, 39 failed (all "not implemented"), constants test passed |
+| #275 | `npm test` (green) | exit 0, 362 passed (40 new) |
+| #276 | `npm run check` | exit 0 |
+| #277 | `npm run build` | exit 0 |
+
+Files: `src/scheduler.ts` and `src/scheduler.test.ts` (new); no other source file changed. `trial.ts` does not import the scheduler. No browser check (nothing user-visible). Budgets: none spent.
+
+Deviations and interpretations:
+
+- **Same-day guard applies only while the card is scheduled past today** (`lastDay === day && due > day`). As written ("`lastDay === day` and not `again` keeps interval and due"), an in-session relearn would never leave today: `again` sets `lastDay = day, due = day`, so the relearn's `good` would keep `due = day`, the card would stay due after the relearn (shown again after any reload, and counted in `remainingToday` all day) and its `reps` would stay 0. With the refinement, a relearn `good` grades by the new-card row (interval 1, due tomorrow), and every test the task lists still holds: a second good the same day changes nothing, `again` still resets, and repeated focus visits cannot lengthen the interval. Test: "lets a card that is due again today (an in-session relearn) leave today". If the reviewer wants the literal rule, it is a one-line change, but it brings back the loop described above.
+- Non-`again` intervals are floored at 1 (`max(1, …)`) so a reviewing card with `interval 0` (possible in a valid but odd save) cannot be scheduled today by `hard`. Cells of the grade table are unchanged.
+- `scheduler.ts` also imports the value `tasks` from `curriculum.ts` (for `validSrs` key checks and task ordering), in addition to `kanji10`.
+- In the guard, when the newly computed `due` is earlier, both `due` and `interval` take the computed values; `reps` and `ease` stay.
+
+Behaviour later steps should know:
+
+- `nextCard` puts 雨 first only when `srs.cards` is empty **and** `srs.intro.kanji` is empty, so a focus introduction before any study (step 04 `focus`) turns the 雨-first rule off.
+- Write eligibility (PD5, `lastDay < day`) means that if the `order` card is reviewed today, its `write` card waits for a day when the `order` card is not reviewed. It still appears no earlier than the day after the first `order` grade (AC1).
+- Relearn entries are held out of the due and new lists until their counter reaches 0, or until nothing else is left. A relearn entry for a skill the filter cannot play is ignored.
+- Kanji are new when they have no card for any **filter** task, are not in today's `intro.kanji`, and `order` is a playable filter task.
