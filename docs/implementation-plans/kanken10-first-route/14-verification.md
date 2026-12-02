@@ -236,3 +236,25 @@ Also run `node $(git rev-parse --git-common-dir)/orchestrator/model-regressions.
 | `kanken10-browser-qa.mjs` (preview :4184, stopped) | ALL PASS, 1574 checks, both engines, both sizes, both motions; new cases `homework`, `leave`, `peek` | #254 (#252 failed on WebKit `peek`, fixed by 747df61) |
 
 The browser QA script (`.git/orchestrator/kanken10-browser-qa.mjs`, untracked) gained the three cases above; `CASES` now defaults to all seven. Replay scripts for the 雨 investigation: scratchpad `ame/replay.mjs`, `ame/peek.mjs` (outside the repository).
+
+**Verification fixes, round 2 (2026-12-03, engineer).** User decisions recorded in `docs/features/kanken10-first-route.md` (a2d1fb0).
+
+| Decision | Change | Commit |
+| --- | --- | --- |
+| Trial writing scores shape only | `shapeScore` in `brush.ts`: each written stroke is matched to one model stroke (bitmask DP, least total error, either direction), then brushScore's 雨 gate, worst-stroke cap and formula apply unchanged. Trial `answerItem` and `giveUpUnclear` use it; 習字 ranks and errand practice keep `brushScore`. Stroke count still must match. There is no mock-item answer path yet, so "and mock" needs no code. One step 06 test changed by decision: it fed 水 with the strokes in reverse order as the uncertain case, now accepted, so it uses 土's shape in 4 strokes instead | c780696 |
+| Legends | 「D→C→B→A→S の じゅんに うまく なるよ。」 under the 習字 tiers; 「◎ ぜんぶ できた」「○ いくつか できた」「△ これから」 under the result rows, wrapping only between entries | 2124650, dcbdcc0 |
+| Retry hint and offer | `retryChoice(p, day)`: "hint" while the homework is open and the retry locked, "offer" once unlocked (homework done or next day), nothing after a pass, during a run or before any run. The hint sits under「しゅくだいを する」; the offer「もういちど うける」 (data-act start → `beginTrial`) is on the not-passed result card and on the homework closing card, stacked above「地図へ」 | dcbdcc0 |
+| Trial「よく 見えなかったよ」 must not move the sheet | Already held by round 1's two-line-plus-ruby reserve (6982c89, 747df61). The `peek` browser case now also checks the trial unclear card and retry; with the reserve removed it fails (349 → 323), with it it passes. No code change | — |
+| New copy listed for review | Content appendix, "Verification round 2 copy" | 1bd6e29 |
+
+**Threshold.** `writeAcceptScore` stays 40. For a model-order ink `shapeScore` equals `brushScore` (tested), and matching can only lower per-stroke errors, so the only effect is to accept other orders and directions. Another character's shape at the right count is still refused (土 split into 8 strokes for 雨, 水 squeezed into 3 for 土, 土 in 4 for 水, 雨's first strokes for 土). Known limit, unchanged by this round: 士 for 土 scores 65 under both scorers; that belongs to the pending handwriting calibration with lookalikes. Browser replay of the playtester's 雨 (g1) now scores 65 as a trial answer in all three orders on Chromium and WebKit.
+
+| Command (state 1bd6e29) | Result | runlog |
+| --- | --- | --- |
+| `npm test` | exit 0, 322 passed | #260 |
+| `npm run check` | exit 0 | #261 |
+| `npm run build` | exit 0 | #262 |
+| `npm run content:check` | exit 0 | #263 |
+| `npm run sprites:check` | exit 0 | #264 |
+| `npm run content:release-check` | exit 1 as expected (31 provisional served items) | #265 |
+| `kanken10-browser-qa.mjs` (preview :4184, stopped) | ALL PASS, 1638 checks, both engines, both sizes, both motions; new case `round2`, `peek` extended to the trial unclear card | #266 |
