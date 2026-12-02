@@ -385,9 +385,29 @@ describe("isBehind", () => {
     expect(isBehind(base(), stored)).toBe(true);
   });
 
+  it("is true when storage has an active trial run and this tab has none (review B1)", () => {
+    const next = base();
+    next.trial = null;
+    expect(isBehind(next, base())).toBe(true);
+  });
+
+  it("is true when storage has an active trial run and this tab is in a practice run", () => {
+    const next = base();
+    next.trial = { ...next.trial!, kind: "practice", run: 0, responses: {} };
+    expect(isBehind(next, base())).toBe(true);
+  });
+
+  it("is false when this tab has an active trial run and storage has none at the same finished count", () => {
+    const stored = base();
+    stored.trial = null;
+    expect(isBehind(base(), stored)).toBe(false);
+  });
+
   it("is false when the active runs differ (a new run in this tab)", () => {
     const stored = base();
+    // Storage still holds run 1 unfinished; this tab finished run 1 and started run 2.
     stored.trial!.run = 1;
+    stored.trials["trial-k10-town"]!.runs = 0;
     stored.trial!.responses["t10-write-ame-01"] = { outcome: "correct", answer: "", score: 70, day: 154 };
     expect(isBehind(base(), stored)).toBe(false);
   });

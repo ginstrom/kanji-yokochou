@@ -342,6 +342,8 @@ export function mountTrial(section: HTMLElement, deps: {
   /** A step that changes the card: save, render the next card, focus its heading. */
   function transition(): void {
     deps.persist();
+    // A save adopted from another tab may have moved the player elsewhere; that place's render owns the screen.
+    if (deps.current().place !== "trial" || section.hidden) return;
     render("auto");
     focusHeading();
     settleUntil = performance.now() + 400;

@@ -262,6 +262,7 @@ Run against `npm run build && npm run preview` (port 4173). Seed saves by writin
 - [ ] Errand practice works: the header, both hints persisted, the miss → retry → reveal flow, the「習字で なぞる」 link, and finishing marks `errand.done`.
 - [ ] The AC5 and AC6 browser checks pass on Chromium and WebKit at both sizes, with screenshots saved under the git dir.
 - [ ] `npm test`, `npm run check` and `npm run build` pass, with runlog IDs recorded.
+- [ ] **To-do from step 10 review (N1): extend the stale-tab guard to practice runs.** `isBehind` in `src/progress.ts` covers only trial-kind runs. Finishing a practice run clears `p.trial` without counting it, so a stale tab can wipe an errand practice run and the learning records written during it. Extend `isBehind` for `kind: "practice"`, for example by comparing `errand.done` and the practice run's responses. Add a unit test and a two-page check.
 - [ ] One commit, `Step 12: Result screen, pass ceremony and homework practice`. The index row is updated to `done` with the hash.
 
 ## 7. Execution record

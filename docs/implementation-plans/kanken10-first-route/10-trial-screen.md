@@ -229,3 +229,10 @@ Engineer (opus), 2026-12-02. Housekeeping commit 75ad768 (step 09 log line, brus
 - The count glyph font stack lives in CSS (no kanji font names in the markup).
 
 **For later steps.** Step 12 replaces the `result` card in `render()` and can use `trialScreenFor`. Step 13 calls `openTrial()` or `trialView.render("intro")`. A practice-kind run already renders through the same item views (no hints yet).
+
+**Review round 1** (report `.git/orchestrator/reports/10-reviewer-1.md`): 1 blocking, 3 non-blocking.
+- B1, fixed. When finished-run counts are equal, a stale tab with no run (or a different run) overwrote a trial run in progress in storage. `isBehind` now treats a stored trial-kind run as ahead unless this tab is in that same run. Unit tests red at #166 and green at #168. The old "different runs" test used an unreachable state (stored run 1 still active with `runs` 1) and now uses the reachable one (stored `runs` 0). The new two-page QA case (B on the intro card, A saves 3 answers, B taps「‹ 地図へ」, then「はじめる」) failed without the fix and passes with it.
+- N2, fixed. `transition()` skips the re-render and heading focus when an adopted save leaves the trial place. The QA asserts that the hidden heading never has focus. That check can't tell the fix from the old code, because focusing an element inside a hidden section does nothing either way.
+- N1, deferred. Added as a to-do in `12-result-and-homework.md` §6: practice runs are not guarded yet.
+- N3, no change. The orchestrator decided to keep adoption silent.
+- Verification: `npm test` #171 (all pass), `npm run check` #172, `npm run build` #173, browser QA #174 (12 lines, all pass in Chromium and WebKit). Preview server stopped.

@@ -276,15 +276,19 @@ export function writeProgress(storage: Storage, key: string, progress: Progress)
 
 /**
  * True when writing `next` would lose progress that `stored` already holds: a badge, a later chapter, a finished
- * trial run, or more answered items in the same active run. A stale second tab must adopt `stored` instead.
+ * trial run, an active trial run this tab is not in, or more answered items in the same active run. Practice runs
+ * are not covered yet (step 12). A stale second tab must adopt `stored` instead.
  */
 export function isBehind(next: Progress, stored: Progress): boolean {
   if (Object.keys(stored.badges).some((badge) => !(badge in next.badges))) return true;
   if (stored.chapter < next.chapter) return true;
   const runs = (p: Progress) => p.trials[trialId]?.runs ?? 0;
   if (runs(stored) !== runs(next)) return runs(stored) > runs(next);
-  return !!stored.trial && !!next.trial && stored.trial.kind === next.trial.kind &&
-    stored.trial.run === next.trial.run && answeredCount(stored.trial) > answeredCount(next.trial);
+  // Equal finished counts: a stored trial-kind run is ahead unless this tab is in that same run. A trial-kind run
+  // only closes through finishRun, which raises `runs`, so one tab never drops its own run at an equal count.
+  if (stored.trial?.kind !== "trial") return false;
+  if (next.trial?.kind !== "trial" || next.trial.run !== stored.trial.run) return true;
+  return answeredCount(stored.trial) > answeredCount(next.trial);
 }
 
 /**
