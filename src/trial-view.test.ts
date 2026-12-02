@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { pipStates, trialScreenFor, uncertainChoices, usedTiles } from "./trial-view";
-import { answerItem, currentItem, deferItem, emptyPending, retryWriting, startRun } from "./trial";
+import { hintTiles, pipStates, resultRows, taskStamp, trialScreenFor, uncertainChoices, usedTiles } from "./trial-view";
+import { answerItem, currentItem, deferItem, emptyPending, giveUpUnclear, retryWriting, startRun } from "./trial";
 import type { TrialRun } from "./trial";
 import { newProgress } from "./progress";
 import type { Progress } from "./progress";
@@ -122,5 +122,72 @@ describe("usedTiles", () => {
     expect(usedTiles(["あ", "め", "う", "ま"], ["め", "あ"])).toEqual([true, true, false, false]);
     expect(usedTiles(["う", "き", "う"], ["う"])).toEqual([true, false, false]);
     expect(usedTiles(["う", "き", "う"], ["う", "う"])).toEqual([true, false, true]);
+  });
+});
+
+describe("taskStamp", () => {
+  it("gives ◎ for all correct, ○ for some, △ for none", () => {
+    expect(taskStamp({ correct: 3, total: 3, unclear: 0 })).toBe("◎");
+    expect(taskStamp({ correct: 1, total: 3, unclear: 0 })).toBe("○");
+    expect(taskStamp({ correct: 0, total: 2, unclear: 2 })).toBe("△");
+  });
+});
+
+describe("resultRows", () => {
+  /** Plays a whole run: reading/order/count right, each writing item deferred once and then unclear. */
+  const finished = (): Progress => {
+    const p = uncertainWriting();
+    deferItem(p);
+    for (;;) {
+      const item = currentItem(p);
+      if (!p.trial || !item) break;
+      if (item.task !== "write") { answer(p); continue; }
+      answerItem(p, item.id, [[{ x: 10, y: 10 }]], day);
+      while (retryWriting(p)) answerItem(p, item.id, [[{ x: 10, y: 10 }]], day);
+      if (deferItem(p)) continue;
+      giveUpUnclear(p, day);
+    }
+    expect(p.trial).toBeNull();
+    return p;
+  };
+
+  it("has four rows in task order, with stamps and the unclear count from the tally", () => {
+    const rows = resultRows(finished().trials["trial-k10-town"]!);
+    expect(rows.map((row) => [row.task, row.stamp, row.tally.unclear])).toEqual([
+      ["read", "◎", 0], ["write", "△", 2], ["order", "◎", 0], ["count", "◎", 0],
+    ]);
+  });
+
+  it("lists each item once in slot order, with its response, even when it was deferred", () => {
+    const p = finished();
+    const record = p.trials["trial-k10-town"]!;
+    expect(record.lastRun!.order).toHaveLength(10); // both writing items were deferred once
+    const rows = resultRows(record);
+    expect(rows.flatMap((row) => row.items.map(({ item }) => item.id))).toHaveLength(8);
+    const write = rows.find((row) => row.task === "write")!;
+    expect(write.items.map(({ item }) => item.id)).toEqual(["t10-write-ame-01", "t10-write-tsuchi-02"]);
+    expect(write.items.every(({ response }) => response?.outcome === "unclear" && response.ink !== undefined)).toBe(true);
+    const read = rows.find((row) => row.task === "read")!;
+    expect(read.items.map(({ item }) => item.id)).toEqual(["t10-read-ame-01", "t10-read-do-01", "t10-read-aka-01"]);
+  });
+
+  it("is empty without a finished run", () => {
+    expect(resultRows({ runs: 0, lastFinishedOn: null, passedOn: null, last: null, variantsSeen: {}, lastRun: null })).toEqual([]);
+  });
+});
+
+describe("hintTiles", () => {
+  it("appends the next answer kana", () => {
+    expect(hintTiles("あめ", [])).toEqual(["あ"]);
+    expect(hintTiles("あめ", ["あ"])).toEqual(["あ", "め"]);
+  });
+
+  it("keeps only the correct start of the chosen tiles before adding the next one", () => {
+    expect(hintTiles("やすみ", ["や", "き"])).toEqual(["や", "す"]);
+    expect(hintTiles("あめ", ["め"])).toEqual(["あ"]);
+  });
+
+  it("is null once the whole answer is in place", () => {
+    expect(hintTiles("あめ", ["あ", "め"])).toBeNull();
   });
 });

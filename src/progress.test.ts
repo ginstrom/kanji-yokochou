@@ -8,6 +8,8 @@ import { emptyLearning, migrateLearning } from "./learning";
 import { playtestClockKey } from "./clock";
 import type { Ink } from "./brush";
 import { memoryStorage } from "./test-support/memory-storage";
+import { answerItem, currentItem, startErrand, startRun } from "./trial";
+import type { ItemId } from "./curriculum-items";
 import { fixtureDay, keptFields, maxInk, olderV2Save, v1Saves, v2Saves, v3Save } from "./test-support/fixtures/saves";
 
 describe("backupUnreadableSave", () => {
@@ -410,5 +412,75 @@ describe("isBehind", () => {
     stored.trials["trial-k10-town"]!.runs = 0;
     stored.trial!.responses["t10-write-ame-01"] = { outcome: "correct", answer: "", score: 70, day: 154 };
     expect(isBehind(base(), stored)).toBe(false);
+  });
+});
+
+describe("isBehind with an errand practice run (step 10 review N1)", () => {
+  const errandDay = 155;
+  /** A finished, not-passed run with an open reading errand on 雨 and 土 (two practice items). */
+  const open = (): Progress => {
+    const p = loadV3({ ...v3Save(), badges: {}, chapter: 10, trial: null });
+    p.errand = {
+      kanji: "雨", task: "read", items: ["p10-read-ame-01", "p10-read-tsuchi-01"] as ItemId[], line: "x",
+      createdOn: 154, done: false, brushLink: false,
+    };
+    return p;
+  };
+  const practicing = (answers = 0): Progress => {
+    const p = open();
+    expect(startErrand(p, errandDay)).toBe(true);
+    for (let i = 0; i < answers; i++) {
+      const item = currentItem(p)!;
+      if (item.task !== "read") throw new Error("reading items only");
+      answerItem(p, item.id, item.accepted[0], errandDay);
+    }
+    return p;
+  };
+
+  it("is true when storage has a practice run and this tab has the errand unstarted", () => {
+    expect(isBehind(open(), practicing())).toBe(true);
+  });
+
+  it("is true when the same practice run has more answers in storage", () => {
+    expect(isBehind(practicing(0), practicing(1))).toBe(true);
+  });
+
+  it("is true when storage finished the errand and this tab has it open or in practice", () => {
+    const done = practicing(2);
+    expect(done.errand!.done).toBe(true);
+    expect(done.trial).toBeNull();
+    expect(isBehind(open(), done)).toBe(true);
+    expect(isBehind(practicing(1), done)).toBe(true);
+  });
+
+  it("is true when this tab left the errand without the practice answers storage holds", () => {
+    // A stale tab, unaware of the errand work, starts the next run on a later day.
+    const stale = open();
+    expect(startRun(stale, errandDay + 1)).toBe(true);
+    expect(isBehind(stale, practicing(1))).toBe(true);
+    expect(isBehind(stale, practicing(2))).toBe(true);
+  });
+
+  it("is false when this tab is further along in the same errand", () => {
+    expect(isBehind(practicing(), open())).toBe(false);
+    expect(isBehind(practicing(1), practicing(0))).toBe(false);
+    expect(isBehind(practicing(1), practicing(1))).toBe(false);
+    expect(isBehind(practicing(2), practicing(1))).toBe(false);
+    expect(isBehind(practicing(2), open())).toBe(false);
+  });
+
+  it("is false when this tab started the next run after its own practice", () => {
+    const mine = practicing(1);
+    expect(startRun(mine, errandDay + 1)).toBe(true);
+    expect(isBehind(mine, practicing(1))).toBe(false);
+    const finished = practicing(2);
+    expect(startRun(finished, errandDay + 1)).toBe(true);
+    expect(isBehind(finished, practicing(2))).toBe(false);
+  });
+
+  it("is false when this tab started the next run over an unanswered practice run", () => {
+    const mine = practicing(0);
+    expect(startRun(mine, errandDay + 1)).toBe(true);
+    expect(isBehind(mine, practicing(0))).toBe(false);
   });
 });

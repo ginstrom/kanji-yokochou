@@ -276,8 +276,8 @@ export function writeProgress(storage: Storage, key: string, progress: Progress)
 
 /**
  * True when writing `next` would lose progress that `stored` already holds: a badge, a later chapter, a finished
- * trial run, an active trial run this tab is not in, or more answered items in the same active run. Practice runs
- * are not covered yet (step 12). A stale second tab must adopt `stored` instead.
+ * trial run, an active trial run this tab is not in, more answered items in the same active run, or more errand
+ * practice work (`errandBehind`). A stale second tab must adopt `stored` instead.
  */
 export function isBehind(next: Progress, stored: Progress): boolean {
   if (Object.keys(stored.badges).some((badge) => !(badge in next.badges))) return true;
@@ -286,9 +286,35 @@ export function isBehind(next: Progress, stored: Progress): boolean {
   if (runs(stored) !== runs(next)) return runs(stored) > runs(next);
   // Equal finished counts: a stored trial-kind run is ahead unless this tab is in that same run. A trial-kind run
   // only closes through finishRun, which raises `runs`, so one tab never drops its own run at an equal count.
-  if (stored.trial?.kind !== "trial") return false;
+  if (stored.trial?.kind !== "trial") return errandBehind(next, stored);
   if (next.trial?.kind !== "trial" || next.trial.run !== stored.trial.run) return true;
   return answeredCount(stored.trial) > answeredCount(next.trial);
+}
+
+const sameErrand = (a: Errand | null, b: Errand): boolean =>
+  !!a && a.createdOn === b.createdOn && a.kanji === b.kanji && a.task === b.task;
+
+/** How far the open errand has got: unstarted 0, in practice 1 + answers, done after every practice answer. */
+function errandStage(p: Progress): number {
+  if (p.errand?.done) return Infinity;
+  return p.trial?.kind === "practice" ? 1 + answeredCount(p.trial) : 0;
+}
+
+/**
+ * Practice runs at an equal finished-run count (step 10 review N1). Finishing a practice run clears `trial` without
+ * raising `runs`, so the errand itself carries the order: unstarted → practising (more answers is further) → done.
+ * Only `startRun` drops an errand at an equal count; that tab is behind only when it lacks a learning record the
+ * stored errand's practice wrote (trial runs never touch practice items, so this tab cannot have newer ones).
+ */
+function errandBehind(next: Progress, stored: Progress): boolean {
+  const errand = stored.errand;
+  if (!errand) return false;
+  if (sameErrand(next.errand, errand)) return errandStage(stored) > errandStage(next);
+  return errand.items.some((id) => {
+    const mine = next.learning.items[id];
+    const theirs = stored.learning.items[id];
+    return !!theirs && (mine?.day !== theirs.day || mine.outcome !== theirs.outcome || mine.hinted !== theirs.hinted);
+  });
 }
 
 /**

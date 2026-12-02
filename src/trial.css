@@ -209,8 +209,120 @@
   .write-controls .trial-submit { grid-column: 1 / -1; }
 }
 
+/* Step 12: result screen, pass ceremony and しゅくだい practice. */
+.trial-teacher-art { position: relative; flex: none; line-height: 0; }
+.trial-hanamaru {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  image-rendering: pixelated;
+}
+
+.practice-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.practice-tools button, .result-toggle, .suggestion-card button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #b49367;
+  border-radius: 6px;
+  background: #fff1ce;
+  color: #43362a;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.practice-tools button:disabled { opacity: 0.45; cursor: default; }
+
+.collar-ceremony { display: grid; place-items: center; margin: 2px 0 8px; }
+.collar-pup { position: relative; display: block; width: 96px; aspect-ratio: 1; }
+.collar-pup img { position: absolute; inset: 0; width: 100%; image-rendering: pixelated; }
+.collar-pup .collar-glint { opacity: 0; }
+
+.result-rows { display: grid; gap: 6px; padding: 0; margin: 0; list-style: none; }
+
+.result-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  background: #fffaf0;
+  text-align: left;
+}
+
+.result-label { font-size: 1rem; }
+.result-note { color: #6b5a45; font-size: 0.78rem; font-weight: 600; }
+.result-stamp { margin-left: auto; color: #b53c31; font-size: 1.5rem; line-height: 1; }
+.result-toggle[aria-expanded="true"] { border-color: #879779; background: #eef3e6; }
+
+.result-items {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 2px;
+  margin: 0;
+  list-style: none;
+}
+
+.result-items > li { padding: 8px; border: 1px solid #e4d5b8; border-radius: 8px; background: #fffaf0; }
+.result-items .trial-sentence { padding: 4px 6px; border: 0; background: transparent; font-size: clamp(16px, 4.8vw, 20px); }
+.result-answer { margin: 4px 0 0; color: #43513f; font-weight: 700; text-align: center; }
+.result-answer.big { margin-top: 10px; font-size: 1.3rem; }
+
+.ink-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ink-pair figure { margin: 0; text-align: center; }
+.ink-pair figcaption { color: #6b5a45; font-size: 0.78rem; font-weight: 650; }
+
+.mini-sheet {
+  display: block;
+  width: min(100%, 120px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border: 1px solid #bbaa91;
+  border-radius: 3px;
+  background: #fffaf0;
+}
+
+.mini-sheet.reveal-model { width: min(100%, 180px); margin-top: 8px; }
+.order-canvas.mini { width: min(120px, 100%); }
+.count-glyph.mini { width: min(110px, 100%); font-size: 72px; }
+
+.suggestion-card {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #d2bd98;
+  border-radius: 8px;
+  background: #fffaf0;
+  color: #4b3d31;
+  font-weight: 650;
+  line-height: 1.7;
+}
+
+.suggestion-card p { margin: 0; }
+.suggestion-card button, .choices .wear-collar { border-color: #879779; background: #dce7d2; color: #2f4d36; }
+.suggestion-done { color: #43513f; }
+
 @media (prefers-reduced-motion: no-preference) {
   .pip.just { animation: pip-stamp 0.32s ease-out; }
+  .collar-pup .collar-glint { animation: trial-glint 1.6s steps(1, end) infinite; }
+  .collar-ceremony { animation: collar-arrive 0.5s ease-out; }
+}
+
+@keyframes trial-glint {
+  0%, 50%, 100% { opacity: 0; }
+  60%, 80% { opacity: 1; }
+}
+
+@keyframes collar-arrive {
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 @keyframes pip-stamp {
