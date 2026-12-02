@@ -1,0 +1,26 @@
+# 10級 first route: ledger, pilot content and town trial
+
+## State
+
+- Request. "Continue with [next-steps.md](../implementation-plans/project-bootstrap/next-steps.md), taking into account all the project docs. Goal: a fun, casual mobile game that prepares the player for the 漢字検定 in an approachable way."
+- Slug. `kanken10-first-route`. Scope: next-steps steps 2 (10級 ledger + reviewed pilot set) and 3 (town trial → collar badge → painter's 9級 workshop), plus phone-blocking fixes from step 1. Steps 4–6 follow as later features.
+- Phase. 3 Planning. Design approved 2026-12-02 (round 2, quest-log 手帳). Next: planner writes `docs/implementation-plans/kanken10-first-route/`; check index, assign tiers.
+- Checkout. `/Users/ryan/personal/kanjimura`, branch `feature/kanken10-first-route` from baseline `1c40465` on `main`.
+- Status thread. `C0CMCLX2G8G`, ts `"1796200501.811499"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796200501811499
+- Watches. Design rounds 1–2 acked.
+- Open questions. Step 1 physical playtest is the user's (Pixel 8 / iPhone); blocks nothing in design.
+- Tiers. Designer opus. Planner opus.
+- Gates. Design approved by user 2026-12-02.
+- Prior feature. [project-bootstrap](project-bootstrap.md).
+
+## Decision log
+
+| Decision | By | Alternatives | Reason |
+| --- | --- | --- | --- |
+| Treat next-steps steps 2+3 as one large feature; skip a separate architecture brief and use next-steps "Shared contracts" plus [architecture/project-bootstrap.md](../architecture/project-bootstrap.md) as the architecture constraint for the designer (opus). | Orchestrator | Separate architect phase | The contracts already fix module ownership, save migration and evidence keys; a second brief would restate them. |
+| Step 1's physical-device playtest stays with the user; automated mobile-browser checks run in verification. | Orchestrator | — | Needs a human beginner and real phones. |
+| Pilot prompts ship as provisional (unreviewed) for the playtest build; review before any wider release. | User | User reviews; other reviewer | User choice 2026-12-02. |
+| Baseline commit on `main`, work on `feature/kanken10-first-route`. | User | Worktree; main | User choice 2026-12-02. |
+| Trial pass rule: ≥6/8 with ≥1 correct each in reading, writing, order-or-count; retry after errand or next day. | User | 7/8; retry anytime | Playtest values, tune later. |
+| Writing remains required to pass; unclear after 2 retries + 1 deferral counts as not correct. | User | Exclude unclear | 10級 assesses writing. |
+| 手帳 becomes a quest log (trial and しゅくだい are entries). | User | Separate trial section | User request at design gate. |
