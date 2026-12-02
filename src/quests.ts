@@ -91,7 +91,7 @@ const targets: Record<QuestId, QuestTarget | null> = {
   homework: { trial: "errand" }, studio: { place: "studio" },
 };
 
-const cleared = (p: Progress, c: BrushCharacter): number => p.brush.practice[c]?.cleared ?? 0;
+const cleared = (p: Progress, c: BrushCharacter): number => p.ranks.shuji[c]?.cleared ?? 0;
 
 function brushChips(p: Progress): NonNullable<QuestEntry["chips"]> {
   return brushCharacters.map((character) => ({ character, next: practiceRanks[cleared(p, character)] ?? "S" }));
@@ -154,7 +154,7 @@ function paint(p: Progress): Rule {
 function brush(p: Progress): Rule {
   if (!isStreetOpen(p.garden)) return null;
   if (brushCharacters.every((c) => cleared(p, c) === 5)) return { state: "done" };
-  return { state: Object.keys(p.brush.practice).length > 0 || p.brush.sheets.length > 0 ? "doing" : "new" };
+  return { state: Object.keys(p.ranks.shuji).length > 0 || p.brush.sheets.length > 0 ? "doing" : "new" };
 }
 
 function memo(p: Progress, day: number): Rule {

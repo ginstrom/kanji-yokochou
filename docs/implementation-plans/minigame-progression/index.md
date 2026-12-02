@@ -26,7 +26,7 @@
 | --- | --- | --- | --- | --- | --- |
 | **Slice 1** | | **spaced 習字 and the wall** | | | |
 | 01 | [01-scheduler.md](01-scheduler.md) | Pure `scheduler.ts`: cards, SM-2-lite grading, same-day guard, queue, daily new limit | — | opus | done (`f69dd6f`, follow-ups `Step 01: review follow-ups`) |
-| 02 | [02-save-v4-ranks.md](02-save-v4-ranks.md) | Save v4 (`srs`, `ranks`, `grants`, `wallet`, `inventory`, `brush.study`), `ranks.ts` with the なぞり cap, `visit.ts`, `catalog.ts` IDs, `isBehind` rules; desk ranks read/write `ranks.shuji` | 01 | opus | pending |
+| 02 | [02-save-v4-ranks.md](02-save-v4-ranks.md) | Save v4 (`srs`, `ranks`, `grants`, `wallet`, `inventory`, `brush.study`), `ranks.ts` with the なぞり cap, `visit.ts`, `catalog.ts` IDs, `isBehind` rules; desk ranks read/write `ranks.shuji` | 01 | opus | done (`Step 02: Save v4, ranks with the なぞり cap`) |
 | 03 | [03-items-grade-cards.md](03-items-grade-cards.md) | Trial and errand items grade cards instead of writing `review`; trial-isolation test | 02 | sonnet | pending |
 | 04 | [04-play-session.md](04-play-session.md) | Pure `play.ts`: visit grade, `attempt`, `commit`, `createSession` (queue, relearn, focus) | 02, 03 | opus | pending |
 | 05 | [05-okeiko-order.md](05-okeiko-order.md) | 習字 adapter `minigames/shuji.ts`; おけいこ desk for `order` cards (queue line, つぎへ, toasts, rest, empty, resume); picker removed; 習字 wiring leaves `main.ts` | 04 | opus | pending |

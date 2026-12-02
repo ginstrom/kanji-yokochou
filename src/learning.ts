@@ -85,7 +85,7 @@ export function migrateLearning(p: { evidence: Progress["evidence"]; brush: Brus
     for (const kanji of sceneKanji[scene] ?? []) recordExposure(learning, `${kanji}:read`, entry.day);
   }
   for (const c of brushCharacters) {
-    const cleared = p.brush.practice[c]?.cleared ?? 0;
+    const cleared = p.brush.practice?.[c]?.cleared ?? 0;
     if (cleared > 0) skillOf(learning, `${c}:order`).hinted = cleared;
   }
   return learning;

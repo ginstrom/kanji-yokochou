@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { brushCharacters, brushLessons, brushScore, plane, rainGuide, shapeScore, strokeCountMismatch } from "./brush";
+import {
+  brushCharacters, brushLessons, brushScore, emptyBrush, plane, practicePercent, practiceRanks, rainGuide, rankProgress, readBrush,
+  recordBrushAttempt, shapeScore, strokeCountMismatch, validBrush,
+} from "./brush";
 import type { Ink, Stroke } from "./brush";
+import * as ranksModule from "./ranks";
+import type { Ranks } from "./ranks";
 import { writeAcceptScore } from "./trial";
 
 describe("strokeCountMismatch", () => {
@@ -138,5 +143,76 @@ describe("brushScore at the trial's accept score (identity, not beauty)", () => 
     it("leaves 習字's brushScore strict about order", () => {
       expect(brushScore("雨", [top, left, hook, middle, dot1, dot3, dot2, dot4])).toBeNull();
     });
+  });
+});
+
+describe("desk ranks (step 02: ranks.shuji with the なぞり cap)", () => {
+  const atC = () => {
+    const brush = emptyBrush();
+    brush.character = "雨";
+    brush.draft = structuredClone(rainGuide);
+    brush.checked = true;
+    const ranks: Ranks = { shuji: { 雨: { cleared: 2, best: 30 } } };
+    return { brush, ranks };
+  };
+
+  it("starts with no study visit and no practice record", () => {
+    expect(emptyBrush().study).toBeNull();
+    expect(emptyBrush().practice).toBeUndefined();
+  });
+
+  it("re-exports the moved rank names", () => {
+    expect(practiceRanks).toBe(ranksModule.practiceRanks);
+    expect(practicePercent).toBe(ranksModule.practicePercent);
+  });
+
+  it("rankProgress reads ranks.shuji", () => {
+    expect(rankProgress({ shuji: { 土: { cleared: 1, best: 9 } } }, "土")).toEqual({ cleared: 1, best: 9 });
+    expect(rankProgress({ shuji: {} }, "水")).toEqual({ cleared: 0, best: 0 });
+  });
+
+  it("leaves 雨 at C for a high-scoring traced draft", () => {
+    const { brush, ranks } = atC();
+    brush.mode = "trace";
+    expect(brushScore("雨", brush.draft)).toBeGreaterThanOrEqual(73);
+    recordBrushAttempt(brush, ranks);
+    expect(ranks.shuji.雨).toEqual({ cleared: 2, best: 30 });
+    expect(brush.passedRank).toBeNull();
+  });
+
+  it("clears B for the same draft in おてほん mode, and in the legacy じぶんで mode", () => {
+    for (const mode of ["model", "recall"] as const) {
+      const { brush, ranks } = atC();
+      brush.mode = mode;
+      recordBrushAttempt(brush, ranks);
+      expect(ranks.shuji.雨).toEqual({ cleared: 3, best: 0 });
+      expect(brush.passedRank).toBe("B");
+    }
+  });
+
+  it("never writes brush.practice", () => {
+    const { brush, ranks } = atC();
+    brush.practice = { 雨: { cleared: 2, best: 30 } };
+    recordBrushAttempt(brush, ranks);
+    expect(brush.practice).toEqual({ 雨: { cleared: 2, best: 30 } });
+    const fresh = emptyBrush();
+    fresh.draft = structuredClone(rainGuide);
+    recordBrushAttempt(fresh, { shuji: {} });
+    expect(fresh.practice).toBeUndefined();
+  });
+
+  it("validBrush accepts a legacy practice record and a study visit, and rejects a bad study", () => {
+    const study = {
+      card: "雨:order", source: "queue", checks: 1, best: 60, correct: false, firstCorrect: false,
+      peeked: false, traced: false, revealed: false,
+    };
+    expect(validBrush({ ...emptyBrush(), practice: { 雨: { cleared: 1, best: 0 } } })).toBe(true);
+    expect(validBrush({ ...emptyBrush(), study })).toBe(true);
+    expect(validBrush({ ...emptyBrush(), study: { ...study, checks: -1 } })).toBe(false);
+  });
+
+  it("readBrush defaults study to null", () => {
+    const { study, ...old } = emptyBrush();
+    expect(readBrush(old as never).study).toBeNull();
   });
 });

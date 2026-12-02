@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   backupUnreadableSave, isBehind, newProgress, places, playtestSaveKey, readProgress, readSave, saveKey, unreadableSuffix, upgradeToV3,
-  saveUnlessBehind, writeProgress,
+  upgradeToV4, saveUnlessBehind, writeProgress,
 } from "./progress";
-import type { Progress } from "./progress";
+import type { Progress, ProgressV3 } from "./progress";
+import { cardFromReview, emptySrs } from "./scheduler";
 import { emptyLearning, migrateLearning } from "./learning";
 import { playtestClockKey } from "./clock";
 import type { Ink } from "./brush";
 import { memoryStorage } from "./test-support/memory-storage";
 import { answerItem, currentItem, startErrand, startRun } from "./trial";
 import type { ItemId } from "./curriculum-items";
-import { fixtureDay, keptFields, maxInk, olderV2Save, v1Saves, v2Saves, v3Save } from "./test-support/fixtures/saves";
+import {
+  fixtureDay, keptFields, maxInk, olderV2Save, v1Saves, v2Saves, v3BadgedSave, v3BrushedSave, v3Save, v4FullSave,
+} from "./test-support/fixtures/saves";
 
 describe("backupUnreadableSave", () => {
   it("uses the :unreadable suffix", () => {
@@ -64,14 +67,14 @@ describe("save v3", () => {
     expect(places).toContain("trial");
   });
 
-  it("starts new saves at v3 with empty trial fields", () => {
+  it("starts new saves at v4 with empty trial fields", () => {
     expect(newProgress()).toMatchObject({
-      version: 3, studyGrade: 10, learning: emptyLearning(), trial: null, trials: {}, badges: {}, errand: null,
+      version: 4, studyGrade: 10, learning: emptyLearning(), trial: null, trials: {}, badges: {}, errand: null,
     });
   });
 
   it("returns a new save when the key is absent", () => {
-    expect(readSave(memoryStorage(), saveKey, fixtureDay)).toEqual({ progress: newProgress(), trialReset: false });
+    expect(readSave(memoryStorage(), saveKey, fixtureDay)).toEqual({ progress: newProgress(fixtureDay), trialReset: false });
   });
 
   describe("v1", () => {
@@ -83,9 +86,9 @@ describe("save v3", () => {
         });
         continue;
       }
-      it(`loads stage ${stage} as v3`, () => {
+      it(`loads stage ${stage} as v4`, () => {
         const { progress } = load(save);
-        expect(progress.version).toBe(3);
+        expect(progress.version).toBe(4);
         expect(progress.garden.stage).toBe(stage);
         if (progress.garden.stage === "planted") expect(progress.garden.plantedOn).toBe(fixtureDay - 1);
         expect(progress.introSeen).toBe(true);
@@ -100,8 +103,10 @@ describe("save v3", () => {
       it(`upgrades ${name} keeping every v2 field`, () => {
         const { progress, trialReset } = load(save);
         expect(trialReset).toBe(false);
-        expect(progress.version).toBe(3);
-        for (const field of keptFields) expect(progress[field], field).toEqual(save[field]);
+        expect(progress.version).toBe(4);
+        for (const field of keptFields) {
+          expect(progress[field], field).toEqual(field === "brush" ? { ...save.brush, study: null } : save[field]);
+        }
         expect(progress).toMatchObject({ studyGrade: 10, trial: null, trials: {}, badges: {}, errand: null });
         expect(progress.learning).toEqual(migrateLearning(save as never));
       });
@@ -113,7 +118,7 @@ describe("save v3", () => {
       const { progress, trialReset } = load(save);
       expect(trialReset).toBe(false);
       expect(progress).toMatchObject({
-        version: 3, chapter: 10, homeDoor: null, introSeen: true, mapOpen: true, painterPreview: false,
+        version: 4, chapter: 10, homeDoor: null, introSeen: true, mapOpen: true, painterPreview: false,
         street: { metMugi: true, greetingLine: null, discoveries: [] },
         garden: save.garden, evidence: save.evidence, reviews: save.reviews,
         studyGrade: 10, trial: null, trials: {}, badges: {}, errand: null,
@@ -145,9 +150,9 @@ describe("save v3", () => {
   });
 
   describe("v3", () => {
-    it("loads the full fixture unchanged", () => {
+    it("loads the full fixture as its v4 upgrade", () => {
       const save = v3Save();
-      expect(load(save)).toEqual({ progress: save, trialReset: false });
+      expect(load(save)).toEqual({ progress: upgradeToV4(save as unknown as ProgressV3, fixtureDay), trialReset: false });
     });
 
     it("round-trips through writeProgress and readSave", () => {
@@ -163,7 +168,7 @@ describe("save v3", () => {
         const storage = memoryStorage({ [key]: JSON.stringify(v2Saves.delivered) });
         const first = readProgress(storage, key, fixtureDay);
         writeProgress(storage, key, first);
-        expect(JSON.parse(storage.getItem(key)!).version).toBe(3);
+        expect(JSON.parse(storage.getItem(key)!).version).toBe(4);
         expect(readProgress(storage, key, fixtureDay)).toEqual(first);
       }
     });
@@ -236,7 +241,7 @@ describe("save v3", () => {
         ["bad errand", { ...save, errand: { ...save.errand, task: "draw" } }],
         ["bad v2-shaped field", { ...save, place: "moon" }],
         ["missing trial", { ...save, trial: undefined }],
-        ["unknown version", { ...save, version: 4 }],
+        ["unknown version", { ...save, version: 5 }],
       ];
       for (const [name, value] of cases) {
         it(name, () => {
@@ -340,7 +345,7 @@ describe("saveUnlessBehind", () => {
   it("writes over an unreadable save (it was backed up at load)", () => {
     const storage = memoryStorage({ [saveKey]: "{broken" });
     expect(saveUnlessBehind(storage, saveKey, fresh(), fixtureDay)).toBeNull();
-    expect(readProgress(storage, saveKey, fixtureDay).version).toBe(3);
+    expect(readProgress(storage, saveKey, fixtureDay).version).toBe(4);
   });
 
   it("throws when the write fails, so the caller can show the save error", () => {
@@ -482,5 +487,235 @@ describe("isBehind with an errand practice run (step 10 review N1)", () => {
     const mine = practicing(0);
     expect(startRun(mine, errandDay + 1)).toBe(true);
     expect(isBehind(mine, practicing(0))).toBe(false);
+  });
+});
+
+describe("save v4 (step 02)", () => {
+  const day = fixtureDay;
+  const load = (save: unknown, key = saveKey) => readSave(memoryStorage({ [key]: JSON.stringify(save) }), key, day);
+  const v4Fields = ["srs", "ranks", "grants", "wallet", "inventory"] as const;
+  const v3Fixtures = { full: v3Save, brushed: v3BrushedSave, badged: v3BadgedSave };
+
+  it("starts a new save at v4 with the new defaults on the given day", () => {
+    expect(newProgress(12)).toMatchObject({
+      version: 4, srs: emptySrs(12), ranks: { shuji: {} }, grants: {},
+      wallet: { earned: 0, spent: 0, today: { day: 12, cards: [], bonus: false } },
+      inventory: { seeds: {}, tools: [], decorations: [] },
+    });
+    expect(newProgress(12).brush.study).toBeNull();
+    expect(newProgress().srs.intro.day).toBe(0);
+  });
+
+  describe("v3 → v4", () => {
+    for (const [name, fixture] of Object.entries(v3Fixtures)) {
+      it(`loads ${name} keeping every v3 field, with the documented brush addition`, () => {
+        const save = fixture() as Record<string, unknown>;
+        const { progress } = load(save);
+        expect(progress.version).toBe(4);
+        const rest = Object.fromEntries(Object.entries(progress).filter(([key]) =>
+          !(v4Fields as readonly string[]).includes(key) && key !== "version" && key !== "brush"));
+        const expected = Object.fromEntries(Object.entries(save).filter(([key]) => key !== "version" && key !== "brush"));
+        expect(rest).toEqual(expected);
+        expect(progress.brush).toEqual({ ...(save.brush as object), study: null });
+        expect(progress.srs.done).toBe(0);
+        expect(progress.srs.intro).toEqual({ day, kanji: [] });
+        expect(progress.wallet).toEqual({ earned: 0, spent: 0, today: { day, cards: [], bonus: false } });
+        expect(progress.inventory).toEqual({ seeds: {}, tools: [], decorations: [] });
+      });
+    }
+
+    it("carries 雨 at B and 土 at D with the same sheets and hanging sheet (AC4)", () => {
+      const save = v3BrushedSave();
+      const { progress } = load(save);
+      expect(progress.ranks.shuji).toEqual({ 雨: { cleared: 3, best: 40 }, 土: { cleared: 1, best: 0 } });
+      expect(progress.brush.sheets).toEqual(save.brush.sheets);
+      expect(progress.brush.hanging).toBe(2);
+      expect(progress.brush.drafts).toEqual(save.brush.drafts);
+    });
+
+    it("makes cards from reviews and a load-day review card for brush-practised kanji", () => {
+      const { cards } = load(v3BrushedSave()).progress.srs;
+      expect(cards["雨:read"]).toEqual(cardFromReview({ due: 12, lastDay: 9, streak: 2 }));
+      expect(cards["雨:read"]).toMatchObject({ interval: 3, reps: 2 });
+      const reviewCard = { reps: 1, interval: 1, ease: 2.5, lapses: 0, due: day, lastDay: day - 1 };
+      expect(cards["雨:order"]).toEqual(reviewCard);
+      expect(cards["土:order"]).toEqual(reviewCard);
+      expect(cards["水:order"]).toBeUndefined();
+      expect(Object.keys(cards).sort()).toEqual(["雨:order", "雨:read", "土:order"].sort());
+    });
+
+    it("keeps an existing order card instead of the load-day card", () => {
+      const save = v3BrushedSave();
+      const review = { due: 30, lastDay: 27, streak: 3 };
+      save.learning.skills["雨:order"] = { ...save.learning.skills["雨:order"], review } as never;
+      expect(load(save).progress.srs.cards["雨:order"]).toEqual(cardFromReview(review));
+    });
+
+    it("seeds story grants but no rank grants", () => {
+      expect(load(v3BrushedSave()).progress.grants).toEqual({ "quest:park": day });
+      const badged = load(v3BadgedSave()).progress.grants;
+      expect(badged).toEqual({ "quest:park": day, "badge:collar-10": day });
+      expect(Object.keys(badged).some((id) => id.startsWith("rank:"))).toBe(false);
+      expect(load(v2Saves.fresh).progress.grants).toEqual({});
+    });
+
+    it("keeps saved ranks above C (PD2)", () => {
+      const save = v3BrushedSave();
+      save.brush.practice = { 雨: { cleared: 4, best: 10 }, 土: { cleared: 1, best: 0 } };
+      expect(load(save).progress.ranks.shuji.雨).toEqual({ cleared: 4, best: 10 });
+    });
+
+    it("upgradeToV4 does not mutate its input and copies ranks deeply", () => {
+      const v3 = v3BrushedSave() as unknown as ProgressV3;
+      const copy = structuredClone(v3);
+      const upgraded = upgradeToV4(v3, day);
+      expect(v3).toEqual(copy);
+      upgraded.ranks.shuji.雨!.cleared = 5;
+      expect(v3.brush.practice!.雨!.cleared).toBe(3);
+      expect(upgraded.version).toBe(4);
+    });
+
+    it("loads every v1 and v2 fixture to v4", () => {
+      for (const [stage, save] of Object.entries(v1Saves)) {
+        if (stage === "sprout" || stage === "delivered") continue;
+        expect(load(save).progress.version).toBe(4);
+      }
+      for (const save of Object.values(v2Saves)) expect(load(save).progress.version).toBe(4);
+      expect(load(v2Saves.delivered).progress.ranks.shuji).toEqual(v2Saves.delivered.brush.practice);
+    });
+  });
+
+  describe("v4", () => {
+    it("loads the full fixture unchanged", () => {
+      const save = v4FullSave();
+      expect(load(save)).toEqual({ progress: save, trialReset: false });
+    });
+
+    it("round-trips through writeProgress and readSave under both keys", () => {
+      for (const key of [saveKey, playtestSaveKey]) {
+        const storage = memoryStorage();
+        const progress = load(v4FullSave(), key).progress;
+        writeProgress(storage, key, progress);
+        expect(readSave(storage, key, day)).toEqual({ progress, trialReset: false });
+      }
+    });
+
+    it("round-trips a migrated v3 save", () => {
+      const storage = memoryStorage({ [saveKey]: JSON.stringify(v3BrushedSave()) });
+      const first = readProgress(storage, saveKey, day);
+      writeProgress(storage, saveKey, first);
+      const stored = JSON.parse(storage.getItem(saveKey)!);
+      expect(stored.version).toBe(4);
+      expect(stored.ranks.shuji.雨.cleared).toBe(3);
+      expect(readProgress(storage, saveKey, day + 5)).toEqual(first);
+    });
+
+    it("drops unknown grant IDs and catalog IDs without rejecting the save", () => {
+      const save = v4FullSave();
+      const { progress, trialReset } = load({
+        ...save,
+        grants: { ...save.grants, "quest:nope": 3, bogus: 4, "rank:shuji:猫:B": 5 },
+        inventory: { seeds: { ...save.inventory.seeds, mystery: 3 }, tools: ["sprinkler", "hoe"], decorations: ["gnome", "tanuki"] },
+      });
+      expect(trialReset).toBe(false);
+      expect(progress.grants).toEqual({ ...save.grants, "quest:nope": 3 });
+      expect(progress.inventory).toEqual(save.inventory);
+    });
+
+    describe("rejects invalid v4 fields", () => {
+      const save = v4FullSave();
+      const card = save.srs.cards["雨:read"];
+      const withCard = (patch: object) => ({ ...save, srs: { ...save.srs, cards: { ...save.srs.cards, "雨:read": { ...card, ...patch } } } });
+      const cases: [string, unknown][] = [
+        ["ease 1.0", withCard({ ease: 1.0 })],
+        ["ease 3.0", withCard({ ease: 3.0 })],
+        ["negative interval", withCard({ interval: -1 })],
+        ["fractional due", withCard({ due: 200.5 })],
+        ["missing srs", { ...save, srs: undefined }],
+        ["ranks keyed by a non-10級 character", { ...save, ranks: { shuji: { 猫: { cleared: 1, best: 0 } } } }],
+        ["cleared 6", { ...save, ranks: { shuji: { 雨: { cleared: 6, best: 0 } } } }],
+        ["best 101", { ...save, ranks: { shuji: { 雨: { cleared: 1, best: 101 } } } }],
+        ["non-number grant day", { ...save, grants: { "quest:park": "199" } }],
+        ["spent above earned", { ...save, wallet: { ...save.wallet, spent: 31 } }],
+        ["negative earned", { ...save, wallet: { ...save.wallet, earned: -1, spent: 0 } }],
+        ["negative seed count", { ...save, inventory: { ...save.inventory, seeds: { flower: -1 } } }],
+        ["invalid brush.study", { ...save, brush: { ...save.brush, study: { ...save.brush.study, checks: -1 } } }],
+        ["missing inventory", { ...save, inventory: undefined }],
+        ["bad v3 field", { ...save, studyGrade: 9 }],
+      ];
+      for (const [name, value] of cases) {
+        it(name, () => {
+          expect(() => load(value)).toThrow();
+        });
+      }
+    });
+
+    it("backs up a corrupt v4 string under :unreadable once", () => {
+      const raw = '{"version":4,"srs":';
+      const storage = memoryStorage({ [saveKey]: raw });
+      expect(() => readSave(storage, saveKey, day)).toThrow();
+      backupUnreadableSave(storage, saveKey);
+      storage.setItem(saveKey, "later");
+      backupUnreadableSave(storage, saveKey);
+      expect(storage.getItem(saveKey + unreadableSuffix)).toBe(raw);
+    });
+
+    it("leaves the furigana, sound and clock keys byte-identical after load and write", () => {
+      const others = { "kanji-no-sanpo:furigana": "off", "kanji-no-sanpo:sound": "on", [playtestClockKey]: "2" };
+      const storage = memoryStorage({ ...others, [saveKey]: JSON.stringify(v4FullSave()) });
+      writeProgress(storage, saveKey, readProgress(storage, saveKey, day));
+      for (const [key, value] of Object.entries(others)) expect(storage.getItem(key)).toBe(value);
+    });
+  });
+
+  describe("isBehind rules for grants, wallet and card count", () => {
+    const base = (): Progress => load(v4FullSave()).progress;
+    // A stored save that is behind by the existing rules is never reached: each new rule alone decides.
+    const stale = (change: (p: Progress) => void): Progress => {
+      const p = base();
+      change(p);
+      return p;
+    };
+
+    it("is true when the stored save has a grant this tab lacks", () => {
+      expect(isBehind(stale((p) => { delete p.grants["rank:shuji:水:S"]; }), base())).toBe(true);
+    });
+
+    it("is true when the stored save earned more", () => {
+      expect(isBehind(stale((p) => { p.wallet.earned = 29; }), base())).toBe(true);
+    });
+
+    it("is true when the stored save spent more", () => {
+      expect(isBehind(stale((p) => { p.wallet.spent = 9; }), base())).toBe(true);
+    });
+
+    it("is true when the stored save committed more grades", () => {
+      expect(isBehind(stale((p) => { p.srs.done = 6; }), base())).toBe(true);
+    });
+
+    it("runs before the existing rules", () => {
+      // This tab is ahead on badges and trial runs, but behind on srs.done.
+      const next = stale((p) => { p.srs.done = 6; p.trials["trial-k10-town"]!.runs = 9; });
+      expect(isBehind(next, base())).toBe(true);
+    });
+
+    it("falls through to the existing rules on equal values", () => {
+      expect(isBehind(base(), base())).toBe(false);
+      const ahead = stale((p) => { p.grants["quest:paint"] = 200; p.wallet.earned = 40; p.wallet.spent = 11; p.srs.done = 8; });
+      expect(isBehind(ahead, base())).toBe(false);
+      const stored = base();
+      stored.badges = { ...stored.badges, "collar-10": { day: 1, run: 1 } };
+      const lacking = stale((p) => { p.badges = {}; });
+      expect(isBehind(lacking, stored)).toBe(true);
+    });
+
+    it("saveUnlessBehind returns the stored save for a stale tab missing a grant", () => {
+      const stored = base();
+      const storage = memoryStorage({ [saveKey]: JSON.stringify(stored) });
+      const before = storage.getItem(saveKey);
+      const adopted = saveUnlessBehind(storage, saveKey, stale((p) => { p.grants = {}; }), day);
+      expect(adopted).toEqual(stored);
+      expect(storage.getItem(saveKey)).toBe(before);
+    });
   });
 });

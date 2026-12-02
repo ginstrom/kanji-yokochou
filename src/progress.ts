@@ -4,7 +4,7 @@ import { scheduleReview, skillIds } from "./reading";
 import type { ReadingAttempt, ReadingEvidence, Review, Skill } from "./reading";
 import { colors, reviewGroups, scenes } from "./scenes";
 import type { PaintColor, ReviewSceneId, SceneId } from "./scenes";
-import { emptyBrush, readBrush, validBrush } from "./brush";
+import { brushCharacters, emptyBrush, readBrush, validBrush } from "./brush";
 import type { BrushProgress } from "./brush";
 import { discoveries } from "./street";
 import type { Chapter, Street } from "./street";
@@ -14,6 +14,16 @@ import { itemById } from "./curriculum-items";
 import type { ItemId } from "./curriculum-items";
 import { answeredCount, trialId, validBadges, validErrand, validTrialRecords, validTrialState } from "./trial";
 import type { BadgeId, Errand, TrialId, TrialRecord, TrialRun } from "./trial";
+import { cardFromReview, emptySrs, validSrs } from "./scheduler";
+import type { SrsState } from "./scheduler";
+import { emptyRanks, validRanks } from "./ranks";
+import type { Ranks } from "./ranks";
+import {
+  emptyInventory, emptyWallet, knownDecoration, knownSeed, knownTool, validGrantId, validGrants, validInventory, validWallet,
+} from "./catalog";
+import type { GrantId, Inventory, Wallet } from "./catalog";
+import { validVisit } from "./visit";
+import type { KanjiSkill } from "./curriculum";
 
 export const saveKey = "kanji-no-sanpo:save";
 export const playtestSaveKey = "kanji-no-sanpo:playtest-save";
@@ -27,7 +37,7 @@ export interface Painting {
 }
 
 export interface Progress {
-  version: 3;
+  version: 4;
   garden: Garden;
   place: Place;
   mapOpen: boolean;
@@ -52,20 +62,54 @@ export interface Progress {
   trials: Partial<Record<TrialId, TrialRecord>>;
   badges: Partial<Record<BadgeId, { day: number; run: number }>>;
   errand: Errand | null;
+  srs: SrsState;
+  ranks: Ranks;
+  /** Grant ID → day granted. */
+  grants: Partial<Record<GrantId, number>>;
+  wallet: Wallet;
+  inventory: Inventory;
 }
 
+type V4Field = "srs" | "ranks" | "grants" | "wallet" | "inventory";
 type V3Field = "studyGrade" | "learning" | "trial" | "trials" | "badges" | "errand";
+/** The v3 save shape, before `upgradeToV4`: its brush may still hold the legacy `practice` ranks. */
+export type ProgressV3 = Omit<Progress, "version" | V4Field> & { version: 3 };
 /** The v2 save shape (also the v1 builder's output), before `upgradeToV3`. */
-export type ProgressV2 = Omit<Progress, "version" | V3Field> & { version: 2 };
+export type ProgressV2 = Omit<ProgressV3, "version" | V3Field> & { version: 2 };
 
-export function newProgress(): Progress {
-  return upgradeToV3(newV2());
+export function newProgress(day = 0): Progress {
+  return upgradeToV4(upgradeToV3(newV2()), day);
 }
 
 /** Adds the v3 fields; `learning` is rebuilt from scene evidence and brush ranks. Does not mutate `p`. */
-export function upgradeToV3(p: ProgressV2): Progress {
+export function upgradeToV3(p: ProgressV2): ProgressV3 {
   return {
     ...p, version: 3, studyGrade: 10, learning: migrateLearning(p), trial: null, trials: {}, badges: {}, errand: null,
+  };
+}
+
+/**
+ * Adds the v4 fields (design §5.11). Cards come from each scheduled review; a brush-practised kanji with no order
+ * card gets one due on `day`. Desk ranks are copied to `ranks.shuji` (`brush.practice` stays, read only); rank
+ * grants are not seeded. Does not mutate `p`.
+ */
+export function upgradeToV4(p: ProgressV3, day: number): Progress {
+  const srs = emptySrs(day);
+  for (const [skill, record] of Object.entries(p.learning.skills)) {
+    if (record?.review) srs.cards[skill as KanjiSkill] = cardFromReview(record.review);
+  }
+  const practice = p.brush.practice ?? {};
+  for (const c of brushCharacters) {
+    if (practice[c] && !srs.cards[`${c}:order`]) {
+      srs.cards[`${c}:order`] = { reps: 1, interval: 1, ease: 2.5, lapses: 0, due: day, lastDay: day - 1 };
+    }
+  }
+  const grants: Progress["grants"] = {};
+  if (p.raincoat.earned) grants["quest:park"] = day;
+  if (p.badges["collar-10"]) grants["badge:collar-10"] = day;
+  return {
+    ...p, version: 4, brush: { ...p.brush, study: null }, srs, ranks: { ...emptyRanks(), shuji: structuredClone(practice) },
+    grants, wallet: emptyWallet(day), inventory: emptyInventory(),
   };
 }
 
@@ -221,6 +265,11 @@ function validV3(saved: Record<string, unknown>): boolean {
     validErrand(saved.errand);
 }
 
+function validV4(saved: Record<string, unknown>): boolean {
+  return validV3(saved) && validSrs(saved.srs) && validRanks(saved.ranks) && validGrants(saved.grants) &&
+    validWallet(saved.wallet) && validInventory(saved.inventory) && record(saved.brush) && validVisit(saved.brush.study);
+}
+
 const knownItem = (id: string): boolean => itemById(id) !== undefined;
 
 /**
@@ -237,13 +286,23 @@ function sanitize(progress: Progress): boolean {
   }
   const trialReset = progress.trial !== null && !progress.trial.order.every(knownItem);
   if (trialReset) progress.trial = null;
+  progress.grants = Object.fromEntries(Object.entries(progress.grants).filter(([id]) => validGrantId(id)));
+  const { seeds, tools, decorations } = progress.inventory;
+  progress.inventory = {
+    seeds: Object.fromEntries(Object.entries(seeds).filter(([id]) => knownSeed(id))),
+    tools: tools.filter(knownTool),
+    decorations: decorations.filter(knownDecoration),
+  };
   return trialReset;
 }
 
-/** Reads any v1, v2 or v3 save as v3 without writing to storage. Throws on an unreadable or invalid save. */
+/**
+ * Reads any v1–v4 save as v4 without writing to storage; `day` dates the v4 migration. Throws on an unreadable or
+ * invalid save.
+ */
 export function readSave(storage: Storage, key: string, day: number): { progress: Progress; trialReset: boolean } {
   const raw = storage.getItem(key);
-  if (raw === null) return { progress: newProgress(), trialReset: false };
+  if (raw === null) return { progress: newProgress(day), trialReset: false };
 
   const saved: unknown = JSON.parse(raw);
   if (record(saved)) {
@@ -253,12 +312,16 @@ export function readSave(storage: Storage, key: string, day: number): { progress
       progress.garden = readGarden(saved, day - 1);
       progress.introSeen = true;
       progress.street.metMugi = progress.garden.stage !== "choose";
-      return { progress: upgradeToV3(progress), trialReset: false };
+      return { progress: upgradeToV4(upgradeToV3(progress), day), trialReset: false };
     }
     if (saved.version === 2 && validProgress(saved)) {
-      return { progress: upgradeToV3(normalize(saved) as unknown as ProgressV2), trialReset: false };
+      return { progress: upgradeToV4(upgradeToV3(normalize(saved) as unknown as ProgressV2), day), trialReset: false };
     }
     if (saved.version === 3 && validV3(saved)) {
+      const progress = upgradeToV4(normalize(saved) as unknown as ProgressV3, day);
+      return { progress, trialReset: sanitize(progress) };
+    }
+    if (saved.version === 4 && validV4(saved)) {
       const progress = normalize(saved) as unknown as Progress;
       return { progress, trialReset: sanitize(progress) };
     }
@@ -275,11 +338,16 @@ export function writeProgress(storage: Storage, key: string, progress: Progress)
 }
 
 /**
- * True when writing `next` would lose progress that `stored` already holds: a badge, a later chapter, a finished
+ * True when writing `next` would lose progress that `stored` already holds: a grant, more どんぐり earned or spent,
+ * more committed card grades (step 02, checked first), a badge, a later chapter, a finished
  * trial run, an active trial run this tab is not in, more answered items in the same active run, or more errand
  * practice work (`errandBehind`). A stale second tab must adopt `stored` instead.
  */
 export function isBehind(next: Progress, stored: Progress): boolean {
+  if (Object.keys(stored.grants).some((id) => !(id in next.grants))) return true;
+  if (stored.wallet.earned > next.wallet.earned) return true;
+  if (stored.wallet.spent > next.wallet.spent) return true;
+  if (stored.srs.done > next.srs.done) return true;
   if (Object.keys(stored.badges).some((badge) => !(badge in next.badges))) return true;
   if (stored.chapter < next.chapter) return true;
   const runs = (p: Progress) => p.trials[trialId]?.runs ?? 0;

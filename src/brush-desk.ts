@@ -4,8 +4,13 @@ import {
   confidentRain, plane, practicePercent, practiceRanks, rankProgress, recordBrushAttempt, saveSheet, strokeCountMismatch,
 } from "./brush";
 import type { BrushCharacter, BrushMode, BrushProgress, Stroke } from "./brush";
+import { rankGoals, traceCapped } from "./ranks";
+import type { Ranks } from "./ranks";
 import { attachInkInput, drawInk, paintInk } from "./ink-pad";
 import { ruby } from "./scenes";
+
+/** Step 02 (Q1): tracing clears D and C only. Plan copy, provisional. */
+export const traceCapHint = "B からは、なぞらずに かいてみよう。";
 
 const modes: Record<BrushMode, string> = {
   model: "おてほん",
@@ -25,7 +30,7 @@ function drawGuide(context: CanvasRenderingContext2D, character: BrushCharacter,
 }
 
 export function mountBrush(
-  desk: HTMLElement, current: () => BrushProgress, persist: () => void, leave: () => void,
+  desk: HTMLElement, current: () => BrushProgress, ranks: () => Ranks, persist: () => void, leave: () => void,
   onScored: (character: BrushCharacter) => void,
 ) {
   desk.innerHTML = `
@@ -138,7 +143,7 @@ export function mountBrush(
   function renderPractice(brush: BrushProgress): void {
     for (const button of lessonButtons) {
       const character = button.dataset.character as BrushCharacter;
-      const { cleared } = rankProgress(brush, character);
+      const { cleared } = rankProgress(ranks(), character);
       const badge = button.querySelector<HTMLElement>(".lesson-rank")!;
       const rank = practiceRanks[Math.max(0, cleared - 1)];
       badge.textContent = rank;
@@ -148,7 +153,7 @@ export function mountBrush(
       badge.setAttribute("aria-label", cleared > 0 ? `${rank} クリア` : "D から");
     }
 
-    const progress = rankProgress(brush);
+    const progress = rankProgress(ranks(), brush.character);
     const target = practiceRanks[progress.cleared];
     const percent = practicePercent(progress);
     const message = target
@@ -256,7 +261,14 @@ export function mountBrush(
   check.addEventListener("click", () => {
     const brush = current();
     brush.checked = !brush.checked;
-    if (brush.checked) recordBrushAttempt(brush);
+    if (brush.checked) {
+      const before = rankProgress(ranks(), brush.character);
+      const score = brushScore(brush.character, brush.draft);
+      const goal = rankGoals.shuji[before.cleared];
+      if (!brush.passedRank && traceCapped(before, brush.mode === "trace") && score !== null && goal !== undefined &&
+        score >= goal) status.textContent = traceCapHint;
+      recordBrushAttempt(brush, ranks());
+    }
     if (brush.checked && brushScore(brush.character, brush.draft) !== null) onScored(brush.character);
     persist();
     render();
@@ -300,7 +312,11 @@ export function mountBrush(
     render();
   }));
   modeButtons.forEach((button) => button.addEventListener("click", () => {
-    current().mode = button.dataset.mode as BrushMode;
+    const brush = current();
+    brush.mode = button.dataset.mode as BrushMode;
+    const capped = traceCapped(rankProgress(ranks(), brush.character), brush.mode === "trace");
+    if (capped) status.textContent = traceCapHint;
+    else if (status.textContent === traceCapHint) status.textContent = "";
     persist();
     render();
   }));

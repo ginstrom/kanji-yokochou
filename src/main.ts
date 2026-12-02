@@ -72,7 +72,7 @@ const trialResetMessage = "おためしを はじめから にしたよ。";
 const progressKey = testEnabled ? playtestSaveKey : saveKey;
 const clock = makeClock(testEnabled);
 let day = clock.today();
-let progress = newProgress();
+let progress = newProgress(day);
 let showFurigana = true;
 let soundEnabled = true;
 let replayingMoveIn = false;
@@ -105,7 +105,7 @@ try {
 }
 
 const chapter = () => previewRank ? 9 : progress.chapter;
-const brushes = mountBrush(desk, () => progress.brush, persist, showMap, (character) => {
+const brushes = mountBrush(desk, () => progress.brush, () => progress.ranks, persist, showMap, (character) => {
   recordBrushScored(progress.learning, character);
   persist();
 });
@@ -864,7 +864,7 @@ sound.addEventListener("click", () => {
 
 restart.addEventListener("click", () => {
   if (!window.confirm("いまの きろくを けして、はじめから あそぶ？")) return;
-  progress = newProgress();
+  progress = newProgress(day);
   feedback.textContent = "";
   showGloss();
   persist(true);

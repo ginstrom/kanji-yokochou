@@ -169,3 +169,61 @@ export const v3Save = () => ({
     done: false, brushLink: false,
   },
 });
+
+/** v3 fields a v2 save gains, with nothing in them. */
+const v3Defaults = { version: 3, studyGrade: 10, learning: { skills: {}, items: {} }, trial: null, trials: {}, badges: {}, errand: null };
+
+/**
+ * Step 02 (AC4 save part): 雨 at B and 土 at D on the old desk, two sheets with the second hanging, a 水 draft,
+ * a reviewed 雨:read and the raincoat.
+ */
+export const v3BrushedSave = () => ({
+  ...delivered,
+  ...v3Defaults,
+  learning: {
+    skills: {
+      "雨:read": { exposures: 3, firstSeen: 150, lastSeen: 152, hinted: 0, unaided: 1, missed: 0, review: { due: 12, lastDay: 9, streak: 2 } },
+      "雨:order": { exposures: 0, firstSeen: null, lastSeen: null, hinted: 3, unaided: 0, missed: 0, review: null },
+    },
+    items: {},
+  },
+  raincoat: { earned: true, wearing: false },
+  brush: {
+    mode: "model", character: "雨", draft: [], checked: false, passedRank: null,
+    practice: { 雨: { cleared: 3, best: 40 }, 土: { cleared: 1, best: 0 } },
+    drafts: { 水: { draft: smallInk(2), checked: false, passedRank: null } },
+    sheets: [{ id: 1, ink: smallInk(8), character: "雨" }, { id: 2, ink: smallInk(3), character: "土" }],
+    hanging: 2,
+  },
+});
+
+/** Step 02: the collar-10 badge, a finished town trial record and an open errand, with no active run. */
+export const v3BadgedSave = () => ({ ...v3Save(), place: "garden", trial: null });
+
+/** A full v4 save (step 02): cards, ranks with a C and an S, grants, a used wallet, inventory and a mid-visit study. */
+export const v4FullSave = () => {
+  const { practice, ...brush } = v3BrushedSave().brush;
+  return {
+    ...v3BadgedSave(),
+    version: 4,
+    brush: {
+      ...brush,
+      study: {
+        card: "土:order", source: "queue", checks: 1, best: 58, correct: false, firstCorrect: false,
+        peeked: false, traced: false, revealed: false,
+      },
+    },
+    srs: {
+      cards: {
+        "雨:read": { due: 203, interval: 3, ease: 2.5, reps: 2, lapses: 0, lastDay: 200 },
+        "土:order": { due: 200, interval: 1, ease: 2.35, reps: 1, lapses: 1, lastDay: 199 },
+      },
+      intro: { day: 200, kanji: ["土"] },
+      done: 7,
+    },
+    ranks: { shuji: { 雨: { cleared: 2, best: 45 }, 水: { cleared: 5, best: 0 } } },
+    grants: { "quest:park": 199, "badge:collar-10": 199, "rank:shuji:水:S": 200 },
+    wallet: { earned: 30, spent: 10, today: { day: 200, cards: ["雨:read", "土:order"], bonus: true } },
+    inventory: { seeds: { flower: 2, daikon: 1 }, tools: ["sprinkler"], decorations: ["tanuki"] },
+  };
+};

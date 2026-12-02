@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { brushCharacters } from "./brush";
 import type { Errand } from "./trial";
 import { collarBadge, startRun, trialId } from "./trial";
-import { newProgress } from "./progress";
+import { newProgress, readSave, saveKey } from "./progress";
+import { memoryStorage } from "./test-support/memory-storage";
+import { fixtureDay, v3BrushedSave } from "./test-support/fixtures/saves";
 import type { Progress } from "./progress";
 import { parkScene } from "./street";
 import { hasNewQuest, practiceQuest, questCopy, questPriority, quests } from "./quests";
@@ -85,7 +87,7 @@ const fixtures: Record<string, { p: () => Progress; day: number; open: string[];
       p.garden = { stage: "delivered", seed: "flower" };
       p.raincoat.earned = true;
       p.evidence.paint = { variant: "paint", day: D, hinted: false, retried: false } as never;
-      for (const c of brushCharacters) p.brush.practice[c] = { cleared: 5, best: 95 };
+      for (const c of brushCharacters) p.ranks.shuji[c] = { cleared: 5, best: 95 };
       p.homeDoor = "red";
       return p;
     },
@@ -244,13 +246,29 @@ describe("memo", () => {
 describe("brush", () => {
   it("shows chips and targets the lowest-ranked character", () => {
     const p = planted();
-    p.brush.practice = { 雨: { cleared: 1, best: 60 }, 土: { cleared: 0, best: 0 }, 水: { cleared: 5, best: 95 } };
+    p.ranks.shuji = { 雨: { cleared: 1, best: 60 }, 土: { cleared: 0, best: 0 }, 水: { cleared: 5, best: 95 } };
     const brush = find(quests(p, D), "brush")!;
     expect(brush.state).toBe("doing");
     expect(brush.chips).toEqual([
       { character: "雨", next: "C" }, { character: "土", next: "D" }, { character: "水", next: "S" },
     ]);
     expect(brush.target).toEqual({ brush: "土" });
+  });
+
+  it("reads ranks migrated from a v3 save's brush.practice", () => {
+    const p = readSave(memoryStorage({ [saveKey]: JSON.stringify(v3BrushedSave()) }), saveKey, fixtureDay).progress;
+    const brush = find(quests(p, fixtureDay), "brush")!;
+    expect(brush.state).toBe("doing");
+    expect(brush.chips).toEqual([
+      { character: "雨", next: "A" }, { character: "土", next: "C" }, { character: "水", next: "D" },
+    ]);
+    expect(brush.target).toEqual({ brush: "水" });
+  });
+
+  it("is doing once any rank record exists", () => {
+    const p = planted();
+    p.ranks.shuji = { 土: { cleared: 0, best: 20 } };
+    expect(find(quests(p, D), "brush")!.state).toBe("doing");
   });
 
   it("is new with D chips and ties go to the first character; sheets make it doing", () => {
@@ -312,7 +330,7 @@ describe("targets and invariants", () => {
     p.evidence.parkClosed = { variant: "parkClosed", day: D, hinted: false, retried: false } as never;
     p.evidence.paint = { variant: "paint", day: D, hinted: false, retried: false } as never;
     p.raincoat.earned = false;
-    for (const c of brushCharacters) p.brush.practice[c] = { cleared: 5, best: 95 };
+    for (const c of brushCharacters) p.ranks.shuji[c] = { cleared: 5, best: 95 };
     ranTrial(p);
     p.errand = errand();
     p.errand.done = false;

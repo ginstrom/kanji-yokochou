@@ -279,12 +279,35 @@ $R run --label "02 engineer" -- npm run content:check
 
 ## 6. Completion criteria
 
-- [ ] Contracts C2 and C3 exported exactly as written: `ranks.ts`, `visit.ts`, the `catalog.ts` IDs and types, and v4 `Progress` with `upgradeToV4`. `brush.ts` re-exports the moved names, and the desk uses the C3 desk signatures.
-- [ ] The なぞり cap holds in `recordRankScore` and on the old desk (tests + manual check). Saved ranks above C are kept (PD2).
-- [ ] Every v1/v2/v3 fixture loads to v4 without losing a field. The v4 round-trip, sanitize and reject tests pass.
-- [ ] The four `isBehind` rules run before the existing ones and are tested.
-- [ ] `npm test`, `npm run check`, `npm run build` and `npm run content:check` pass (runlog IDs recorded).
-- [ ] The manual v3 → v4 check passes for both save keys on Chromium and WebKit.
-- [ ] Index row 02 is set to `done` with the commit hash, and the commit is `Step 02: Save v4, ranks with the なぞり cap`.
+- [x] Contracts C2 and C3 exported exactly as written: `ranks.ts`, `visit.ts`, the `catalog.ts` IDs and types, and v4 `Progress` with `upgradeToV4`. `brush.ts` re-exports the moved names, and the desk uses the C3 desk signatures.
+- [x] The なぞり cap holds in `recordRankScore` and on the old desk (tests + manual check). Saved ranks above C are kept (PD2).
+- [x] Every v1/v2/v3 fixture loads to v4 without losing a field. The v4 round-trip, sanitize and reject tests pass.
+- [x] The four `isBehind` rules run before the existing ones and are tested.
+- [x] `npm test`, `npm run check`, `npm run build` and `npm run content:check` pass (runlog IDs recorded).
+- [x] The manual v3 → v4 check passes for both save keys on Chromium and WebKit.
+- [x] Index row 02 is set to `done` with the commit hash, and the commit is `Step 02: Save v4, ranks with the なぞり cap`.
 
 ## 7. Execution record
+
+**Engineer, 2026-12-03 (branch `feature/minigame-progression`, base `83735c2`).**
+
+- **Baseline.** `npm test` before changes: 363 passed (runlog #285).
+- **Red.** runlog #286: `npm test` 46 failed / 335 passed: `./ranks`, `./catalog`, `./visit` missing, saves still v3, no v4 fields, quests reading `brush.practice`.
+- **Green.** runlog #288 `npm test` 438 passed (20 files); #289 `npm run check` exit 0; #290 `npm run build` exit 0; #291 `npm run content:check` exit 0. (#287 was one deliberate expectation change: an absent save now returns `newProgress(day)`.)
+- **Manual browser check.** `$(git rev-parse --git-common-dir)/orchestrator/minigame-step02-qa.mjs` (fixture `minigame-step02-v3-brushed.json`, exported from `v3BrushedSave()` with `place: "brush"`), mobile Chromium (Pixel 7, CDP touch) and WebKit (iPhone 13), both save keys, against `npm run preview`: runlog #292, 72/72 passed. It covers v3 → v4 on the first action (`version 4`, `ranks.shuji.雨.cleared 3`, sheets and hanging kept, `brush.practice` untouched), the hint on entering なぞり at B, the hint after a passing traced 雨 with the rank kept at B, and the same draft in おてほん clearing A (control). It also covers the corrupt-v4 `:unreadable` backup with the S4 message. Screenshots are in `.git/orchestrator/reports/minigame-step02/`. Server stopped.
+- **Reference scripts (not edited).** runlog #293 `kanken10-browser-qa.mjs`: cases 1–4 pass, then it fails at "save keys are v3" (the v4 keys `srs`, `ranks`, `grants`, `wallet`, `inventory` are new; expected). runlog #294 `model-regressions.mjs`: the scorer regressions pass, then it throws in its ladder check because it calls the old `rankProgress(brush)` / `recordBrushAttempt(brush)` signatures (expected; C3 changed them).
+- **Choices.**
+  - `brush.practice` stays in v4 saves (read only, never written) so no v1–v3 field is lost. v5 drops it.
+  - `catalog.ts` also exports `emptyWallet`, `emptyInventory`, `validGrants`, `validWallet`, `validInventory`, `knownSeed`, `knownTool` and `knownDecoration`. `ranks.ts` also exports `validRankProgress`, which `validBrush` reuses for legacy `practice`. These are not cross-step contracts.
+  - `validInventory` accepts any string IDs and `validGrants` any keys; `sanitize` then drops unknown seeds, tools, decorations and malformed grant IDs. Malformed values (negative counts, non-integer grant days, `spent > earned`, unknown kanji in `wallet.today.cards`) reject.
+  - The desk shows the cap hint in `#brush-status`. A stroke clears it (existing behaviour), and switching out of なぞり clears it.
+- **Deviations.**
+  - `main.ts` also passes `day` to the initial `let progress = newProgress(day)` (line 75), not only on restart. That progress is used when the stored save is unreadable, so its `srs.intro` and `wallet.today` would otherwise be dated day 0.
+  - The scratch QA script is `minigame-step02-qa.mjs`, not `step02-qa.mjs`: a `step02-qa.mjs` from an earlier plan already exists there and was left alone.
+  - Quest tests set `p.ranks.shuji` on v4 progress directly, and one new quest test loads `v3BrushedSave()` through `readSave` (the migration path). No test writes `brush.practice` into v4.
+- **For later steps.**
+  - `newProgress(day = 0)` and `readSave` date the v4 fields with the load day.
+  - `ProgressV3` is exported.
+  - The v3 path runs `upgradeToV4` before `sanitize`.
+  - `rankProgress(ranks, character)` and `recordBrushAttempt(brush, ranks)` are the step-02 desk shims that step 05 replaces.
+  - `kanken10-browser-qa.mjs` and `model-regressions.mjs` now fail as described above.

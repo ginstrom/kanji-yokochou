@@ -1,3 +1,11 @@
+import { practicePercent, practiceRanks, rankOf, recordRankScore, validRankProgress } from "./ranks";
+import type { PracticeRank, RankProgress, Ranks } from "./ranks";
+import { validVisit } from "./visit";
+import type { Visit } from "./visit";
+
+export { practicePercent, practiceRanks };
+export type { PracticeRank, RankProgress };
+
 export interface Point {
   x: number;
   y: number;
@@ -7,9 +15,6 @@ export type Ink = Stroke[];
 export type BrushMode = "recall" | "model" | "trace";
 export const brushCharacters = ["雨", "土", "水"] as const;
 export type BrushCharacter = (typeof brushCharacters)[number];
-export const practiceRanks = ["D", "C", "B", "A", "S"] as const;
-export type PracticeRank = (typeof practiceRanks)[number];
-const rankGoals = [50, 62, 73, 84, 92] as const;
 
 interface Sheet {
   id: number;
@@ -23,15 +28,12 @@ interface BrushDraft {
   passedRank: PracticeRank | null;
 }
 
-interface RankProgress {
-  cleared: number;
-  best: number;
-}
-
 export interface BrushProgress extends BrushDraft {
   mode: BrushMode;
   character: BrushCharacter;
-  practice: Partial<Record<BrushCharacter, RankProgress>>;
+  /** v1–v3 desk ranks: read only by the v4 migration, never written (ranks live in `Progress.ranks`). */
+  practice?: Partial<Record<BrushCharacter, RankProgress>>;
+  study: Visit | null;
   drafts: Partial<Record<BrushCharacter, BrushDraft>>;
   sheets: Sheet[];
   hanging: number | null;
@@ -95,7 +97,7 @@ export const brushLessons: Record<BrushCharacter, {
 export function emptyBrush(): BrushProgress {
   return {
     mode: "model", character: "雨", draft: [], checked: false, passedRank: null,
-    practice: {}, drafts: {}, sheets: [], hanging: null,
+    drafts: {}, sheets: [], hanging: null, study: null,
   };
 }
 
@@ -338,28 +340,17 @@ export function strokeCountMismatch(character: BrushCharacter, ink: Ink): number
   return ink.length > 0 && ink.length !== length ? length : null;
 }
 
-export function rankProgress(brush: BrushProgress, character = brush.character): RankProgress {
-  return brush.practice[character] ?? { cleared: 0, best: 0 };
+export function rankProgress(ranks: Ranks, character: BrushCharacter): RankProgress {
+  return rankOf(ranks, "shuji", character);
 }
 
-export function practicePercent(progress: RankProgress): number {
-  const goal = rankGoals[progress.cleared];
-  return goal === undefined ? 100 : Math.min(100, Math.floor(100 * progress.best / goal));
-}
-
-export function recordBrushAttempt(brush: BrushProgress): void {
-  const progress = rankProgress(brush);
-  const goal = rankGoals[progress.cleared];
-  if (goal === undefined || brush.passedRank) return;
-
+/** Scores the draft on the 習字 ladder in `ranks.shuji`; a traced draft cannot clear past C (step 02, Q1). */
+export function recordBrushAttempt(brush: BrushProgress, ranks: Ranks): void {
+  if (brush.passedRank) return;
   const score = brushScore(brush.character, brush.draft);
   if (score === null) return;
-  if (score >= goal) {
-    brush.passedRank = practiceRanks[progress.cleared];
-    brush.practice[brush.character] = { cleared: progress.cleared + 1, best: 0 };
-  } else if (score > progress.best) {
-    brush.practice[brush.character] = { cleared: progress.cleared, best: score };
-  }
+  const cleared = recordRankScore(ranks, "shuji", brush.character, score, { traced: brush.mode === "trace" });
+  if (cleared) brush.passedRank = cleared;
 }
 
 export function clearDraft(brush: BrushProgress): void {
@@ -396,11 +387,11 @@ function validCharacters<T>(entries: Partial<Record<BrushCharacter, T>> | undefi
 export function validBrush(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
   const brush = value as BrushProgress;
-  const { mode, character, practice, drafts, sheets, hanging } = brush;
+  const { mode, character, practice, drafts, sheets, hanging, study } = brush;
   return (mode === "model" || mode === "recall" || mode === "trace") &&
     validDraft(brush) && (character === undefined || brushCharacters.includes(character)) &&
-    validCharacters(practice, (item) => !!item && Number.isInteger(item.cleared) && item.cleared >= 0 &&
-      item.cleared <= practiceRanks.length && Number.isInteger(item.best) && item.best >= 0 && item.best <= 100) &&
+    validCharacters(practice, validRankProgress) &&
+    (study === undefined || validVisit(study)) &&
     validCharacters(drafts, (item) => !!item && validDraft(item)) &&
     Array.isArray(sheets) && sheets.every((sheet, index) =>
       sheet?.id === index + 1 && validInk(sheet.ink) && sheet.ink.length > 0 &&
