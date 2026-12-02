@@ -175,12 +175,12 @@ Also run `node $(git rev-parse --git-common-dir)/orchestrator/model-regressions.
 
 ## 6. Completion criteria
 
-- [ ] `kanken10-browser-qa.mjs` exists under the git common dir's `orchestrator/` and passes on Chromium and WebKit at 390×844 and 320×568, reduced motion on and off. Screenshots are in `orchestrator/reports/kanken10/`.
-- [ ] All six commands ran via runlog with the expected exits (release-check non-zero), and their run IDs are recorded.
-- [ ] The README playtest and development sections are updated.
-- [ ] log.md has a dated entry with run IDs, a matrix summary, the provisional item count, and the three pending-for-user items.
-- [ ] Any product fixes are committed with their tests and listed as deviations.
-- [ ] The index row for step 14 is `done` with the commit hash. The commit is `Step 14: End-to-end verification and README` (README, log.md, this file, index row, and any fixes).
+- [x] `kanken10-browser-qa.mjs` exists under the git common dir's `orchestrator/` and passes on Chromium and WebKit at 390×844 and 320×568, reduced motion on and off. Screenshots are in `orchestrator/reports/kanken10/`.
+- [x] All six commands ran via runlog with the expected exits (release-check non-zero), and their run IDs are recorded.
+- [x] The README playtest and development sections are updated.
+- [x] log.md has a dated entry with run IDs, a matrix summary, the provisional item count, and the three pending-for-user items.
+- [x] Any product fixes are committed with their tests and listed as deviations.
+- [x] The index row for step 14 is `done` with the commit hash. The commit is `Step 14: End-to-end verification and README` (README, log.md, this file, index row, and any fixes).
 
 ## 7. Execution record
 

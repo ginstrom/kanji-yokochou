@@ -19,7 +19,6 @@ Open [localhost:5173](http://localhost:5173/). Tap a labeled place on the map to
 2. Ask the player to plant either seed. Watch how they cover and water it. Reload mid-errand or after planting to check that they can resume.
 3. Tap **テスト：つぎの ひへ** once. Let the player read the return note and act. Ask afterward which words changed their decision and record whether they opened a word hint.
 4. Try the park notice on the first visit and its follow-up on the next visit. Check the raincoat, paint commission and mailbox, then draw 雨 at **しゅうじ**. Observe what the player changes after the red mark and whether they can save and hang a sheet. In **習字**, try one rank, then choose **今日はここまで** and come back for the next tier. **雨**, **土**, and **水** each have their own progress.
-
 5. After planting, open **手帳** and tap **まちの おためし（10級）**. The trial has 8 questions. The player can stop anywhere, even mid-writing, and **つづきから** returns to the same question with the same tiles and ink. Watch where they pause, how many writing questions show「うーん、よく 見えなかったよ。」, and whether the suggestion on the result makes sense to them.
 6. A run that is not passed shows「あと すこし！」 and a **しゅくだい** errand. The retry unlocks when the errand is done or on the next calendar day (**テスト：つぎの ひへ** in test mode). Passing earns the 10級 collar, moves the map to 9級 and opens **ペンキ工房** in normal play. Painting the door there clears its「あたらしい」 ribbon.
 
