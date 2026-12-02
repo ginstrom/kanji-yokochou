@@ -257,13 +257,34 @@ export function mountNeighborhood(
         const marks = tasks.map((task) => {
           const cell = table[k][task];
           const kind = cell.practice > 0 && cell.trial > 0 ? "both" : cell.trial > 0 ? "trial" : cell.practice > 0 ? "practice" : cell.exposure ? "exposure" : "none";
-          return `<i data-mark="${kind}" title="${labels[task]}: ${kind}">${labels[task]}</i>`;
+          const glyph = kind === "exposure" ? "○" : kind === "none" ? "" : "●";
+          return `<i data-mark="${kind}" title="${labels[task]}: ${kind}">${labels[task]}${glyph}</i>`;
         }).join("");
         return `<span class="coverage-cell" title="${k} ${[...entry.kun, ...entry.on].join("・")}"><b>${k}</b><span class="coverage-marks">${marks}</span></span>`;
       }).join("")}</div>`;
   }
 
+  /** Where keyboard focus sits inside the quest lists or fold summaries, so a rebuild can put it back. */
+  function focusSpot(): (() => HTMLElement | null) | null {
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || !notebook.contains(active)) return null;
+    const folds = [moreFold, doneFold];
+    const summaryOf = folds.find((details) => active === details.querySelector("summary"));
+    if (summaryOf) return () => summaryOf.querySelector("summary");
+    const item = active.closest<HTMLElement>("li.quest[data-id]");
+    if (!item) return null;
+    const id = item.dataset.id!;
+    const brush = active.dataset.brush;
+    return () => {
+      const li = notebook.querySelector<HTMLElement>(`li.quest[data-id="${id}"]`);
+      if (!li) return null;
+      return (brush ? li.querySelector<HTMLElement>(`[data-brush="${brush}"]`) : null)
+        ?? li.querySelector<HTMLElement>("button.quest-row");
+    };
+  }
+
   function renderNotebook(): void {
+    const restore = notebook.open ? focusSpot() : null;
     const state = current();
     notebookRank.innerHTML = rankLabel(state.chapter);
     notebookStamp.innerHTML = state.badges["collar-10"] ? collarStamp() : "";
@@ -282,6 +303,7 @@ export function mountNeighborhood(
     found.parentElement!.hidden = state.street.discoveries.length === 0;
     coverageButton.hidden = !playtest;
     if (!coverageMap.hidden) coverageMap.innerHTML = coverageGrid();
+    restore?.()?.focus({ preventScroll: true });
   }
 
   /** Recomputes the 手帳 dot on both buttons and refreshes the page when it is open. Call after every save and render. */
