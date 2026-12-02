@@ -7,6 +7,7 @@
 - Slug. `minigame-progression`. Size: large/structural (new minigame framework, achievement and decoration inventory, points, side-quest track, save changes). Path: architecture → design → plan → implement.
 - Phase. 1 Architecture (started 2026-12-03 after request 2; kanken10-first-route done pending user actions).
 - Next action. Architect (opus) writes `docs/architecture/minigame-progression.md`; then design gate with the user.
+- Status thread. `C0CMCLX2G8G`, ts `"1796251776.220029"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796251776220029
 - Base. Build on `feature/kanken10-first-route` HEAD `1708b7a` (not pushed); branch choice for implementation still open.
 
 ## Decision log
