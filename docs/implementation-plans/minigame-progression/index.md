@@ -32,7 +32,8 @@
 | 05 | [05-okeiko-order.md](05-okeiko-order.md) | 習字 adapter `minigames/shuji.ts`; おけいこ desk for `order` cards (queue line, つぎへ, toasts, rest, empty, resume); picker removed; 習字 wiring leaves `main.ts` | 04 | opus | pending |
 | 06 | [06-write-cards.md](06-write-cards.md) | `write` cards: kana prompt, no target in DOM, peek, reveal, correct view | 05 | opus | pending |
 | 07 | [07-kanji-wall.md](07-kanji-wall.md) | 字の かべ tab, `wallCells`, えらんだ 字 with toggle and return buttons, playtest line | 06 | sonnet | pending |
-| 08 | [08-brush-quest.md](08-brush-quest.md) | Daily `brush` quest, new `QuestTarget`, errand 「習字で なぞる」 → えらんだ 字 in なぞり | 07 | sonnet | pending |
+| 07b | [07b-clear-celebration.md](07b-clear-celebration.md) | Clear celebration (user note, `docs/feedback.md`): confetti, sound through the existing setting, flashing rank frame with its letter, then 字の かべ / もうすこし れんしゅう / つぎへ; no scheduling or rank change | 07 | sonnet | pending |
+| 08 | [08-brush-quest.md](08-brush-quest.md) | Daily `brush` quest, new `QuestTarget`, errand 「習字で なぞる」 → えらんだ 字 in なぞり | 07b | sonnet | pending |
 | 09 | [09-slice1-verification.md](09-slice1-verification.md) | Slice 1 browser QA (AC1–AC5, v3 → v4 saves, なぞり cap), full command pass | 08 | sonnet | pending |
 | **Slice 2** | | **stroke data** | | | |
 | 10 | [10-guide-registry-scorer.md](10-guide-registry-scorer.md) | `src/strokes/` guide registry, `BrushCharacter = Kanji10`, aspect-aware size check and normalisation, guide content checks | 09 | sonnet | pending |
@@ -53,11 +54,11 @@
 | 23 | [23-decorations.md](23-decorations.md) | Decorations: かざる/うごかす/しまう on grid and three house-front spots, scene art, sprites | 22 | sonnet | pending |
 | 24 | [24-final-verification.md](24-final-verification.md) | Slices 2–4 browser QA (AC6–AC11), v1–v4 → v5 fixtures, full command pass, README | 12, 13, 23 | sonnet | pending |
 
-**Execution order.** 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22 → 23 → 24.
+**Execution order.** 01 → 02 → 03 → 04 → 05 → 06 → 07 → 07b → 08 → 09 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22 → 23 → 24.
 
 **Safe parallel groups** (only if the coordinator wants them): {13} with {11 → 12} (13 touches `curriculum-items.ts` and its tests only); {15} with {03 … 14} once 02 is done (15 touches only `catalog.ts`, `rewards.ts` and their tests); {14} with {10 → 13} (14 touches `main.ts` garden code and `garden-view.ts`; 10–13 touch brush, strokes, curriculum and neighborhood credits; if 12 and 14 both edit `main.ts`, land 14 first or rebase). Everything else is sequential.
 
-**Integration checkpoints.** After 02: a v3 browser save (with 雨 at B and sheets) loads as v4 and the old desk still plays. After 05: a fresh save that has planted opens 習字 on 雨 and つぎへ works across a reload. After 09: slice 1 shippable. After 11: all 80 kanji playable on the wall. After 16: every pre-feature garden stage loads as v5 and the opening still plays with the old UI. After 18: slice 3 shippable. After 24: whole plan.
+**Integration checkpoints.** After 02: a v3 browser save (with 雨 at B and sheets) loads as v4 and the old desk still plays. After 05: a fresh save that has planted opens 習字 on 雨 and つぎへ works across a reload. After 07b: a first clear (D) on 雨 shows the panel with confetti, the flashing letter and the sound (when on); 字の かべを 見る opens the wall at that cell, もうすこし れんしゅう changes nothing, つぎへ commits and moves on. After 09: slice 1 shippable. After 11: all 80 kanji playable on the wall. After 16: every pre-feature garden stage loads as v5 and the opening still plays with the old UI. After 18: slice 3 shippable. After 24: whole plan.
 
 ## Cross-step contracts
 
@@ -196,7 +197,8 @@ The session never persists; the caller persists once after each mutating call. `
 ```ts
 export interface Minigame { id: MinigameId; place: Place; tasks: readonly Task[];
   content(kanji: Kanji10, task: Task): boolean; mount(host: HTMLElement, deps: MinigameDeps): MinigameView }
-export interface MinigameDeps { current: () => Progress; persist: () => boolean; leave: () => void; day: () => number }
+export interface MinigameDeps { current: () => Progress; persist: () => boolean; leave: () => void; day: () => number;
+  cue?: (name: "clear") => void }   // 07b: sound cue, main.ts gates it by the sound setting
 export type MinigameTarget = "study" | "wall" | { focus: Kanji10; task?: Task; mode?: BrushMode };
 export interface MinigameView { open(target: MinigameTarget): void; render(): void }
 export const shuji: Minigame;   // tasks ["order", "write"]; content: order → hasGuide(k); write → hasGuide(k) && !!practiceWriteItem(k)
