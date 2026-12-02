@@ -1,4 +1,6 @@
-# かんじのさんぽ
+# Kanji Yokochou (漢字横丁)
+
+*こいぬ、一級をめざす。*
 
 A portrait kanji-learning game about a Shiba pup moving into a Japanese shopping street. The pup arrives with a promise to pass 漢検１級. Explore a labeled pixel-art map, help Mugi across two visits, and open new places around the neighborhood.
 
@@ -32,5 +34,3 @@ Test mode stores its own walk and date offset. **テスト：9級の ちず** is
 - `npm run build` checks TypeScript and builds static files in `dist/`. Use `npm run preview` to serve that build locally.
 - To edit pixel art, install [sprite-tool 0.7.0](https://github.com/ginstrom/sprite-tool/tree/v0.7.0) with `uv tool install git+https://github.com/ginstrom/sprite-tool@v0.7.0`. Edit the TOML in `art/`, run `npm run sprites`, and check the export with `npm run sprites:check`. The Node build uses the included PNGs.
 - The [game design](docs/game-design.md), [development plan](docs/implementation-plans/project-bootstrap/index.md), [bootstrap status](docs/features/project-bootstrap.html), and [art and audio notes](docs/assets.md) are in the repository.
-
-The public title is still open. Renshuu has used “Kanji-mura” for a Quick Draw realm in the same field. The local folder is `kanjimura` and the demo uses the title from the design brief. [Renshuu forum thread](https://www.renshuu.org/forums/topics/9205/Mode%2Bbug%2Bin%2BQuick%2BDraw)

@@ -1,4 +1,4 @@
-**かんじのさんぽ** is a portrait mobile game for learners preparing for the 日本漢字能力検定 (漢検). You play a Shiba pup who moves into a Japanese shopping street. Choose the 級 you want to sit and the town gives you reasons to practice what it tests. Read the mail, plant the garden, learn to write with a brush, and grow from a 10級 beginner into the dog a newcomer asks for directions. A walk takes about ninety seconds. The street you build over many walks belongs to you.
+**漢字横丁** is a portrait mobile game for learners preparing for the 日本漢字能力検定 (漢検). You play a Shiba pup who moves into a Japanese shopping street. Choose the 級 you want to sit and the town gives you reasons to practice what it tests. Read the mail, plant the garden, learn to write with a brush, and grow from a 10級 beginner into the dog a newcomer asks for directions. A walk takes about ninety seconds. The street you build over many walks belongs to you.
 
 # Opening story
 
