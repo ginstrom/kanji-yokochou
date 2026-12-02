@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { brushLessons, rainGuide, strokeCountMismatch } from "./brush";
-import type { Ink } from "./brush";
+import { brushCharacters, brushLessons, brushScore, plane, rainGuide, strokeCountMismatch } from "./brush";
+import type { Ink, Stroke } from "./brush";
+import { writeAcceptScore } from "./trial";
 
 describe("strokeCountMismatch", () => {
   it("returns the model stroke count when 雨 has one stroke too many", () => {
@@ -19,5 +20,65 @@ describe("strokeCountMismatch", () => {
 
   it("returns null for empty ink", () => {
     expect(strokeCountMismatch("雨", [])).toBeNull();
+  });
+});
+
+describe("brushScore at the trial's accept score (identity, not beauty)", () => {
+  // Verification round: a playtester's 雨 was refused every time. These pin what the scorer accepts.
+  let seed = 1;
+  const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const gauss = (): number => Math.sqrt(-2 * Math.log(random() + 1e-12)) * Math.cos(2 * Math.PI * random());
+  const clamp = (value: number): number => Math.round(Math.min(plane, Math.max(0, value)));
+
+  /** The model strokes as a hand might write them: densely sampled, wobbly, each stroke nudged, the whole re-sized and moved. */
+  function handwritten(guide: Ink): Ink {
+    const size = 0.8 + random() * 0.35, wide = size * (1 + gauss() * 0.06);
+    const moveX = gauss() * 25, moveY = gauss() * 25;
+    return guide.map((stroke) => {
+      const nudgeX = gauss() * 8, nudgeY = gauss() * 8;
+      const out: Stroke = [];
+      for (let i = 1; i < stroke.length; i++) {
+        const a = stroke[i - 1], b = stroke[i];
+        const steps = Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6));
+        for (let k = i === 1 ? 0 : 1; k <= steps; k++) {
+          const x = a.x + (b.x - a.x) * k / steps, y = a.y + (b.y - a.y) * k / steps;
+          out.push({ x: clamp(200 + (x - 200) * wide + moveX + nudgeX + gauss() * 3),
+            y: clamp(200 + (y - 200) * size + moveY + nudgeY + gauss() * 3) });
+        }
+      }
+      return out;
+    });
+  }
+
+  it.each(brushCharacters)("accepts %s written in the model's stroke order with a hand's wobble", (character) => {
+    seed = 11;
+    const scores = Array.from({ length: 200 }, () => brushScore(character, handwritten(brushLessons[character].guide)));
+    expect(scores.filter((score) => score !== null && score >= writeAcceptScore)).toHaveLength(200);
+  });
+
+  it.each(brushCharacters)("still needs the right stroke count for %s", (character) => {
+    seed = 12;
+    const ink = handwritten(brushLessons[character].guide);
+    expect(brushScore(character, ink.slice(1))).toBeNull();
+    expect(brushScore(character, [...ink, [{ x: 200, y: 200 }, { x: 210, y: 210 }]])).toBeNull();
+  });
+
+  // The playtester's last 雨 (screenshot g1), read back onto the 400-unit plane. Its shape passes in the model order.
+  const plain = (points: number[][]): Stroke => points.map(([x, y]) => ({ x: Math.round((x - 60) / 660 * 400), y: Math.round((y - 648) / 662 * 400) }));
+  const playtest = {
+    top: plain([[148, 738], [630, 733]]), left: plain([[213, 848], [217, 1197]]), hook: plain([[210, 848], [568, 848], [568, 1145], [508, 1215]]),
+    middle: plain([[390, 730], [390, 1207]]), dot1: plain([[270, 958], [340, 1008]]), dot2: plain([[270, 1098], [340, 1145]]),
+    dot3: plain([[440, 958], [512, 1008]]), dot4: plain([[440, 1098], [512, 1145]]),
+  };
+
+  it("accepts the playtester's 雨 shape in the model stroke order", () => {
+    const { top, left, hook, middle, dot1, dot2, dot3, dot4 } = playtest;
+    expect(brushScore("雨", [top, left, hook, middle, dot1, dot2, dot3, dot4])).toBeGreaterThanOrEqual(writeAcceptScore);
+  });
+
+  it("does not recognise the same 雨 shape in another stroke order (strokes are matched in order)", () => {
+    const { top, left, hook, middle, dot1, dot2, dot3, dot4 } = playtest;
+    expect(brushScore("雨", [top, left, hook, middle, dot1, dot3, dot2, dot4])).toBeNull();
+    expect(brushScore("雨", [top, middle, left, hook, dot1, dot2, dot3, dot4])).toBeNull();
   });
 });
