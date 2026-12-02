@@ -311,3 +311,17 @@ $R run --label "02 engineer" -- npm run content:check
   - The v3 path runs `upgradeToV4` before `sanitize`.
   - `rankProgress(ranks, character)` and `recordBrushAttempt(brush, ranks)` are the step-02 desk shims that step 05 replaces.
   - `kanken10-browser-qa.mjs` and `model-regressions.mjs` now fail as described above.
+
+**Review round 1 (2026-12-03): clean.** Opus reviewer. Report: `.git/orchestrator/reports/02-reviewer-1.md`. Reviewer runs: #295 `npm test` 438 passed, #296 check, #297 build, #298 content:check, and #300 a scratch migration probe (22/22). No blocking findings. Non-blocking notes:
+
+1. On the old desk, a trace-then-switch to おてほん lifts the cap, because `traced` is read from `brush.mode` at check time. Coordinator decision: an attempt is traced if any stroke on the sheet being checked was drawn with the なぞり guide showing, whatever the mode at check time. The desk code is not changed, since step 05 replaces it. The plan now carries the rule in these places:
+   - index PD3, the C2 cap rule and the C5 `attempt` text;
+   - step 05 PD3, its C2/C3/C5 copies, and a new unit test and browser check: draw in なぞり, switch to おてほん, check → capped at C;
+   - the C5 copies in 04 and 06;
+   - the 07b cap test line, which had expected the switch to clear B.
+2. The hint does not show after switching kanji while in なぞり. Minor; step 05 replaces the desk.
+3. An old-build tab can overwrite a v4 save. This comes with the one-way v4 change (design §6) and is recorded for awareness only.
+4. Trial isolation and pure-module imports hold.
+5. Index row 02 named the commit by subject only. It now has `3937e3e`.
+
+Follow-up commit `Step 02: review follow-ups`: plan text only; no code changed.

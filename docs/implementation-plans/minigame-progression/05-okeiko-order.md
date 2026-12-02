@@ -94,7 +94,7 @@ In this step 「字の かべを 見る」 is hidden (step 07 adds it); 「地�
 
 ### Planner defaults that apply
 
-- **PD3.** "Without tracing" means おてほん mode and `write` cards. A visit that used なぞり at any check is graded at most `hard`, and its なぞり checks are capped; switching to おてほん in the same visit can still clear B and above.
+- **PD3.** "Without tracing" means おてほん mode and `write` cards. A visit that used なぞり at any check is graded at most `hard`. An attempt counts as traced when any stroke on the sheet being checked was drawn while the なぞり guide was showing, whatever the mode is at check time: switching to おてほん after drawing does not lift the cap. Only a sheet written entirely without the guide (for example after あたらしい かみ) can clear B and above (coordinator decision after the step 02 review, note 1). The desk keeps a per-sheet "traced" flag (set when a stroke is drawn with the guide showing, cleared only with the sheet) and passes `mode: "trace"` to `attempt` for such a sheet.
 - **PD8.** Before step 07, the trial errand's 「習字で なぞる」 opens `session.focus(k)` in なぞり with the normal つぎへ (commit, then the next queue card). Step 08 switches it to `{ brush: { focus, mode: "trace" } }` with the wall's return buttons.
 - **PD9.** 「きょう あがった ランク」 and 「{n}まい」 come from the in-memory `Session.today()` for this page load; after a reload they count only from the reload.
 - **PD10.** Chip 「あたらしい 字」 only when the visit introduced the kanji (`source === "new"`); due cards show 「ふくしゅう」; focused visits show 「えらんだ 字」.
@@ -156,7 +156,7 @@ export function recordRankScore(ranks: Ranks, game: MinigameId, kanji: Kanji10, 
 export function validRanks(value: unknown): boolean;
 ```
 
-**Cap rule.** When `traced` and `cleared >= traceCap`, `recordRankScore` changes nothing (no clear, no `best` update) and returns null. A traced score can clear D or C as before. B, A and S clear only from untraced attempts (おてほん mode or a `write` card). Ranks above C already in a save are kept (planner default PD2).
+**Cap rule.** When `traced` and `cleared >= traceCap`, `recordRankScore` changes nothing (no clear, no `best` update) and returns null. A traced score can clear D or C as before. B, A and S clear only from untraced attempts (おてほん mode or a `write` card; a sheet with any stroke drawn under the なぞり guide is traced, PD3). Ranks above C already in a save are kept (planner default PD2).
 
 **C3 (parts used here). Save v4 (step 02).** `src/visit.ts`:
 
@@ -164,7 +164,7 @@ export function validRanks(value: unknown): boolean;
 export interface Visit {
   card: KanjiSkill; source: CardSource;
   checks: number; best: number | null; correct: boolean; firstCorrect: boolean;
-  peeked: boolean; traced: boolean; revealed: boolean;
+  peeked: boolean; traced: boolean; revealed: boolean;   // traced: sticky for the visit once any checked sheet was traced (PD3)
 }
 export function validVisit(value: unknown): boolean;   // Visit | null
 ```
@@ -202,7 +202,7 @@ export function createSession(deps: { current: () => Progress; day: () => number
 // src/curriculum.ts (step 04): export function kanjiReading(kanji: Kanji10): string;   // moved from trial.ts readingOf (first kun, else on, okurigana removed)
 ```
 
-The session never persists; the caller persists once after each mutating call. `attempt` on an `order` card records `recordBrushScored` (hinted `order`) for a non-null score and calls `recordRankScore` with `traced: mode === "trace"`. `commit` grades the card once (`gradeCard(…, { inSession: true })`), records a `write` visit through `recordAnswer(p.learning, practiceWriteItem(k), { outcome: correct ? "correct" : "incorrect", hinted: peeked || revealed, retried: !firstCorrect }, day, null)` (evidence only, so the card is graded once), increments `srs.done`, calls `noteShown`, and sets `brush.study = null`.
+The session never persists; the caller persists once after each mutating call. `attempt` on an `order` card records `recordBrushScored` (hinted `order`) for a non-null score and calls `recordRankScore` with `traced: mode === "trace"`, where the desk passes `mode: "trace"` for any sheet with a stroke drawn while the なぞり guide was showing, whatever the selected mode at check time (PD3). `commit` grades the card once (`gradeCard(…, { inSession: true })`), records a `write` visit through `recordAnswer(p.learning, practiceWriteItem(k), { outcome: correct ? "correct" : "incorrect", hinted: peeked || revealed, retried: !firstCorrect }, day, null)` (evidence only, so the card is graded once), increments `srs.done`, calls `noteShown`, and sets `brush.study = null`.
 
 **Existing code (inspected at `e01fb12`; steps 02–04 will have changed parts of it).** `src/brush-desk.ts` `mountBrush` renders a three-tab lesson picker (雨・土・水), a D→S ladder with meters, three modes (おてほん / じぶんで / なぞり), a 160 px model canvas and an 800 px sheet canvas, coaching, controls (ひとつ もどす, せんせいに みせる, あたらしい かみ, これで よし), a sheet gallery, and 「今日はここまで」 after a tier clears; it calls `onScored` when 「せんせいに みせる」 yields a non-null `brushScore`, and draws the guide over the sheet on low confidence or in なぞり. Ink input is `attachInkInput` / `drawInk` in `src/ink-pad.ts`. `src/main.ts` mounts it as `mountBrush(desk, () => progress.brush, persist, showMap, (character) => { recordBrushScored(progress.learning, character); persist(); })` (lines ~108–111); the trial view's `brush: (character, mode) => { chooseBrushCharacter(progress.brush, character); progress.brush.mode = mode; goTo("brush"); }` (lines ~127–131); `follow({ brush: c })` calls `chooseBrushCharacter` then `goTo("brush")` (lines ~471–473); `goTo` focuses `#brush-title` for place `brush`. `src/quests.ts` `QuestTarget` still has `{ brush: BrushCharacter }` (replaced in step 08). Ruby helper: `ruby()` in `src/scenes.ts`.
 
@@ -257,6 +257,7 @@ Write the tests first (Vitest, `memoryStorage()`, explicit `day` values, fixture
 - Skip: つぎへ with no check leaves `srs.cards` byte-identical and opens the next card.
 - Resume: open a visit, attempt, persist to `memoryStorage`, reload with `readSave`, mount again → same `brush.study` card, `best`, and `brush.draft`.
 - なぞり cap: with `ranks.shuji.土 = { cleared: 2, best: 0 }`, a なぞり check scoring 95 returns `capped: true`, no clear, rank unchanged; the same score in おてほん clears B.
+- なぞり cap after a mode switch (PD3): with `ranks.shuji.土 = { cleared: 2, best: 0 }`, draw the sheet in なぞり, switch to おてほん, check at 95 → `capped: true`, rank stays C, and the hint shows; after あたらしい かみ, the same score drawn in おてほん clears B.
 - Toast mapping for due offsets 0, 1, 3.
 - Rest card after the 10th committed or skipped card in one session; 「つづける」 opens the next card.
 - Empty state when `nextCard` returns null: card count and cleared ranks from `today()`.
@@ -277,6 +278,7 @@ $R run --label "05 engineer" -- npm run content:check
 - Draw 雨 in model order (synthetic touch strokes from the guide), 「せんせいに みせる」, つぎへ → 「あした また」 toast and the next card (or the empty state when nothing else is playable).
 - Reload mid-visit with ink on the sheet → same card and ink.
 - なぞり mode on a kanji at C shows the cap hint and does not clear B.
+- Draw in なぞり on a kanji at C, switch to おてほん, 「せんせいに みせる」 → still capped at C with the hint.
 - Layout at 390 × 844 and 320 × 568: no horizontal scroll, tool buttons 2×2, つぎへ full width ≥ 52 px, all targets ≥ 44 px; reduced motion on → the card slide is instant.
 - A v3 fixture save with 雨 at B and two sheets (the integration checkpoint after step 02) opens 習字 with 雨 as a review card, ranks intact, sheets and hanging sheet intact.
 - Trial errand 「習字で なぞる」 (seed a save with an errand whose `brushLink` is true) opens that kanji in なぞり.

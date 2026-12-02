@@ -174,7 +174,7 @@ export function createSession(deps: { current: () => Progress; day: () => number
 // src/curriculum.ts (step 04): export function kanjiReading(kanji: Kanji10): string;   // moved from trial.ts readingOf (first kun, else on, okurigana removed)
 ```
 
-The session never persists; the caller persists once after each mutating call. `attempt` on an `order` card records `recordBrushScored` (hinted `order`) for a non-null score and calls `recordRankScore` with `traced: mode === "trace"`. `commit` grades the card once (`gradeCard(…, { inSession: true })`), records a `write` visit through `recordAnswer(p.learning, practiceWriteItem(k), { outcome: correct ? "correct" : "incorrect", hinted: peeked || revealed, retried: !firstCorrect }, day, null)` (evidence only, so the card is graded once), increments `srs.done`, calls `noteShown`, and sets `brush.study = null`.
+The session never persists; the caller persists once after each mutating call. `attempt` on an `order` card records `recordBrushScored` (hinted `order`) for a non-null score and calls `recordRankScore` with `traced: mode === "trace"`, where the desk passes `mode: "trace"` for any sheet with a stroke drawn while the なぞり guide was showing, whatever the selected mode at check time (PD3). `commit` grades the card once (`gradeCard(…, { inSession: true })`), records a `write` visit through `recordAnswer(p.learning, practiceWriteItem(k), { outcome: correct ? "correct" : "incorrect", hinted: peeked || revealed, retried: !firstCorrect }, day, null)` (evidence only, so the card is graded once), increments `srs.done`, calls `noteShown`, and sets `brush.study = null`.
 
 ### Files
 

@@ -26,7 +26,7 @@
 | --- | --- | --- | --- | --- | --- |
 | **Slice 1** | | **spaced 習字 and the wall** | | | |
 | 01 | [01-scheduler.md](01-scheduler.md) | Pure `scheduler.ts`: cards, SM-2-lite grading, same-day guard, queue, daily new limit | — | opus | done (`f69dd6f`, follow-ups `Step 01: review follow-ups`) |
-| 02 | [02-save-v4-ranks.md](02-save-v4-ranks.md) | Save v4 (`srs`, `ranks`, `grants`, `wallet`, `inventory`, `brush.study`), `ranks.ts` with the なぞり cap, `visit.ts`, `catalog.ts` IDs, `isBehind` rules; desk ranks read/write `ranks.shuji` | 01 | opus | done (`Step 02: Save v4, ranks with the なぞり cap`) |
+| 02 | [02-save-v4-ranks.md](02-save-v4-ranks.md) | Save v4 (`srs`, `ranks`, `grants`, `wallet`, `inventory`, `brush.study`), `ranks.ts` with the なぞり cap, `visit.ts`, `catalog.ts` IDs, `isBehind` rules; desk ranks read/write `ranks.shuji` | 01 | opus | done (`3937e3e`, follow-ups `Step 02: review follow-ups`) |
 | 03 | [03-items-grade-cards.md](03-items-grade-cards.md) | Trial and errand items grade cards instead of writing `review`; trial-isolation test | 02 | sonnet | pending |
 | 04 | [04-play-session.md](04-play-session.md) | Pure `play.ts`: visit grade, `attempt`, `commit`, `createSession` (queue, relearn, focus) | 02, 03 | opus | pending |
 | 05 | [05-okeiko-order.md](05-okeiko-order.md) | 習字 adapter `minigames/shuji.ts`; おけいこ desk for `order` cards (queue line, つぎへ, toasts, rest, empty, resume); picker removed; 習字 wiring leaves `main.ts` | 04 | opus | pending |
@@ -118,7 +118,7 @@ export function recordRankScore(ranks: Ranks, game: MinigameId, kanji: Kanji10, 
 export function validRanks(value: unknown): boolean;
 ```
 
-**Cap rule.** When `traced` and `cleared >= traceCap`, `recordRankScore` changes nothing (no clear, no `best` update) and returns null. A traced score can clear D or C as before. B, A and S clear only from untraced attempts (おてほん mode or a `write` card). Ranks above C already in a save are kept (planner default PD2).
+**Cap rule.** When `traced` and `cleared >= traceCap`, `recordRankScore` changes nothing (no clear, no `best` update) and returns null. A traced score can clear D or C as before. B, A and S clear only from untraced attempts (おてほん mode or a `write` card; a sheet with any stroke drawn under the なぞり guide is traced, PD3). Ranks above C already in a save are kept (planner default PD2).
 
 ### C3. Save v4 (step 02) — `src/progress.ts`, `src/visit.ts`, `src/catalog.ts` IDs
 
@@ -190,7 +190,7 @@ export function createSession(deps: { current: () => Progress; day: () => number
 // src/curriculum.ts (step 04): export function kanjiReading(kanji: Kanji10): string;   // moved from trial.ts readingOf (first kun, else on, okurigana removed)
 ```
 
-The session never persists; the caller persists once after each mutating call. `attempt` on an `order` card records `recordBrushScored` (hinted `order`) for a non-null score and calls `recordRankScore` with `traced: mode === "trace"`. `commit` grades the card once (`gradeCard(…, { inSession: true })`), records a `write` visit through `recordAnswer(p.learning, practiceWriteItem(k), { outcome: correct ? "correct" : "incorrect", hinted: peeked || revealed, retried: !firstCorrect }, day, null)` (evidence only, so the card is graded once), increments `srs.done`, calls `noteShown`, and sets `brush.study = null`.
+The session never persists; the caller persists once after each mutating call. `attempt` on an `order` card records `recordBrushScored` (hinted `order`) for a non-null score and calls `recordRankScore` with `traced: mode === "trace"`, where the desk passes `mode: "trace"` for any sheet with a stroke drawn while the なぞり guide was showing, whatever the selected mode at check time (PD3). `commit` grades the card once (`gradeCard(…, { inSession: true })`), records a `write` visit through `recordAnswer(p.learning, practiceWriteItem(k), { outcome: correct ? "correct" : "incorrect", hinted: peeked || revealed, retried: !firstCorrect }, day, null)` (evidence only, so the card is graded once), increments `srs.done`, calls `noteShown`, and sets `brush.study = null`.
 
 ### C6. Minigame adapter (step 05) — `src/minigames/types.ts`, `src/minigames/shuji.ts`
 
@@ -392,7 +392,7 @@ None blocks. Each step proceeds on the stated default unless the coordinator dec
 | --- | --- | --- | --- |
 | PD1 | Branch: D8 says stack on `feature/kanken10-first-route`; the feature record leaves the branch open. | New branch `feature/minigame-progression` from the `feature/kanken10-first-route` tip. | all |
 | PD2 | なぞり cap (Q1) for ranks already saved: rank records do not store the mode they were earned in. | Keep saved ranks as they are (B/A/S earned by tracing before the change stay); the cap applies to every attempt from step 02 on. Back pay (step 20) pays the saved tiers. | 02, 20 |
-| PD3 | What counts as "without tracing" for B/A/S. | おてほん mode and `write` cards (and the legacy じぶんで mode until step 05 removes it). A visit that used なぞり at any check stays capped for checks in なぞり only; switching to おてほん in the same visit can clear B+. | 02, 04, 05 |
+| PD3 | What counts as "without tracing" for B/A/S. | おてほん mode and `write` cards (and the legacy じぶんで mode until step 05 removes it). An attempt counts as traced when any stroke on the sheet being checked was drawn while the なぞり guide was showing, whatever the mode is at check time: switching to おてほん after drawing does not lift the cap. Only a sheet written entirely without the guide (for example after あたらしい かみ) can clear B and above (coordinator decision after the step 02 review, note 1). Step 02's old desk reads `brush.mode` at check time and is not changed; step 05 replaces it. | 02, 04, 05 |
 | PD4 | How trial and errand items grade cards without `trial.ts` importing the scheduler (§5.2 vs §6). | `recordAnswer` takes `srs: SrsState | null` (C4); `trial.ts` passes `p.srs`; `play.ts` passes `null` and grades the card itself. | 03 |
 | PD5 | `write` eligibility: AC1 says "after `order` graded good or easy"; §5.2 says `reps ≥ 1` (a `hard` also sets reps). | §5.2 rule (`order` card `reps ≥ 1` and `lastDay < day`). AC1's test uses a good grade, so both hold. | 01 |
 | PD6 | `notes.backPay` (§5.7) is in no save version in §5.11. | Add `notes: { backPay: number \| null }` with `placements` in v5, so slice 4 needs no v6. | 16, 20 |

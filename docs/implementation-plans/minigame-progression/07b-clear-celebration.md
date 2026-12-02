@@ -160,7 +160,7 @@ $R run --label "07b engineer" -- npm run sprites:check
 - もうすこし れんしゅう: panel gone, ink and result still on the sheet, `srs.done` unchanged in `localStorage`, 「せんせいに みせる」 still works.
 - つぎへ: toast and next card; `srs.cards["雨:order"].lastDay` is today and `srs.done` +1.
 - 字の かべを 見る: wall opens, 雨 cell shows rank D, focus on the 雨 cell, `srs.done` +1; reload → desk resumes sensibly (the next card, since the visit was committed).
-- なぞり cap: with 土 at `{ cleared: 2, best: 0 }`, a なぞり check ≥ 92 shows the cap hint and no panel; switching to おてほん and checking ≥ 73 shows 「土 B クリア！」.
+- なぞり cap: with 土 at `{ cleared: 2, best: 0 }`, a なぞり check ≥ 92 shows the cap hint and no panel; switching to おてほん and checking the same sheet stays capped (PD3); after あたらしい かみ, a sheet written in おてほん checking ≥ 73 shows 「土 B クリア！」.
 - `write` card (step 06): a correct clear shows the panel; the target kanji is in the DOM only because the correct view shows it; before the check the DOM has none of it.
 - Focus visit from the wall (土): panel buttons read 「‹ かべに もどる」, もうすこし れんしゅう, 「おけいこに もどる ›」.
 - Screenshots of the panel at both sizes (light and dark) saved next to the script.
