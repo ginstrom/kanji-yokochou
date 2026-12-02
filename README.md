@@ -2,7 +2,7 @@
 
 *こいぬ、一級をめざす。*
 
-A portrait kanji-learning game about a Shiba pup moving into a Japanese shopping street. The pup arrives with a promise to pass 漢検１級. Explore a labeled pixel-art map, help Mugi across two visits, and open new places around the neighborhood.
+A portrait kanji-learning game about a Shiba pup moving into a Japanese shopping street. The pup arrives with a promise to one day pass the highest kanji level. Explore a labeled pixel-art map, help Mugi across two visits, and open new places around the neighborhood.
 
 ## Run locally
 
