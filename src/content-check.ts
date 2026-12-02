@@ -145,7 +145,6 @@ export function coverageReport(): string {
   const exposureOnly = kanji10.filter((k) => exposed.has(k) && !withItem.has(k));
   lines.push(`exposure only (scene text, no reading item): ${exposureOnly.join(" ")}`);
   lines.push(`all scene exposure (${exposed.size}): ${kanji10.filter((k) => exposed.has(k)).join(" ")}`);
-  lines.push("note: the appendix exposure row also lists 赤 青 白, which have reading items here; its read gap of 72 is computed as 73");
   lines.push(`provisional served items: ${unapprovedServedItems().length}`);
   return lines.join("\n");
 }

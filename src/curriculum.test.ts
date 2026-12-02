@@ -51,7 +51,7 @@ describe("coverage", () => {
     expect(summary.read.practiceItems).toBe(6);
     sameSet(summary.read.trialKanji, ["雨", "水", "土", "休", "赤", "白"]);
     expect(summary.read.trialItems).toBe(6);
-    // The appendix prints 72, but 80 minus the 7 distinct characters with a reading item is 73.
+    // 80 minus the 7 distinct characters with a reading item.
     expect(summary.read.gap).toBe(73);
 
     sameSet(summary.write.practiceKanji, ["雨", "土", "水"]);

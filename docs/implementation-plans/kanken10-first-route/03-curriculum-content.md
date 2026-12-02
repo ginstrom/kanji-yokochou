@@ -140,7 +140,7 @@ Write tests first (Vitest), then implement.
 - **R14 shape:** no `term` or `kana` contains `<ruby>`/`<rt>`; `term` of every reading item is a single kanji present in `kanji10`.
 - **Slots:** `trialSlots` IDs and order as listed; tasks per run = 3 read, 2 write, 2 order, 1 count.
 - **Coverage rows** (compare kanji as sets):
-  - read: practice 雨 水 土 休 青 (6 items); trial 雨 水 土 休 赤 白 (6 items); gap 72.
+  - read: practice 雨 水 土 休 青 (6 items); trial 雨 水 土 休 赤 白 (6 items); gap 73.
   - write: practice 雨 土 水 (3 items); trial 雨 土 水 (4 items); gap 77.
   - order: practice 雨 土 水 (3 items); trial 雨 土 水 (4 items); gap 77.
   - count: practice 犬 白 雨 (3 items); trial 花 青 (2 items); gap 75.
@@ -172,7 +172,7 @@ Commands (through runlog, e.g. `/Users/ryan/.claude/skills/orchestrator/scripts/
 - Tests first: three Vitest files written and run red (runlog #28, modules missing), then implemented (green, runlog #29, 56 tests; 38 new). Ledger rows in `src/curriculum.ts` were generated from the appendix table by a scratch script (not committed), so readings and strokes are copied, not retyped.
 - Verification: `npm test` #29 exit 0 (56 passed); `npm run check` #30 exit 0; `npm run content:check` #31 exit 0; `npm run content:release-check` #32 exit 1 listing 31 IDs (expected); `npm run build` #33 exit 0; `.git/orchestrator/model-regressions.mjs` still PASS.
 - Q1, Q3, Q4, Q10, Q11 defaults applied. Q1: prompts keep 字 (not assessed by any item); the check flags only assessed kanji. Q11: `build` unchanged.
-- **Deviation (appendix inconsistency):** the appendix and section 5 give the read gap as 72, but read practice and trial cover 7 distinct characters (雨 水 土 休 青 赤 白), so 80 minus 7 is 73. Coverage is computed, so the code, test and report say 73; the report prints a note. Write, order and count gaps (77, 77, 75) match. The appendix itself is untouched (excluded by the task). Recommend fixing the appendix text to 73.
+- **Deviation (appendix inconsistency):** the appendix and section 5 give the read gap as 72, but read practice and trial cover 7 distinct characters (雨 水 土 休 青 赤 白), so 80 minus 7 is 73. Coverage is computed, so the code, test and report say 73; the report prints a note. Write, order and count gaps (77, 77, 75) match. The appendix itself is untouched (excluded by the task). Fixed to 73 in the design, content design and this section by the orchestrator-authorized housekeeping commit.
 - Exposure line in the report uses ledger order: 一 花 犬 二 (appendix order differs, same set).
 - Extra checks beyond the 11 listed (cheap, same data): every kanji outside ruby in `before`/`after` is flagged, ruby bases must be 10級 characters, count choices must be distinct, ID key matches `item.id`. `contentProblems(data?)` accepts an optional `{ items, trialSlots }` so tests can pass broken copies.
 - Ruby choices for the native reviewer: 学校 がっこう, よう日 び, 日よう日 にち/び, 出 で, 入 い (入れる) / はい (入る), 中 なか. Result and suggestion copy puts ruby on 読 よ, 書 か, 見 み, 戸 と and 級 きゅう (these are not 10級 characters, but the appendix copy needs them).

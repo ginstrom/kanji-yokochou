@@ -105,7 +105,7 @@ Columns: 画 = total strokes. 読み = draft core readings (訓 / 音). **Seen**
 
 | Task | Characters with practice items | Characters with trial items | Gap |
 | --- | --- | --- | --- |
-| Reading (読み) | 雨 水 土 休 青 (6 items) | 雨 水 土 休 赤 白 (6 items) | 72 characters have neither. Only one on-reading is in each pool: 水→すい in practice and 土→ど in trial. |
+| Reading (読み) | 雨 水 土 休 青 (6 items) | 雨 水 土 休 赤 白 (6 items) | 73 characters have neither. Only one on-reading is in each pool: 水→すい in practice and 土→ど in trial. |
 | Writing from a prompt (書き) | 雨 土 水 (3) | 雨 土 水 (4) | 77 characters. Writing is limited to characters that have a hand-authored stroke model in `brush.ts`. |
 | Stroke order (筆順) | 雨 土 水 (3) | 雨 土 水 (4) | 77 characters. Stroke-order items need ordered stroke data and are limited to the same three models. |
 | Stroke count (画数) | 犬 白 雨 (3) | 花 青 (2) | 75 characters. Count items need no stroke data, so this gap is the cheapest to fill in step 4. |
