@@ -158,11 +158,22 @@ Commands (through runlog, e.g. `/Users/ryan/.claude/skills/orchestrator/scripts/
 
 ## 6. Completion criteria
 
-- [ ] `src/curriculum.ts`, `src/curriculum-items.ts`, `src/content-check.ts`, `scripts/content-check.mjs` exist and match contracts C3/C4 exactly.
-- [ ] All 80 ledger rows and 31 items copied verbatim from the appendix; tests above pass.
-- [ ] `content:check` exits 0; `content:release-check` exits non-zero listing 31 IDs; `npm test`, `npm run check`, `npm run build` pass (runlog IDs recorded).
-- [ ] Q1, Q3, Q4, Q10, Q11 defaults applied, or coordinator decisions recorded.
-- [ ] Commit `Step 03: Curriculum ledger, pilot item bank and content checks`; index row updated to `done` with the hash.
+- [x] `src/curriculum.ts`, `src/curriculum-items.ts`, `src/content-check.ts`, `scripts/content-check.mjs` exist and match contracts C3/C4 exactly.
+- [x] All 80 ledger rows and 31 items copied verbatim from the appendix; tests above pass.
+- [x] `content:check` exits 0; `content:release-check` exits non-zero listing 31 IDs; `npm test`, `npm run check`, `npm run build` pass (runlog IDs recorded).
+- [x] Q1, Q3, Q4, Q10, Q11 defaults applied, or coordinator decisions recorded.
+- [x] Commit `Step 03: Curriculum ledger, pilot item bank and content checks`; index row updated to `done` with the hash.
 
 ## 7. Execution record
 
+
+### Execution record (engineer)
+
+- Tests first: three Vitest files written and run red (runlog #28, modules missing), then implemented (green, runlog #29, 56 tests; 38 new). Ledger rows in `src/curriculum.ts` were generated from the appendix table by a scratch script (not committed), so readings and strokes are copied, not retyped.
+- Verification: `npm test` #29 exit 0 (56 passed); `npm run check` #30 exit 0; `npm run content:check` #31 exit 0; `npm run content:release-check` #32 exit 1 listing 31 IDs (expected); `npm run build` #33 exit 0; `.git/orchestrator/model-regressions.mjs` still PASS.
+- Q1, Q3, Q4, Q10, Q11 defaults applied. Q1: prompts keep 字 (not assessed by any item); the check flags only assessed kanji. Q11: `build` unchanged.
+- **Deviation (appendix inconsistency):** the appendix and section 5 give the read gap as 72, but read practice and trial cover 7 distinct characters (雨 水 土 休 青 赤 白), so 80 minus 7 is 73. Coverage is computed, so the code, test and report say 73; the report prints a note. Write, order and count gaps (77, 77, 75) match. The appendix itself is untouched (excluded by the task). Recommend fixing the appendix text to 73.
+- Exposure line in the report uses ledger order: 一 花 犬 二 (appendix order differs, same set).
+- Extra checks beyond the 11 listed (cheap, same data): every kanji outside ruby in `before`/`after` is flagged, ruby bases must be 10級 characters, count choices must be distinct, ID key matches `item.id`. `contentProblems(data?)` accepts an optional `{ items, trialSlots }` so tests can pass broken copies.
+- Ruby choices for the native reviewer: 学校 がっこう, よう日 び, 日よう日 にち/び, 出 で, 入 い (入れる) / はい (入る), 中 なか. Result and suggestion copy puts ruby on 読 よ, 書 か, 見 み, 戸 と and 級 きゅう (these are not 10級 characters, but the appendix copy needs them).
+- For later steps: `served()` is the only filter on status; `tileLayout` uses FNV-1a plus mulberry32 seeded from `item.id`. `src/curriculum.ts` imports `items` at runtime; `curriculum-items.ts` imports only types from it.

@@ -13,7 +13,9 @@
     "preview": "vite preview",
     "sprites": "sprite build --project art",
     "sprites:check": "sprite build --check --project art",
-    "test": "vitest run"
+    "test": "vitest run",
+    "content:check": "node scripts/content-check.mjs",
+    "content:release-check": "node scripts/content-check.mjs --release"
   },
   "devDependencies": {
     "typescript": "6.0.3",
