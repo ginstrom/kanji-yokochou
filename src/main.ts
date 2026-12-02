@@ -11,6 +11,7 @@ import type { Speaker } from "./dialogue";
 import { makeDialogueSound } from "./dialogue-sound";
 import { tendGarden } from "./garden";
 import type { Seed } from "./garden";
+import { recordBrushScored, recordSceneExposure } from "./learning";
 import { mountNeighborhood, rankLabel } from "./neighborhood";
 import { renderMailbox, renderOrder, renderStudioDoor } from "./paint";
 import {
@@ -98,7 +99,10 @@ try {
 }
 
 const chapter = () => previewRank ? 9 : progress.chapter;
-const brushes = mountBrush(desk, () => progress.brush, persist, showMap);
+const brushes = mountBrush(desk, () => progress.brush, persist, showMap, (character) => {
+  recordBrushScored(progress.learning, character);
+  persist();
+});
 const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, () => !!nextReview(progress, day), talkToMugi);
 const speechSound = makeDialogueSound();
 const sprouts = { flower: flowerSprout, komatsuna: komatsunaSprout };
@@ -482,6 +486,7 @@ function talkToMugi(): void {
 
 function complete(id: SceneId, message: string): void {
   finishScene(progress, id, day);
+  recordSceneExposure(progress.learning, id, day);
   neighborhood.speak("");
   if (progress.place === "review") {
     progress.activeReview = null;

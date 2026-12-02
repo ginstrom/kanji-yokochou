@@ -1,9 +1,10 @@
 import teacher from "./assets/sprites/brush_teacher.png";
 import {
-  addPoint, appendStroke, brushCharacters, brushLessons, brushScore, chooseBrushCharacter, clearDraft, coachBrush,
+  appendStroke, brushCharacters, brushLessons, brushScore, chooseBrushCharacter, clearDraft, coachBrush,
   confidentRain, plane, practicePercent, practiceRanks, rankProgress, recordBrushAttempt, saveSheet, strokeCountMismatch,
 } from "./brush";
-import type { BrushCharacter, BrushMode, BrushProgress, Ink, Point, Stroke } from "./brush";
+import type { BrushCharacter, BrushMode, BrushProgress, Stroke } from "./brush";
+import { attachInkInput, drawInk, paintInk } from "./ink-pad";
 import { ruby } from "./scenes";
 
 const modes: Record<BrushMode, string> = {
@@ -11,34 +12,6 @@ const modes: Record<BrushMode, string> = {
   recall: "じぶんで",
   trace: "なぞり",
 };
-
-export function paintInk(canvas: HTMLCanvasElement, ink: Ink): void {
-  const context = canvas.getContext("2d")!;
-  context.setTransform(canvas.width / plane, 0, 0, canvas.height / plane, 0, 0);
-  context.clearRect(0, 0, plane, plane);
-  drawInk(context, ink, "#292623", 9);
-}
-
-function drawInk(context: CanvasRenderingContext2D, ink: Ink, color: string, width: number): void {
-  context.lineWidth = width;
-  context.lineCap = "round";
-  context.lineJoin = "round";
-  context.strokeStyle = color;
-  context.fillStyle = color;
-
-  for (const stroke of ink) {
-    const [start] = stroke;
-    context.beginPath();
-    if (stroke.length === 1) {
-      context.arc(start.x, start.y, width / 2, 0, Math.PI * 2);
-      context.fill();
-    } else {
-      context.moveTo(start.x, start.y);
-      for (const point of stroke) context.lineTo(point.x, point.y);
-      context.stroke();
-    }
-  }
-}
 
 function drawGuide(context: CanvasRenderingContext2D, character: BrushCharacter, guideColor: string): void {
   const { guide } = brushLessons[character];
@@ -53,6 +26,7 @@ function drawGuide(context: CanvasRenderingContext2D, character: BrushCharacter,
 
 export function mountBrush(
   desk: HTMLElement, current: () => BrushProgress, persist: () => void, leave: () => void,
+  onScored: (character: BrushCharacter) => void,
 ) {
   desk.innerHTML = `
     <div class="desk-heading">
@@ -123,7 +97,7 @@ export function mountBrush(
   const galleryList = desk.querySelector<HTMLElement>("#saved-sheets")!;
   const modeButtons = desk.querySelectorAll<HTMLButtonElement>("[data-mode]");
 
-  let active: { pointer: number; stroke: Stroke } | undefined;
+  let active: Stroke | null = null;
   let coaching: ReturnType<typeof coachBrush> | undefined;
   let lowConfidence = false;
   let displayedCharacter: BrushCharacter | undefined;
@@ -134,7 +108,7 @@ export function mountBrush(
     ctx.clearRect(0, 0, plane, plane);
     if (brush.mode === "trace" || lowConfidence) drawGuide(ctx, brush.character, "#b1a696");
     drawInk(ctx, brush.draft, "#292623", 9);
-    if (active) drawInk(ctx, [active.stroke], "#292623", 9);
+    if (active) drawInk(ctx, [active], "#292623", 9);
 
     if (coaching) {
       const { stroke, guide } = coaching;
@@ -255,51 +229,20 @@ export function mountBrush(
     }
   }
 
-  function point(event: PointerEvent): Point {
-    const rect = sheet.getBoundingClientRect();
-    const coordinate = (ratio: number) => Math.round(Math.min(1, Math.max(0, ratio)) * plane);
-    return { x: coordinate((event.clientX - rect.left) / rect.width),
-      y: coordinate((event.clientY - rect.top) / rect.height) };
-  }
-
-  function extendStroke(event: PointerEvent): void {
-    if (active?.pointer !== event.pointerId) return;
-    const next = point(event);
-    const last = active.stroke.at(-1)!;
-    if (Math.hypot(next.x - last.x, next.y - last.y) >= 2) addPoint(active.stroke, next);
-  }
-
-  sheet.addEventListener("pointerdown", (event) => {
-    if (active || event.button !== 0) return;
-    if (current().checked) {
-      status.textContent = "かきつづける を おすと、また かけるよ。";
-      return;
-    }
-    status.textContent = "";
-    active = { pointer: event.pointerId, stroke: [point(event)] };
-    sheet.setPointerCapture(event.pointerId);
-    draw();
+  const pad = attachInkInput(sheet, {
+    canDraw: () => !current().checked,
+    onBlocked: () => { status.textContent = "かきつづける を おすと、また かけるよ。"; },
+    onRedraw: (stroke) => {
+      if (stroke && !active) status.textContent = "";
+      active = stroke;
+      draw();
+    },
+    onStroke: (stroke) => {
+      active = null;
+      if (appendStroke(current(), stroke)) persist();
+      render();
+    },
   });
-  sheet.addEventListener("pointermove", (event) => {
-    if (active?.pointer !== event.pointerId) return;
-    extendStroke(event);
-    draw();
-  });
-  sheet.addEventListener("pointerup", (event) => {
-    if (active?.pointer !== event.pointerId) return;
-    extendStroke(event);
-    const stroke = active.stroke;
-    active = undefined;
-    if (appendStroke(current(), stroke)) persist();
-    render();
-  });
-  function cancelStroke(event: PointerEvent): void {
-    if (active?.pointer !== event.pointerId) return;
-    active = undefined;
-    draw();
-  }
-  sheet.addEventListener("pointercancel", cancelStroke);
-  sheet.addEventListener("lostpointercapture", cancelStroke);
 
   undo.addEventListener("click", () => {
     const brush = current();
@@ -313,11 +256,13 @@ export function mountBrush(
     const brush = current();
     brush.checked = !brush.checked;
     if (brush.checked) recordBrushAttempt(brush);
+    if (brush.checked && brushScore(brush.character, brush.draft) !== null) onScored(brush.character);
     persist();
     render();
   });
   save.addEventListener("click", () => {
-    active = undefined;
+    pad.cancel();
+    active = null;
     saveSheet(current());
     persist();
     render();
@@ -327,7 +272,8 @@ export function mountBrush(
   });
   clear.addEventListener("click", () => {
     if (!window.confirm("この かみを けして、あたらしく かく？")) return;
-    active = undefined;
+    pad.cancel();
+    active = null;
     clearDraft(current());
     persist();
     render();
@@ -336,7 +282,8 @@ export function mountBrush(
   });
   finish.addEventListener("click", () => {
     if (!current().passedRank) return;
-    active = undefined;
+    pad.cancel();
+    active = null;
     saveSheet(current());
     persist();
     leave();
@@ -344,7 +291,8 @@ export function mountBrush(
   lessonButtons.forEach((button) => button.addEventListener("click", () => {
     const character = button.dataset.character as BrushCharacter;
     if (character === current().character) return;
-    active = undefined;
+    pad.cancel();
+    active = null;
     chooseBrushCharacter(current(), character);
     status.textContent = "";
     persist();
@@ -358,7 +306,8 @@ export function mountBrush(
 
   return {
     render(): void {
-      active = undefined;
+      pad.cancel();
+    active = null;
       status.textContent = "";
       render();
       renderGallery();

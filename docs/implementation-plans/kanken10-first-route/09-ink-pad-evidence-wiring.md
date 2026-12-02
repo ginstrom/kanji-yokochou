@@ -155,13 +155,21 @@ export function attachInkInput(canvas: HTMLCanvasElement, options: {
 
 ## 6. Completion criteria
 
-- [ ] `src/ink-pad.ts` exports `drawInk` and `attachInkInput` exactly as in C10, and `brush-desk.ts` uses them with the moved code deleted.
-- [ ] `paintInk` still resolves for `neighborhood.ts`.
-- [ ] `mountBrush` takes `onScored`, which fires only on a non-null scored check, and `main.ts` records `recordBrushScored`.
-- [ ] `complete()` records `read` exposures for each `sceneKanji[id]`, and `evidence`/`reviews` are unchanged.
-- [ ] S1 and S2 messages still work after extraction.
-- [ ] `npm test`, `npm run check`, `npm run build` and `model-regressions.mjs` pass, with runlog IDs recorded.
-- [ ] The mobile Chromium and WebKit desk regression and the evidence checks pass, with screenshots and the script path recorded.
-- [ ] One commit, `Step 09: Ink pad extraction and evidence wiring`. The index row is set to `done` with the commit hash.
+- [x] `src/ink-pad.ts` exports `drawInk` and `attachInkInput` exactly as in C10, and `brush-desk.ts` uses them with the moved code deleted.
+- [x] `paintInk` still resolves for `neighborhood.ts`.
+- [x] `mountBrush` takes `onScored`, which fires only on a non-null scored check, and `main.ts` records `recordBrushScored`.
+- [x] `complete()` records `read` exposures for each `sceneKanji[id]`, and `evidence`/`reviews` are unchanged.
+- [x] S1 and S2 messages still work after extraction.
+- [x] `npm test`, `npm run check`, `npm run build` and `model-regressions.mjs` pass, with runlog IDs recorded.
+- [x] The mobile Chromium and WebKit desk regression and the evidence checks pass, with screenshots and the script path recorded.
+- [x] One commit, `Step 09: Ink pad extraction and evidence wiring`. The index row is set to `done` with the commit hash.
 
 ## 7. Execution record
+
+**Engineer (sonnet).**
+
+- Added `src/ink-pad.ts` (`drawInk`, `attachInkInput`, and `paintInk` moved here; `neighborhood.ts` now imports it from `./ink-pad`). `brush-desk.ts` uses the pad, with `onBlocked` carrying the S2 line. The desk clears the status text on the first `onRedraw(stroke)` of a stroke, because C10 has no start hook. `mountBrush` has the fifth parameter `onScored`, called when a check makes the sheet checked and `brushScore` is non-null.
+- Added pure helper `recordSceneExposure(learning, id, day)` in `learning.ts` (type-only import of `SceneId`); `main.ts` calls it in `complete()` after `finishScene`, and records `recordBrushScored` in the `onScored` callback. C5 signatures are unchanged.
+- Tests: `src/evidence-wiring.test.ts` (4 tests). Tests and code were written in one pass, so no separate red run was recorded. runlog #132 `npm test` 244 passed, #131 `npm run check` exit 0, #133 `npm run build` exit 0, #134 `model-regressions.mjs` PASS. The final runs are listed in the report.
+- Browser: `.git/orchestrator/step09-qa.mjs` (Chromium Pixel 7 with CDP touch, WebKit iPhone 13 with mouse; 390x844 class viewports). It passed on the new build and, with `BASE=1` (evidence asserts skipped), on a baseline build of HEAD. It covers: one stroke gives one saved stroke with integer 0..400 points; 1-unit jitter adds no points; undo; no scroll during strokes; reload restores the draft; check shows coaching and `雨:order.hinted` +1; touch on the checked sheet shows S2 and adds no stroke; かきつづける re-enables drawing and adds no hint; 9 strokes shows S1 and no hint; 雨→土→雨 restores the draft; the plant scene gives 土:read and 水:read exposures 1 and no other skills; the hung sheet renders in the garden (screenshot); no pageerror. Screenshots in `.git/orchestrator/reports/step09/`.
+- Deviation or note: the page's scrollY shrinks after かきつづける hides the feedback block. This is the same on the baseline, so it is not a regression, and the script skips the scroll assertion for that one stroke.

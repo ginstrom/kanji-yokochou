@@ -22,7 +22,7 @@ import sproutFlower from "./assets/sprites/sprout_flower.png";
 import sproutKomatsuna from "./assets/sprites/sprout_komatsuna.png";
 import flower from "./assets/sprites/gift_flower.png";
 import komatsuna from "./assets/sprites/gift_komatsuna.png";
-import { paintInk } from "./brush-desk";
+import { paintInk } from "./ink-pad";
 import type { Speaker } from "./dialogue";
 import { mailboxArt } from "./paint";
 import type { Place, Progress } from "./progress";
