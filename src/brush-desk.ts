@@ -44,6 +44,7 @@ export function mountBrush(
           <span class="rank-medal">${rank}</span><progress value="0" max="100" aria-label="${rank} レベルの すすみぐあい"></progress>
         </div>`).join("")}
       </div>
+      <p class="ladder-legend">D→C→B→A→S の じゅんに うまく なるよ。</p>
     </div>
     <div class="brush-modes" aria-label="かきかた" role="group">
       ${Object.entries(modes).map(([id, label]) =>

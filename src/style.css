@@ -593,6 +593,14 @@ h2 {
   grid-template-columns: repeat(5,minmax(0,1fr));
   gap: 5px;
 }
+/* Round 2: one static line, so it never shifts the desk (provisional copy). */
+.ladder-legend {
+  margin: 4px 0 0;
+  color: #5a4c3c;
+  font-size: .75rem;
+  line-height: 1.4;
+  text-align: center;
+}
 .practice-tier {
   display: grid;
   gap: 4px;
