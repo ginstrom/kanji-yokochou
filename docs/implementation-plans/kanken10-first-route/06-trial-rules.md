@@ -173,9 +173,26 @@ Both must exit 0.
 
 ## 6. Completion criteria
 
-- [ ] All C7 exports exist with the exact signatures above; `canVisit("trial")` added.
-- [ ] `finishRun` contains the single marked step-07 seam setting `p.errand = null`.
-- [ ] Tests above pass; `npm test` and `npm run check` green (runlog IDs recorded below).
-- [ ] Index row 06 set to `done` with the commit hash; commit message `Step 06: Trial run rules and collar grant`.
+- [x] All C7 exports exist with the exact signatures above; `canVisit("trial")` added.
+- [x] `finishRun` contains the single marked step-07 seam setting `p.errand = null`.
+- [x] Tests above pass; `npm test` and `npm run check` green (runlog IDs recorded below).
+- [x] Index row 06 set to `done` with the commit hash; commit message `Step 06: Trial run rules and collar grant`.
 
 ## 7. Execution record
+
+**Housekeeping (commit 8c371b7, `Step 06 housekeeping: step 05 review follow-ups`).** Step 05 outcome line added to `log.md`. `src/main.ts`: `persist()` now returns whether the save succeeded; `persistTrialReset()` shows 「おためしを はじめから にしたよ。」 only after a successful save, and both the startup and the storage-event paths use it, so the message never hides 「きろく できなかったよ。」. `main.ts` has no unit-test harness (Vitest runs in node), so the check is a Playwright script, `.git/orchestrator/step06-housekeeping-qa.mjs` (Pixel 7 Chromium and iPhone 13 WebKit, failing `setItem` for the save key): red before the fix (the reset message hid the failure), green after (runlog #93). Fixture `olderV2Save()` in `src/test-support/fixtures/saves.ts` (v2 `planted` without street, chapter, homeDoor, introSeen, mapOpen) and a test that it loads with defaults; it passed on first run because `normalize` already supplied the defaults (a characterization test).
+
+**Step 06 work.**
+- Red: runlog #83 (24 new tests failing on missing exports). Then #84/#85 failed on two wrong test expectations of mine (run 1 writes 雨 then 土, not 土 twice; an evidence scenario passed run 1 and so could not start run 3), fixed in the tests. One extra defect found while reviewing: `answerItem` would store ink that `validInk` rejects (making the save unreadable on reload); red test then fixed (ink failing `validInk` is `"ignored"`).
+- Green: `npm test` 169 passed (#88); `npm run check` (#89), `npm run build` (#90), `model-regressions.mjs` (#91), `npm run content:check` (#94) exit 0. Browser: `step05-qa.mjs` (#92) and `step06-housekeeping-qa.mjs` (#93) pass on both engines.
+- Budgets: no paid calls.
+
+**Deviations and notes for later steps.**
+- After a deferral the pending state is reset (`advance` uses `emptyPending()` as the task file says), so the deferred occurrence gets a fresh 2 retries. Design §4.1 line 107 says "at most 2 retries per item"; honoring that literally would need a stored per-item tries count. Flagged for the coordinator; current behaviour follows the task file.
+- `pending.deferred` is set to `isDeferred(run, id)` on every advance, so it is true at the deferred occurrence and survives reload.
+- `finishRun` is a no-op unless `p.trial` is a trial-kind run with every distinct item answered. `passedOn` keeps an earlier pass date on a later non-pass (cannot occur in practice: no run starts after a pass).
+- `giveUpUnclear` stores `score = brushScore(target, pending.draft)` (recomputed; `Pending` has no score field).
+- `deferItem(p)` has no `day` parameter; it can never finish a run, so the day it passes to `advance` is unused.
+- Step 07 seam: `nextErrand()` in `src/trial.ts`, marked `// step 07: suggest()`.
+- The second-tab case is safe because the badge is a keyed record and a save is written whole: either tab's save holds exactly one badge.
+

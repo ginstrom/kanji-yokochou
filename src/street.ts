@@ -25,6 +25,8 @@ export function canVisit(place: Place, progress: Progress, chapter: Chapter): bo
       return progress.raincoat.earned;
     case "studio":
       return chapter <= 9;
+    case "trial":
+      return isStreetOpen(progress.garden) && (!!progress.trial || !progress.badges["collar-10"] || !!progress.errand);
     default:
       return isStreetOpen(progress.garden);
   }

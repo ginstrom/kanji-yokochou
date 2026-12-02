@@ -1,9 +1,13 @@
-import { validInk } from "./brush";
+import { brushScore, validInk } from "./brush";
 import type { Ink } from "./brush";
 import { kanji10, tasks } from "./curriculum";
 import type { Kanji10, Task } from "./curriculum";
-import type { ItemId } from "./curriculum-items";
+import { itemById, served, trialSlots } from "./curriculum-items";
+import type { Item, ItemId } from "./curriculum-items";
+import { recordAnswer } from "./learning";
 import type { Outcome } from "./learning";
+import type { Progress } from "./progress";
+import { canVisit } from "./street";
 
 export const trialId = "trial-k10-town";
 export type TrialId = typeof trialId;
@@ -98,4 +102,207 @@ export function validErrand(value: unknown): boolean {
 export function validBadges(value: unknown): boolean {
   return isRecord(value) && Object.entries(value).every(([key, badge]) =>
     key === collarBadge && isRecord(badge) && int(badge.day) && int(badge.run) && badge.run >= 1);
+}
+
+// ---------------------------------------------------------------- Run rules (design §4.2, §5.5)
+// Every transition is one mutation of `Progress` that the caller persists once. A transition whose preconditions
+// fail changes nothing. Nothing here reads `previewRank`, `chapter()` or `studyGrade`.
+
+export const writeAcceptScore = 40;
+export const maxWritingRetries = 2;
+export const restAfter = 4;
+export type AnswerValue = string | number | Ink;
+export type AnswerResult = "ignored" | "advanced" | "uncertain" | "missed-once" | "finished";
+
+/** Every slot has 2 served trial-pool variants of the slot's task. */
+export function trialReady(): boolean {
+  return trialSlots.every((slot) => slot.variants.length === 2 && slot.variants.every((id) => {
+    const item = itemById(id);
+    return item !== undefined && served(item) && item.pool === "trial" && item.task === slot.task;
+  }));
+}
+
+export function retryUnlocked(p: Progress, day: number): boolean {
+  const record = p.trials[trialId];
+  if (!record || record.runs === 0) return true;
+  return !!p.errand?.done || record.lastFinishedOn === null || day > record.lastFinishedOn;
+}
+
+/** Run 1 takes variant a, run 2 variant b; later runs take each slot's least-recently answered variant (tie → a). */
+export function pickVariants(record: TrialRecord | undefined, run: number): ItemId[] {
+  return trialSlots.map((slot) => {
+    if (run === 1) return slot.variants[0];
+    if (run === 2) return slot.variants[1];
+    const seen = record?.variantsSeen[slot.id] ?? {};
+    const [a, b] = slot.variants.map((id) => seen[id] ?? 0);
+    return b < a ? slot.variants[1] : slot.variants[0];
+  });
+}
+
+export function startRun(p: Progress, day: number): boolean {
+  if (!trialReady() || !canVisit("trial", p, p.chapter) || p.badges[collarBadge] ||
+    (p.trial !== null && p.trial.kind !== "practice") || !retryUnlocked(p, day)) return false;
+  const run = (p.trials[trialId]?.runs ?? 0) + 1;
+  p.errand = null;
+  p.trial = {
+    kind: "trial", trial: trialId, run, order: pickVariants(p.trials[trialId], run), current: 0, responses: {},
+    pending: emptyPending(), restSeen: false, startedOn: day,
+  };
+  p.place = "trial";
+  return true;
+}
+
+export function currentItem(p: Progress): Item | null {
+  const run = p.trial;
+  if (!run) return null;
+  return itemById(run.order[run.current]) ?? null;
+}
+
+export const isDeferred = (run: TrialRun, id: ItemId): boolean => run.order.filter((entry) => entry === id).length > 1;
+
+export const answeredCount = (run: TrialRun): number =>
+  new Set(run.order.filter((id) => run.responses[id] !== undefined)).size;
+
+export const restDue = (p: Progress): boolean =>
+  p.trial?.kind === "trial" && !p.trial.restSeen && answeredCount(p.trial) === restAfter;
+
+/** The current item of an active trial-kind run, if any. */
+function activeTrialItem(p: Progress): { run: TrialRun; item: Item } | null {
+  const run = p.trial;
+  if (!run || run.kind !== "trial") return null;
+  const item = currentItem(p);
+  return item && run.responses[item.id] === undefined ? { run, item } : null;
+}
+
+const isInk = (answer: AnswerValue): answer is Ink => Array.isArray(answer);
+
+export function answerItem(p: Progress, itemId: ItemId, answer: AnswerValue, day: number): AnswerResult {
+  const active = activeTrialItem(p);
+  if (!active || active.item.id !== itemId || active.run.pending.uncertain) return "ignored";
+  const { item } = active;
+  switch (item.task) {
+    case "read":
+      if (typeof answer !== "string") return "ignored";
+      return record(p, item, item.accepted.includes(answer) ? "correct" : "incorrect", answer, null, undefined, day);
+    case "order":
+    case "count":
+      if (typeof answer !== "number") return "ignored";
+      return record(p, item, answer === item.answer ? "correct" : "incorrect", String(answer), null, undefined, day);
+    case "write": {
+      if (!isInk(answer) || !validInk(answer)) return "ignored"; // the save could not hold it
+      const score = brushScore(item.answer, answer);
+      if (score !== null && score >= writeAcceptScore) return record(p, item, "correct", "", score, answer, day);
+      active.run.pending.draft = answer;
+      markUncertain(p);
+      return "uncertain";
+    }
+  }
+}
+
+function record(
+  p: Progress, item: Item, outcome: Outcome, answer: string, score: number | null, ink: Ink | undefined, day: number,
+): AnswerResult {
+  const run = p.trial!;
+  run.responses[item.id] = { outcome, answer, score, ...(ink ? { ink } : {}), day };
+  recordAnswer(p.learning, item, { outcome, hinted: false, retried: false }, day);
+  return advance(p, day);
+}
+
+/** Moves past the current occurrence and any index whose item is already answered; finishes a completed run. */
+function advance(p: Progress, day: number): AnswerResult {
+  const run = p.trial!;
+  run.current++;
+  while (run.current < run.order.length && run.responses[run.order[run.current]] !== undefined) run.current++;
+  if (run.current >= run.order.length) {
+    finishRun(p, day);
+    return "finished";
+  }
+  run.pending = { ...emptyPending(), deferred: isDeferred(run, run.order[run.current]) };
+  return "advanced";
+}
+
+/** Shows the uncertain card: the draft stays for the record, and answering is blocked until it is resolved. */
+export function markUncertain(p: Progress): void {
+  if (p.trial) p.trial.pending.uncertain = true;
+}
+
+export function retryWriting(p: Progress): boolean {
+  const pending = p.trial?.pending;
+  if (!pending?.uncertain || pending.tries >= maxWritingRetries) return false;
+  pending.draft = [];
+  pending.uncertain = false;
+  pending.tries++;
+  return true;
+}
+
+function canDefer(p: Progress): boolean {
+  const active = activeTrialItem(p);
+  return !!active && active.run.pending.uncertain && active.item.task === "write" && !isDeferred(active.run, active.item.id);
+}
+
+/** Moves the uncertain write item to the end of the run, once per item. Its earlier occurrence is never answered. */
+export function deferItem(p: Progress): boolean {
+  if (!canDefer(p)) return false;
+  const run = p.trial!;
+  run.order.push(run.order[run.current]);
+  advance(p, run.startedOn); // never finishes: the appended occurrence is still unanswered
+  return true;
+}
+
+/** Records `unclear` once neither a retry nor a deferral remains. */
+export function giveUpUnclear(p: Progress, day: number): AnswerResult {
+  const active = activeTrialItem(p);
+  if (!active || active.item.task !== "write") return "ignored";
+  const { pending } = active.run;
+  if (!pending.uncertain || pending.tries < maxWritingRetries || canDefer(p)) return "ignored";
+  return record(p, active.item, "unclear", "", brushScore(active.item.answer, pending.draft), pending.draft, day);
+}
+
+const emptyTally = (): TaskTally => ({ correct: 0, total: 0, unclear: 0 });
+
+export function passes(last: Record<Task, TaskTally>): boolean {
+  const correct = tasks.reduce((sum, task) => sum + last[task].correct, 0);
+  return correct >= 6 && last.read.correct >= 1 && last.write.correct >= 1 &&
+    last.order.correct + last.count.correct >= 1;
+}
+
+/** Closes a fully answered trial-kind run: record, grant on a pass, next errand, lastRun. One mutation. */
+export function finishRun(p: Progress, day: number): void {
+  const run = p.trial;
+  if (!run || run.kind !== "trial") return;
+  const ids = [...new Set(run.order)];
+  if (!ids.every((id) => run.responses[id] !== undefined)) return;
+
+  const last = Object.fromEntries(tasks.map((task) => [task, emptyTally()])) as Record<Task, TaskTally>;
+  for (const id of ids) {
+    const tally = last[itemById(id)!.task];
+    const { outcome } = run.responses[id]!;
+    tally.total++;
+    if (outcome === "correct") tally.correct++;
+    if (outcome === "unclear") tally.unclear++;
+  }
+  const passed = passes(last);
+
+  const previous = p.trials[trialId];
+  const variantsSeen = { ...(previous?.variantsSeen ?? {}) };
+  trialSlots.forEach((slot, i) => { variantsSeen[slot.id] = { ...variantsSeen[slot.id], [run.order[i]]: run.run }; });
+  p.trials[trialId] = {
+    runs: (previous?.runs ?? 0) + 1, lastFinishedOn: day, passedOn: passed ? day : (previous?.passedOn ?? null),
+    last, variantsSeen, lastRun: { order: run.order, responses: run.responses },
+  };
+  if (passed) grantCollar(p, day, run.run);
+  p.errand = nextErrand(p, run.run, passed, day);
+  p.trial = null;
+}
+
+// Step 07 seam: replace with suggest().
+function nextErrand(_p: Progress, _run: number, _passed: boolean, _day: number): Errand | null {
+  return null; // step 07: suggest()
+}
+
+/** Grants the collar exactly once and opens chapter 9. Only `finishRun` on a passing trial-kind run calls it. */
+export function grantCollar(p: Progress, day: number, run: number): void {
+  if (p.badges[collarBadge]) return;
+  p.badges[collarBadge] = { day, run };
+  p.chapter = 9;
 }
