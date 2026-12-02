@@ -184,3 +184,24 @@ Also run `node $(git rev-parse --git-common-dir)/orchestrator/model-regressions.
 
 ## 7. Execution record
 
+
+**Executed 2026-12-02/03 (engineer).** Housekeeping first, committed as 7ea4b7f: step 13 outcome line in log.md; review N1 (coverage cells now show ● for practice/trial/both and ○ for exposure-only next to the task letter, matching the legend); review N3 (`renderNotebook` restores focus to the same row, brush chip or fold summary after a rebuild while the dialog is open).
+
+| Command | Result | runlog |
+| --- | --- | --- |
+| `npm test` | exit 0, 291 passed | #221 |
+| `npm run check` | exit 0 | #222 |
+| `npm run build` | exit 0 | #223 |
+| `npm run sprites:check` | exit 0 | #224 |
+| `npm run content:check` | exit 0; coverage rows match the appendix per-task table (read 6/6, write 3/4, order 3/4, count 3/2; gaps 73/77/77/75) | #225 |
+| `npm run content:release-check` | exit 1 as expected: 31 served items not approved (all provisional) | #226 |
+| `model-regressions.mjs` | both PASS lines | unwrapped |
+| `kanken10-browser-qa.mjs` (preview on :4173, stopped afterwards) | Chromium: ALL PASS, 691 checks. WebKit: ALL PASS, 751 checks | unwrapped (long-running) |
+
+**Browser matrix.** Script: `.git/orchestrator/kanken10-browser-qa.mjs` (untracked). Screenshots: `.git/orchestrator/reports/kanken10/` (`<engine>-<w>x<h>-<motion>-<case>.png`). Both engines: full normal-play route (fresh save, no `?playtest`/`?rank`) once at 320x568 with motion on (cases 1-5, plus a seeded run that exhausts retries to `unclear`); the AC8 fixture sweep F1-F10 with tap-through, chips, R14 and layout checks, motion assertions, preview isolation and regressions at all 8 combinations (2 sizes x reduce/no-preference); two pages finishing one run (one badge); playtest day-advance unlock. No page or console errors.
+
+**Input used.** All button presses are touch taps (`locator.tap`, `touchscreen.tap`) on both engines. Strokes: Chromium CDP touch events; WebKit synthetic touch-type pointer events on the sheet (host WebKit mouse misroutes under iPhone emulation). Real WebKit pointer input is therefore not exercised. Keyboard fold toggling (Enter/Space) was checked on Chromium only, because WebKit does not Tab to buttons by default.
+
+**Deviations.** No product defects found; no source fixes beyond the housekeeping commit. Old untracked QA scripts were not edited or run (`mobile-browser-qa.mjs`, `street/map/move-in/dialogue-brush-browser-qa.mjs` assert save v2 or `#notebook-practice`); the step QA scripts (`step02`-`step12`, `notebook-*`) were left as they are. The script flexes two assumptions from the plan: item 1 of run 1 has no other kanji, so "ruby kept on surrounding words" is checked on item 2; the 手帳 focus check dispatches a storage event to trigger a rebuild.
+
+**Open gaps (pending for the user, not done):** physical-device coverage (Pixel 8 Android Chrome, iPhone Safari); handwriting calibration (3 writers x 5 attempts each of 雨・土・水, lookalikes 士/氷 and wrong stroke counts, acceptance at thresholds 30/40/50, targets >= 85% legible accepted within 3 tries and <= 10% wrong accepted, then tune `writeAcceptScore`); physical phone playtest of the pilot run (time per run, pauses, uncertain writing items, whether the suggestion made sense); S3 retest (whether a player who stops before clearing D finds「‹ 地図へ」).
