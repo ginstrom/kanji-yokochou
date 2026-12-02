@@ -1,0 +1,31 @@
+import type { Garden } from "./garden";
+import type { Place, Progress } from "./progress";
+
+export const discoveries = ["daikon", "frog"] as const;
+export type Discovery = (typeof discoveries)[number];
+
+export type Chapter = 10 | 9;
+
+export interface Street {
+  metMugi: boolean;
+  greetingLine: number | null;
+  discoveries: Discovery[];
+}
+
+export function isStreetOpen(garden: Garden): boolean {
+  return garden.stage === "planted" || garden.stage === "sprout" || garden.stage === "delivered";
+}
+
+export function canVisit(place: Place, progress: Progress, chapter: Chapter): boolean {
+  switch (place) {
+    case "garden":
+    case "review":
+      return true;
+    case "pond":
+      return progress.raincoat.earned;
+    case "studio":
+      return chapter <= 9;
+    default:
+      return isStreetOpen(progress.garden);
+  }
+}

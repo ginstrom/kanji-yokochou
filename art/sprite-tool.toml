@@ -1,0 +1,32 @@
+version = 1
+palette = "palette.toml"
+
+[canvas.icon]
+size = [16, 16]
+anchor = [8, 8]
+display_scale = 2
+outline = ["k"]
+
+[canvas.resident]
+size = [24, 24]
+anchor = [12, 22]
+display_scale = 2
+
+[canvas.world]
+size = [480, 120]
+anchor = [0, 0]
+display_scale = 1
+
+[canvas.map]
+size = [192, 200]
+anchor = [0, 0]
+display_scale = 1
+
+[canvas.landmark]
+size = [60, 44]
+anchor = [30, 38]
+display_scale = 2
+
+[[export]]
+type = "frames"
+out = "../src/assets/sprites"

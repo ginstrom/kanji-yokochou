@@ -1,0 +1,839 @@
+{
+  "brush_teacher": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      2,
+      20,
+      21
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "brush_teacher.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          2,
+          20,
+          21
+        ],
+        "file": "brush_teacher.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
+  "daikon": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      0,
+      16,
+      16
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "daikon.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          0,
+          16,
+          16
+        ],
+        "file": "daikon.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "gift_flower": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      1,
+      10,
+      14
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "gift_flower.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          1,
+          10,
+          14
+        ],
+        "file": "gift_flower.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "gift_komatsuna": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      1,
+      13,
+      13
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "gift_komatsuna.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          1,
+          13,
+          13
+        ],
+        "file": "gift_komatsuna.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "lane_world": {
+    "anchor": [
+      0,
+      0
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      0,
+      480,
+      120
+    ],
+    "canvas": "world",
+    "display_scale": 1,
+    "file": "lane_world.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          0,
+          480,
+          120
+        ],
+        "file": "lane_world.png"
+      }
+    },
+    "size": [
+      480,
+      120
+    ]
+  },
+  "map_brush": {
+    "anchor": [
+      30,
+      38
+    ],
+    "anims": {},
+    "bounds": [
+      5,
+      3,
+      51,
+      40
+    ],
+    "canvas": "landmark",
+    "display_scale": 2,
+    "file": "map_brush.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          5,
+          3,
+          51,
+          40
+        ],
+        "file": "map_brush.png"
+      }
+    },
+    "size": [
+      60,
+      44
+    ]
+  },
+  "map_garden": {
+    "anchor": [
+      30,
+      38
+    ],
+    "anims": {},
+    "bounds": [
+      5,
+      4,
+      51,
+      39
+    ],
+    "canvas": "landmark",
+    "display_scale": 2,
+    "file": "map_garden.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          5,
+          4,
+          51,
+          39
+        ],
+        "file": "map_garden.png"
+      }
+    },
+    "size": [
+      60,
+      44
+    ]
+  },
+  "map_ground": {
+    "anchor": [
+      0,
+      0
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      0,
+      192,
+      200
+    ],
+    "canvas": "map",
+    "display_scale": 1,
+    "file": "map_ground.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          0,
+          192,
+          200
+        ],
+        "file": "map_ground.png"
+      }
+    },
+    "size": [
+      192,
+      200
+    ]
+  },
+  "map_paint": {
+    "anchor": [
+      30,
+      38
+    ],
+    "anims": {},
+    "bounds": [
+      5,
+      5,
+      51,
+      38
+    ],
+    "canvas": "landmark",
+    "display_scale": 2,
+    "file": "map_paint.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          5,
+          5,
+          51,
+          38
+        ],
+        "file": "map_paint.png"
+      }
+    },
+    "size": [
+      60,
+      44
+    ]
+  },
+  "map_park": {
+    "anchor": [
+      30,
+      38
+    ],
+    "anims": {},
+    "bounds": [
+      4,
+      3,
+      52,
+      40
+    ],
+    "canvas": "landmark",
+    "display_scale": 2,
+    "file": "map_park.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          4,
+          3,
+          52,
+          40
+        ],
+        "file": "map_park.png"
+      }
+    },
+    "size": [
+      60,
+      44
+    ]
+  },
+  "map_pond": {
+    "anchor": [
+      30,
+      38
+    ],
+    "anims": {},
+    "bounds": [
+      5,
+      0,
+      51,
+      43
+    ],
+    "canvas": "landmark",
+    "display_scale": 2,
+    "file": "map_pond.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          5,
+          0,
+          51,
+          43
+        ],
+        "file": "map_pond.png"
+      }
+    },
+    "size": [
+      60,
+      44
+    ]
+  },
+  "map_studio": {
+    "anchor": [
+      30,
+      38
+    ],
+    "anims": {},
+    "bounds": [
+      5,
+      4,
+      51,
+      39
+    ],
+    "canvas": "landmark",
+    "display_scale": 2,
+    "file": "map_studio.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          5,
+          4,
+          51,
+          39
+        ],
+        "file": "map_studio.png"
+      }
+    },
+    "size": [
+      60,
+      44
+    ]
+  },
+  "mugi": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      2,
+      20,
+      21
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "mugi.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          2,
+          20,
+          21
+        ],
+        "file": "mugi.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
+  "mugi_talk": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      2,
+      20,
+      21
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "mugi_talk.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          2,
+          20,
+          21
+        ],
+        "file": "mugi_talk.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
+  "painter": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      2,
+      20,
+      21
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "painter.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          2,
+          20,
+          21
+        ],
+        "file": "painter.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
+  "pond_frog": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      3,
+      16,
+      13
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "pond_frog.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          3,
+          16,
+          13
+        ],
+        "file": "pond_frog.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "pup_raincoat": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      0,
+      12,
+      15
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "pup_raincoat.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          0,
+          12,
+          15
+        ],
+        "file": "pup_raincoat.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "seed_flower": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      1,
+      10,
+      14
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "seed_flower.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          1,
+          10,
+          14
+        ],
+        "file": "seed_flower.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "seed_komatsuna": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      1,
+      10,
+      14
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "seed_komatsuna.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          1,
+          10,
+          14
+        ],
+        "file": "seed_komatsuna.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "sprout_flower": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      3,
+      13,
+      11
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "sprout_flower.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          3,
+          13,
+          11
+        ],
+        "file": "sprout_flower.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "sprout_komatsuna": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      2,
+      14,
+      12
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "sprout_komatsuna.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          2,
+          14,
+          12
+        ],
+        "file": "sprout_komatsuna.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "trainee": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      2,
+      20,
+      21
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "trainee.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          2,
+          20,
+          21
+        ],
+        "file": "trainee.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
+  "trainee_coat": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      2,
+      20,
+      21
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "trainee_coat.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          2,
+          20,
+          21
+        ],
+        "file": "trainee_coat.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
+  "trainee_coat_talk": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      2,
+      20,
+      21
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "trainee_coat_talk.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          2,
+          20,
+          21
+        ],
+        "file": "trainee_coat_talk.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
+  "trainee_hachimaki": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      2,
+      22,
+      21
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "trainee_hachimaki.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          2,
+          22,
+          21
+        ],
+        "file": "trainee_hachimaki.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
+  "trainee_talk": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      2,
+      20,
+      21
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "trainee_talk.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          2,
+          20,
+          21
+        ],
+        "file": "trainee_talk.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
+  "wind_bell": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      0,
+      11,
+      16
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "wind_bell.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          0,
+          11,
+          16
+        ],
+        "file": "wind_bell.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  }
+}

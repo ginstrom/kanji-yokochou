@@ -1,0 +1,35 @@
+{
+  "targets": {
+    "frames:sprites": [
+      "brush_teacher.png",
+      "daikon.png",
+      "gift_flower.png",
+      "gift_komatsuna.png",
+      "lane_world.png",
+      "map_brush.png",
+      "map_garden.png",
+      "map_ground.png",
+      "map_paint.png",
+      "map_park.png",
+      "map_pond.png",
+      "map_studio.png",
+      "mugi.png",
+      "mugi_talk.png",
+      "painter.png",
+      "pond_frog.png",
+      "pup_raincoat.png",
+      "seed_flower.png",
+      "seed_komatsuna.png",
+      "sprites.json",
+      "sprout_flower.png",
+      "sprout_komatsuna.png",
+      "trainee.png",
+      "trainee_coat.png",
+      "trainee_coat_talk.png",
+      "trainee_hachimaki.png",
+      "trainee_talk.png",
+      "wind_bell.png"
+    ]
+  },
+  "version": 1
+}

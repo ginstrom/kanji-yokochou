@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f8eed8">
+    <title>かんじのさんぽ</title>
+  </head>
+  <body>
+    <main class="walk">
+      <header class="masthead">
+        <h1>かんじのさんぽ</h1>
+        <button class="furigana-toggle" id="furigana" type="button" aria-pressed="true">
+          ふりがな <span id="furigana-state" aria-hidden="true">あり</span>
+        </button>
+      </header>
+
+      <section id="move-in" aria-labelledby="move-in-title" hidden>
+        <h2 id="move-in-title" tabindex="-1"><ruby>引<rt>ひ</rt></ruby>っ<ruby>越<rt>こ</rt></ruby>しの<ruby>日<rt>ひ</rt></ruby></h2>
+        <div id="move-in-stage" role="img" aria-label="はちまきをした こいぬが にもつを はこんでくる"></div>
+        <div class="paper move-in-story">
+          <p class="intro">この<ruby>町<rt>まち</rt></ruby>で、<ruby>修行<rt>しゅぎょう</rt></ruby>を<ruby>始<rt>はじ</rt></ruby>める。</p>
+          <blockquote class="first-promise" id="move-in-promise"></blockquote>
+          <div class="choices single"><button type="button" id="move-in-continue">むぎの<ruby>畑<rt>はたけ</rt></ruby>へ</button></div>
+        </div>
+      </section>
+
+      <section id="map-view" aria-labelledby="map-title" hidden>
+        <div class="map-heading">
+          <h2 id="map-title" tabindex="-1"><ruby>町<rt>まち</rt></ruby>の<ruby>地図<rt>ちず</rt></ruby></h2>
+          <span id="map-rank" class="rank"></span>
+          <button type="button" class="book-button" data-open-notebook><span aria-hidden="true" class="notebook-icon"></span><ruby>手帳<rt>てちょう</rt></ruby></button>
+        </div>
+        <nav id="map-pins" class="map-pins" aria-label="まちの いく ところ"></nav>
+      </section>
+
+      <div id="place-toolbar" hidden>
+        <button type="button" class="quiet-button" id="back-to-map"><span aria-hidden="true">‹</span> <ruby>地図<rt>ちず</rt></ruby>へ</button>
+        <div class="place-options">
+          <button type="button" class="sound-toggle" id="sound" aria-pressed="true"><ruby>音<rt>おと</rt></ruby> <span id="sound-state" aria-hidden="true">あり</span></button>
+          <button type="button" class="book-button" data-open-notebook><span aria-hidden="true" class="notebook-icon"></span><ruby>手帳<rt>てちょう</rt></ruby></button>
+        </div>
+      </div>
+
+      <div id="lane-view" hidden>
+        <div id="destination-art"></div>
+        <p id="street-say" class="feedback" role="status"></p>
+        <section class="paper" aria-labelledby="errand-title">
+          <h2 id="errand-title" tabindex="-1">むぎの<ruby>種<rt>たね</rt></ruby></h2>
+          <div id="encounter">
+            <blockquote class="note" id="note">
+              <p id="note-text"></p>
+              <footer id="note-signature"></footer>
+            </blockquote>
+            <p class="gloss" id="gloss" aria-live="polite" hidden>
+              <strong id="reading"></strong><span id="meaning"></span>
+            </p>
+          </div>
+          <div id="actions"></div>
+          <div role="status" id="feedback" class="feedback"></div>
+        </section>
+      </div>
+
+      <section id="brush-desk" aria-labelledby="brush-title" hidden></section>
+
+      <dialog id="notebook" aria-labelledby="notebook-title">
+        <header>
+          <h2 id="notebook-title"><ruby>漢検手帳<rt>かんけんてちょう</rt></ruby></h2>
+          <form method="dialog"><button type="submit" class="quiet-button"><ruby>閉<rt>と</rt></ruby>じる</button></form>
+        </header>
+        <div class="notebook-page">
+          <h3><ruby>最初<rt>さいしょ</rt></ruby>の<ruby>約束<rt>やくそく</rt></ruby></h3>
+          <p id="notebook-promise"></p>
+        </div>
+        <p class="notebook-letter">せんせいの てがみ「ふでを もって おいで。まずは ごきんじょに ごあいさつ。」</p>
+        <p class="notebook-level">いまの<ruby>修行<rt>しゅぎょう</rt></ruby>　<span id="notebook-rank"></span></p>
+        <div class="choices single">
+          <button type="button" id="notebook-practice" hidden><ruby>言葉<rt>ことば</rt></ruby>のメモを<ruby>読<rt>よ</rt></ruby>む</button>
+          <button type="button" id="replay-move-in"><ruby>引<rt>ひ</rt></ruby>っ<ruby>越<rt>こ</rt></ruby>しを<ruby>見<rt>み</rt></ruby>る</button>
+          <button type="button" id="replay-mugi" hidden>むぎとの<ruby>出会<rt>であ</rt></ruby>いを<ruby>見<rt>み</rt></ruby>る</button>
+        </div>
+        <section class="notebook-finds" hidden>
+          <h3>みつけた もの</h3>
+          <ul id="notebook-discoveries"></ul>
+        </section>
+      </dialog>
+
+      <footer class="walk-footer">
+        <small id="save-status" role="status" aria-atomic="true"></small>
+        <button id="advance-day" class="test-clock" type="button" hidden>テスト：つぎの ひへ</button>
+        <button id="preview-chapter" class="test-clock" type="button" hidden></button>
+        <button id="restart" type="button" hidden>はじめから</button>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
