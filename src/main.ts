@@ -26,6 +26,8 @@ import { colors, ruby, scenes } from "./scenes";
 import type { ChoiceAction, PaintColor, SceneId } from "./scenes";
 import { packets } from "./seed-packet";
 import { canVisit, parkScene } from "./street";
+import { startErrand } from "./trial";
+import type { QuestTarget } from "./quests";
 import { mountTrial } from "./trial-view";
 
 const lane = document.querySelector<HTMLElement>("#lane-view")!;
@@ -119,7 +121,7 @@ const trialView = mountTrial(trialSection, {
     goTo("brush");
   },
 });
-const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, () => !!nextReview(progress, day), talkToMugi);
+const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, follow, talkToMugi, () => day, testEnabled);
 const speechSound = makeDialogueSound();
 const sprouts = { flower: flowerSprout, komatsuna: komatsunaSprout };
 const gifts = { flower: flowerGift, komatsuna: komatsunaGift };
@@ -179,6 +181,7 @@ function persist(force = false): boolean {
       }
     }
     showSaveStatus();
+    neighborhood.refreshNotebook();
     return true;
   } catch {
     saveStatus.textContent = "きろく できなかったよ。";
@@ -350,6 +353,11 @@ function renderReview(): string {
 }
 
 function render(): void {
+  renderView();
+  neighborhood.refreshNotebook();
+}
+
+function renderView(): void {
   const opening = !progress.introSeen || replayingMoveIn;
   const conversationReplay = greetingReplay !== null;
   const onMap = !conversationReplay && (progress.mapOpen || !canVisit(progress.place, progress, chapter()));
@@ -447,9 +455,22 @@ function goTo(place: Place): void {
   window.scrollTo(0, 0);
 }
 
-/** Opens the trial place: the active run, else the result or intro card. Step 13's 手帳 entry calls this. */
-function openTrial(): void {
-  goTo("trial");
+/** Opens the 手帳 quest targets: a place, a brush character, the trial intro or active run, or the errand's practice. */
+function follow(target: QuestTarget): void {
+  if ("place" in target) {
+    goTo(target.place);
+  } else if ("brush" in target) {
+    chooseBrushCharacter(progress.brush, target.brush);
+    goTo("brush");
+  } else if (target.trial === "run") {
+    if (!canVisit("trial", progress, chapter())) return;
+    goTo("trial");
+    trialView.render(progress.trial?.kind === "trial" ? "auto" : "intro");
+  } else {
+    if (progress.trial?.kind !== "practice" && !startErrand(progress, day)) return;
+    goTo("trial");
+    trialView.render("auto");
+  }
 }
 
 function showMap(): void {

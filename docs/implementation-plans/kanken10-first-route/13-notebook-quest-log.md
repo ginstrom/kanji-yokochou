@@ -174,3 +174,13 @@ Checks at each fixture and viewport:
 - [ ] Index row 13 set to `done` with the commit hash; commit `Step 13: 手帳 quest log UI`.
 
 ## 7. Execution record
+
+### Execution record (engineer, step 13)
+
+- Housekeeping commits first: a594f32 (log.md step 12 line), 9a7185f (unused trial `copy.done` removed).
+- Built: `src/notebook-layout.ts` (+ test, red/green: `splitQuests`), notebook markup in `index.html`, `renderNotebook`/`refreshNotebook` and 80字の ちず in `src/neighborhood.ts`, styles in `src/neighborhood.css`, `follow()` plus dot refresh in `src/main.ts`. `mountNeighborhood(current, chapter, persist, visit, follow, talkToMugi, day, playtest)`; `reviewAvailable` and `#notebook-practice` are gone. The dot is refreshed at the end of every successful `persist()` and every `render()` (render split into `render` + `renderView`); an open dialog re-renders then.
+- Rows carry `data-id`, `data-quest` (index into the rendered entries) and chips `data-brush`; one delegated click listener closes the dialog, then calls `follow`.
+- Results: runlog #206 npm test (291 pass), #207 check, #208 build, #209 Chromium + #210 WebKit `notebook-browser-qa.mjs` (F1-F10 at 390 and 320: order, folds, chips, clamp with furigana on/off, no horizontal scroll, every tap-through landing, dot on/clear, memories, playtest 80x4 map, rank=9 preview, v3 save keys), #211 `notebook-route-qa.mjs` (fresh `?playtest` save, 手帳 only: mugi, plant, trial run 1, rest and resume from the doing entry, しゅくだい, retry with fresh variants, pass, studio door; Chromium and WebKit, both sizes). Screenshots: `.git/orchestrator/reports/kanken10/13/`.
+- Input notes: WebKit used taps (`locator.tap`) throughout; strokes in WebKit (plant cover, trial writing) are synthetic touch-type pointer events, Chromium uses CDP touch. WebKit does not Tab to buttons by default, so there rows are checked as focusable native buttons; Tab traversal and Enter/Space on `<details>` were verified on Chromium only.
+- Deviations/notes: (1) the "dot clears after starting" check uses F1 (greeting started) and F2 (seed chosen), because F8 still has park/paint/brush new, so its dot correctly stays on after the run starts. (2) The 2-line check compares `scrollHeight` to the clamped `clientHeight` (ruby makes line boxes taller than 2x line-height). (3) At 320x568 the promise block with furigana is tall, so about 2.5 rows show before the dialog scrolls (allowed: the dialog scrolls inside itself; promise font reduced to .95rem).
+- For step 14: old browser QA scripts still reference `#notebook-practice` and will fail; use `notebook-browser-qa.mjs` / `notebook-route-qa.mjs` as the base.

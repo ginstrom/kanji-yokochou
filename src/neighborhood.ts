@@ -25,7 +25,14 @@ import sproutFlower from "./assets/sprites/sprout_flower.png";
 import sproutKomatsuna from "./assets/sprites/sprout_komatsuna.png";
 import flower from "./assets/sprites/gift_flower.png";
 import komatsuna from "./assets/sprites/gift_komatsuna.png";
+import teacherArt from "./assets/sprites/brush_teacher.png";
+import type { BrushCharacter } from "./brush";
+import { coverage, kanji10, ledger, tasks } from "./curriculum";
+import type { Task } from "./curriculum";
 import { paintInk } from "./ink-pad";
+import { splitQuests } from "./notebook-layout";
+import { hasNewQuest, questCopy, quests } from "./quests";
+import type { QuestEntry, QuestIcon, QuestTarget } from "./quests";
 import type { Speaker } from "./dialogue";
 import { mailboxArt } from "./paint";
 import type { Place, Progress } from "./progress";
@@ -74,8 +81,10 @@ export function mountNeighborhood(
   chapter: () => Chapter,
   persist: () => void,
   visit: (place: Place) => void,
-  reviewAvailable: () => boolean,
+  follow: (target: QuestTarget) => void,
   talkToMugi: () => void,
+  day: () => number,
+  playtest: boolean,
 ) {
   const map = document.querySelector<HTMLElement>("#map-pins")!;
   const stage = document.querySelector<HTMLElement>("#destination-art")!;
@@ -83,7 +92,15 @@ export function mountNeighborhood(
   const rank = document.querySelector<HTMLElement>("#map-rank")!;
   const notebook = document.querySelector<HTMLDialogElement>("#notebook")!;
   const notebookRank = notebook.querySelector<HTMLElement>("#notebook-rank")!;
-  const practice = notebook.querySelector<HTMLButtonElement>("#notebook-practice")!;
+  const notebookStamp = notebook.querySelector<HTMLElement>("#notebook-stamp")!;
+  const nowTitle = notebook.querySelector<HTMLElement>("#quest-now-title")!;
+  const nowList = notebook.querySelector<HTMLElement>("#quest-list")!;
+  const nowEmpty = notebook.querySelector<HTMLElement>("#quest-empty")!;
+  const moreFold = notebook.querySelector<HTMLDetailsElement>("#quest-more")!;
+  const doneFold = notebook.querySelector<HTMLDetailsElement>("#quest-done")!;
+  const memories = notebook.querySelector<HTMLDetailsElement>("#notebook-memories")!;
+  const coverageButton = notebook.querySelector<HTMLButtonElement>("#open-coverage")!;
+  const coverageMap = notebook.querySelector<HTMLElement>("#coverage-map")!;
   const greetingReplay = notebook.querySelector<HTMLButtonElement>("#replay-mugi")!;
   const found = notebook.querySelector<HTMLElement>("#notebook-discoveries")!;
   const arrival = document.querySelector<HTMLElement>("#move-in-stage")!;
@@ -204,23 +221,103 @@ export function mountNeighborhood(
     say.textContent = keepsakes[id].line;
   });
 
+  const questIcons: Record<QuestIcon, string> = {
+    garden: image(gardenPin), park: image(parkPin), paint: image(paintPin), brush: image(brushPin), studio: image(studioPin),
+    teacher: image(teacherArt), letter: '<span class="quest-letter"></span>',
+  };
+  const brushNames: Record<BrushCharacter, string> = { 雨: "雨", 土: "土", 水: "水" };
+  let shown: QuestEntry[] = [];
+
+  function questRow(entry: QuestEntry): string {
+    const index = shown.push(entry) - 1;
+    const text = `<span class="quest-text"><span class="quest-title"><b class="quest-chip" data-state="${entry.state}">${questCopy.chips[entry.state]}</b>${entry.title}</span>`
+      + `<span class="quest-status">${entry.status}</span></span>`;
+    const icon = `<span class="quest-icon" aria-hidden="true">${questIcons[entry.icon]}</span>`;
+    if (entry.state === "new" || entry.state === "doing") {
+      const chips = entry.chips ? `<span class="quest-chips">${entry.chips.map((chip) =>
+        `<button type="button" class="brush-chip" data-brush="${chip.character}">${brushNames[chip.character]}<small>${chip.next === "S" ? "S！" : `つぎは ${chip.next}`}</small></button>`).join("")}</span>` : "";
+      return `<li class="quest" data-id="${entry.id}" data-state="${entry.state}"><button type="button" class="quest-row" data-quest="${index}">${icon}${text}<span class="quest-go" aria-hidden="true">›</span></button>${chips}</li>`;
+    }
+    const mark = entry.state === "done" ? image(hanamaru, "quest-stamp") : '<span class="quest-moon" aria-hidden="true">☾</span>';
+    return `<li class="quest" data-id="${entry.id}" data-state="${entry.state}"><div class="quest-row">${icon}${text}${mark}</div></li>`;
+  }
+
+  function fold(details: HTMLDetailsElement, entries: QuestEntry[], summary: string): void {
+    details.hidden = entries.length === 0;
+    details.querySelector("summary")!.textContent = summary;
+    details.querySelector("ul")!.innerHTML = entries.map(questRow).join("");
+  }
+
+  function coverageGrid(): string {
+    const table = coverage();
+    const labels: Record<Task, string> = { read: "よ", write: "か", order: "じ", count: "す" };
+    return `<p class="coverage-legend">よ=よむ か=かく じ=かきじゅん す=かくすう　●=れんしゅう/おためし ○=みた のみ</p>`
+      + `<div class="coverage-grid">${kanji10.map((k) => {
+        const entry = ledger[k];
+        const marks = tasks.map((task) => {
+          const cell = table[k][task];
+          const kind = cell.practice > 0 && cell.trial > 0 ? "both" : cell.trial > 0 ? "trial" : cell.practice > 0 ? "practice" : cell.exposure ? "exposure" : "none";
+          return `<i data-mark="${kind}" title="${labels[task]}: ${kind}">${labels[task]}</i>`;
+        }).join("");
+        return `<span class="coverage-cell" title="${k} ${[...entry.kun, ...entry.on].join("・")}"><b>${k}</b><span class="coverage-marks">${marks}</span></span>`;
+      }).join("")}</div>`;
+  }
+
+  function renderNotebook(): void {
+    const state = current();
+    notebookRank.innerHTML = rankLabel(state.chapter);
+    notebookStamp.innerHTML = state.badges["collar-10"] ? collarStamp() : "";
+    shown = [];
+    const { visible, more, done } = splitQuests(quests(state, day()));
+    nowTitle.textContent = questCopy.headings.now;
+    nowList.innerHTML = visible.map(questRow).join("");
+    nowEmpty.hidden = visible.length > 0;
+    nowEmpty.textContent = questCopy.empty;
+    fold(moreFold, more, questCopy.headings.more(more.length));
+    fold(doneFold, done, questCopy.headings.done(done.length));
+    memories.querySelector("summary")!.textContent = questCopy.headings.memories;
+    greetingReplay.hidden = !state.street.metMugi;
+    found.innerHTML = state.street.discoveries.map((id) =>
+      `<li>${image(keepsakes[id].art)}<span>${keepsakes[id].name}</span></li>`).join("");
+    found.parentElement!.hidden = state.street.discoveries.length === 0;
+    coverageButton.hidden = !playtest;
+    if (!coverageMap.hidden) coverageMap.innerHTML = coverageGrid();
+  }
+
+  /** Recomputes the 手帳 dot on both buttons and refreshes the page when it is open. Call after every save and render. */
+  function refreshNotebook(): void {
+    const fresh = hasNewQuest(current(), day());
+    for (const opener of document.querySelectorAll<HTMLElement>("[data-open-notebook]")) {
+      opener.classList.toggle("has-new", fresh);
+      if (fresh) opener.setAttribute("aria-label", questCopy.dotLabel.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, ""));
+      else opener.removeAttribute("aria-label");
+    }
+    if (notebook.open) renderNotebook();
+  }
+
   for (const opener of document.querySelectorAll("[data-open-notebook]")) {
     opener.addEventListener("click", () => {
-      const state = current();
-      notebookRank.innerHTML = rankLabel(state.chapter);
-      practice.hidden = !reviewAvailable();
-      greetingReplay.hidden = !state.street.metMugi;
-      found.innerHTML = state.street.discoveries.map((id) =>
-        `<li>${image(keepsakes[id].art)}<span>${keepsakes[id].name}</span></li>`).join("");
-      found.parentElement!.hidden = state.street.discoveries.length === 0;
+      renderNotebook();
       notebook.showModal();
     });
   }
   notebook.querySelector("#notebook-promise")!.innerHTML = `「${promise}」`;
-  practice.addEventListener("click", () => {
-    notebook.close();
-    visit("review");
+  notebook.addEventListener("click", (event) => {
+    const target = event.target as Element;
+    const chip = target.closest<HTMLElement>("[data-brush]");
+    const row = target.closest<HTMLElement>("[data-quest]");
+    const go: QuestTarget | null = chip ? { brush: chip.dataset.brush as BrushCharacter }
+      : row ? shown[Number(row.dataset.quest)]?.target ?? null : null;
+    if (go) {
+      notebook.close();
+      follow(go);
+    }
+  });
+  coverageButton.addEventListener("click", () => {
+    coverageMap.hidden = !coverageMap.hidden;
+    coverageMap.innerHTML = coverageMap.hidden ? "" : coverageGrid();
+    if (!coverageMap.hidden) coverageMap.scrollIntoView({ block: "nearest" });
   });
 
-  return { renderMap, renderPlace, animateSpeaker, speak: (line: string) => { say.textContent = line; } };
+  return { renderMap, renderPlace, refreshNotebook, animateSpeaker, speak: (line: string) => { say.textContent = line; } };
 }

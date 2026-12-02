@@ -72,18 +72,29 @@
         <div class="notebook-page">
           <h3><ruby>最初<rt>さいしょ</rt></ruby>の<ruby>約束<rt>やくそく</rt></ruby></h3>
           <p id="notebook-promise"></p>
+          <p class="notebook-level">いまの<ruby>修行<rt>しゅぎょう</rt></ruby>　<span id="notebook-rank"></span><span id="notebook-stamp"></span></p>
         </div>
-        <p class="notebook-letter">せんせいの てがみ「ふでを もって おいで。まずは ごきんじょに ごあいさつ。」</p>
-        <p class="notebook-level">いまの<ruby>修行<rt>しゅぎょう</rt></ruby>　<span id="notebook-rank"></span></p>
-        <div class="choices single">
-          <button type="button" id="notebook-practice" hidden><ruby>言葉<rt>ことば</rt></ruby>のメモを<ruby>読<rt>よ</rt></ruby>む</button>
-          <button type="button" id="replay-move-in"><ruby>引<rt>ひ</rt></ruby>っ<ruby>越<rt>こ</rt></ruby>しを<ruby>見<rt>み</rt></ruby>る</button>
-          <button type="button" id="replay-mugi" hidden>むぎとの<ruby>出会<rt>であ</rt></ruby>いを<ruby>見<rt>み</rt></ruby>る</button>
-        </div>
-        <section class="notebook-finds" hidden>
-          <h3>みつけた もの</h3>
-          <ul id="notebook-discoveries"></ul>
+        <section class="quest-now">
+          <h3 id="quest-now-title"></h3>
+          <ul id="quest-list" class="quest-list"></ul>
+          <p id="quest-empty" class="quest-empty" hidden></p>
         </section>
+        <details id="quest-more" class="notebook-fold" hidden><summary></summary><ul class="quest-list"></ul></details>
+        <details id="quest-done" class="notebook-fold" hidden><summary></summary><ul class="quest-list"></ul></details>
+        <details id="notebook-memories" class="notebook-fold">
+          <summary></summary>
+          <p class="notebook-letter">せんせいの てがみ「ふでを もって おいで。まずは ごきんじょに ごあいさつ。」</p>
+          <div class="choices single">
+            <button type="button" id="replay-move-in"><ruby>引<rt>ひ</rt></ruby>っ<ruby>越<rt>こ</rt></ruby>しを<ruby>見<rt>み</rt></ruby>る</button>
+            <button type="button" id="replay-mugi" hidden>むぎとの<ruby>出会<rt>であ</rt></ruby>いを<ruby>見<rt>み</rt></ruby>る</button>
+            <button type="button" id="open-coverage" hidden>80字の ちず</button>
+          </div>
+          <section class="notebook-finds" hidden>
+            <h3>みつけた もの</h3>
+            <ul id="notebook-discoveries"></ul>
+          </section>
+          <div id="coverage-map" class="coverage-map" hidden></div>
+        </details>
       </dialog>
 
       <footer class="walk-footer">
