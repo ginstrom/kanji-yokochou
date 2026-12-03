@@ -1018,8 +1018,6 @@ describe("save v5 (step 16)", () => {
         ["growth 5", plot({ growth: 5 })],
         ["growing with null plantedOn", plot({ plantedOn: null })],
         ["seed null on a seeded plot", plot({ stage: "seeded", seed: null, plantedOn: null, wateredOn: null, grewOn: null, growth: 0 })],
-        ["decoration placed on a cell with a plot", { ...save, placements: { ...save.placements, garden: { 2: "scarecrow" } } }],
-        ["a decoration in two places", { ...save, placements: { garden: { 5: "tanuki" }, front: { door: "tanuki" } } }],
         ["negative sown", garden({ sown: -1 })],
         ["negative harvested", garden({ harvested: -1 })],
         ["placement key not a cell", { ...save, placements: { ...save.placements, garden: { x: "scarecrow" } } }],
@@ -1064,6 +1062,25 @@ describe("save v5 (step 16)", () => {
       expect(progress.grants).toEqual(save.grants);
       expect(progress.inventory).toEqual(save.inventory);
       expect(progress.placements).toEqual(save.placements);
+    });
+
+    // Step 23: these were rejected by step 16; a save that breaks the placement invariant now loads with the extras dropped.
+    it("drops a placement over a plot and a decoration placed twice, keeps the rest, and loads", () => {
+      const save = v5Saves.delivered();
+      const plotCell = save.garden.plots[1].cell;
+      const inventory = { ...save.inventory, decorations: ["scarecrow", "tanuki", "lantern"] };
+      const { progress } = load({
+        ...save, inventory,
+        placements: { garden: { [plotCell]: "scarecrow", 5: "tanuki", 6: "lantern" }, front: { door: "tanuki", post: "scarecrow" } },
+      });
+      expect(progress.inventory.decorations).toEqual(["scarecrow", "tanuki", "lantern"]);
+      expect(progress.placements).toEqual({ garden: { 5: "tanuki", 6: "lantern" }, front: { post: "scarecrow" } });
+      for (const id of ["scarecrow", "tanuki", "lantern"] as const) {
+        const spots = [...Object.values(progress.placements.garden), ...Object.values(progress.placements.front)];
+        expect(spots.filter((held) => held === id).length).toBeLessThanOrEqual(1);
+      }
+      const again = load(JSON.parse(JSON.stringify(progress)));
+      expect(again.progress.placements).toEqual(progress.placements);
     });
 
     it("backs up a corrupt v5 string under :unreadable once", () => {

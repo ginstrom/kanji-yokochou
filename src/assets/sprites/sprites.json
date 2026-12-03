@@ -318,6 +318,130 @@
       16
     ]
   },
+  "deco_lantern": {
+    "anchor": [
+      12,
+      30
+    ],
+    "anims": {},
+    "bounds": [
+      5,
+      4,
+      14,
+      28
+    ],
+    "canvas": "deco",
+    "display_scale": 2,
+    "file": "deco_lantern.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          5,
+          4,
+          14,
+          28
+        ],
+        "file": "deco_lantern.png"
+      }
+    },
+    "size": [
+      24,
+      32
+    ]
+  },
+  "deco_lantern_hanamaru": {
+    "anchor": [
+      12,
+      30
+    ],
+    "anims": {},
+    "bounds": [
+      5,
+      4,
+      14,
+      28
+    ],
+    "canvas": "deco",
+    "display_scale": 2,
+    "file": "deco_lantern_hanamaru.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          5,
+          4,
+          14,
+          28
+        ],
+        "file": "deco_lantern_hanamaru.png"
+      }
+    },
+    "size": [
+      24,
+      32
+    ]
+  },
+  "deco_scarecrow": {
+    "anchor": [
+      12,
+      30
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      2,
+      19,
+      30
+    ],
+    "canvas": "deco",
+    "display_scale": 2,
+    "file": "deco_scarecrow.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          2,
+          19,
+          30
+        ],
+        "file": "deco_scarecrow.png"
+      }
+    },
+    "size": [
+      24,
+      32
+    ]
+  },
+  "deco_tanuki": {
+    "anchor": [
+      12,
+      30
+    ],
+    "anims": {},
+    "bounds": [
+      4,
+      7,
+      15,
+      25
+    ],
+    "canvas": "deco",
+    "display_scale": 2,
+    "file": "deco_tanuki.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          4,
+          7,
+          15,
+          25
+        ],
+        "file": "deco_tanuki.png"
+      }
+    },
+    "size": [
+      24,
+      32
+    ]
+  },
   "gift_flower": {
     "anchor": [
       8,
@@ -440,37 +564,6 @@
     "size": [
       480,
       120
-    ]
-  },
-  "lantern_hanamaru": {
-    "anchor": [
-      8,
-      8
-    ],
-    "anims": {},
-    "bounds": [
-      2,
-      0,
-      12,
-      14
-    ],
-    "canvas": "icon",
-    "display_scale": 2,
-    "file": "lantern_hanamaru.png",
-    "frames": {
-      "main": {
-        "bounds": [
-          2,
-          0,
-          12,
-          14
-        ],
-        "file": "lantern_hanamaru.png"
-      }
-    },
-    "size": [
-      16,
-      16
     ]
   },
   "leaf_daikon": {

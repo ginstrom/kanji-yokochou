@@ -369,25 +369,24 @@ const placedIds = (value: Record<string, unknown>): unknown[] => [
 ];
 
 /**
- * Placement shape: garden keys are cells 0–11 with no plot in them, front keys are spots, values are strings, and a
- * decoration stands in one place at most. Unknown or unowned decorations are dropped by `sanitize`, not rejected.
+ * Placement shape only: garden keys are cells 0–11, front keys are spots, values are strings. The invariant (a decoration
+ * owned, in one place, never on a plot) is kept by `sanitize` dropping the extras, not by rejecting the save (step 23).
  */
-function validPlacements(value: unknown, garden: Garden): boolean {
+function validPlacements(value: unknown): boolean {
   if (!record(value) || !record(value.garden) || !record(value.front)) return false;
   const cellsOk = Object.keys(value.garden).every((key) => {
     const cell = Number(key);
-    return String(cell) === key && Number.isInteger(cell) && cell >= 0 && cell < 12 && !garden.plots.some((p) => p.cell === cell);
+    return String(cell) === key && Number.isInteger(cell) && cell >= 0 && cell < 12;
   });
   const spotsOk = Object.keys(value.front).every((key) => (frontSpots as readonly string[]).includes(key));
-  const ids = placedIds(value);
-  return cellsOk && spotsOk && ids.every((id) => typeof id === "string") && new Set(ids).size === ids.length;
+  return cellsOk && spotsOk && placedIds(value).every((id) => typeof id === "string");
 }
 
 const validNotes = (value: unknown): boolean => record(value) && (value.backPay === null || dayNumber(value.backPay)) &&
   (value.backPayIds === undefined || (Array.isArray(value.backPayIds) && value.backPayIds.every((id) => typeof id === "string")));
 
 function validV5(saved: Record<string, unknown>): boolean {
-  return validV4(saved, false) && validGarden(saved.garden) && validPlacements(saved.placements, saved.garden) &&
+  return validV4(saved, false) && validGarden(saved.garden) && validPlacements(saved.placements) &&
     validNotes(saved.notes);
 }
 
@@ -426,9 +425,15 @@ function sanitize(progress: Progress): boolean {
     tools: tools.filter(knownTool),
     decorations: decorations.filter(knownDecoration),
   };
-  const placed = (id: unknown) => typeof id === "string" && knownDecoration(id) && progress.inventory.decorations.includes(id);
-  const keep = <T extends object>(spots: T): T => Object.fromEntries(Object.entries(spots).filter(([, id]) => placed(id))) as T;
-  progress.placements = { garden: keep(progress.placements.garden), front: keep(progress.placements.front) };
+  // Placement invariant (design 5.7): owned, in one place at most, never on a cell with a plot. The extras are dropped.
+  const seen = new Set<string>();
+  const keep = <T extends object>(spots: T, free: (spot: string) => boolean): T => Object.fromEntries(Object.entries(spots).filter(([spot, id]) => {
+    if (typeof id !== "string" || !knownDecoration(id) || !progress.inventory.decorations.includes(id) || seen.has(id) || !free(spot)) return false;
+    seen.add(id);
+    return true;
+  })) as T;
+  const cells = (spot: string) => !progress.garden.plots.some((plot) => plot.cell === Number(spot));
+  progress.placements = { garden: keep(progress.placements.garden, cells), front: keep(progress.placements.front, () => true) };
   sanitizeDaily(progress);
   return trialReset;
 }
@@ -516,7 +521,8 @@ export function isBehind(next: Progress, stored: Progress): boolean {
   if (Object.keys(stored.grants).some((id) => !(id in next.grants))) return true;
   // Inventory only ever grows (nothing is sold or consumed through step 23): a stored item this tab lacks is progress it
   // would lose. Step 22 checked it: the sprinkler and the trowel are never used up (garden.test.ts pins this). Step 23
-  // must revisit this rule if a decoration can be given away; 23b's toys leave the inventory and need their own rule.
+  // checked it too: しまう only clears a placement and a placed decoration never leaves `inventory.decorations`, so the rule
+  // holds (rewards.test.ts pins it); placements are deliberately not progress. 23b's toys leave the inventory and need their own rule.
   if (stored.inventory.tools.some((id) => !next.inventory.tools.includes(id))) return true;
   if (stored.inventory.decorations.some((id) => !next.inventory.decorations.includes(id))) return true;
   if (stored.wallet.earned > next.wallet.earned) return true;

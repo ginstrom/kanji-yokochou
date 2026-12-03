@@ -143,7 +143,7 @@ const trialView = mountTrial(trialSection, {
   soundOn: () => soundEnabled,
   brush: (character, mode) => { follow({ brush: { focus: character, mode } }); },
 });
-const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, follow, talkToMugi, () => day, testEnabled);
+const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, follow, talkToMugi, () => day, testEnabled, (spot) => gardenView.pickFront(spot));
 // The 手帳 re-renders when it opens (and its playtest map when toggled): mask it again while a write answer is hidden
 // (PD25). These listeners run after the neighborhood's own, which were added first.
 for (const opener of document.querySelectorAll("[data-open-notebook]")) opener.addEventListener("click", () => maskChrome());
@@ -162,6 +162,8 @@ const gardenView = mountGarden(actions, {
   render: () => render(), focusTitle: () => title.focus({ preventScroll: true }), renderNote: (id) => renderNote(id),
   openInventory: (opener) => { inventory.open(opener); maskChrome(); },
   openShop: () => { shop.open(); maskChrome(); },
+  focusPage: () => visibleHeading()?.focus({ preventScroll: true }),
+  setSpots: (spots) => neighborhood.setSpots(spots),
 });
 // むぎの 納屋 (step 21). Before a purchase the shop catches up with storage: two tabs that each bought one item of equal
 // price have equal `spent`, which `saveUnlessBehind` cannot order, so a stale tab adopts the stored save first.
@@ -180,10 +182,14 @@ const shop = mountShop(document.querySelector<HTMLDialogElement>("#shop")!, {
   },
   // The shop button, or, once an adopted save left the garden, the heading that page shows (never <body>).
   // The garden's button stays in #actions while the desk covers it, so only a visible candidate counts.
-  opener: () => ["#actions [data-shop]", "#card-heading", "#brush-title", "#trial-title", "#errand-title", "#map-title"]
-    .map((selector) => document.querySelector<HTMLElement>(selector)).find((e) => !!e && e.getClientRects().length > 0) ?? null,
+  opener: () => document.querySelector<HTMLElement>("#actions [data-shop]")?.getClientRects().length ? document.querySelector<HTMLElement>("#actions [data-shop]") : visibleHeading(),
   available: () => shopAvailable(progress),
 });
+/** The heading the page now shows (never <body>), for focus after another tab's save replaced the page. */
+function visibleHeading(): HTMLElement | null {
+  return ["#card-heading", "#brush-title", "#trial-title", "#errand-title", "#map-title", "#title"]
+    .map((selector) => document.querySelector<HTMLElement>(selector)).find((e) => !!e && e.getClientRects().length > 0) ?? null;
+}
 let shownScene: SceneId | null = null;
 
 function renderFurigana(): void {

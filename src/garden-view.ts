@@ -7,18 +7,20 @@ import digFrameA from "./assets/sprites/pup_dig__a.png";
 import digFrameB from "./assets/sprites/pup_dig__b.png";
 import { choiceButtons } from "./choice-buttons";
 import { greetingCard } from "./dialogue";
-import { catalog } from "./catalog";
+import { catalog, frontSpots } from "./catalog";
+import type { DecorationId, FrontSpot } from "./catalog";
 import { doorstepCells, gardenRain, gridCells, move, moveTargets, openingPlot, plotAt, shopOpen, waterAll, waterableCells } from "./garden";
 import { balancePop, gainHtml } from "./balance-view";
-import { balance, grant, owns, takeBackPayNote } from "./rewards";
+import { balance, grant, owns, place, placedAt, spotOf, takeBackPayNote, unplace, unplacedDecorations } from "./rewards";
+import type { Spot } from "./rewards";
 import { grantCardHtml, letterHtml } from "./grant-view";
 import { inventoryCopy } from "./inventory-view";
 import { shopCopy } from "./shop-view";
 import { plantSprite } from "./plant-art";
 import type { Garden, Plot, Seed } from "./garden";
 import {
-  act, cellActions, cellLocked, cellName, cellStatus, choosePacket, deliver, fullBoardLine, growthLine, harvestLine, moveButton, moveCopy, moveName,
-  moveState, needsWater, pickerSeeds, stageLabel,
+  act, canDecorate, cellButtons, cellDecoration, cellLocked, cellName, cellStatus, choosePacket, decorationCopy, decorationName, decorationTargets, deliver,
+  frontName, fullBoardLine, growthLine, harvestLine, moveButton, moveCopy, moveName, moveState, needsWater, pickerSeeds, stageLabel,
 } from "./plot-board";
 import type { BoardAction, Outcome } from "./plot-board";
 import type { Progress } from "./progress";
@@ -36,6 +38,10 @@ export interface GardenViewDeps {
   openInventory: (opener: HTMLElement) => void;
   /** Step 21: opens むぎの 納屋 over the garden. */
   openShop: (opener: HTMLElement) => void;
+  /** Step 23: the house-front spots to show as buttons in the scene (placement mode), or null for none. Also redraws the placed decorations. */
+  setSpots: (spots: readonly FrontSpot[] | null) => void;
+  /** Step 23: focus the visible page heading (never <body>) after a save from another tab replaced the page. */
+  focusPage: () => void;
 }
 /**
  * `refresh` renders the garden in place, title included, without re-rendering the rest of the page. `noteGrowth` records,
@@ -46,6 +52,8 @@ export interface GardenView {
   noteGrowth(day: number, cells: readonly number[]): void;
   /** The player left the garden: Mugi's letter, shown once, is not drawn again on the next visit. */
   leave(): void;
+  /** A tap on a house-front spot in the scene (placement mode). */
+  pickFront(spot: FrontSpot): void;
 }
 
 export const puddleMessage = "あっ、みずたまり！ メモの おやすみを たしかめよう。";
@@ -86,6 +94,7 @@ function openingLine(garden: Garden, puddle: boolean): string {
   return "";
 }
 
+const plainText = (html: string): string => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 const reducedMotion = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenView {
@@ -102,10 +111,30 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
   let picking = false;
   /** Move mode (step 22): the cell whose plant the trowel holds. View state only: a reload, a new day or a leave ends it. */
   let moving: number | null = null;
+  /**
+   * Decorations (step 23), view state only. `picker`: the かざる sheet is open, for the selected cell ("cell") or for any free
+   * spot ("any"). `placing`: placement mode, the decoration that will be put at the next free cell or spot tapped.
+   * `selectedFront`: a house-front decoration is selected. `modeSig` is the decoration state when one of these began: a
+   * save adopted from another tab that changed it ends them.
+   */
+  let picker: "cell" | "any" | null = null;
+  let placing: DecorationId | null = null;
+  let selectedFront: FrontSpot | null = null;
+  let modeSig = "";
   /** Plants that grew on arrival (PD11): shown once, on the first garden render of that day. */
   let grown: { day: number; cells: readonly number[] } | null = null;
   /** Each action redraws the row under the finger: taps on actions, picks and やめる within 400 ms are ignored. */
   const guard = createTapGuard(() => performance.now());
+
+  /** What decoration modes depend on: the owned decorations and where each stands. */
+  const decorationSig = (progress: Progress): string => JSON.stringify([progress.inventory.decorations, progress.placements]);
+  function endDecorating(): void {
+    picker = null;
+    placing = null;
+    selectedFront = null;
+  }
+  /** Starts a decoration mode (the sheet, placement, a front selection) and remembers the state it began from. */
+  function beginDecorating(): void { modeSig = decorationSig(deps.current()); }
 
   function title(progress: Progress): string {
     const { garden } = progress;
@@ -125,20 +154,44 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     const locked = cellLocked(garden, index);
     const wet = garden.opening === "sprout" && index === garden.openingCell && progress.attempts.sprout?.retried === true;
     const watered = plot?.stage === "growing" && plot.wateredOn === day;
-    const target = moving !== null && moveTargets(progress).includes(index);
+    const decoration = cellDecoration(progress, index);
+    const target = (moving !== null && moveTargets(progress).includes(index)) || (placing !== null && decorationTargets(progress).cells.includes(index));
+    const label = decoration !== undefined ? plainText(decorationName(progress, index)) + (target ? moveCopy.target : "")
+      : moving !== null ? moveName(progress, index, day, rain)
+      : placing !== null ? cellName(garden, index, day, rain) + (target ? moveCopy.target : "")
+      : cellName(garden, index, day, rain);
     const attributes = [
-      `data-cell="${index}"`, `data-stage="${plot?.stage ?? "empty"}"`, `aria-pressed="${index === selected}"`,
-      `aria-label="${moving !== null ? moveName(progress, index, day, rain) : cellName(garden, index, day, rain)}"`,
-      locked || (moving !== null && !target) ? 'aria-disabled="true"' : "", target ? "data-move-target" : "",
+      `data-cell="${index}"`, `data-stage="${plot?.stage ?? (decoration !== undefined ? "decoration" : "empty")}"`, `aria-pressed="${index === selected}"`,
+      `aria-label="${label}"`, decoration !== undefined ? `data-decoration="${decoration}"` : "",
+      locked || ((moving !== null || placing !== null) && !target) ? 'aria-disabled="true"' : "", target ? "data-move-target" : "",
       doorstepCells.includes(index) ? "data-doorstep" : "", watered ? "data-watered" : "", wet ? "data-wet" : "",
     ].filter(Boolean).join(" ");
     const badge = needsWater(garden, plot, day, rain) ? `<img class="cell-badge" src="${waterBadge}" width="20" height="20" alt="">` : "";
     return `<button type="button" class="cell" ${attributes}>
-      <img class="cell-tile" src="${plot ? tiles[plot.stage] : soilTile}" alt="">${plot ? plantArt(plot) : ""}${badge}
-      <span class="cell-label">${stageLabel(plot)}</span></button>`;
+      <img class="cell-tile" src="${plot ? tiles[plot.stage] : soilTile}" alt="">${plot ? plantArt(plot) : ""}${decoration !== undefined
+        ? `<img class="cell-art cell-deco" src="${catalog[decoration].art}" width="30" height="40" alt="">` : ""}${badge}
+      <span class="cell-label">${decoration !== undefined ? catalog[decoration].name : stageLabel(plot)}</span></button>`;
+  }
+
+  /** The かざる sheet: the unplaced decorations (sprite, ruby name, 48 px rows) and 「やめる」. */
+  function decorationSheet(progress: Progress): string {
+    const rows = unplacedDecorations(progress).map((id) => `<button type="button" class="seed-pick deco-pick" data-deco-pick="${id}">
+      <img src="${catalog[id].art}" width="24" height="32" alt=""><span>${catalog[id].name}</span></button>`).join("");
+    return `<div class="seed-sheet deco-sheet" role="group" aria-label="${decorationCopy.pickerLabel}">${rows}
+      <button type="button" class="quiet-button" data-deco-close>${decorationCopy.quit}</button></div>`;
   }
 
   function actionRow(progress: Progress, day: number): string {
+    if (picker !== null) return decorationSheet(progress);
+    if (placing !== null) {
+      // The free house-front spots are also buttons here, so a small screen that shows the board and not the scene can still reach them.
+      const spots = decorationTargets(deps.current()).front.map((spot) => `<button type="button" data-place-front="${spot}">${frontName(spot)}</button>`).join("");
+      return `<div class="choices board-actions">${spots}<button type="button" data-place-cancel>${decorationCopy.quit}</button></div>`;
+    }
+    if (selectedFront !== null) {
+      return `<div class="choices board-actions">${[["shift", decorationCopy.move], ["stow", decorationCopy.putAway]].map(([action, label]) =>
+        `<button type="button" data-board="${action}">${label}</button>`).join("")}</div>`;
+    }
     if (selected === null) return "";
     if (moving !== null) {
       return `<div class="choices board-actions"><button type="button" data-move-cancel>${moveCopy.quit}</button></div>`;
@@ -153,7 +206,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
         <button type="button" class="quiet-button" data-board-close>${boardCopy.quit}</button></div>`;
     }
     const trowel = moveButton(progress, selected);
-    const buttons = [...cellActions(progress.garden, selected, day), ...(trowel ? [trowel] : [])];
+    const buttons = [...cellButtons(progress, selected, day), ...(trowel ? [trowel] : [])];
     return `<div class="choices board-actions">${buttons.map(({ action, label, disabled }) =>
       `<button type="button" data-board="${action}" ${disabled ? "disabled" : ""}>${label}</button>`).join("")}</div>`;
   }
@@ -206,7 +259,13 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       picking = false;
       moving = null;
       letter = null;
+      endDecorating();
     }
+    // The decoration modes end when the decorations changed under them (another tab's save was adopted) or can no longer act.
+    if ((picker !== null || placing !== null || selectedFront !== null) && (decorationSig(progress) !== modeSig || !shopOpen(garden))) endDecorating();
+    if (placing !== null && !owns(progress, placing)) placing = null;
+    if (picker !== null && !canDecorate(progress)) picker = null;
+    if (selectedFront !== null && progress.placements.front[selectedFront] === undefined) selectedFront = null;
     if (progress.notes.backPay !== null) {
       const arrived = takeBackPayNote(progress);
       letter = arrived.length > 0 ? letterHtml(arrived, progress) : null;
@@ -230,26 +289,40 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     const puddle = progress.attempts.sprout?.retried === true;
     const rain = gardenRain(progress, day);
     const full = selected === null ? null : fullBoardLine(progress, selected);
-    const status = moving !== null ? moveCopy.prompt : line ?? (selected !== null
-      ? cellStatus(garden, selected, day, rain) + (full === null ? "" : ` ${full}`) : openingLine(garden, puddle));
+    const front = progress.placements.front;
+    const status = placing !== null ? (spotOf(progress, placing) === null ? decorationCopy.promptNew : decorationCopy.prompt)
+      : moving !== null ? moveCopy.prompt
+      : line ?? (selectedFront !== null && front[selectedFront] !== undefined
+        ? `${frontName(selectedFront)}：${catalog[front[selectedFront]!].name}` : selected !== null
+      ? (cellDecoration(progress, selected) !== undefined ? decorationName(progress, selected) : cellStatus(garden, selected, day, rain))
+        + (full === null ? "" : ` ${full}`) : openingLine(garden, puddle));
     const hint = garden.opening === "planting" && garden.openingCell === null ? " hint-doorstep" : "";
+    // In placement mode the button stays (disabled) so the board does not shift under a double tap (step 23).
     const sprinkler = moving === null && owns(progress, "sprinkler") && waterableCells(garden, day, rain).length > 0
-      ? `<button type="button" class="quiet-button sprinkler-button" data-sprinkler>
+      ? `<button type="button" class="quiet-button sprinkler-button" data-sprinkler ${placing !== null ? "disabled" : ""}>
         <img src="${catalog.sprinkler.art}" width="32" height="32" alt=""><span>${boardCopy.sprinkler}</span></button>` : "";
     const top = `${letter ?? ""}${garden.opening === "sprout" ? choiceButtons(scenes.sprout.actions) : ""}${sprinkler}
-    <div class="board${hint}"${moving !== null ? " data-moving" : ""} role="group" aria-label="${garden.opening === "planting" ? "どこに 植える？" : "畑"}">
+    <div class="board${hint}"${moving !== null || placing !== null ? " data-moving" : ""} role="group" aria-label="${garden.opening === "planting" ? "どこに 植える？" : "畑"}">
       ${Array.from({ length: gridCells }, (_, index) => cell(progress, index, day, rain)).join("")}
     </div>`;
     const shown = shopOpen(garden);
     const coins = shown || progress.wallet.earned > 0 ? coin.html(balance(progress)) : "";
+    const decorate = placing === null && picker === null && canDecorate(progress)
+      ? `<button type="button" class="quiet-button inventory-button decorate-button" data-decorate-any>${decorationCopy.place}</button>` : "";
     const inventory = shown || coins
       ? `<div class="garden-tools">${shown ? `<button type="button" class="quiet-button inventory-button" data-inventory>${inventoryCopy.title}</button>`
-        + `<button type="button" class="quiet-button inventory-button shop-button" data-shop>${shopCopy.title}</button>` : ""}${coins}</div>` : "";
-    const bottom = `${actionRow(progress, day)}${inventory}
+        + `<button type="button" class="quiet-button inventory-button shop-button" data-shop>${shopCopy.title}</button>` : ""}${decorate}${coins}</div>` : "";
+    const standing = frontSpots.filter((spot) => front[spot] !== undefined);
+    const frontRow = standing.length === 0 ? "" : `<div class="front-row" role="group" aria-label="${plainText(decorationCopy.frontLabel)}">${standing.map((spot) =>
+      `<button type="button" class="front-item" data-front-select="${spot}" aria-pressed="${spot === selectedFront}"
+        aria-label="${plainText(frontName(spot))}：${plainText(catalog[front[spot]!].name)}">
+        <img src="${catalog[front[spot]!].art}" width="24" height="32" alt=""><span class="front-item-text"><small>${frontName(spot)}</small>${catalog[front[spot]!].name}</span></button>`).join("")}</div>`;
+    const bottom = `${frontRow}${actionRow(progress, day)}${inventory}
     ${garden.opening === "planted" ? `<div class="teacher-invite">
       <p>せんせい「あら。${ruby("雨", "あめ")}の${ruby("字", "じ")}に、ほんとの${ruby("雨", "あめ")}。」</p>
       <button type="button" class="quiet-button" data-action="visit-teacher">${ruby("習字", "しゅうじ")}をのぞく</button>
     </div><p class="after-action">つぎの ひに、はたけを のぞいてみよう。</p>` : ""}`;
+    deps.setSpots(placing === null ? null : decorationTargets(progress).front);
     return { top, status, bottom };
   }
 
@@ -316,13 +389,19 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       putDown(index);
       return;
     }
+    if (placing !== null) {
+      putDecoration({ cell: index });
+      return;
+    }
     const progress = deps.current();
     if (cellLocked(progress.garden, index)) {
       setStatus(boardCopy.lock);
       return;
     }
-    if (index === selected) return;
+    if (index === selected && selectedFront === null && picker === null) return;
     selected = index;
+    selectedFront = null;
+    picker = null;
     line = null;
     picking = false;
     refresh();
@@ -363,11 +442,142 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     animate(to, "bounce");
   }
 
+  /** 「飾る」 (an empty cell) or the garden's 「飾る」 (any free spot): opens the sheet of unplaced decorations. */
+  function openDecorations(kind: "cell" | "any"): void {
+    const progress = deps.current();
+    if (!canDecorate(progress) || (kind === "cell" && (selected === null || !cellButtons(progress, selected, deps.day()).some((b) => b.action === "decorate")))) return;
+    beginDecorating();
+    picker = kind;
+    picking = false;
+    line = null;
+    refresh();
+    actions.querySelector<HTMLButtonElement>(".deco-pick")?.focus({ preventScroll: true });
+  }
+
+  function closeDecorations(): void {
+    const kind = picker;
+    picker = null;
+    refresh();
+    (kind === "cell" ? actions.querySelector<HTMLButtonElement>('[data-board="decorate"]') : actions.querySelector<HTMLButtonElement>("[data-decorate-any]"))
+      ?.focus({ preventScroll: true });
+  }
+
+  /** What is selected, as the decoration it holds: a decoration cell or a selected house-front decoration. */
+  function selectedDecoration(progress: Progress): DecorationId | undefined {
+    if (selectedFront !== null) return progress.placements.front[selectedFront];
+    return selected === null ? undefined : cellDecoration(progress, selected);
+  }
+
+  /** A choice in the sheet: from a cell it is placed there at once; from the garden button it starts placement mode. */
+  function pickDecoration(id: DecorationId): void {
+    const progress = deps.current();
+    if (picker === null || !unplacedDecorations(progress).includes(id)) return;
+    if (picker === "cell") {
+      if (selected !== null) putDecoration({ cell: selected }, id, false);
+      return;
+    }
+    picker = null;
+    placing = id;
+    selected = null;
+    selectedFront = null;
+    beginDecorating();
+    refresh();
+    actions.querySelector<HTMLButtonElement>("[data-place-cancel]")?.focus({ preventScroll: true });
+  }
+
+  /** 「動かす」: the selected decoration is picked up; free cells and spots show where it can go. */
+  function pickUpDecoration(): void {
+    const progress = deps.current();
+    const id = selectedDecoration(progress);
+    if (id === undefined) return;
+    placing = id;
+    beginDecorating();
+    line = null;
+    refresh();
+    actions.querySelector<HTMLButtonElement>("[data-place-cancel]")?.focus({ preventScroll: true });
+  }
+
+  function cancelPlacing(): void {
+    const progress = deps.current();
+    const id = placing;
+    placing = null;
+    refresh();
+    const standing = id === null ? null : spotOf(progress, id);
+    const back = standing !== null && "front" in standing
+      ? actions.querySelector<HTMLButtonElement>(`[data-front-select="${standing.front}"]`)
+      : actions.querySelector<HTMLButtonElement>('[data-board="shift"]') ?? (selected === null ? null : cellButton(selected));
+    (back ?? actions.querySelector<HTMLButtonElement>("[data-decorate-any]"))?.focus({ preventScroll: true });
+  }
+
+  /**
+   * True when the save just written was refused because another tab's was ahead: `persist` adopted it and re-rendered the
+   * whole page (possibly away from the garden), so nothing here may draw again or leave focus on a vanished button.
+   */
+  function adoptedElsewhere(before: Progress): boolean {
+    if (deps.current() === before) return false;
+    endDecorating();
+    line = null;
+    const now = deps.current();
+    // Away from the garden nothing of it may stay in the page (a hidden write card's target must not show beside a decoration sheet).
+    if (now.place !== "garden" || now.mapOpen) actions.replaceChildren();
+    deps.focusPage();
+    return true;
+  }
+
+  /** Puts `id` (default: the one in hand) at `spot`: one save. Taps that cannot place do nothing; the guard drops a chained tap. */
+  function putDecoration(spot: Spot, id: DecorationId | null = placing, tapped = true): void {
+    const progress = deps.current();
+    if (id === null || (tapped && !guard.allow())) return; // a sheet choice was already guarded by `handle`
+    const was = spotOf(progress, id);
+    if (!place(progress, id, spot)) return;
+    placing = null;
+    picker = null;
+    if ("front" in spot) { selectedFront = spot.front; selected = null; } else { selected = spot.cell; selectedFront = null; }
+    const name = catalog[id].name;
+    deps.persist();
+    if (adoptedElsewhere(progress)) return;
+    modeSig = decorationSig(deps.current()); // the selection follows our own change; only another tab's change ends it
+    line = was === null ? decorationCopy.placed(name) : decorationCopy.moved(name);
+    refresh();
+    (selectedFront !== null ? actions.querySelector<HTMLButtonElement>(`[data-front-select="${selectedFront}"]`) : selected === null ? null : cellButton(selected))
+      ?.focus({ preventScroll: true });
+    if (selected !== null) animate(selected, "bounce");
+  }
+
+  /** 「しまう」: the selected decoration goes back to もちもの (it stays owned). */
+  function putAway(): void {
+    const progress = deps.current();
+    const id = selectedDecoration(progress);
+    if (id === undefined || !unplace(progress, id)) return;
+    const wasFront = selectedFront !== null;
+    selectedFront = null;
+    deps.persist();
+    if (adoptedElsewhere(progress)) return;
+    line = decorationCopy.putAwayLine(catalog[id].name);
+    refresh();
+    (wasFront ? actions.querySelector<HTMLButtonElement>("[data-decorate-any]") : selected === null ? null : cellButton(selected))
+      ?.focus({ preventScroll: true });
+  }
+
+  /** A house-front decoration is selected from the row under the board. */
+  function selectFront(spot: FrontSpot): void {
+    const progress = deps.current();
+    if (placing !== null || progress.placements.front[spot] === undefined) return;
+    selectedFront = spot;
+    selected = null;
+    picker = null;
+    picking = false;
+    line = null;
+    beginDecorating();
+    refresh();
+    actions.querySelector<HTMLButtonElement>(`[data-front-select="${spot}"]`)?.focus({ preventScroll: true });
+  }
+
   /** The sprinkler: one tap waters every plot that asks for water, one save. A second tap finds nothing left to water. */
   function sprinkle(): void {
     const progress = deps.current();
     const day = deps.day();
-    if (moving !== null || !owns(progress, "sprinkler")) return;
+    if (moving !== null || placing !== null || !owns(progress, "sprinkler")) return;
     const rain = gardenRain(progress, day);
     const cells = waterableCells(progress.garden, day, rain);
     const { garden, count } = waterAll(progress.garden, day, rain);
@@ -470,7 +680,8 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     // The action row changes height with the mode, so the next button can land under the finger of a double tap: the
     // もちもの and 納屋 buttons wait out the same quiet period as the board's own buttons (step 22).
     const guarded = board !== undefined || pick !== undefined ||
-      ["data-board-close", "data-sprinkler", "data-move-cancel", "data-inventory", "data-shop"].some((a) => button.hasAttribute(a));
+      ["data-board-close", "data-sprinkler", "data-move-cancel", "data-inventory", "data-shop", "data-deco-pick", "data-deco-close", "data-place-cancel",
+        "data-front-select", "data-decorate-any", "data-place-front"].some((a) => button.hasAttribute(a));
     if (guarded && !guard.allow()) return true;
     if (button.hasAttribute("data-inventory")) {
       deps.openInventory(button);
@@ -492,12 +703,44 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       cancelMove();
       return true;
     }
+    if (button.hasAttribute("data-place-front")) {
+      if (placing !== null) putDecoration({ front: button.dataset.placeFront as FrontSpot }, placing, false);
+      return true;
+    }
+    if (button.hasAttribute("data-place-cancel")) {
+      cancelPlacing();
+      return true;
+    }
+    if (button.hasAttribute("data-deco-close")) {
+      closeDecorations();
+      return true;
+    }
+    if (button.hasAttribute("data-deco-pick")) {
+      pickDecoration(button.dataset.decoPick as DecorationId);
+      return true;
+    }
+    if (button.hasAttribute("data-decorate-any")) {
+      openDecorations("any");
+      return true;
+    }
+    if (button.hasAttribute("data-front-select")) {
+      selectFront(button.dataset.frontSelect as FrontSpot);
+      return true;
+    }
+    if (board === "decorate") {
+      openDecorations("cell");
+      return true;
+    }
+    if (board === "shift" || board === "stow") {
+      if (selectedDecoration(progress) !== undefined) (board === "shift" ? pickUpDecoration : putAway)();
+      return true;
+    }
     if (board === "move") {
       if (selected !== null && moveButton(progress, selected)?.disabled === false) pickUp();
       return true;
     }
     if (board !== undefined) {
-      if (cellActions(progress.garden, selected ?? -1, deps.day()).some((b) => b.action === board && !b.disabled)) {
+      if (cellButtons(progress, selected ?? -1, deps.day()).some((b) => b.action === board && !b.disabled)) {
         boardAction(board as BoardAction);
       }
       return true;
@@ -525,6 +768,12 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     if (event.key === "Escape" && moving !== null) {
       event.preventDefault();
       cancelMove();
+    } else if (event.key === "Escape" && placing !== null) {
+      event.preventDefault();
+      cancelPlacing();
+    } else if (event.key === "Escape" && picker !== null) {
+      event.preventDefault();
+      closeDecorations();
     } else if (event.key === "Escape" && picking) {
       event.preventDefault();
       closePicker();
@@ -550,7 +799,8 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
   actions.addEventListener("lostpointercapture", () => { soilSwipe = undefined; });
 
   return {
-    render, handle, refresh, leave() { letter = null; moving = null; },
+    render, handle, refresh, leave() { letter = null; moving = null; endDecorating(); deps.setSpots(null); },
+    pickFront(spot) { if (placing !== null && !deps.current().placements.front[spot]) putDecoration({ front: spot }); },
     noteGrowth(day, cells) { if (cells.length > 0) grown = { day, cells }; },
   };
 }

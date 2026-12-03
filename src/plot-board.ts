@@ -1,17 +1,17 @@
-import { catalog, seedIds } from "./catalog";
-import type { SeedId } from "./catalog";
-import { cover, dig, fill, harvest, moveTargets, needsWater, plotAt, sow, water } from "./garden";
+import { catalog, frontSpots, seedIds } from "./catalog";
+import type { DecorationId, FrontSpot, SeedId } from "./catalog";
+import { cover, dig, fill, harvest, moveTargets, needsWater, plotAt, shopOpen, sow, water } from "./garden";
 import type { Garden, Plot, Seed } from "./garden";
 import { markAttempt } from "./progress";
 import type { Progress } from "./progress";
-import { grant, owns, seedCount } from "./rewards";
+import { grant, owns, seedCount, unplacedDecorations } from "./rewards";
 import { ruby } from "./scenes";
 
 // The plot board's rules (step 17, design §4.4), DOM-free: what each cell shows and offers, and the board actions.
 // Every action goes through a C14 function in garden.ts; the view persists once per action that changed something.
 
 export type BoardAction = "dig" | "fill" | "sow" | "cover" | "water" | "harvest";
-export type ButtonAction = BoardAction | "move";
+export type ButtonAction = BoardAction | "move" | "decorate" | "shift" | "stow";
 export interface ActionButton { action: ButtonAction; label: string; disabled: boolean }
 /** "plantedOpening": the opening plant went in; the caller completes the `plant` scene. "puddle": the sprout scene's water. */
 export type Outcome = "dug" | "filled" | "sown" | "covered" | "float" | "planted" | "plantedOpening" | "watered" | "puddle" | "harvested" | "none";
@@ -203,4 +203,58 @@ export const fullBoardLine = (p: Progress, cell: number): string | null =>
 /** The cell's accessible name; in move mode an empty cell that can take the plant also says so. */
 export function moveName(p: Progress, cell: number, day: number, rain = false): string {
   return cellName(p.garden, cell, day, rain) + (moveTargets(p).includes(cell) ? moveCopy.target : "");
+}
+
+// Decorations (step 23, design §4.4, §4.5, §A.4). Placement mode and the picker are view state; these are the rules.
+
+/** Copy: design §A.4 for the three labels and the spot names; the lines are provisional (C15). Ruby HTML. */
+export const decorationCopy = {
+  place: `${ruby("飾", "かざ")}る`,
+  move: `${ruby("動", "うご")}かす`,
+  putAway: "しまう",
+  prompt: moveCopy.prompt,
+  promptNew: `どこに ${ruby("飾", "かざ")}る？`,
+  quit: "やめる",
+  pickerLabel: "飾る ものを えらぶ",
+  frontLabel: "家の 前",
+  placed: (name: string): string => `${name}を ${ruby("飾", "かざ")}ったよ。`,
+  moved: (name: string): string => `${name}を ${ruby("移", "うつ")}したよ。`,
+  putAwayLine: (name: string): string => `${name}を しまったよ。`,
+};
+
+const frontNames: Record<FrontSpot, string> = {
+  door: `${ruby("玄関", "げんかん")}の ${ruby("横", "よこ")}`,
+  post: `ポストの ${ruby("横", "よこ")}`,
+  fence: `${ruby("塀", "へい")}の ${ruby("前", "まえ")}`,
+};
+
+/** A house-front spot's name (ruby HTML). */
+export const frontName = (spot: FrontSpot): string => frontNames[spot];
+
+/** The decoration standing in a garden cell, if any. */
+export const cellDecoration = (p: Progress, cell: number): DecorationId | undefined => p.placements.garden[cell];
+
+/** 「{n}番：{名前}」 for a decoration cell (ruby HTML), n = cell + 1. */
+export const decorationName = (p: Progress, cell: number): string =>
+  `${cell + 1}${ruby("番", "ばん")}：${catalog[cellDecoration(p, cell)!].name}`;
+
+/** Decorations can be placed once the shop is open (opening sprouted or delivered) and one is still in the box. */
+export const canDecorate = (p: Progress): boolean => shopOpen(p.garden) && unplacedDecorations(p).length > 0;
+
+/**
+ * Every button of a cell: its plot actions (or, with a decoration, 動かす and しまう) and, on an empty cell, 飾る when an
+ * owned decoration is unplaced. The trowel's button is added by the view.
+ */
+export function cellButtons(p: Progress, cell: number, day: number): ActionButton[] {
+  if (cellLocked(p.garden, cell)) return [];
+  if (cellDecoration(p, cell) !== undefined) {
+    return [{ action: "shift", label: decorationCopy.move, disabled: false }, { action: "stow", label: decorationCopy.putAway, disabled: false }];
+  }
+  const buttons = cellActions(p.garden, cell, day);
+  return !plotAt(p.garden, cell) && canDecorate(p) ? [...buttons, { action: "decorate", label: decorationCopy.place, disabled: false }] : buttons;
+}
+
+/** Where a decoration can go: the free garden cells (no plant, no decoration) and the free house-front spots. */
+export function decorationTargets(p: Progress): { cells: number[]; front: FrontSpot[] } {
+  return { cells: moveTargets(p), front: frontSpots.filter((spot) => p.placements.front[spot] === undefined) };
 }

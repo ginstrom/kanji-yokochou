@@ -422,6 +422,30 @@ h2 {
 }
 
 .seed-pick img { image-rendering: pixelated; }
+.deco-pick img { width: 24px; height: 32px; }
+/* Decorations (step 23): the sprite fits the cell; the placed-at-the-house-front row sits under the board. */
+.cell-deco { align-self: start; width: 24px; height: 32px; margin: 2px 0 0; }
+.cell[data-stage="decoration"] .cell-label { font-size: 0.62rem; line-height: 1.05; }
+
+.front-row { display: grid; gap: 6px; margin-top: 8px; }
+.front-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 10px;
+  border: 2px solid #7a573f;
+  border-radius: 6px;
+  background: #f6ecda;
+  color: #3c3428;
+  font-size: 0.95rem;
+  font-weight: 650;
+  text-align: left;
+}
+.front-item img { image-rendering: pixelated; flex: none; }
+.front-item small { display: block; color: var(--muted); font-size: 0.78rem; font-weight: 600; }
+.front-item[aria-pressed="true"] { border-color: #2c241d; outline: 3px solid #2c241d; outline-offset: -5px; }
+.decorate-button { display: block; }
 .seed-sheet .quiet-button { min-height: 48px; }
 .picker-empty { color: var(--muted); font-size: 0.92rem; line-height: 1.6; }
 .inventory-button { display: block; width: 100%; min-height: 48px; margin-top: 10px; }

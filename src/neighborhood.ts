@@ -31,7 +31,10 @@ import { hasNewQuest, questCopy, quests } from "./quests";
 import type { QuestEntry, QuestIcon, QuestTarget } from "./quests";
 import type { Speaker } from "./dialogue";
 import { mailboxArt } from "./paint";
+import { catalog, frontSpots } from "./catalog";
+import type { FrontSpot } from "./catalog";
 import { openingPlot } from "./garden";
+import { frontName } from "./plot-board";
 import { plantSprite } from "./plant-art";
 import type { Place, Progress } from "./progress";
 import { kanjivgHeader } from "./strokes";
@@ -84,6 +87,8 @@ export function mountNeighborhood(
   talkToMugi: () => void,
   day: () => number,
   playtest: boolean,
+  /** Step 23: a tap on a house-front spot while the garden is in placement mode. */
+  placeFront: (spot: FrontSpot) => void = () => {},
 ) {
   const map = document.querySelector<HTMLElement>("#map-pins")!;
   const stage = document.querySelector<HTMLElement>("#destination-art")!;
@@ -137,6 +142,33 @@ export function mountNeighborhood(
     return `<button type="button" class="scene-discovery" data-discover="${id}" aria-label="${name}">${image(art)}</button>`;
   }
 
+  /**
+   * The house front (step 23): each placed decoration drawn beside the door, the post or the fence, and, while the garden is
+   * in placement mode, a 44 px dashed button on every free spot. Decorations are art only (their names are on the board).
+   */
+  let freeSpots: readonly FrontSpot[] = [];
+  const plainText = (html: string): string => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+  function frontHtml(): string {
+    const { front } = current().placements;
+    const placed = frontSpots.flatMap((spot) => {
+      const id = front[spot];
+      return id === undefined || !(id in catalog) ? [] : [image(catalog[id].art, `scene-deco scene-deco-${spot} scene-deco--${id}`)];
+    });
+    const targets = freeSpots.filter((spot) => front[spot] === undefined).map((spot) =>
+      `<button type="button" class="front-spot front-spot-${spot}" data-front="${spot}" aria-label="${plainText(frontName(spot))}"><span aria-hidden="true">＋</span></button>`);
+    return placed.concat(targets).join("");
+  }
+  /** Redraws only the house-front layer (no scene flicker). `spots` null leaves placement mode. */
+  function setSpots(spots: readonly FrontSpot[] | null): void {
+    freeSpots = spots ?? [];
+    const layer = stage.querySelector(".scene-front");
+    if (layer && stage.dataset.place === "garden") {
+      const focused = layer.contains(document.activeElement);
+      layer.innerHTML = frontHtml();
+      if (focused) (document.activeElement as HTMLElement | null)?.blur();
+    }
+  }
+
   function renderPlace(place: Place, rainy: boolean): void {
     const state = current();
     const { garden } = state;
@@ -159,7 +191,7 @@ export function mountNeighborhood(
         props = `<button type="button" class="scene-mugi" data-talk-mugi aria-label="むぎと話す">
           ${portrait("mugi", mugi, mugiTalking)}<span class="mugi-label">むぎ</span>
           ${!state.street.metMugi ? '<span class="mugi-prompt" aria-hidden="true">›</span>' : ""}
-        </button>${image(windBell, "scene-chime")}${discovery("daikon")}${crop}${door}
+        </button>${image(windBell, "scene-chime")}${discovery("daikon")}${crop}${door}<span class="scene-front">${frontHtml()}</span>
           <span class="scene-post">${post}</span>${hanging ? '<canvas class="scene-sheet" width="84" height="84" role="img" aria-label="かざった しゅうじの かみ"></canvas>' : ""}`;
         break;
       }
@@ -210,6 +242,11 @@ export function mountNeighborhood(
     const target = event.target as Element;
     if (target.closest("[data-talk-mugi]")) {
       talkToMugi();
+      return;
+    }
+    const spot = target.closest<HTMLButtonElement>("[data-front]");
+    if (spot) {
+      placeFront(spot.dataset.front as FrontSpot);
       return;
     }
     const button = target.closest<HTMLButtonElement>("[data-discover]");
@@ -333,7 +370,7 @@ export function mountNeighborhood(
     if (!coverageMap.hidden) coverageMap.scrollIntoView({ block: "nearest" });
   });
 
-  return { renderMap, renderPlace, refreshNotebook, animateSpeaker, openCredits: () => creditsPanel.open(), speak: (line: string) => { say.textContent = line; mapSay.textContent = ""; },
+  return { renderMap, renderPlace, setSpots, refreshNotebook, animateSpeaker, openCredits: () => creditsPanel.open(), speak: (line: string) => { say.textContent = line; mapSay.textContent = ""; },
     /** A line on the map itself (visible there, unlike `#street-say`); it stays until the child moves on (`speak`). */
     speakHtml: (html: string) => { mapSay.innerHTML = html; } };
 }

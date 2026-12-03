@@ -1,5 +1,5 @@
-import { catalog, grantSpec, rates, validGrantId } from "./catalog";
-import type { CatalogId, DecorationId, GrantId, GrantSpec, SeedId, ToolId } from "./catalog";
+import { catalog, decorationIds, frontSpots, grantSpec, rates, validGrantId } from "./catalog";
+import type { CatalogId, DecorationId, FrontSpot, GrantId, GrantSpec, SeedId, ToolId } from "./catalog";
 import type { Kanji10, KanjiSkill } from "./curriculum";
 import type { Progress } from "./progress";
 import { practiceRanks } from "./ranks";
@@ -147,5 +147,53 @@ export function buy(p: Progress, id: CatalogId): boolean {
   if (entry.kind === "seed") addSeeds(p, id as SeedId, 1);
   else if (entry.kind === "tool") p.inventory.tools.push(id as ToolId);
   else p.inventory.decorations.push(id as DecorationId);
+  return true;
+}
+
+/** A decoration's place (design 4.5, A4): a garden cell or one of the three spots in front of the house. */
+export type Spot = { cell: number } | { front: FrontSpot };
+
+const gardenCells = 12;
+
+/** The decoration standing at `spot`, if any. */
+export const placedAt = (p: Progress, spot: Spot): DecorationId | undefined =>
+  "front" in spot ? p.placements.front[spot.front] : p.placements.garden[spot.cell];
+
+/** Where `id` stands, or null when it is not placed. */
+export function spotOf(p: Progress, id: DecorationId): Spot | null {
+  for (const [cell, held] of Object.entries(p.placements.garden)) if (held === id) return { cell: Number(cell) };
+  for (const spot of frontSpots) if (p.placements.front[spot] === id) return { front: spot };
+  return null;
+}
+
+/** Owned decorations that stand nowhere, in catalog order. */
+export const unplacedDecorations = (p: Progress): DecorationId[] =>
+  decorationIds.filter((id) => owns(p, id) && spotOf(p, id) === null);
+
+/**
+ * Places an owned decoration at a free spot, or moves it there (design 5.7). False, with nothing changed, for a
+ * decoration not owned, a cell outside 0-11 or holding a plot (any stage), a spot held by another decoration, and its
+ * own current spot. Never touches `inventory`: a placed decoration stays owned (isBehind rule 5a). The only writer of `placements`.
+ */
+export function place(p: Progress, id: DecorationId, spot: Spot): boolean {
+  if (!owns(p, id)) return false;
+  if ("front" in spot) {
+    if (!frontSpots.includes(spot.front)) return false;
+  } else if (!Number.isInteger(spot.cell) || spot.cell < 0 || spot.cell >= gardenCells || p.garden.plots.some((plot) => plot.cell === spot.cell)) {
+    return false;
+  }
+  if (placedAt(p, spot) !== undefined) return false;
+  unplace(p, id);
+  if ("front" in spot) p.placements.front[spot.front] = id;
+  else p.placements.garden[spot.cell] = id;
+  return true;
+}
+
+/** Puts a placed decoration away: its spot empties, it stays in the inventory (rule 5a). False when it is not placed. */
+export function unplace(p: Progress, id: DecorationId): boolean {
+  const spot = spotOf(p, id);
+  if (spot === null) return false;
+  if ("front" in spot) delete p.placements.front[spot.front];
+  else delete p.placements.garden[spot.cell];
   return true;
 }

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { cover, dig, gardenRain, growGarden, growPlots, openingPlot, plotAt, sow, water } from "./garden";
 import type { Garden, Growth, Plot } from "./garden";
-import { act, cellActions, growthLine, harvestLine, cellLocked, cellName, cellStatus, choosePacket, deliver, fullBoardLine, moveButton, moveCopy, moveName, moveState, needsWater, pickerSeeds, stageLabel } from "./plot-board";
+import { act, cellActions, cellButtons, decorationCopy, decorationName, decorationTargets, frontName, canDecorate, cellDecoration, growthLine, harvestLine, cellLocked, cellName, cellStatus, choosePacket, deliver, fullBoardLine, moveButton, moveCopy, moveName, moveState, needsWater, pickerSeeds, stageLabel } from "./plot-board";
 import { finishScene, newProgress, promoteGarden, readSave, saveKey } from "./progress";
 import type { Progress } from "./progress";
-import { addSeeds, seedCount } from "./rewards";
+import { addSeeds, place, seedCount } from "./rewards";
 import { isStreetOpen } from "./street";
 import { memoryStorage } from "./test-support/memory-storage";
 import { v4StageSave } from "./test-support/fixtures/saves";
@@ -456,5 +456,88 @@ describe("tool copy (step 22): every kanji has furigana", () => {
     }
     expect(plain(moveCopy.prompt)).toBe("どこに 移す？");
     expect(plain(moveCopy.moved(4))).toBe("5番に 移したよ。");
+  });
+});
+
+describe("decorations on the board (step 23)", () => {
+  /** A delivered garden (the shop is open) owning the かかし and the ちょうちん, with a plant in cell 1. */
+  function home(): Progress {
+    const p = met();
+    p.garden = { ...board(growing(1, 2, D)), opening: "delivered" };
+    p.inventory.decorations = ["scarecrow", "lantern"];
+    return p;
+  }
+  const names = (p: Progress, cell: number): string[] => cellButtons(p, cell, D).map(({ action, label, disabled }) => `${action}${disabled ? "(off)" : ""}:${plain(label)}`);
+
+  it("an empty cell offers 穴を 掘る and, with an unplaced decoration, 飾る", () => {
+    const p = home();
+    expect(names(p, 3)).toEqual(["dig:穴を 掘る", "decorate:飾る"]);
+    place(p, "scarecrow", { cell: 4 });
+    expect(names(p, 3)).toEqual(["dig:穴を 掘る", "decorate:飾る"]);
+    place(p, "lantern", { front: "door" });
+    expect(canDecorate(p)).toBe(false);
+    expect(names(p, 3)).toEqual(["dig:穴を 掘る"]);
+  });
+
+  it("offers no 飾る before the shop opens (opening not yet sprouted) or on a plot", () => {
+    const p = home();
+    p.garden = { ...p.garden, opening: "planted" };
+    expect(canDecorate(p)).toBe(false);
+    p.garden = { ...p.garden, opening: "delivered" };
+    expect(names(p, 1)).not.toContain("decorate:飾る");
+  });
+
+  it("a decoration cell offers 動かす and しまう, never 穴を 掘る (AC10)", () => {
+    const p = home();
+    place(p, "scarecrow", { cell: 3 });
+    expect(names(p, 3)).toEqual(["shift:動かす", "stow:しまう"]);
+    expect(cellDecoration(p, 3)).toBe("scarecrow");
+    expect(act(p, 3, "dig", D)).toBe("none");
+    expect(plotAt(p.garden, 3)).toBeUndefined();
+  });
+
+  it("digging works again once the decoration is moved away (AC10)", () => {
+    const p = home();
+    place(p, "scarecrow", { cell: 3 });
+    place(p, "scarecrow", { cell: 5 });
+    expect(act(p, 3, "dig", D)).toBe("dug");
+    expect(plotAt(p.garden, 3)?.stage).toBe("hole");
+    expect(act(p, 5, "dig", D)).toBe("none");
+  });
+
+  it("names a decoration cell 「{n}番：{名前}」", () => {
+    const p = home();
+    place(p, "scarecrow", { cell: 3 });
+    expect(plain(decorationName(p, 3))).toBe("4番：かかし");
+    place(p, "lantern", { cell: 6 });
+    expect(plain(decorationName(p, 6))).toBe("7番：ちょうちん");
+  });
+
+  it("placement targets are the free cells and the free front spots, never a plant, a decoration or the opening cell's plant", () => {
+    const p = home();
+    place(p, "scarecrow", { cell: 3 });
+    place(p, "lantern", { front: "post" });
+    const targets = decorationTargets(p);
+    expect(targets.cells).toEqual([0, 2, 4, 5, 6, 7, 8, 9, 10, 11].filter((cell) => cell !== 1));
+    expect(targets.front).toEqual(["door", "fence"]);
+  });
+
+  it("a full board still has the three front spots", () => {
+    const p = home();
+    p.garden = { ...p.garden, plots: Array.from({ length: 12 }, (_, cell) => growing(cell, 1, D)) };
+    expect(decorationTargets(p)).toEqual({ cells: [], front: ["door", "post", "fence"] });
+  });
+
+  it("copy is the design's, with furigana on every kanji", () => {
+    expect(plain(decorationCopy.place)).toBe("飾る");
+    expect(plain(decorationCopy.move)).toBe("動かす");
+    expect(plain(decorationCopy.putAway)).toBe("しまう");
+    expect(plain(frontName("door"))).toBe("玄関の 横");
+    expect(plain(frontName("post"))).toBe("ポストの 横");
+    expect(plain(frontName("fence"))).toBe("塀の 前");
+    for (const html of [decorationCopy.place, decorationCopy.move, decorationCopy.putAway, decorationCopy.prompt, decorationCopy.placed("<ruby>置物<rt>おきもの</rt></ruby>"),
+      decorationCopy.putAwayLine("<ruby>置物<rt>おきもの</rt></ruby>"), frontName("door"), frontName("fence")]) {
+      expect(html.replace(/<ruby>.*?<\/ruby>/g, "").replace(/<[^>]+>/g, "")).not.toMatch(/[一-鿿]/);
+    }
   });
 });

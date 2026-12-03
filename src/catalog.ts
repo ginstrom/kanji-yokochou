@@ -11,7 +11,10 @@ import blueFlowerArt from "./assets/sprites/seed_blue_flower.png";
 import placeholderArt from "./assets/sprites/item_placeholder.png";
 import sprinklerArt from "./assets/sprites/sprinkler.png";
 import trowelArt from "./assets/sprites/trowel.png";
-import hanamaruArt from "./assets/sprites/lantern_hanamaru.png";
+import hanamaruArt from "./assets/sprites/deco_lantern_hanamaru.png";
+import scarecrowArt from "./assets/sprites/deco_scarecrow.png";
+import lanternArt from "./assets/sprites/deco_lantern.png";
+import tanukiArt from "./assets/sprites/deco_tanuki.png";
 
 // Catalog IDs, grants, wallet and inventory shapes (contract C3). Step 02 defines IDs; step 15 adds entries, rates and grant specs.
 // Pure: no DOM, no saves.
@@ -97,9 +100,9 @@ export const catalog: Record<CatalogId, CatalogEntry> = {
   daikon: seed("daikon", "大根(だいこん)", daikonArt, 20),
   sprinkler: unique("sprinkler", "tool", "スプリンクラー", 120, sprinklerArt),
   trowel: unique("trowel", "tool", "こて", null, trowelArt),
-  scarecrow: unique("scarecrow", "decoration", "かかし", 60),
-  lantern: unique("lantern", "decoration", "ちょうちん", 40),
-  tanuki: unique("tanuki", "decoration", "たぬきの 置物(おきもの)", 100),
+  scarecrow: unique("scarecrow", "decoration", "かかし", 60, scarecrowArt),
+  lantern: unique("lantern", "decoration", "ちょうちん", 40, lanternArt),
+  tanuki: unique("tanuki", "decoration", "たぬきの 置物(おきもの)", 100, tanukiArt),
   "lantern-hanamaru": unique("lantern-hanamaru", "decoration", "花丸(はなまる)の ちょうちん", null, hanamaruArt),
 };
 

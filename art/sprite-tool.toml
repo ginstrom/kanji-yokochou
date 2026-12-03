@@ -13,6 +13,12 @@ anchor = [6, 6]
 display_scale = 2
 outline = ["k"]
 
+[canvas.deco]
+size = [24, 32]
+anchor = [12, 30]
+display_scale = 2
+outline = ["k"]
+
 [canvas.resident]
 size = [24, 24]
 anchor = [12, 22]

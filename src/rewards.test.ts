@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isBehind, newProgress, readSave, saveUnlessBehind, storedAhead } from "./progress";
 import type { Progress } from "./progress";
-import { addSeeds, backPay, balance, buy, earn, grant, owns, seedCount, shopOffers, takeBackPayNote, takeSeed } from "./rewards";
+import { addSeeds, backPay, balance, buy, earn, grant, owns, place, placedAt, seedCount, shopOffers, spotOf, takeBackPayNote, takeSeed, unplace, unplacedDecorations } from "./rewards";
 import type { CatalogId } from "./catalog";
 import trialSource from "./trial.ts?raw";
 import { memoryStorage } from "./test-support/memory-storage";
@@ -668,5 +668,108 @@ describe("purchases and two tabs (step 21)", () => {
     const fresh = storedAhead(storage, "k", b, 10)!.progress;
     expect(buy(fresh, "lantern")).toBe(false);
     expect(fresh.wallet.spent).toBe(60);
+  });
+});
+
+describe("place and unplace (step 23)", () => {
+  const home = (...ids: ("scarecrow" | "lantern" | "tanuki" | "lantern-hanamaru")[]): Progress => {
+    const a = p();
+    a.inventory.decorations = [...ids];
+    return a;
+  };
+  const plot = (cell: number, stage: "hole" | "seeded" | "covered" | "growing" = "hole") => ({
+    cell, stage, seed: stage === "hole" ? null : "flower" as const, plantedOn: null, wateredOn: null, grewOn: null, growth: 0 as const,
+  });
+
+  it("places an owned decoration on an empty cell or a front spot", () => {
+    const a = home("scarecrow", "lantern");
+    expect(place(a, "scarecrow", { cell: 3 })).toBe(true);
+    expect(place(a, "lantern", { front: "door" })).toBe(true);
+    expect(a.placements).toEqual({ garden: { 3: "scarecrow" }, front: { door: "lantern" } });
+    expect(spotOf(a, "scarecrow")).toEqual({ cell: 3 });
+    expect(spotOf(a, "lantern")).toEqual({ front: "door" });
+    expect(placedAt(a, { cell: 3 })).toBe("scarecrow");
+    expect(placedAt(a, { front: "post" })).toBeUndefined();
+    expect(unplacedDecorations(a)).toEqual([]);
+  });
+
+  it("refuses an unowned decoration, a bad cell, a plot cell of any stage and a spot held by another", () => {
+    const a = home("scarecrow", "lantern", "tanuki");
+    a.garden = { ...a.garden, plots: [plot(1, "hole"), plot(2, "seeded"), plot(4, "covered"), plot(5, "growing")] };
+    place(a, "lantern", { cell: 6 });
+    place(a, "tanuki", { front: "fence" });
+    const before = structuredClone(a);
+    for (const spot of [{ cell: 1 }, { cell: 2 }, { cell: 4 }, { cell: 5 }, { cell: 12 }, { cell: -1 }, { cell: 1.5 }, { cell: 6 }]) {
+      expect(place(a, "scarecrow", spot), JSON.stringify(spot)).toBe(false);
+    }
+    expect(place(a, "scarecrow", { front: "fence" })).toBe(false);
+    expect(place(a, "lantern-hanamaru", { cell: 7 })).toBe(false);
+    expect(place(a, "scarecrow", { front: "roof" as "door" })).toBe(false);
+    expect(a).toEqual(before);
+  });
+
+  it("moves a placed decoration so it stands in exactly one spot, and refuses its current spot", () => {
+    const a = home("scarecrow");
+    place(a, "scarecrow", { cell: 3 });
+    expect(place(a, "scarecrow", { cell: 3 })).toBe(false);
+    expect(place(a, "scarecrow", { front: "door" })).toBe(true);
+    expect(a.placements).toEqual({ garden: {}, front: { door: "scarecrow" } });
+    expect(place(a, "scarecrow", { front: "door" })).toBe(false);
+    expect(place(a, "scarecrow", { cell: 9 })).toBe(true);
+    expect(a.placements).toEqual({ garden: { 9: "scarecrow" }, front: {} });
+  });
+
+  it("unplace empties the spot, keeps the decoration in the inventory and refuses when not placed", () => {
+    const a = home("scarecrow", "tanuki");
+    expect(unplace(a, "scarecrow")).toBe(false);
+    place(a, "scarecrow", { cell: 3 });
+    place(a, "tanuki", { front: "post" });
+    const inventory = structuredClone(a.inventory);
+    expect(unplace(a, "scarecrow")).toBe(true);
+    expect(a.placements).toEqual({ garden: {}, front: { post: "tanuki" } });
+    expect(a.inventory).toEqual(inventory);
+    expect(unplace(a, "scarecrow")).toBe(false);
+    expect(unplacedDecorations(a)).toEqual(["scarecrow"]);
+  });
+
+  it("placing never changes the inventory, the wallet or the grants", () => {
+    const a = home("scarecrow");
+    const { inventory, wallet, grants } = structuredClone(a);
+    place(a, "scarecrow", { cell: 0 });
+    place(a, "scarecrow", { front: "fence" });
+    unplace(a, "scarecrow");
+    expect({ inventory: a.inventory, wallet: a.wallet, grants: a.grants }).toEqual({ inventory, wallet, grants });
+  });
+
+  it("two tabs: a placement never makes a stale tab adopt a save, and no progress is dropped (rule 5a)", () => {
+    const storage = memoryStorage();
+    const start = home("scarecrow");
+    saveUnlessBehind(storage, "k", start, 10);
+    const a = readSave(storage, "k", 10).progress;
+    const b = readSave(storage, "k", 10).progress;
+    place(a, "scarecrow", { cell: 3 });
+    expect(saveUnlessBehind(storage, "k", a, 10)).toBeNull();
+    // The stale tab earns something unrelated: it is not behind (placements are not progress), so it writes.
+    grant(b, "rank:shuji:土:C", 10);
+    const stored = readSave(storage, "k", 10).progress;
+    expect(isBehind(b, stored)).toBe(false);
+    expect(saveUnlessBehind(storage, "k", b, 10)).toBeNull();
+    const last = readSave(storage, "k", 10).progress;
+    expect(last.wallet.earned).toBe(5);
+    expect(last.inventory.decorations).toEqual(["scarecrow"]);
+    // Putting away in a tab that holds every item is never behind either.
+    const afterA = structuredClone(a);
+    unplace(afterA, "scarecrow");
+    expect(isBehind(afterA, a)).toBe(false);
+  });
+
+  it("keeps rule 5a: a decoration stays in the inventory whatever its placement", () => {
+    const a = home("scarecrow");
+    const stored = structuredClone(a);
+    place(a, "scarecrow", { cell: 2 });
+    expect(isBehind(a, stored)).toBe(false);
+    unplace(a, "scarecrow");
+    expect(isBehind(a, stored)).toBe(false);
+    expect(isBehind(stored, a)).toBe(false);
   });
 });
