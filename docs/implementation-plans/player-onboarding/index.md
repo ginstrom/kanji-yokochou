@@ -27,7 +27,7 @@
 | --- | --- | --- | --- | --- | --- |
 | **Slice 1** | | **save reset** | | | |
 | 01 | [01-save-reader-reset.md](01-save-reader-reset.md) | `readSave` reads only the current version and resets older, versionless or invalid saves with a status line; newer saves refused; no backups; migration chain, legacy types and v1–v5 fixtures removed from `progress.ts`; two-tab tests rebuilt on current-version fixtures | — | **yes** (save logic) | done (`d7780a1`) |
-| 02 | [02-compat-removal.md](02-compat-removal.md) | Remaining compatibility code removed from `brush.ts`, `learning.ts`, `scheduler.ts`, `rewards.ts`, `garden.ts`, `minigames/shuji.ts`; validators lose `legacy`; a source-scan test proves no old-version reader remains | 01 | **yes** (save and data logic) | pending |
+| 02 | [02-compat-removal.md](02-compat-removal.md) | Remaining compatibility code removed from `brush.ts`, `learning.ts`, `scheduler.ts`, `rewards.ts`, `garden.ts`, `minigames/shuji.ts`; validators lose `legacy`; a source-scan test proves no old-version reader remains | 01 | **yes** (save and data logic) | done (`0af8c35`) |
 | **Slice 2** | | **naming** (with the v7 save it shares with slice 3) | | | |
 | 03 | [03-pup-name.md](03-pup-name.md) | Pure `src/pup-name.ts`: `validateName` (the §5.2 table), `pupName`, `pupNamePlain`, escaping, suggestions, fallbacks | — | no | pending |
 | 04 | [04-grades-save-v7.md](04-grades-save-v7.md) | `src/chapters.ts` (grades, `GradeId`, registry, `startableGrades`, `gradeLabel`, startable-content check); save v7 (`pup`, `start`, string `chapter` and `studyGrade`); `Chapter` → `GradeId` in street, trial, quests, neighborhood and main; `isBehind` by `gradeIndex` | 02, 03 | **yes** (save shape, two-tab rules) | pending |

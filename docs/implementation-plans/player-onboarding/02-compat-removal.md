@@ -141,3 +141,35 @@ Expected: all pass. The test count drops by the deleted legacy tests; record bef
 - [ ] Index row 02 set to `done` with the commit hash; slice 1 completion noted in [log.md](log.md).
 
 ## 7. Execution record
+
+**Engineer, 2026-12-04.** Code commit `0af8c35` (`Step 02: Remove the remaining compatibility code`) on `main`, not pushed.
+
+Commands (runlog IDs):
+
+| Run | Command | Result |
+| --- | --- | --- |
+| #1426 | `npm test` (baseline at `5a73ad3`) | 1122 passed (50 files) |
+| #1427 | `npx vitest run src/no-legacy.test.ts` (red) | 5 failed: `upgradeTo` (learning.ts comment), `Legacy`, `migrateLearning`, `cardFromReview`, `normalize(` (brush.ts's private ink helper) |
+| #1429 | `npm test` (mid-step) | 2 failed: hand-built test gardens at `sprout`/`delivered` with `plantedOn: null` (now invalid); inputs fixed |
+| #1431 | `npm test` | 1143 passed (51 files) |
+| #1432 | `npm run check` | pass |
+| #1433 | `npm run build` | pass |
+| #1434 | `npm run content:check` | ok |
+| #1435 | `awake.sh node .git/orchestrator/onboarding-step02-qa.mjs` against `npm run preview` | 25/25: Chromium (Pixel 7) and WebKit (iPhone 13, preflight passed), 390×844 and 320×568, reduced motion; fresh save → move-in → opening planted on the board → 習字 on 雨 → reload resumes; no console or page errors |
+
+Evidence: `.git/orchestrator/reports/player-onboarding/step02-qa.json`, `step02-*-shuji.png`. Tests 1122 → 1143 (removed: `cardFromReview`, `migrateLearning` ×3, `readBrush defaults study to null`, the legacy-mode 習字 test, the back-pay lantern-completion test; added: source scan, validator narrowing and reset cases, PD6 stray-key cases, played-opening rain, same-tab trial back pay). The red runs for the narrowing tests were not recorded separately: the code edits were made in the same pass.
+
+Reachability decisions (one per branch):
+
+- `backPay` lantern completion branch (`else if … !owns(p, "lantern-hanamaru")`): **deleted**. `grant()` is the only writer of `p.grants` and gives the lantern in the same call; decorations never leave the inventory (sanitize keeps the known lantern). The same-tab trial-pass path (badge held, grant not yet recorded) is the normal `grant(p, "badge:collar-10")` call: kept, tested from `passTrial(currentSaves.garden("planted"))` (pays once, listed in the note, two-tab test rebuilt on it). New fixture export `passTrial(p, day)` in `saves.ts`; `collared()` uses it.
+- Other `backPay` owed items: unchanged.
+- `plantingDay` fallback to `evidence.plant.day`: **deleted**. `plot-board.ts` sets `plantedOn` on reaching `planted`; `promoteGarden` and `deliver` spread the garden and keep it. `validGarden` now requires a day for `planted`/`sprout`/`delivered` and `null` before.
+- じぶんで saved mode: **deleted**. Writers of `brush.mode` are the desk buttons (`model`, `trace`) and trial-view's `"trace"` target; nothing writes `"recall"`. `BrushMode` is now `"model" | "trace"`; the write-card attempt input became `AttemptMode = BrushMode | "recall"` in `play.ts`. `orderMode` removed from `shuji.ts`. A stored `mode: "recall"` resets.
+- `readBrush`: **deleted**. `saveSheet` always sets `sheet.character`; `emptyBrush` sets `character`, `study`, `drafts`. `validBrush` now requires `character`, `study`, `drafts` and each sheet's `character` (PD6: required in the type).
+- `LegacyBrush`, `LegacySkillRecord`, `LegacyLearningState`, `migrateLearning`, `validReview`, `cardFromReview`, `streakIntervals`, the `legacy` arguments: **deleted**.
+- `validInventory`: `toys` now required (`newProgress` always writes `toys: {}`).
+- Stray `brush.practice` / skill `review` keys: **tolerated and kept, unread** (PD6, as for unknown top-level keys). Pinned in `progress.test.ts`, `brush.test.ts`, `learning.test.ts`, `shuji.test.ts`.
+
+Other: brush.ts's private `normalize()` renamed `normalizeInk()` so the scan's `normalize(` pattern (`/(?<![.\w])normalize\(/`, which ignores `.normalize("NFKC")`) holds. Stale comments reworded in `garden.ts`, `catalog.ts`, `rewards.ts`, `fixtures/gardens.ts`; a `street.test.ts` title lost "(migrated v2)". `readClockOffset` untouched. `saveVersion` still 6; no `Progress` shape change; two-tab suites pass unchanged.
+
+For later steps: `progress.ts`'s `shownElsewhere` still checks the lantern alongside the grant, now redundant but harmless (left, per "leave isBehind alone"); `validCurrent` still calls `validToys` after `validInventory`, also redundant. `gardenRain`'s `planted === null` arm at `sprout` is now unreachable. `plot-board.test.ts:16` builds a delivered garden with `plantedOn: null` that is never validated.

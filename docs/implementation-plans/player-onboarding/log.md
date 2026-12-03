@@ -6,3 +6,4 @@ Run histories, measurements and review summaries for the [plan](index.md). Newes
 | --- | --- | --- |
 | 2026-12-04 | 01 | Engineer: `d7780a1`. Tests 1139 → 1122 (#1416); check #1417, build #1418, content:check #1419 green; browser QA 232/232 on Chromium and WebKit (#1420). Red run #1415. |
 | 2026-12-04 | 01 | Outcome: done. Engineer opus, reviewer opus; verdict clean in review round 1 (reruns #1421–1425 at `5d93266`). N1 accepted, N2 record wording fixed. |
+| 2026-12-04 | 02 | Engineer: `0af8c35`. Tests 1122 → 1143 (#1431); check #1432, build #1433, content:check #1434 green; browser smoke 25/25 on Chromium and WebKit (#1435). Red run #1427. Slice 1 (save reset) complete pending review. |
