@@ -65,7 +65,7 @@ export function nameSheetHtml(state: SheetState): string {
     <div class="pup-suggestions" role="group" aria-labelledby="pup-suggest-title">${suggestions}</div>
     <div id="pup-reading-slot">${hasKanji(state.name) ? readingFieldHtml(state.reading) : ""}</div>
     <p id="pup-error" class="feedback" role="status">${state.error ? errorText[state.error] : ""}</p>
-    <div class="choices single onboarding-actions">${cancel}<button type="button" id="pup-commit"${valid ? "" : " disabled"}>${ruby("決", "き")}める</button></div>
+    <div class="choices single onboarding-actions"><button type="button" id="pup-commit"${valid ? "" : " disabled"}>${ruby("決", "き")}める</button>${cancel}</div>
   </div>`;
 }
 
@@ -80,16 +80,25 @@ export interface OnboardingDeps {
 
 export interface OnboardingView {
   render(step: "name" | "grade"): void;
+  /** Opens the sheet in `dialog` prefilled with the current name; `onClose(true)` after a saved rename. */
+  openRename(dialog: HTMLDialogElement, onClose: (renamed: boolean) => void): void;
 }
 
 const readingErrors: readonly NameError[] = ["reading-needed", "reading-chars", "reading-long"];
 
+interface SheetBinding {
+  /** Forgets typing state; call when the sheet is drawn anew. */
+  reset(): void;
+}
+
 /**
- * Mounts the sheet in `section`. IME-safe (R2): nothing validates or re-renders between compositionstart and
+ * Binds the sheet's behaviour to `section`. IME-safe (R2): nothing validates or re-renders between compositionstart and
  * compositionend, Enter during composition is ignored, and the fields are never re-rendered while typing, so the caret
  * and the IME state survive. Only the reading block is added or removed as the name gains or loses a kanji.
+ * `live` says whether the sheet is on screen (a second scripted click after it closed does nothing); `onValid` gets the
+ * validated name; `onCancel` handles やめる.
  */
-export function mountOnboarding(section: HTMLElement, deps: OnboardingDeps): OnboardingView {
+function bindSheet(section: HTMLElement, live: () => boolean, onValid: (value: PupName) => void, onCancel: () => void): SheetBinding {
   let composing = false;
   /** Fields the player has typed into: an emptied one may say so, an untouched one stays quiet. */
   const touched = new Set<string>();
@@ -129,8 +138,8 @@ export function mountOnboarding(section: HTMLElement, deps: OnboardingDeps): Onb
   }
 
   function submit() {
-    // Once committed, main hides the section: a second (scripted) click on the detached button must not save again.
-    if (section.hidden) return;
+    // Once committed the sheet closes: a second (scripted) click on the detached button must not save again.
+    if (!live()) return;
     const result = refresh(true);
     if (!result) return;
     if (!result.ok) {
@@ -139,9 +148,7 @@ export function mountOnboarding(section: HTMLElement, deps: OnboardingDeps): Onb
       return;
     }
     // Save exactly what validateName returns (normalised, reading in hiragana): validCurrent rejects anything else.
-    commitName(deps.current(), result.value, deps.registry(), deps.owned());
-    deps.persist();
-    deps.done();
+    onValid(result.value);
   }
 
   // Review N3: on a short screen the reading field and 決める sit low; WebKit's focus() leaves a field partly below
@@ -183,13 +190,32 @@ export function mountOnboarding(section: HTMLElement, deps: OnboardingDeps): Onb
       refresh();
       section.querySelector<HTMLButtonElement>("#pup-commit")?.focus();
     } else if (button.id === "pup-commit") submit();
+    else if (button.id === "pup-cancel") onCancel();
   });
 
   return {
-    render(step) {
+    reset() {
       composing = false;
       touched.clear();
       shownError = null;
+    },
+  };
+}
+
+export function mountOnboarding(section: HTMLElement, deps: OnboardingDeps): OnboardingView {
+  const sheet = bindSheet(section, () => !section.hidden, (value) => {
+    commitName(deps.current(), value, deps.registry(), deps.owned());
+    deps.persist();
+    deps.done();
+    // The sheet's ids must not outlive it: the rename dialog draws the same ones.
+    if (section.hidden) section.innerHTML = "";
+  }, () => {});
+  let renameBinding: SheetBinding | null = null;
+  let renameDialog: HTMLDialogElement | null = null;
+
+  return {
+    render(step) {
+      sheet.reset();
       if (step === "grade") {
         // The 級 picker is step 07; with the shipped registry this step is never reached.
         section.innerHTML = "";
@@ -197,6 +223,29 @@ export function mountOnboarding(section: HTMLElement, deps: OnboardingDeps): Onb
       }
       section.innerHTML = nameSheetHtml({ mode: "new", name: "", reading: "", error: null });
       section.querySelector<HTMLElement>("#onboarding-title")?.focus({ preventScroll: true });
+    },
+    openRename(dialog, onClose) {
+      const close = (renamed: boolean) => {
+        if (!dialog.open) return;
+        dialog.close();
+        dialog.innerHTML = "";
+        onClose(renamed);
+      };
+      // Escape (and Android's back) fires `cancel`: close through the same path, with no mutation.
+      dialog.oncancel = (event) => { event.preventDefault(); close(false); };
+      if (!renameBinding || renameDialog !== dialog) {
+        renameDialog = dialog;
+        renameBinding = bindSheet(dialog, () => dialog.open, (value) => {
+          // A rename changes only the name (commitName on a started save); a failed save keeps the sheet open.
+          commitName(deps.current(), value, deps.registry(), deps.owned());
+          if (deps.persist()) close(true);
+        }, () => close(false));
+      }
+      renameBinding.reset();
+      const p = deps.current();
+      dialog.innerHTML = nameSheetHtml({ mode: "rename", name: p.pup?.name ?? "", reading: p.pup?.reading ?? "", error: null });
+      dialog.showModal();
+      dialog.querySelector<HTMLElement>("#onboarding-title")?.focus({ preventScroll: true });
     },
   };
 }

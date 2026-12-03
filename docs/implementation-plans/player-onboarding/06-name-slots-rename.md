@@ -140,3 +140,31 @@ Test-first: write each test, record a red run, then implement.
 - [ ] One commit `Step 06: Name slots N3 and N4, and rename from 手帳`; index row updated with status `done` and the hash; log.md entry added.
 
 ## 7. Execution record
+
+**Engineer (sonnet), 2026-12-04, on `main` from `3e627bf`; commit hash in the index row.**
+
+Built: N3 (`greetingCard(index, replaying, pupLabel)`; callers in `garden-view.ts` and `main.ts` pass `pupName(progress)`; 「ぼく」 is gone), N4 (`notebookTitleHtml(p)` exported from `neighborhood.ts`, set on `#notebook-title` in `renderNotebook`), `#rename-pup` after 持ち物 and `<dialog id="rename-dialog" aria-labelledby="onboarding-title">` in `index.html`, `openRename` in `onboarding-view.ts`, wiring in `main.ts`, `#rename-dialog` added to the chrome mask list.
+
+| Check | runlog | Result |
+| --- | --- | --- |
+| Red: `dialogue.test.ts`, `notebook-title.test.ts`, `onboarding-view.test.ts` before the code | #1497 | 7 failed (the rename `nameSheetHtml` and `commitName` tests passed already: step 05 had the stub) |
+| Green | #1499 | 26 passed |
+| `npm test` | #1511 | 1261 passed (+11) |
+| `npm run check` / `build` / `content:check` | #1512 / #1513 / #1514 | pass |
+| Browser QA, `onboarding-step06-qa.mjs`, Chromium only | #1509 | 92/92 (#1506: 28/36, two script/markup faults below) |
+| Browser QA, both engines via `awake.sh` | #1510 | 184/184, WebKit preflight passed; Pixel 7 Chromium and iPhone 13 WebKit, 390x844 and 320x568, furigana on and off, reduced motion |
+
+Evidence: `.git/orchestrator/reports/player-onboarding/step06-qa.json`, `step06-*-rename*.png`.
+
+Deviations and notes:
+- The sheet's `bindSheet` (listeners, IME guards) was extracted from `mountOnboarding` so the section and the rename dialog share it. The rename dialog is bound once per dialog.
+- 「やめる」 was rendered before 決める in step 05's stub; the task says below, so `nameSheetHtml` now puts it after 決める (#1506 caught it).
+- Duplicate ids: the sheet's ids (`#onboarding-title`, `#pup-name`, ...) exist once at a time. `#onboarding` is emptied after a new-player commit hides it, and the dialog is emptied on close.
+- A rename closes through one path for やめる, Escape (`cancel`) and 決める. A failed `persist()` keeps the dialog open.
+- The renamed line is skipped when `adopt()` ran since 手帳 closed (another tab's newer save was adopted inside `persist()`); a counter `adopted` in `main.ts` detects it.
+- Opener focus: `main.ts` remembers the `[data-open-notebook]` button that opened 手帳 and focuses it on close (renamed or not).
+- Case 4 uses a 雨子/あめこ save with a 雨:write card due: the 手帳 heading reads あめこ with no 雨.
+- The preview ran on port 4180 with `--bypass-lock` (Vite's lock named the stale 4173 PID 38139, which no longer exists); stopped. `npm run build` rewrote `dist/`, which the 4173 preview serves.
+- Not mine, left uncommitted: `docs/features/player-onboarding.md` (coordinator's edit).
+- §A.6 strings added (provisional): 名前を 変える; やめる; 名前を {名前}に したよ。; {名前}の 漢字手帳.
+- Unchanged and still open for the user's phone: real Japanese IME in the rename dialog and the on-screen keyboard over 決める/やめる at small sizes.

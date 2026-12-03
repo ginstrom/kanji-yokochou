@@ -142,3 +142,33 @@ describe("name slots N1 and N2 (C9)", () => {
     expect(moveInStageLabel({ pup: null })).toBe("はちまきを した 子犬が 荷物を 運んでくる");
   });
 });
+
+describe("rename mode (step 06)", () => {
+  it("prefills the name and, for a kanji name, the reading", () => {
+    const html = sheet("花子", "はなこ", null, "rename");
+    expect(tag(html, "pup-name")).toContain('value="花子"');
+    expect(tag(html, "pup-reading")).toContain('value="はなこ"');
+    expect(commitDisabled(html)).toBe(false);
+  });
+
+  it("has やめる after the fields and 決める, only in rename mode", () => {
+    const html = sheet("コロ", "", null, "rename");
+    expect(html.indexOf('id="pup-cancel"')).toBeGreaterThan(html.indexOf('id="pup-commit"'));
+    expect(sheet("コロ")).not.toContain("pup-cancel");
+  });
+});
+
+describe("rename commit (C7)", () => {
+  it("changes only pup on a started save", async () => {
+    const { currentSaves } = await import("./test-support/fixtures/saves");
+    const { commitName } = await import("./onboarding");
+    const { chapters } = await import("./chapters");
+    const p = currentSaves.garden("delivered");
+    p.pup = { name: "ハナ", reading: null };
+    p.start = "10";
+    const before = structuredClone(p);
+    commitName(p, { name: "コロ", reading: null }, chapters, new Set());
+    expect(p.pup).toEqual({ name: "コロ", reading: null });
+    expect({ ...p, pup: null }).toEqual({ ...before, pup: null });
+  });
+});

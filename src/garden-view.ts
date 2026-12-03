@@ -7,6 +7,7 @@ import digFrameA from "./assets/sprites/pup_dig__a.png";
 import digFrameB from "./assets/sprites/pup_dig__b.png";
 import { choiceButtons } from "./choice-buttons";
 import { greetingCard } from "./dialogue";
+import { pupName } from "./pup-name";
 import { catalog, frontSpots } from "./catalog";
 import type { DecorationId, FrontSpot } from "./catalog";
 import { doorstepCells, gardenRain, gridCells, move, moveTargets, openingPlot, plotAt, shopOpen, waterAll, waterableCells } from "./garden";
@@ -241,7 +242,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
         deps.setTitle(gardenTitle);
         return progress.street.greetingLine === null
           ? `<p class="intro">むぎをタップして${ruby("話", "はな")}そう。</p>`
-          : greetingCard(progress.street.greetingLine, false);
+          : greetingCard(progress.street.greetingLine, false, pupName(progress));
       }
       deps.setTitle(`むぎの${ruby("種", "たね")}`);
       return `<div class="choices">

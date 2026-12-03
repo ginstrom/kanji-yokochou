@@ -10,7 +10,7 @@ export const mugiGreeting = [
   { speaker: "mugi", line: `${ruby("花", "はな")}がいい？　それとも、${ruby("小松菜", "こまつな")}？` },
 ] as const satisfies readonly { speaker: Speaker; line: string }[];
 
-export function greetingCard(index: number, replaying: boolean): string {
+export function greetingCard(index: number, replaying: boolean, pupLabel: string): string {
   const { speaker, line } = mugiGreeting[index];
   const last = index === mugiGreeting.length - 1;
   const next = last
@@ -19,7 +19,7 @@ export function greetingCard(index: number, replaying: boolean): string {
 
   return `<div class="mugi-dialogue">
     <button type="button" class="dialogue-page" data-action="dialogue-next" data-speaker="${speaker}">
-      <span class="dialogue-name">${speaker === "mugi" ? "むぎ" : "ぼく"}</span>
+      <span class="dialogue-name">${speaker === "mugi" ? "むぎ" : pupLabel}</span>
       <span class="dialogue-line">「${line}」</span>
       <span class="dialogue-next">${next} <span aria-hidden="true">›</span></span>
     </button>

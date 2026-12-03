@@ -26,6 +26,8 @@ import { coverage, kanji10, ledger, tasks } from "./curriculum";
 import type { Task } from "./curriculum";
 import { mountCredits } from "./credits";
 import { paintInk } from "./ink-pad";
+import { pupName } from "./pup-name";
+import type { PupName } from "./pup-name";
 import { splitQuests } from "./notebook-layout";
 import { hasNewQuest, questCopy, quests } from "./quests";
 import type { QuestEntry, QuestIcon, QuestTarget } from "./quests";
@@ -72,6 +74,12 @@ function image(art: string, className = ""): string {
 }
 
 /** The 花丸 stamp for the 手帳 rank block (step 13 places it). */
+/** N4: the 手帳 heading, with the pup's name when it has one. */
+export function notebookTitleHtml(p: { pup: PupName | null }): string {
+  const title = ruby("漢字手帳", "かんじてちょう");
+  return p.pup ? `${pupName(p)}の ${title}` : title;
+}
+
 export function collarStamp(): string {
   return `<img src="${hanamaru}" class="collar-stamp" alt="10きゅうの しるし" draggable="false">`;
 }
@@ -318,6 +326,7 @@ export function mountNeighborhood(
   function renderNotebook(): void {
     const restore = notebook.open ? focusSpot() : null;
     const state = current();
+    notebook.querySelector("#notebook-title")!.innerHTML = notebookTitleHtml(state);
     notebookRank.innerHTML = gradeLabel(state.chapter);
     notebookStamp.innerHTML = state.badges["collar-10"] ? collarStamp() : "";
     shown = [];

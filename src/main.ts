@@ -29,6 +29,7 @@ import { backPay, grant } from "./rewards";
 import { grantSpec } from "./catalog";
 import { hints } from "./reading";
 import type { Hint } from "./reading";
+import { pupName } from "./pup-name";
 import { colors, ruby, scenes } from "./scenes";
 import type { ChoiceAction, PaintColor, SceneId } from "./scenes";
 import { canVisit, parkScene } from "./street";
@@ -118,7 +119,7 @@ const chapter = (): GradeId => previewRank ? "9" : progress.chapter;
 // Step 06 (PD25): while a write answer is hidden, the masthead and toolbar show its kanji as kana (e.g. 「おと あり」).
 const chromeMask = createChromeMask(() => [
   document.querySelector(".masthead")!, toolbar, notebook, document.querySelector("#credits")!, document.querySelector("#inventory")!,
-  document.querySelector("#shop")!, document.querySelector("#toy-scene")!,
+  document.querySelector("#shop")!, document.querySelector("#toy-scene")!, document.querySelector("#rename-dialog")!,
 ]);
 let chromeTarget: Kanji10 | null = null;
 /** Masks the chrome only while the desk is on screen, so leaving the desk restores it. */
@@ -153,7 +154,10 @@ const trialView = mountTrial(trialSection, {
 const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, follow, talkToMugi, () => day, testEnabled, (spot) => gardenView.pickFront(spot));
 // The 手帳 re-renders when it opens (and its playtest map when toggled): mask it again while a write answer is hidden
 // (PD25). These listeners run after the neighborhood's own, which were added first.
-for (const opener of document.querySelectorAll("[data-open-notebook]")) opener.addEventListener("click", () => maskChrome());
+let notebookOpener: HTMLElement | null = null;
+for (const opener of document.querySelectorAll<HTMLElement>("[data-open-notebook]")) {
+  opener.addEventListener("click", () => { notebookOpener = opener; maskChrome(); });
+}
 notebook.addEventListener("click", () => maskChrome());
 const inventoryDialog = document.querySelector<HTMLDialogElement>("#inventory")!;
 const inventory = mountInventory(inventoryDialog, () => progress, {
@@ -314,8 +318,12 @@ function adoptStored(loaded: Pick<LoadedSave, "progress" | "trialReset">): void 
   render();
 }
 
+/** Counts adopted saves, so a rename can tell that another tab's save replaced its own. */
+let adopted = 0;
+
 /** Replaces this tab's progress with a save read from storage and clears transient messages. */
 function adopt(next: Progress): void {
+  adopted += 1;
   progress = next;
   showSaveStatus();
   feedback.textContent = "";
@@ -494,7 +502,7 @@ function renderView(): void {
     neighborhood.renderPlace("garden", rainy);
     renderNote(null);
     title.innerHTML = `むぎとの${ruby("出会", "であ")}い`;
-    actions.innerHTML = greetingCard(greetingReplay, true);
+    actions.innerHTML = greetingCard(greetingReplay, true, pupName(progress));
     return;
   }
 
@@ -812,6 +820,23 @@ continueMoveIn.addEventListener("click", () => {
   }
   progress.introSeen = true;
   goTo("garden");
+});
+// 名前を 変える (player-onboarding step 06): 手帳 closes and the name sheet opens as a dialog; focus goes back to the
+// 手帳 button that opened it, renamed or not.
+const renameDialog = document.querySelector<HTMLDialogElement>("#rename-dialog")!;
+document.querySelector<HTMLElement>("#rename-pup")!.addEventListener("click", () => {
+  const opener = notebookOpener;
+  const adoptedBefore = adopted;
+  notebook.close();
+  onboarding.openRename(renameDialog, (renamed) => {
+    maskChrome();
+    if (renamed) {
+      render();
+      // Another tab's newer save replaced ours inside persist(): show that state, not a rename line.
+      if (adopted === adoptedBefore) saveStatus.innerHTML = `${ruby("名前", "なまえ")}を ${pupName(progress)}に したよ。`;
+    }
+    (opener?.getClientRects().length ? opener : visibleHeading())?.focus({ preventScroll: true });
+  });
 });
 replayMugi.addEventListener("click", () => {
   replayScroll = window.scrollY;
