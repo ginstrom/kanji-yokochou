@@ -163,6 +163,37 @@
       16
     ]
   },
+  "item_placeholder": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      1,
+      13,
+      13
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "item_placeholder.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          1,
+          13,
+          13
+        ],
+        "file": "item_placeholder.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
   "lane_world": {
     "anchor": [
       0,

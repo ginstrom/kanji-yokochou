@@ -161,3 +161,11 @@ No browser check is needed: nothing player-visible changes. Optionally confirm w
 - [ ] Index row 15 set to `done` with the commit hash; commit `Step 15: Catalog and rewards core`.
 
 ## 7. Execution record
+
+Engineer, 2026-12-03. Test-first (red: runlog #788, 6 catalog tests failing; rewards tests failed on missing module).
+
+- Added `catalog`, `rates`, `grantSpec` to `src/catalog.ts`; new `src/rewards.ts` (`grant`, `owns`, `seedCount`, `addSeeds`, `takeSeed`); tests appended to the existing `src/catalog.test.ts`, new `src/rewards.test.ts`; placeholder `art/item_placeholder.sprite.toml` (16 x 16 icon) and generated PNG.
+- Verification: `npm test` #802 (764 passed), `npm run check` #801, `npm run build` #803, `npm run sprites:check` #804, all exit 0. (#789-792 never started: runlog quoting slip; #794-799 were a transient type error, fixed in the test.)
+- Nothing imports `rewards.ts` outside tests; `trial.ts` imports neither module (tested via `?raw`).
+- Deviations: `red-flower` and `blue-flower` use the placeholder (no art exists); `daikon` uses `daikon.png`. `grantSpec` ignores `p` for now (`story:first-packets` is the same item set either way). Ruby HTML is built by a small local `rb()` converting the design's `花(はな)` notation. No browser check (task says none needed).
+- For later steps: `grant` never touches `wallet.spent`/`today`; counts reaching 0 are kept at 0.

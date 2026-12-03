@@ -2,8 +2,13 @@ import { kanji10, tasks } from "./curriculum";
 import type { Kanji10, KanjiSkill } from "./curriculum";
 import { practiceRanks } from "./ranks";
 import type { PracticeRank } from "./ranks";
+import type { Progress } from "./progress";
+import flowerArt from "./assets/sprites/seed_flower.png";
+import komatsunaArt from "./assets/sprites/seed_komatsuna.png";
+import daikonArt from "./assets/sprites/daikon.png";
+import placeholderArt from "./assets/sprites/item_placeholder.png";
 
-// Catalog IDs, grants, wallet and inventory shapes (contract C3). Step 02 defines IDs only; step 15 adds entries.
+// Catalog IDs, grants, wallet and inventory shapes (contract C3). Step 02 defines IDs; step 15 adds entries, rates and grant specs.
 // Pure: no DOM, no saves.
 
 export const seedIds = ["flower", "komatsuna", "red-flower", "blue-flower", "daikon"] as const; export type SeedId = (typeof seedIds)[number];
@@ -60,4 +65,61 @@ export function validWallet(value: unknown): boolean {
 export function validInventory(value: unknown): boolean {
   return isRecord(value) && isRecord(value.seeds) && Object.values(value.seeds).every(count) &&
     strings(value.tools) && strings(value.decorations);
+}
+
+export type CatalogId = SeedId | ToolId | DecorationId;
+export interface CatalogEntry {
+  id: CatalogId; kind: "seed" | "tool" | "decoration"; name: string; art: string;
+  stackable: boolean; unique: boolean; price: number | null; // name is ruby HTML (design A.4); price is どんぐり
+}
+
+// Turns the design's "花(はな)" notation into ruby HTML.
+const rb = (text: string) => text.replace(/([一-龯々]+)\(([^)]+)\)/g, "<ruby>$1<rt>$2</rt></ruby>");
+
+const seed = (id: SeedId, name: string, art: string, price: number): CatalogEntry =>
+  ({ id, kind: "seed", name: rb(name), art, stackable: true, unique: false, price });
+const unique = (id: ToolId | DecorationId, kind: "tool" | "decoration", name: string, price: number | null): CatalogEntry =>
+  ({ id, kind, name: rb(name), art: placeholderArt, stackable: false, unique: true, price });
+
+// Prices: design 5.8. Entries without art use the labelled placeholder (PD15).
+export const catalog: Record<CatalogId, CatalogEntry> = {
+  flower: seed("flower", "花(はな)", flowerArt, 10),
+  komatsuna: seed("komatsuna", "小松菜(こまつな)", komatsunaArt, 10),
+  "red-flower": seed("red-flower", "赤(あか)い 花(はな)", placeholderArt, 15),
+  "blue-flower": seed("blue-flower", "青(あお)い 花(はな)", placeholderArt, 15),
+  daikon: seed("daikon", "大根(だいこん)", daikonArt, 20),
+  sprinkler: unique("sprinkler", "tool", "スプリンクラー", 120),
+  trowel: unique("trowel", "tool", "こて", null),
+  scarecrow: unique("scarecrow", "decoration", "かかし", 60),
+  lantern: unique("lantern", "decoration", "ちょうちん", 40),
+  tanuki: unique("tanuki", "decoration", "たぬきの 置物(おきもの)", 100),
+  "lantern-hanamaru": unique("lantern-hanamaru", "decoration", "花丸(はなまる)の ちょうちん", null),
+};
+
+// One table, tuned in playtest (design 5.9). Caps are enforced in step 19.
+export const rates: { visit: 1; dailyBonus: 5; rank: Record<PracticeRank, number>; harvest: 3 } = {
+  visit: 1, dailyBonus: 5, rank: { D: 3, C: 5, B: 8, A: 12, S: 20 }, harvest: 3,
+};
+
+export interface GrantSpec { items: { id: CatalogId; count: number }[]; acorns: number; line: string | null }
+
+const one = (...ids: CatalogId[]) => ids.map((id) => ({ id, count: 1 }));
+const direct: Record<string, GrantSpec> = {
+  "story:first-packets": { items: one("flower", "komatsuna"), acorns: 0, line: "「もう 一つの 袋は ポケットに 入れたよ。」" },
+  "quest:sprout": { items: one("flower", "komatsuna"), acorns: 0, line: rb("むぎ「お礼(れい)に、種(たね)を どうぞ。」") },
+  "quest:paint": { items: one("red-flower"), acorns: 0, line: rb("ペンキ屋(や)さん「お礼(れい)に、赤(あか)い 花(はな)の 種(たね)を どうぞ。」") },
+  "quest:first-harvest": { items: one("trowel"), acorns: 0, line: rb("むぎ「植(う)え替(か)える ときは、これを 使(つか)ってね。」") },
+  "badge:collar-10": { items: one("lantern-hanamaru"), acorns: 0, line: rb("先生(せんせい)「お祝(いわ)いの ちょうちんだよ。」") },
+  "quest:park": { items: [], acorns: 0, line: null },
+};
+
+/** The spec for a grant ID, or null for a well-formed ID that has none. The story packets are the same set whichever was chosen. */
+export function grantSpec(id: GrantId, _p: Progress): GrantSpec | null {
+  const rank = /^rank:shuji:(.):([DCBAS])$/.exec(id);
+  if (rank) {
+    const n = rates.rank[rank[2] as PracticeRank];
+    return { items: [], acorns: n, line: `${rank[1]} ${rank[2]} クリア！ +${n}` };
+  }
+  const spec = Object.hasOwn(direct, id) ? direct[id] : undefined;
+  return spec ? { ...spec, items: spec.items.map((i) => ({ ...i })) } : null;
 }
