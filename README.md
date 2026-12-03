@@ -20,11 +20,19 @@ Open [localhost:5173](http://localhost:5173/). Tap a labeled place on the map to
 1. Start Vite with `npm run dev -- --host 0.0.0.0`. Join the same Wi-Fi on the phone and open the Network URL printed by Vite with `?playtest` at the end.
 2. Ask the player to plant either seed. Watch how they cover and water it. Reload mid-errand or after planting to check that they can resume.
 3. Tap **テスト：つぎの ひへ** once. Let the player read the return note and act. Ask afterward which words changed their decision and record whether they opened a word hint.
-4. Try the park notice on the first visit and its follow-up on the next visit. Check the raincoat, paint commission and mailbox, then draw 雨 at **しゅうじ**. Observe what the player changes after the red mark and whether they can save and hang a sheet. In **習字**, try one rank, then choose **今日はここまで** and come back for the next tier. **雨**, **土**, and **水** each have their own progress.
+4. Try the park notice on the first visit and its follow-up on the next visit. Check the raincoat, paint commission and mailbox, then draw 雨 at **しゅうじ**. Observe what the player changes after the red mark and whether they can save and hang a sheet. In **習字**, work through a few おけいこ cards with **次へ** (see the next section).
 5. After planting, open **手帳** and tap **まちの おためし（10級）**. The trial has 8 questions. The player can stop anywhere, even mid-writing, and **つづきから** returns to the same question with the same tiles and ink. Watch where they pause, how many writing questions show「うーん、よく 見えなかったよ。」, and whether the suggestion on the result makes sense to them.
 6. A run that is not passed shows「あと すこし！」 and a **しゅくだい** errand. The retry unlocks when the errand is done or on the next calendar day (**テスト：つぎの ひへ** in test mode). Passing earns the 10級 collar, moves the map to 9級 and opens **ペンキ工房** in normal play. Painting the door there clears its「あたらしい」 ribbon.
 
 Test mode stores its own walk and date offset. **テスト：9級の ちず** is a preview only: it shows the workshop pin and never earns the badge or changes the chapter. Only the trial grants the collar. The normal game uses the phone’s real date. Each browser and server origin has its own save.
+
+## 習字 おけいこ
+
+- **習字** is a spaced おけいこ: each card is one kanji's 書き順 (`order`) or a kana prompt to write the kanji (`write`). Check your sheet, then tap **次へ**; the toast says when the card comes back. **次へ** with no check skips the card and changes nothing. A card you missed returns after 3 other cards.
+- At most 5 new kanji are introduced per day (a kanji counts when its first card is graded), and a `write` card appears no earlier than the day after its `order` card was first graded. Only the 12 served kanji (`src/strokes/served.ts`) are played; the other 68 show 準備中 on the **字の 壁**.
+- The **字の 壁** lists all 80 10級 kanji with their rank frames (D to S). Tapping one opens it as 選んだ 字, with buttons back to the wall or the queue.
+- Ranks earned while tracing (**なぞり**) stop at C; B, A and S need writing in **おてほん** or on a `write` card.
+- With `?playtest` the wall also shows `due {d} ・ new {n}/5 ・ cards {c}`, and **テスト：つぎの ひへ** moves the clock a day to drive the schedule.
 
 ## Third-party data: KanjiVG
 
