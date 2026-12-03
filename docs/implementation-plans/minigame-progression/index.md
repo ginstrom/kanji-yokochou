@@ -10,6 +10,12 @@
 
 **Progress log.** [log.md](log.md) holds run histories, measurements and review summaries.
 
+**User request and coordinator decisions, 2026-12-03 (plan revision `plan/kanji-copy-revision`).** The user asked: "Let's add the first 10 or so of the 10 kyuu kanji; maybe separate counts by activity; also remember to use real Japanese with furigana rather than all hiragana (but kept simple for elementary kids at lower levels)". This departs from the design's slice order (§1, §6 "Rollback").
+
+- **(A) Served kanji, stroke data first.** Steps 10 (guide registry and scorer) and 11 (KanjiVG import) run right after step 05, then step 13 (write prompts), then 06. Step 12 (credits) runs before step 09, because slice 1 now ships KanjiVG-derived guides and CC BY-SA 3.0 needs the attribution in the build that serves them. The import still derives all 77 guides, but minigames serve only the **served kanji**: the first 10 in ledger order (一 右 雨 円 王 音 下 火 花 貝, checked against `kanji10` in `src/curriculum.ts`) plus the hand-guided 土 and 水, 12 in all. The rest are registered but unserved (じゅんびちゅう on the wall, never queued) until the user approves them in the stroke-order review. The mechanism is the allow-list `servedKanji` in `src/strokes/served.ts` (C9, PD24); widening is a one-line edit, then the widening checklist below.
+
+**Widening checklist (when the user approves more guides).** Edit `servedKanji` (one line) and record the approvals in `approvedGuides` in the same file. Then run `npm test` (the step 06 leak test iterates over every served `write` card), `npm run content:check` and the step 09 browser cases. Before serving 手 or 字, resolve the leaks outside the desk: the toolbar's 手帳 button and the document title 漢字横丁 (see PD25).
+
 ## Shared constraints (every step)
 
 - **Language and a11y.** All UI, `aria-label`s and errors are Japanese, copied from design §A. Player-facing kanji carry ruby via `ruby()` from `src/scenes.ts` under the global furigana setting, except the target of a `write` card, which never appears in the DOM. Tap targets ≥ 44 × 44 px. Layout fits 320 × 568 and 390 × 844 portrait with no horizontal scroll. Every new animation is instant under `prefers-reduced-motion: reduce`. Every swipe has a button. Rank frames carry their letter (colour is never the only signal). No harsh failure copy (no 不合格, no 「まちがい」).
@@ -33,16 +39,16 @@
 | 03 | [03-items-grade-cards.md](03-items-grade-cards.md) | Trial and errand items grade cards instead of writing `review`; trial-isolation test | 02 | sonnet | done (`0df124b`) |
 | 04 | [04-play-session.md](04-play-session.md) | Pure `play.ts`: visit grade, `attempt`, `commit`, `createSession` (queue, relearn, focus) | 02, 03 | opus | done (`149ea19`, follow-up `Step 04: introduce on commit, not open`) |
 | 05 | [05-okeiko-order.md](05-okeiko-order.md) | 習字 adapter `minigames/shuji.ts`; おけいこ desk for `order` cards (queue line, つぎへ, toasts, rest, empty, resume); picker removed; 習字 wiring leaves `main.ts` | 04 | opus | pending |
-| 06 | [06-write-cards.md](06-write-cards.md) | `write` cards: kana prompt, no target in DOM, peek, reveal, correct view | 05 | opus | pending |
+| 06 | [06-write-cards.md](06-write-cards.md) | `write` cards: kana prompt, no target in DOM (target masked in every desk string), peek, reveal, correct view | 05, 13 | opus | pending |
 | 07 | [07-kanji-wall.md](07-kanji-wall.md) | 字の かべ tab, `wallCells`, えらんだ 字 with toggle and return buttons, playtest line | 06 | sonnet | pending |
 | 07b | [07b-clear-celebration.md](07b-clear-celebration.md) | Clear celebration (user note, `docs/feedback.md`): confetti, sound through the existing setting, flashing rank frame with its letter, then 字の かべ / もうすこし れんしゅう / つぎへ; no scheduling or rank change | 07 | sonnet | pending |
 | 08 | [08-brush-quest.md](08-brush-quest.md) | Daily `brush` quest, new `QuestTarget`, errand 「習字で なぞる」 → えらんだ 字 in なぞり | 07b | sonnet | pending |
-| 09 | [09-slice1-verification.md](09-slice1-verification.md) | Slice 1 browser QA (AC1–AC5, v3 → v4 saves, なぞり cap), full command pass | 08 | sonnet | pending |
-| **Slice 2** | | **stroke data** | | | |
-| 10 | [10-guide-registry-scorer.md](10-guide-registry-scorer.md) | `src/strokes/` guide registry, `BrushCharacter = Kanji10`, aspect-aware size check and normalisation, guide content checks | 09 | sonnet | pending |
-| 11 | [11-kanjivg-import.md](11-kanjivg-import.md) | Pinned KanjiVG vendoring, reproducible importer, 77 derived guides, type-based coaching, calibration gate, release check | 10 | opus | pending |
-| 12 | [12-credits.md](12-credits.md) | このゲームについて credits panel, wall footer link, README and `docs/assets.md` third-party section | 11 | sonnet | pending |
-| 13 | [13-write-prompts.md](13-write-prompts.md) | 77 provisional `p10-write-*` items; `write` cards for all 80 | 10 | sonnet | pending |
+| 09 | [09-slice1-verification.md](09-slice1-verification.md) | Slice 1 browser QA (AC1–AC5, 12 served kanji, v3 → v4 saves, なぞり cap, credits, per-minigame count, furigana copy), full command pass | 08, 12 | sonnet | pending |
+| **Slice 2** | | **stroke data (runs inside slice 1 since the 2026-12-03 revision; see Execution order)** | | | |
+| 10 | [10-guide-registry-scorer.md](10-guide-registry-scorer.md) | `src/strokes/` guide registry, served allow-list `servedKanji`, `BrushCharacter = Kanji10`, aspect-aware size check and normalisation, guide content checks | 05 (with its fix-round addendum) | sonnet | pending |
+| 11 | [11-kanjivg-import.md](11-kanjivg-import.md) | Pinned KanjiVG vendoring, reproducible importer, 77 derived guides (9 of them served), type-based coaching, calibration gate, release check | 10 | opus | pending |
+| 12 | [12-credits.md](12-credits.md) | このゲームについて credits panel, wall footer link, README and `docs/assets.md` third-party section | 08, 11 | sonnet | pending |
+| 13 | [13-write-prompts.md](13-write-prompts.md) | 77 provisional `p10-write-*` items; `write` cards for every served kanji | 10 | sonnet | pending |
 | **Slice 3** | | **garden plots** | | | |
 | 14 | [14-garden-view-extract.md](14-garden-view-extract.md) | `main.ts` split: garden rendering and handlers move to `garden-view.ts`, no behaviour change | 09 | sonnet | pending |
 | 15 | [15-catalog-rewards.md](15-catalog-rewards.md) | `catalog.ts` entries and `rewards.ts` grant/inventory core (idempotent grants, seed counts) | 02 | sonnet | pending |
@@ -57,11 +63,13 @@
 | 23 | [23-decorations.md](23-decorations.md) | Decorations: かざる/うごかす/しまう on grid and three house-front spots, scene art, sprites | 22 | sonnet | pending |
 | 24 | [24-final-verification.md](24-final-verification.md) | Slices 2–4 browser QA (AC6–AC11), v1–v4 → v5 fixtures, full command pass, README | 12, 13, 23 | sonnet | pending |
 
-**Execution order.** 01 → 02 → 03 → 04 → 05 → 06 → 07 → 07b → 08 → 09 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22 → 23 → 24.
+**Execution order** (revised 2026-12-03). 01 → 02 → 03 → 04 → 05 (with its fix-round addendum) → 10 → 11 → 13 → 06 → 07 → 07b → 08 → 12 → 09 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22 → 23 → 24.
 
-**Safe parallel groups** (only if the coordinator wants them): {13} with {11 → 12} (13 touches `curriculum-items.ts` and its tests only); {15} with {03 … 14} once 02 is done (15 touches only `catalog.ts`, `rewards.ts` and their tests); {14} with {10 → 13} (14 touches `main.ts` garden code and `garden-view.ts`; 10–13 touch brush, strokes, curriculum and neighborhood credits; if 12 and 14 both edit `main.ts`, land 14 first or rebase). Everything else is sequential.
+Why this order: 10 before 11 (the registry and scorer fixes come first, so 一 can score). 13 before 06, so step 06 builds and tests `write` cards for all 12 served kanji, not just 雨・土・水; 13 only needs 10 (`WriteItem.answer: Kanji10`), so it does not strictly have to move, but leaving it after 09 would ship slice 1 with `write` cards for 3 of its 12 kanji. 12 before 09, because slice 1 now serves KanjiVG-derived guides and must show the attribution. 12 after 08, because both edit `neighborhood.ts` and `main.ts`, and 12 needs the wall (07) for its footer.
 
-**Integration checkpoints.** After 02: a v3 browser save (with 雨 at B and sheets) loads as v4 and the old desk still plays. After 05: a fresh save that has planted opens 習字 on 雨 and つぎへ works across a reload. After 07b: a first clear (D) on 雨 shows the panel with confetti, the flashing letter and the sound (when on); 字の かべを 見る opens the wall at that cell, もうすこし れんしゅう changes nothing, つぎへ commits and moves on. After 09: slice 1 shippable. After 11: all 80 kanji playable on the wall. After 16: every pre-feature garden stage loads as v5 and the opening still plays with the old UI. After 18: slice 3 shippable. After 24: whole plan.
+**Safe parallel groups** (only if the coordinator wants them): {13} with {11} once 10 is done (13 touches `curriculum-items.ts`, `content-check.ts` and their tests; 11 also edits `content-check.ts`, so land 11 first or rebase); {15} with {03 … 14} once 02 is done (15 touches only `catalog.ts`, `rewards.ts` and their tests). Everything else is sequential.
+
+**Integration checkpoints.** After 02: a v3 browser save (with 雨 at B and sheets) loads as v4 and the old desk still plays. After 05: a fresh save that has planted opens 習字 on 雨 and つぎへ works across a reload. After 10: the game plays exactly as after 05; 雨・土・水 scores unchanged. After 11: the 12 served kanji are playable in おけいこ (writing 一 in model order clears D); the other 68 are never offered. After 13: every served kanji has a `write` prompt. After 07b: a first clear (D) on 雨 shows the panel with confetti, the flashing letter and the sound (when on); 字の かべを 見る opens the wall at that cell, もうすこし れんしゅう changes nothing, つぎへ commits and moves on. After 12: the credits panel opens from 手帳 and the wall footer. After 09: slice 1 shippable (12 served kanji, attribution shown). After 16: every pre-feature garden stage loads as v5 and the opening still plays with the old UI. After 18: slice 3 shippable. After 24: whole plan.
 
 ## Cross-step contracts
 
@@ -188,7 +196,7 @@ export interface Session {
   today(): { cards: number; cleared: { kanji: Kanji10; rank: PracticeRank }[] };   // in memory, this page load
 }
 export function createSession(deps: { current: () => Progress; day: () => number; game: MinigameId; filter: QueueFilter }): Session;
-// src/brush.ts (step 04): export function hasGuide(kanji: Kanji10): boolean;   // slice 1: 雨・土・水; step 10 makes it registry-based
+// src/brush.ts (step 04): export function hasGuide(kanji: Kanji10): boolean;   // slice 1: 雨・土・水; step 10 makes it registry-based and served-gated (C9)
 // src/curriculum-items.ts (step 04): export function practiceWriteItem(kanji: Kanji10): WriteItem | undefined;   // served practice write item
 // src/curriculum.ts (step 04): export function kanjiReading(kanji: Kanji10): string;   // moved from trial.ts readingOf (first kun, else on, okurigana removed)
 ```
@@ -243,19 +251,25 @@ export interface StrokeGuide {
   source: "hand" | "kanjivg"; reviewStatus: ReviewStatus;
 }
 // src/strokes/hand.ts: export const handGuides: Record<"雨" | "土" | "水", StrokeGuide>;   // moved verbatim, reviewStatus "approved"
+// src/strokes/served.ts (project-owned; the only place that decides what minigames serve)
+export const servedKanji: readonly Kanji10[] = ["一", "右", "雨", "円", "王", "音", "下", "火", "花", "貝", "土", "水"];   // widen here
+export const approvedGuides: readonly Kanji10[] = [];   // stroke-order review results (user); step 11's loader marks these "approved"
+export function isServed(kanji: Kanji10): boolean;
 // src/strokes/index.ts
-export function guideFor(kanji: Kanji10): StrokeGuide | undefined;
-export function guidedKanji(): Kanji10[];       // ledger order
+export function guideFor(kanji: Kanji10): StrokeGuide | undefined;   // any registered guide, served or not
+export function guidedKanji(): Kanji10[];       // ledger order, every registered guide
 // src/brush.ts
 export type BrushCharacter = Kanji10;           // widened; handCharacters = ["雨", "土", "水"] replaces brushCharacters
-export function hasGuide(kanji: Kanji10): boolean;   // guideFor(kanji) !== undefined
+export function hasGuide(kanji: Kanji10): boolean;   // isServed(kanji) && guideFor(kanji) !== undefined: the minigames' playable check
 // src/content-check.ts
-export function guideProblems(): string[];      // count = ledger strokes; points on plane; self ≥ 96; jitter ±8 (fixed seed) ≥ 50;
-                                                // reversed order null or < 50 where ≥ 2 differently shaped strokes
-export function unapprovedGuides(): Kanji10[];  // listed and failing by content:release-check
+export function guideProblems(): string[];      // every registered guide: count = ledger strokes; points on plane; self ≥ 96;
+                                                // jitter ±8 (fixed seed) ≥ 50; reversed order null or < 50 where ≥ 2 differently shaped strokes
+export function unapprovedGuides(): Kanji10[];  // every registered guide not approved; listed (served first) and failing by content:release-check
 ```
 
 `brushLessons` is removed; callers use `guideFor(k)!.strokes`. 雨・土・水 scores are unchanged by the scorer fixes (regression test).
+
+**Served kanji (coordinator decision A, PD24).** Minigames reach kanji only through `hasGuide` (C5) and `shuji.content` (C6), so the scheduler's filter, the wall's `playable`, `write` eligibility and the quest count all follow `servedKanji` with no other change. `guideFor` stays unfiltered for the trial (雨・土・水 only), the content checks and the scorer. A save that holds a card or rank for an unserved kanji keeps it; the queue never offers that card and the wall shows the kanji as `locked`. Widening is a one-line edit of `servedKanji` (see the widening checklist at the top).
 
 ### C10. KanjiVG data (step 11)
 
@@ -360,12 +374,12 @@ Opening rules (design §5.6): `isStreetOpen(garden)` = `opening ∈ {planted, sp
 | R2 queue, 5 new/day, first card 雨 | 01, 04, 05 |
 | R3 つぎへ, one grade, skip | 04, 05 |
 | R4 resume visit and draft | 02 (`brush.study`), 05 |
-| R5 wall states | 07 (11 unlocks the 77) |
+| R5 wall states | 07 (11 unlocks the served kanji; the rest stay じゅんびちゅう until `servedKanji` widens) |
 | R6 えらんだ 字 | 04 (`focus`), 07 |
 | R7 per-minigame ranks, ladder, carry-over; **Q1 なぞり cap** | 02, 05, 07, 09 |
 | R8 evidence, trial isolation | 03, 04, 06 |
 | R9 daily brush quest | 08 |
-| R10 80 guides from pinned KanjiVG | 10, 11 |
+| R10 80 guides from pinned KanjiVG (12 served, decision A) | 10, 11 |
 | R11 licence, credits, README, assets | 11, 12 |
 | R12 guide content checks, release check | 10, 11 |
 | R13 write prompts | 13 (06 builds the card) |
@@ -378,7 +392,7 @@ Opening rules (design §5.6): `isStreetOpen(garden)` = `opening ∈ {planted, sp
 | R20 shop | 21 |
 | R21 direct grants, back pay | 15, 19, 20 |
 | R22 sprinkler, trowel, decorations | 22, 23 |
-| AC1 | 01, 04, 05, 09 · AC2 04, 05, 09 · AC3 07, 09 · AC4 02, 03, 04, 06, 09 · AC5 08 · AC6 10–13, 24 · AC7 16, 17, 24 · AC8 16, 18 · AC9 19, 20, 21, 24 · AC10 22, 23, 24 · AC11 16, 24 |
+| AC1 | 01, 04, 05, 09 (5-a-day now browser-checked with 12 served kanji) · AC2 04, 05, 09 · AC3 07, 09 · AC4 02, 03, 04, 06, 09 · AC5 08 · AC6 10–13, 09, 24 · AC7 16, 17, 24 · AC8 16, 18 · AC9 19, 20, 21, 24 · AC10 22, 23, 24 · AC11 16, 24 |
 
 ## Completion criteria (whole plan)
 
@@ -416,6 +430,8 @@ None blocks. Each step proceeds on the stated default unless the coordinator dec
 | PD21 | Write-item IDs for kanji sharing a kana reading (日/火 ひ, 木/気 き). | Append the on-reading: `p10-write-hi-nichi-01`, `p10-write-hi-ka-01`; pattern `/^p10-write-[a-z]+(-[a-z]+)?-01$/`. | 13 |
 | PD22 | A v3 save that already holds the collar badge gets `badge:collar-10` seeded at v4 (C3) but never received the lantern. | `backPay` adds the はなまるの ちょうちん once when the badge is held and it is not owned. | 20 |
 | PD23 | Two tabs making different purchases of equal total cost leave equal `spent`, so `isBehind` does not catch it (C3). | Accepted limitation; step 21 tests and records the behaviour, no `isBehind` change. Same class of gap for two tabs committing different cards at equal `srs.done`. | 02, 21 |
+| PD24 | How "served" is expressed (decision A). | A project-owned allow-list `servedKanji` in `src/strokes/served.ts`, read by `hasGuide`; not a field in the generated KanjiVG JSON (the importer's `--check` must stay byte-stable, and served is a product choice, not a property of the data). Approvals from the stroke-order review go in `approvedGuides` beside it; step 11's loader marks those guides `approved` over the JSON's `provisional`. The release check still lists every unapproved guide (design R12), served ones first. | 10, 11, 13 |
+| PD25 | The `write` card's target must not appear anywhere on screen. Outside the desk, the shared toolbar shows 手帳 (手) and the document title is 漢字横丁 (字). | Not a problem for the 12 served kanji. Before 手 or 字 is served, the coordinator decides (recommendation: the desk asks `main.ts` to show the toolbar label in kana while a `write` answer is hidden, and the title stays, since it is not on the page). Step 06's leak test iterates over every served `write` card, so widening fails the test until this is handled. | 06, widening |
 
 ## For implementers
 

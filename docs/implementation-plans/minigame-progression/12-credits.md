@@ -6,6 +6,8 @@
 
 **Step 12.** Show the KanjiVG attribution in the game and record the third-party data in the repository. After this step, 手帳 → おもいで has a last row 「このゲームについて」 that opens a credits panel. The wall footer line 「かきじゅん：KanjiVG（CC BY-SA 3.0） ›」 is visible and opens the same panel. `README.md` and `docs/assets.md` describe the KanjiVG data, its licence and how it is regenerated. The app keeps working, and every check passes.
 
+**Re-sequenced (2026-12-03, coordinator decision A).** This step now runs after step 08 and before step 09, because slice 1 serves KanjiVG-derived guides (9 of the 12 served kanji) and the build that serves them must show the attribution. Step 09 verifies the panel as part of slice 1. The credits text keeps 「77字」: the attribution covers the derived data the build distributes (all 77 guides are in `src/strokes/kanjivg-k10.json`), not only the kanji served today.
+
 ## 2. Requirements and context
 
 - **R11.** The KanjiVG-derived file carries its licence (CC BY-SA 3.0), attribution and a note of the changes; step 11 already put these in the JSON. The game shows the attribution in two places: a credits page in 手帳, and one line under the wall. The repository README and `docs/assets.md` record the third-party data.
@@ -42,7 +44,8 @@
 
 ## 3. Dependencies and prerequisites
 
-- **Step 11 (done before this):** `src/strokes/kanjivg-k10.json` exists with the header fields above, including `attribution` (the notice copied from the release) and `changes`. `vendor/kanjivg/` holds `COPYING`, `README.md` and `SOURCE.md`, and `scripts/kanjivg-import.mjs --check` passes.
+- **Steps 07, 08 and 11 (done before this):** the wall and its hidden footer (07), the 手帳 without brush chips (08, which also edits `neighborhood.ts` and `main.ts`), and the KanjiVG data (11).
+- **Step 11:** `src/strokes/kanjivg-k10.json` exists with the header fields above, including `attribution` (the notice copied from the release) and `changes`. `vendor/kanjivg/` holds `COPYING`, `README.md` and `SOURCE.md`, and `scripts/kanjivg-import.mjs --check` passes.
 - **Step 07:** `src/kanji-wall.ts` (contract C7, copied unchanged):
 
 ```ts

@@ -82,7 +82,7 @@ export type QuestTarget = { place: Place } | { brush: "study" } | { brush: { foc
 
 ### Guidance and invariants
 
-- **The filter.** Build the 習字 `QueueFilter` from the adapter, `{ tasks: shuji.tasks, playable: shuji.content }`. `quests.ts` must stay DOM-free: if importing `src/minigames/shuji.ts` would pull in DOM or asset modules, export a pure `shujiFilter: QueueFilter` from a DOM-free module (for example `src/minigames/shuji-content.ts`, reused by the adapter) and import that. Record the choice in the execution record.
+- **The filter.** Build the 習字 `QueueFilter` from the adapter, `{ tasks: shuji.tasks, playable: shuji.content }`. `shuji.content` already applies the served list (C9 `hasGuide`), so the count never includes unserved kanji; do not add a second check. `quests.ts` must stay DOM-free: if importing `src/minigames/shuji.ts` would pull in DOM or asset modules, export a pure `shujiFilter: QueueFilter` from a DOM-free module (for example `src/minigames/shuji-content.ts`, reused by the adapter) and import that. Record the choice in the execution record.
 - **Visibility.** The entry is hidden (not returned) until `isStreetOpen(p.garden)`. It is never `doing` and never `done`.
 - **Count.** `{n}` = `due + fresh`. A day with nothing due and no new kanji allowed or available is `tomorrow`.
 - **Ordering.** Keep `quests()` sorting (open: doing → new → tomorrow then priority; done: reverse priority). `hasNewQuest` keeps counting `new` entries, so the 手帳 dot shows while cards remain today; check the existing dot tests still describe the intended behaviour and update their expectations only where the brush rule legitimately changed.
@@ -97,7 +97,8 @@ Write the tests first (Vitest, explicit `day`, saves built from `src/test-suppor
 **Tests (`src/quests.test.ts`):**
 - AC5: a save with the street open and exactly 3 cards due (`srs.cards` with `due ≤ day`) and no new allowance (5 kanji in `srs.intro` for `day`) → `brush` is `new`, status contains 「きょう あと 3まい」, target `{ brush: "study" }`.
 - The same save with every due card's `due` set to `day + 1` → `brush` is `tomorrow`, status 「きょうの おけいこは おしまい。あしたも あるよ」, target `null`.
-- A fresh save that has planted (no cards) → `new`, count equals the fresh allowance available (1 or more; with slice 1 content, 3 playable kanji → 「きょう あと 3まい」 is not assumed; assert `due + fresh` from `remainingToday`).
+- A fresh save that has planted (no cards) → `new`, count equals `due + fresh` from `remainingToday` (with the 12 served kanji, `fresh` is 5, the daily limit; assert the computed value, not a literal).
+- Unserved kanji do not count: a save with `srs.cards["森:order"]` due today and nothing else due adds nothing for 森 (the filter's `playable` is `shuji.content`, which is false for unserved kanji).
 - Street not open → no `brush` entry.
 - No entry ever has `chips`; `brush` is never `done` even with every kanji at S.
 - All first-route AC8 fixtures: every non-`brush` entry keeps its state and order.

@@ -4,13 +4,15 @@
 
 ## 1. Identity and objective
 
-**Step 06.** Teach the 習字 desk to play `write` cards: the player sees a kana phrase with the target kana boxed and writes the kanji from memory, with no model, no mode buttons and no target kanji anywhere in the DOM. Add 「おてほんを ちらっと 見る」 (peek), 「こたえを 見る」 (reveal), the unscorable-check message, and the 「せいかい！」 view that shows the お手本 after a correct check. After this step the queue serves `write` cards for 雨・土・水 (the only kanji with both a guide and a practice write item in slice 1) and a `write` visit records practice writing evidence once per visit (D4).
+**Step 06.** Teach the 習字 desk to play `write` cards: the player sees a kana phrase with the target kana boxed and writes the kanji from memory, with no model, no mode buttons and no target kanji anywhere in the DOM. Add 「おてほんを ちらっと 見る」 (peek), 「こたえを 見る」 (reveal), the unscorable-check message, and the 「せいかい！」 view that shows the お手本 after a correct check. After this step the queue serves `write` cards for the 12 served kanji (一 右 雨 円 王 音 下 火 花 貝 土 水: each has a served guide from steps 10–11 and a prompt from step 13) and a `write` visit records practice writing evidence once per visit (D4).
+
+**Re-sequenced (2026-12-03).** Steps 10, 11 and 13 now run before this step (coordinator decision A). Guides come from `guideFor` (C9; `brushLessons` is gone), and the served list decides which kanji are playable.
 
 ## 2. Requirements and context
 
 - **R1.** One shared card per `kanji:task`. 習字 plays `order` (step 05) and `write` (this step): write from a kana prompt, no model.
 - **R8 / D4.** A `write` visit records practice writing evidence through the existing practice-item rules (`recordAnswer`): `unaided` on the first unpeeked correct answer to that item, `hinted` when peeked or after a retry, `missed` when the visit ends with no correct check. It never feeds the trial (`startRun`, `passes`, `grantCollar` read none of the new state). Model and trace stay hinted `order` evidence (step 05).
-- **R13 (slice 1 part).** A kanji's `write` card is playable only when it has both a guide and a served practice write item. In slice 1 that is 雨 (`p10-write-ame-01`), 土 (`p10-write-tsuchi-01`), 水 (`p10-write-mizu-01`). Step 13 adds the other 77 prompts; nothing here should assume only three.
+- **R13 (slice 1 part).** A kanji's `write` card is playable only when `shuji.content(k, "write")` holds: a served guide (`hasGuide`, which includes `isServed`) and a practice write item. After steps 11 and 13 that is the 12 served kanji: 雨 (`p10-write-ame-01`), 土 (`p10-write-tsuchi-01`), 水 (`p10-write-mizu-01`) and the 9 step 13 prompts for 一 右 円 王 音 下 火 花 貝 (IDs `p10-write-*-01`; read them from `src/curriculum-items.ts`). Nothing here should assume a fixed number; the served list widens later.
 - **Eligibility (scheduler, step 01, PD5).** A `write` card becomes eligible as a new card that does **not** count toward the 5 new kanji once its `order` card has `reps ≥ 1` and `lastDay < day`. Due `write` cards sort after `order` cards on the same due day. This step only renders and grades the card; the queue already serves it.
 - **AC4 (write part).** A `write` visit with a correct first check and no peek adds `unaided` once for that kanji's `write` skill; a peeked visit adds `hinted`.
 
@@ -63,6 +65,7 @@ Kanji tested by the current card are never given ruby and never rendered (not in
 
 ## 3. Dependencies and prerequisites
 
+- **Steps 10, 11 and 13 (done before this, re-sequenced):** `guideFor(k)` gives every registered guide (80); `hasGuide(k)` = `isServed(k) && guideFor(k) !== undefined` with `servedKanji` in `src/strokes/served.ts` (the 12 above); `practiceWriteItem(k)` returns a prompt for all 80 kanji. Draw the model and the peek from `guideFor(k)!.strokes`.
 - **Step 05 (done before this):** the 習字 adapter and おけいこ desk for `order` cards: card header with chip, kanji, next rank and meter; queue line; つぎへ with toasts; rest card; empty state; resume from `brush.study`; lesson picker and 「今日はここまで」 removed. This step extends that desk with a second card layout.
 - **Step 04:** `play.ts` (`visitGrade` already implements the `write` rows above; `commit` already records `write` evidence), `hasGuide`, `practiceWriteItem`, `kanjiReading`.
 - **Steps 01–03:** scheduler, v4 save with `brush.study: Visit | null`, `recordAnswer(…, srs: SrsState | null)`.
@@ -132,7 +135,7 @@ export interface Session {
   today(): { cards: number; cleared: { kanji: Kanji10; rank: PracticeRank }[] };   // in memory, this page load
 }
 export function createSession(deps: { current: () => Progress; day: () => number; game: MinigameId; filter: QueueFilter }): Session;
-// src/brush.ts (step 04): export function hasGuide(kanji: Kanji10): boolean;   // slice 1: 雨・土・水; step 10 makes it registry-based
+// src/brush.ts (step 04): export function hasGuide(kanji: Kanji10): boolean;   // slice 1: 雨・土・水; step 10 makes it registry-based and served-gated (C9)
 // src/curriculum-items.ts (step 04): export function practiceWriteItem(kanji: Kanji10): WriteItem | undefined;   // served practice write item
 // src/curriculum.ts (step 04): export function kanjiReading(kanji: Kanji10): string;   // moved from trial.ts readingOf (first kun, else on, okurigana removed)
 ```
@@ -152,7 +155,7 @@ export const shuji: Minigame;   // tasks ["order", "write"]; content: order → 
 
 `main.ts` mounts `shuji` on `#brush-desk` and calls `view.open(...)` from `goTo("brush")` (`"study"`), from `follow` and from the trial view's brush callback. `"wall"` is accepted from step 07 (before then it behaves as `"study"`).
 
-**Existing code (inspected at `e01fb12`):** `src/curriculum-items.ts` `WriteItem { task: "write"; before: string; kana: string; after: string; answer: BrushCharacter }` (`before`/`after` are ruby HTML; `kana` is plain text, never wrapped in ruby); the three items `p10-write-ame-01` (「［あめ］の 中を あるく。」), `p10-write-tsuchi-01` (「［つち］で だんごを つくる。」), `p10-write-mizu-01` (「［みず］たまりを とびこえる。」). `src/trial.ts` exports `writeAcceptScore = 40`. `src/trial-view.ts` already renders a trial writing item with a boxed kana and a timed peek (`peekUntil`) — reuse its pattern, not its module (the desk must not import `trial-view.ts`; importing the constant from `trial.ts` is fine, or re-declare it in `play.ts`/`shuji.ts` with a test that it equals `writeAcceptScore`). `src/brush-desk.ts` draws the model on `.brush-model` and the low-confidence overlay via `drawGuide`.
+**Existing code (inspected at `e01fb12`; steps 10 and 13 changed `brushLessons` to `guideFor` and added 77 prompts):** `src/curriculum-items.ts` `WriteItem { task: "write"; before: string; kana: string; after: string; answer: BrushCharacter }` (`before`/`after` are ruby HTML; `kana` is plain text, never wrapped in ruby); the three items `p10-write-ame-01` (「［あめ］の 中を あるく。」), `p10-write-tsuchi-01` (「［つち］で だんごを つくる。」), `p10-write-mizu-01` (「［みず］たまりを とびこえる。」). `src/trial.ts` exports `writeAcceptScore = 40`. `src/trial-view.ts` already renders a trial writing item with a boxed kana and a timed peek (`peekUntil`) — reuse its pattern, not its module (the desk must not import `trial-view.ts`; importing the constant from `trial.ts` is fine, or re-declare it in `play.ts`/`shuji.ts` with a test that it equals `writeAcceptScore`). `src/brush-desk.ts` draws the model on `.brush-model` and the low-confidence overlay via `drawGuide`.
 
 ## 4. Scope and implementation guidance
 
@@ -207,7 +210,7 @@ $R run --label "06 engineer" -- npm run build
 $R run --label "06 engineer" -- npm run content:check
 ```
 
-**Browser check** (Playwright, mobile Chromium Pixel 7 and WebKit iPhone 13, 390 × 844 and 320 × 568, reduced motion on and off, against `npm run preview` after `npm run build`; script under `$(git rev-parse --git-common-dir)/orchestrator/step06-qa.mjs`, untracked). Seed a v4 playtest save where 雨 `order` was graded good yesterday so `雨:write` is due:
+**Browser check** (Playwright, mobile Chromium Pixel 7 and WebKit iPhone 13, 390 × 844 and 320 × 568, reduced motion on and off, against `npm run preview` after `npm run build`; script under `$(git rev-parse --git-common-dir)/orchestrator/step06-qa.mjs`, untracked). Seed a v4 playtest save where 雨 `order` was graded good yesterday so `雨:write` is due (and, for the loop below, a save where every served kanji's `order` card was graded good yesterday):
 - The write card shows 「ことばを かんじで かこう」 and the boxed あめ phrase; `document.documentElement.outerHTML` (and every `aria-label`/`title`/`alt`) contains no 雨 except inside ruby of non-target words — assert the string 雨 is absent entirely for this prompt.
 - No mode buttons are visible; the model canvas is hidden.
 - Peek shows the model for about 1.5 s, then hides it; the saved `brush.study.peeked` is true.
@@ -215,6 +218,8 @@ $R run --label "06 engineer" -- npm run content:check
 - Drawing the 雨 guide strokes (synthetic touch, guide order) on a fresh visit gives 「せいかい！」 with the model beside the sheet; つぎへ shows a toast; the saved `learning.skills["雨:write"].unaided` is 1.
 - Reload mid-visit (after a peek and one check) restores the prompt, ink and flags.
 - No horizontal scroll; peek, reveal and つぎへ targets ≥ 44 px.
+- **Every served `write` card** (loop over the 12, opening each in turn): the target kanji is absent from the desk and the toolbar (text, attributes, `aria-label`s) before a correct check or reveal. Derive the list from the build (for example by reading `servedKanji` into the script from `src/strokes/served.ts`), not a hard-coded 3.
+- Unserved kanji never get a `write` card: in a save with `srs.cards["森:order"]` graded yesterday, 森 is never offered.
 
 Stop the preview server when done.
 

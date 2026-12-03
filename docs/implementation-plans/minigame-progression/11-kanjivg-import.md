@@ -4,7 +4,9 @@
 
 ## 1. Identity and objective
 
-**Step 11.** Vendor the 77 KanjiVG stroke files for the 10級 kanji other than 雨・土・水 from one pinned release, convert them with a reproducible development-time script into `src/strokes/kanjivg-k10.json`, load that file into the step 10 guide registry, derive coaching lines from KanjiVG stroke types, and extend the content checks to all 80 guides with the calibration gate. After this step all 80 kanji have a guide, the 字の かべ shows the 77 as playable (no more じゅんびちゅう for them), `order` cards can be served for them, and `npm run content:release-check` lists the 77 derived guides as `provisional`.
+**Step 11.** Vendor the 77 KanjiVG stroke files for the 10級 kanji other than 雨・土・水 from one pinned release, convert them with a reproducible development-time script into `src/strokes/kanjivg-k10.json`, load that file into the step 10 guide registry, derive coaching lines from KanjiVG stroke types, and extend the content checks to all 80 guides with the calibration gate. After this step all 80 kanji have a registered guide. Minigames serve only the 12 kanji in `servedKanji` (step 10, coordinator decision A): the 9 newly guided 一 右 円 王 音 下 火 花 貝 join 雨・土・水 in the 習字 queue as `order` cards, and the other 68 stay unserved (never queued; じゅんびちゅう on the wall once step 07 builds it) until the user approves their stroke order and the list widens. `npm run content:release-check` lists the 77 derived guides as `provisional`, served ones first.
+
+**Re-sequenced (2026-12-03).** This step now runs right after step 10, before steps 06–09. The wall (07) and `write` cards (06) do not exist yet; verify playability through the おけいこ queue.
 
 The conversion is not part of `npm run build`. Its output is committed.
 
@@ -12,6 +14,7 @@ The conversion is not part of `npm run build`. Its output is committed.
 
 - **R10.** Every one of the 80 kanji has an ordered stroke guide on the 400-unit plane, with stroke-number positions and per-stroke coaching. 雨・土・水 keep their hand-authored guides. The other 77 are converted from a pinned KanjiVG release at development time and committed as one data file.
 - **R11 (data part).** The KanjiVG-derived file carries its licence (CC BY-SA 3.0), attribution and a note of the changes. (The in-game credits panel, README and `docs/assets.md` are step 12.)
+- **Served kanji (decision A, PD24).** Import, convert, validate and calibrate all 77; serve only what `servedKanji` lists. `hasGuide` (step 10) already combines the registry with the served list, so the loader registers all 77 and changes nothing about serving. The loader also applies `approvedGuides` (step 10, `src/strokes/served.ts`): a listed kanji's guide gets `reviewStatus: "approved"` over the JSON's `provisional`, so approvals never require editing the generated JSON (which must stay byte-identical to the importer's output). `approvedGuides` is empty in this step.
 - **R12.** A content check proves: 80 guides; each guide's stroke count equals the ledger count; every point lies on the plane; each guide scores ≥ 96 against itself and a jittered copy still clears D (≥ 50). Each derived guide has a `reviewStatus`, and the release check fails while any guide is `provisional`.
 - **AC6 (this step's part).** `npm run content:check` passes: 80 guides, counts equal the ledger, self-scores ≥ 96, jittered ≥ 50, every derived guide has provenance. `content:release-check` lists every `provisional` guide. Writing 森 (12 strokes), 一 (1 stroke) and 川 in model order clears D.
 - **D3 (user).** KanjiVG, CC BY-SA 3.0: attribution required, and the converted data is share-alike. The derived JSON is licensed CC BY-SA 3.0 as a whole; it stays a separate data file loaded as data, so the licence boundary is the file. `src/strokes/hand.ts` and the game code stay project-owned.
@@ -56,21 +59,27 @@ export interface StrokeGuide {
   source: "hand" | "kanjivg"; reviewStatus: ReviewStatus;
 }
 // src/strokes/hand.ts: export const handGuides: Record<"雨" | "土" | "水", StrokeGuide>;   // moved verbatim, reviewStatus "approved"
+// src/strokes/served.ts (project-owned; the only place that decides what minigames serve)
+export const servedKanji: readonly Kanji10[] = ["一", "右", "雨", "円", "王", "音", "下", "火", "花", "貝", "土", "水"];   // widen here
+export const approvedGuides: readonly Kanji10[] = [];   // stroke-order review results (user); step 11's loader marks these "approved"
+export function isServed(kanji: Kanji10): boolean;
 // src/strokes/index.ts
-export function guideFor(kanji: Kanji10): StrokeGuide | undefined;
-export function guidedKanji(): Kanji10[];       // ledger order
+export function guideFor(kanji: Kanji10): StrokeGuide | undefined;   // any registered guide, served or not
+export function guidedKanji(): Kanji10[];       // ledger order, every registered guide
 // src/brush.ts
 export type BrushCharacter = Kanji10;           // widened; handCharacters = ["雨", "土", "水"] replaces brushCharacters
-export function hasGuide(kanji: Kanji10): boolean;   // guideFor(kanji) !== undefined
+export function hasGuide(kanji: Kanji10): boolean;   // isServed(kanji) && guideFor(kanji) !== undefined: the minigames' playable check
 // src/content-check.ts
-export function guideProblems(): string[];      // count = ledger strokes; points on plane; self ≥ 96; jitter ±8 (fixed seed) ≥ 50;
-                                                // reversed order null or < 50 where ≥ 2 differently shaped strokes
-export function unapprovedGuides(): Kanji10[];  // listed and failing by content:release-check
+export function guideProblems(): string[];      // every registered guide: count = ledger strokes; points on plane; self ≥ 96;
+                                                // jitter ±8 (fixed seed) ≥ 50; reversed order null or < 50 where ≥ 2 differently shaped strokes
+export function unapprovedGuides(): Kanji10[];  // every registered guide not approved; listed (served first) and failing by content:release-check
 ```
+
+  **Served kanji (coordinator decision A, PD24).** Minigames reach kanji only through `hasGuide` (C5) and `shuji.content` (C6), so the scheduler's filter, the wall's `playable`, `write` eligibility and the quest count all follow `servedKanji` with no other change. `guideFor` stays unfiltered for the trial (雨・土・水 only), the content checks and the scorer. A save that holds a card or rank for an unserved kanji keeps it; the queue never offers that card and the wall shows the kanji as `locked`. Widening is a one-line edit of `servedKanji` (see the widening checklist in the index).
 
   `brushLessons` is removed; callers use `guideFor(k)!.strokes`. 雨・土・水 scores are unchanged by the scorer fixes (regression test). After step 10, `guideFor` returns only the three hand guides, and the scorer already has the aspect-aware size check (an axis is checked only when the model spans ≥ 28% of the plane on it) and uniform normalisation for models with aspect ratio > 3:1.
 - **Existing (inspected at `e01fb12`):** `src/curriculum.ts` exports `kanji10` (80, ledger order), `ledger: Record<Kanji10, LedgerEntry>` with `strokes` (official stroke count), and `ReviewStatus = "provisional" | "approved" | "changes-requested" | "retired"`. `scripts/content-check.mjs` loads `src/content-check.ts` through Vite `ssrLoadModule` and, with `--release`, fails while unapproved served content exists. `package.json` has no `kanjivg:import` script yet.
-- **Steps 05–07 (slice 1):** the 習字 adapter's `content(kanji, "order")` is `hasGuide(kanji)` and the wall marks a kanji `locked` (じゅんびちゅう) exactly when it has no guide. No UI change is needed here for the 77 to become playable; verify it.
+- **Step 05 (and 10):** the 習字 adapter's `content(kanji, "order")` is `hasGuide(kanji)`, so the 9 newly guided served kanji become queue cards with no UI change; verify it. The wall (step 07) does not exist yet; when it lands it marks a kanji `locked` (じゅんびちゅう) exactly when `hasGuide` is false.
 - **Tools.** Node (`^20.19.0 || >=22.12.0`) with global `fetch` and `node:crypto`. No new npm dependency (parse SVG with regular expressions over the known KanjiVG structure; implement Bézier flattening yourself).
 
 **KanjiVG file structure** (verified on `06c34.svg` = 水 at the tag; 水 itself is hand-guided and not vendored):
@@ -110,10 +119,10 @@ Attribution-Share Alike 3.0 Licence. ...
 | `vendor/kanjivg/` (new) | 77 SVGs named `<hex>.svg`, unchanged bytes; `COPYING`; `README.md`; `SOURCE.md`. |
 | `scripts/kanjivg-import.mjs` (new) | `--fetch`, default (convert), `--check` modes (C10). Pure Node, no Vite. |
 | `src/strokes/kanjivg-k10.json` (new) | Generated output, committed. CC BY-SA 3.0. |
-| `src/strokes/index.ts` (existing from step 10) | Import the JSON, validate it once at module load, convert to `StrokeGuide` (`source: "kanjivg"`, `coaching: null`), register for the 77. Hand guides win if both exist. |
+| `src/strokes/index.ts` (existing from step 10) | Import the JSON, validate it once at module load, convert to `StrokeGuide` (`source: "kanjivg"`, `coaching: null`), register for the 77. Hand guides win if both exist. Apply `approvedGuides` from `src/strokes/served.ts` (`reviewStatus: "approved"` for listed kanji). Do not filter by `servedKanji` here; `hasGuide` does that. |
 | `src/strokes/coaching.ts` (new, or inside `brush.ts`) | `typeCoaching(type: string, n: number): string` from the §4.3 table. |
 | `src/brush.ts` (existing) | `coachBrush` uses hand coaching when `coaching` is non-null, else `typeCoaching(types[i], i + 1)` for the worst stroke; turns from the guide. |
-| `src/content-check.ts` (existing) | `guideProblems()` covers all 80 and checks provenance (JSON header fields present, every derived guide has `reviewStatus`); `unapprovedGuides()` lists the 77 provisional ones. `coverageReport()` may add a guides line. |
+| `src/content-check.ts` (existing) | `guideProblems()` covers all 80 and checks provenance (JSON header fields present, every derived guide has `reviewStatus`); `unapprovedGuides()` lists the 77 provisional ones, served first. `coverageReport()` adds `guides: 80/80 registered, 12 served`. |
 | `scripts/content-check.mjs` (existing) | Print `guideProblems()` as problems; with `--release`, list `unapprovedGuides()` and fail when non-empty. |
 | `package.json` | `"kanjivg:import": "node scripts/kanjivg-import.mjs"`. |
 | Tests | `src/strokes/kanjivg.test.ts` (or similar) and additions to `content-check.test.ts`, `brush.test.ts`. |
@@ -160,7 +169,7 @@ When a guide fails:
 
 - The JSON is the only KanjiVG-derived artifact in `src/`. Do not copy KanjiVG data into `.ts` files.
 - No change to `trial.ts` logic or trial content. The trial's `OrderItem` guides keep coming from `guideFor`.
-- The 77 become playable through `hasGuide`; `write` cards for them still need prompts (step 13), so they stay `order`-only until then.
+- Only the served kanji become playable, through `hasGuide`; `write` cards for them still need prompts (step 13, next in the execution order), so they stay `order`-only until then. Do not touch `servedKanji`; widening is the user's call after the stroke-order review.
 - Exclusions: credits panel, README and `docs/assets.md` (step 12); write prompts (step 13); stroke-order approval (user).
 
 ## 5. Verification
@@ -172,10 +181,12 @@ Write tests first where practical (Vitest, no network in tests: tests read the c
 - Path parser: absolute/relative `M`, `C`, `S`, `L`, compact numbers like `1.76,5.52c0.4,14.55-0.26,62.16` parse correctly (unit test with the 水 path strings above as inline fixtures).
 - Simplifier: ≤ 8 integer points, first/last kept, a right-angle corner kept.
 - Loader: JSON header values; 77 guides, keys equal `kanji10` minus 雨・土・水; validation rejects an out-of-plane point and a missing `reviewStatus`.
-- `guidedKanji()` returns all 80 in ledger order; `hasGuide` true for all 80.
+- `guidedKanji()` returns all 80 in ledger order; `hasGuide` is true for exactly the 12 served kanji and false for the other 68 (e.g. 森, 川, 学), although `guideFor` is defined for all 80.
+- `approvedGuides`: with a test-only override listing 一, the loaded 一 guide is `approved` and `unapprovedGuides()` drops it (a test-only hook or a pure `applyApprovals(guides, approved)` helper; the shipped list stays empty).
+- Queue: on a fresh v4 save that has planted, repeated `next` + good commits through `createSession` with the 習字 filter introduce only served kanji (雨 first), at most 5 a day, and never 森 or any other unserved kanji.
 - `typeCoaching` returns each §4.3 line for ㇐ ㇑ ㇒ ㇏ ㇔, one turn, one hook and an unknown type, with `{n}` filled; `coachBrush` uses hand coaching for 土 and type coaching for 森.
 - AC6 writing: the guides of 森 (12 strokes), 一 (1 stroke) and 川, passed through `brushScore` in model order (with a small fixed jitter), clear D (≥ 50).
-- `guideProblems()` is empty; `unapprovedGuides()` equals the 77 derived kanji; hand guides are not listed.
+- `guideProblems()` is empty; `unapprovedGuides()` contains the 77 derived kanji with the 9 served ones (一 右 円 王 音 下 火 花 貝) first; hand guides are not listed.
 - 雨・土・水 regression scores unchanged (step 10's test).
 
 **Commands** (through runlog):
@@ -192,16 +203,16 @@ $R run --label "11 engineer" -- npm run content:check
 $R run --label "11 engineer" -- npm run content:release-check    # expected exit 1, lists the 77 guides and provisional items
 ```
 
-**Browser check** (Playwright, mobile Chromium and WebKit at 390 × 844 and 320 × 568, against `npm run preview`; script under `$(git rev-parse --git-common-dir)/orchestrator/step11-qa.mjs`): the wall shows no じゅんびちゅう cell; tapping 森 opens it in えらんだ 字 with the お手本 and stroke numbers drawn; なぞり overlay shows; drawing 一 in model order clears D; a deliberately off stroke shows a §4.3 coaching line. Record the size of the built JSON chunk (expect about 25 KB).
+**Browser check** (Playwright, mobile Chromium and WebKit at 390 × 844 and 320 × 568, against `npm run preview`; script under `$(git rev-parse --git-common-dir)/orchestrator/step11-qa.mjs`): on a fresh save that has planted, the 習字 queue offers 雨 first and then other served kanji only; when 一 is offered (seed a save whose 雨・土・水・花 cards are not due today, so the next new kanji in ledger order is 一), the お手本 and stroke numbers draw, the なぞり overlay shows, drawing 一 in model order clears D, and a deliberately off stroke shows a §4.3 coaching line. A save with every served kanji introduced and nothing due shows the empty state (no unserved kanji is offered). The wall check moves to step 07 and step 09. 森 and 川 are checked by the AC6 unit test, since they are not served. Record the size of the built JSON chunk (expect about 25 KB).
 
 ## 6. Completion criteria
 
 - [ ] `vendor/kanjivg/` holds the 77 unchanged SVGs, `COPYING`, `README.md` and `SOURCE.md` with tag, commit, URLs, licence, retrieval date and SHA-256 per file.
 - [ ] `scripts/kanjivg-import.mjs` has `--fetch`, default and `--check` modes; `npm run kanjivg:import` exists; `--check` passes on a clean tree.
-- [ ] `src/strokes/kanjivg-k10.json` has the C10 header and 77 `provisional` guides; loaded by `guideFor`; all 80 kanji have guides.
+- [ ] `src/strokes/kanjivg-k10.json` has the C10 header and 77 `provisional` guides; loaded by `guideFor`; all 80 kanji have guides; `approvedGuides` applied by the loader; only the 12 served kanji are playable.
 - [ ] Type-based coaching implemented with the §4.3 copy exactly.
 - [ ] `guideProblems()` empty for all 80; `content:release-check` lists the 77 guides (exit 1 expected); all tests, `check`, `build`, `content:check` pass (runlog IDs recorded).
-- [ ] Browser check passes; the wall shows all 80 as playable.
+- [ ] Browser check passes; the queue offers served kanji only and 一 clears D.
 - [ ] Index row 11 set to `done` with the commit hash; commit `Step 11: KanjiVG import for the other 77 kanji`. Do not push.
 
 ## 7. Execution record
