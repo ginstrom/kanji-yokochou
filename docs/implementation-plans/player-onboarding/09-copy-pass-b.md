@@ -52,7 +52,7 @@ Examples of strings outside the rules seen at design time: `index.html` 「み�
 
 > ### C10. Copy check and appendix B (steps 08 and 09) — `src/copy-check.test.ts`, design appendix B
 >
-> `copy-check.test.ts` holds `copyFiles: readonly string[]` (step 08: `src/trial-view.ts`, `src/main.ts`, `src/quests.ts`; step 09 adds `index.html`, `src/reading.ts`, `src/neighborhood.ts`, `src/paint.ts` and the remaining §4.3 modules) and `allowList: readonly { run: string; reason: string }[]`. It scans string literals and template text after removing `ruby(…)` calls, tags and `${…}`, and fails on a run of 6 or more hiragana (spaces and punctuation ignored) that is not on the allow-list (design §5.6). Appendix B is section B of `docs/designs/player-onboarding.md`: the carried review items first (step 08), then one row per changed string: file, key or context, old, new, §A rule, status `provisional`.
+> `copy-check.test.ts` holds `copyFiles: readonly string[]` (step 08: `src/trial-view.ts`, `src/main.ts`, `src/quests.ts`; step 09 adds `index.html`, `src/reading.ts`, `src/neighborhood.ts`, `src/paint.ts` and the remaining §4.3 modules) and `allowList: readonly { run: string; reason: string }[]`. It scans string literals and template text (comments excluded) after removing `ruby(…)` calls, tags and `${…}`; each removal ends a hiragana run. It fails on a run of 6 or more hiragana (spaces and punctuation ignored) that is not on the allow-list (design §5.6). Appendix B is section B of `docs/designs/player-onboarding.md`: the carried review items first (step 08), then one row per changed string: file, key or context, old, new, §A rule, status `provisional`.
 
 ## 3. Dependencies and prerequisites
 

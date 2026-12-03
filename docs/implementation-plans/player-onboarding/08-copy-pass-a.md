@@ -111,3 +111,9 @@ Examples of strings that break the rules today: 「つづきから あそべる�
 - **trial-view**: `copy` is exported as `trialCopy`. Attribute text sits in `trialCopy.aria` (bare kanji). This fixes the collar ceremony `aria-label`, whose ruby markup used to break the attribute. A test keeps the chrome of read and write cards free of the trial's target kanji (雨 土 水 休 赤 白), because the trial has no write mask.
 - Kept: the `window.confirm` text, あり / なし, the §A.6 copy, and the names むぎ and ペンキやさん. Learning content and scene notes are untouched.
 - For step 09: index.html chrome (the 手帳 button's icon overflows its content box by 3 px; this was already so and is not a layout break), and `curriculum-items.ts` result lines are still in kana (out of scope).
+
+**Review round 1 (opus): clean, no wrong furigana** (`.git/orchestrator/reports/08-reviewer-1.md`, reruns #1560–1564). These doc-only follow-ups were applied, and no code changed, so the reruns stand:
+- N1: appendix B.3 item 7 now lists every kanji above the elementary list (adds 丈 and 途 as new, and 隣, 戻, 苗 and 袋 as already used in earlier copy).
+- N2: new B.3 item 11 covers particles and endings set apart by a space (「はじめから に したよ」, 「8問 だよ」); the reset line comes from §A.6.
+- N3: contract C10 (index and the copy in step 09) and design §5.6 now state that a removed `${…}`, `ruby()` call or tag ends a hiragana run.
+- N4 and N5: passed to step 09 in the index's "Notes carried between steps" (allow-list entries tied to files; a wider trial target-kanji test).

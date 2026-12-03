@@ -367,7 +367,7 @@ function onboardingStep(p: Progress, registry, owned): Step {
 
 ### 5.6 Copy check (slice 4)
 
-`copy-check.test.ts` scans the §4.3 source files for string literals and template text, after removing `ruby(…)` calls, tags and `${…}`. It fails on any run of 6 or more hiragana characters, ignoring spaces and punctuation, unless the run is on an allow-list. The allow-list covers §A "kana where children's books use kana" words and the kana-only exceptions: `confirm` text, write prompts, and answer choices. Each allow-list entry gives its reason. The check is a guard against regressions, not proof of good copy. The user's review is that proof.
+`copy-check.test.ts` scans the §4.3 source files for string literals and template text, after removing `ruby(…)` calls, tags and `${…}`; each removal ends a hiragana run, because it stands for a word, usually a kanji one. It fails on any run of 6 or more hiragana characters, ignoring spaces and punctuation, unless the run is on an allow-list. The allow-list covers §A "kana where children's books use kana" words and the kana-only exceptions: `confirm` text, write prompts, and answer choices. Each allow-list entry gives its reason. The check is a guard against regressions, not proof of good copy. The user's review is that proof.
 
 ## 6. Consequences
 
@@ -649,8 +649,9 @@ Kept on purpose (not rows): the `window.confirm` text 「いまの きろくを 
 4. **Result row 「書(か)き」** (was 「かく」): the noun form, parallel to 「読(よ)み」. Kept close to the original otherwise.
 5. **「ほかにも {n}個(こ)」**: 「{n}つ」 may read more naturally to a child; 個 keeps the original counter.
 6. **「お話(はな)し中(ちゅう)」** (Mugi doing): a faithful rendering of 「おはなしちゅう」; 「お話(はなし)中」 is the other spelling.
-7. **Kanji above the elementary list, with ruby**: 脱(ぬ)ぐ, 引(ひ)っ越(こ)して. Kana (ぬぐ, ひっこして) is the alternative if the review prefers it.
+7. **Kanji above the elementary list, with ruby.** New in this pass: 脱(ぬ)ぐ, 引(ひ)っ越(こ)して, 大丈夫(だいじょうぶ) (丈), 途中(とちゅう) (途). Already used in earlier copy and reused here: 隣(となり) (the painter preview title), 戻(もど)る (the ‹ 戻る buttons and minigame-progression §A.5), 苗(なえ) and 袋(ふくろ) (minigame-progression §A.5). Kana (ぬぐ, ひっこして, だいじょうぶ, とちゅう, となり, もどる, なえ, ふくろ) is the alternative if the review prefers it.
 8. **Collar ceremony `aria-label`**: it held ruby markup whose quotes broke the attribute, so screen readers heard a fragment. It is now 「10級の 首輪」 (R13 fix).
 9. **Trial chrome has no write mask** (unlike the 習字 desk). The trial's read and write targets are 雨, 土, 水, 休, 赤 and 白, and no button or label on a read or write card uses them (tested in `trial-view.test.ts`). A later chapter that adds trial targets must keep that test green.
 10. **Out-of-scope lines that now differ in script**: `curriculum-items.ts` 「せんせいの しゅくだい」 (result line, learning-adjacent) versus 「先生(せんせい)の 宿題(しゅくだい)」 here; `resultLines.studioFirstVisit` in `curriculum-items.ts` duplicates the painter's first line in kana but is not rendered anywhere.
+11. **Particles and endings set apart by a space**: 「おためしを はじめから に したよ。」 and 「8問(もん) だよ」 put a space before に and だよ, where lower-grade textbooks keep them attached (「はじめからに したよ」, 「8問だよ」). The trial-reset line copies the spacing of the §A.6 reset line 「前(まえ)の 記録(きろく)は 使(つか)えないので、はじめから に したよ。」. The review can join both, and §A.6 with them.
 

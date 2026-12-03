@@ -22,3 +22,4 @@ Run histories, measurements and review summaries for the [plan](index.md). Newes
 | 2026-12-04 | 07 | Review round 1: clean; follow-ups applied (`pickerOptions`/`startPicker` unit-tested, preview close button 「テスト：とじる」). Red #1543; test #1544 (1274), check #1545, build #1546, browser 128/128 #1547. |
 | 2026-12-04 | 07 | Outcome: done. Engineer sonnet, reviewer sonnet; verdict clean in review round 1 (reruns #1539–1542), follow-ups applied. |
 | 2026-12-04 | 08 | Engineer: `dfea779`. Tests 1274 → 1284 (#1552); check #1553, build #1554, content:check #1555; browser QA 376/376 on Chromium and WebKit (#1559). Red copy check #1551 (92 runs). Appendix B: 118 provisional rows, 10 flagged. |
+| 2026-12-04 | 08 | Outcome: done. Engineer opus, reviewer opus; verdict clean in review round 1 (reruns #1560–1564). Doc follow-ups N1–N3 applied; N4 and N5 passed to step 09. |
