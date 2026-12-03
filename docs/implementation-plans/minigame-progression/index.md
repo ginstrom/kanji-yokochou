@@ -63,7 +63,7 @@
 | 10 | [10-guide-registry-scorer.md](10-guide-registry-scorer.md) | `src/strokes/` guide registry, served allow-list `servedKanji`, `BrushCharacter = Kanji10`, aspect-aware size check and normalisation, guide content checks | 05 (with its fix-round addendum) | sonnet | done (`06db151`) |
 | 11 | [11-kanjivg-import.md](11-kanjivg-import.md) | Pinned KanjiVG vendoring, reproducible importer, 77 derived guides (9 of them served), type-based coaching, calibration gate, release check | 10 | opus | done (`a432afa` vendor, `840e039` import, `05d6fe5` follow-ups) |
 | 12 | [12-credits.md](12-credits.md) | このゲームについて credits panel, wall footer link, README and `docs/assets.md` third-party section | 08, 11 | sonnet | pending |
-| 13 | [13-write-prompts.md](13-write-prompts.md) | 77 provisional `p10-write-*` items; `write` cards for every served kanji | 10 | sonnet | done (`fc2adfd`) |
+| 13 | [13-write-prompts.md](13-write-prompts.md) | 77 provisional `p10-write-*` items; `write` cards for every served kanji | 10 | sonnet | done (`fc2adfd`, follow-ups `Step 13: review follow-ups`) |
 | **Slice 3** | | **garden plots** | | | |
 | 14 | [14-garden-view-extract.md](14-garden-view-extract.md) | `main.ts` split: garden rendering and handlers move to `garden-view.ts`, no behaviour change | 09 | sonnet | pending |
 | 15 | [15-catalog-rewards.md](15-catalog-rewards.md) | `catalog.ts` entries and `rewards.ts` grant/inventory core (idempotent grants, seed counts) | 02 | sonnet | pending |

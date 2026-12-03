@@ -125,3 +125,5 @@ $R run --label "13 engineer" -- npm run content:release-check
 一 ケーキを ［ひと］つ たべた。 / 右 ［みぎ］に まがる。 / 雨 ［あめ］の 中を あるく。 / 円 百［えん］の おかしを かった。 / 王 ［おう］さまが わらった。 / 音 どこかで ［おと］が した。 / 下 いすの ［した］に ねこが いる。 / 火 ろうそくに ［ひ］を つける。 / 花 にわに ［はな］が さいた。 / 貝 うみで ［かい］を ひろった。 / 水 ［みず］たまりを とびこえる。 / 土 ［つち］で だんごを つくる。
 
 **For later steps.** Step 06 can build `write` cards for the 12 served kanji with no further content work. Widening `servedKanji` needs no prompt work. No browser check (no UI change).
+
+**Review follow-ups (2026-12-03, step 06 engineer; reviewer round 1 findings 1–2).** 子 now reads 「［こ］どもが あそんで いる。」 (`after: "どもが あそんで いる。"`). The trial-prompt check collects assessed kanji from every pool except practice (`pool !== "practice"`), so mock items stay guarded; new fixture test: a trial or mock item answering 字 fails, a practice one passes. Red #532 (2 failing, expected), green: `npm test` #537 (643 passed), `npm run check` #538, `npm run build` #539, `npm run content:check` #540, all exit 0.

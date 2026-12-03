@@ -195,6 +195,7 @@ describe("kana prompts for the other 77 kanji", () => {
     expect(items["p10-write-hito-jin-01"]).toMatchObject({ answer: "人" });
     expect(items["p10-write-hi-nichi-01"]).toMatchObject({ answer: "日" });
     expect(items["p10-write-hi-ka-01"]).toMatchObject({ answer: "火" });
+    expect(items["p10-write-ko-01"]).toMatchObject({ answer: "子", kana: "こ", after: "どもが あそんで いる。" });   // 「［こ］どもが あそんで いる。」
   });
 
   it("boxes plain hiragana only", () => {

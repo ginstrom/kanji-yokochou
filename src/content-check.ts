@@ -150,9 +150,9 @@ export function contentProblems(data: ContentData = { items: shippedItems, trial
 
   problems.push(...promptProblems(all.map(([, item]) => item)));
 
-  // Only trial items are assessed under the trial prompts; practice prompts may name any other kanji.
+  // Trial and mock items are assessed under the trial prompts; practice prompts may name any other kanji.
   const assessed = new Set<string>();
-  for (const [, item] of all.filter(([, item]) => item.pool === "trial")) {
+  for (const [, item] of all.filter(([, item]) => item.pool !== "practice")) {
     assessed.add(item.kanji);
     if (item.task === "read") assessed.add(item.term);
     if (item.task === "write") assessed.add(item.answer);

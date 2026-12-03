@@ -106,6 +106,15 @@ describe("write prompt checks", () => {
     expect(problems([copy]).join("\n")).toMatch(/same sentence/);
   });
 
+  it("guards the trial prompts against kanji assessed outside practice, not practice answers", () => {
+    // trialPrompts.write shows かん字, so 字 may be a practice answer but never a trial or mock answer.
+    const ji = items["p10-write-ji-01"] as WriteItem;
+    const assessed = /prompt write: contains the assessed kanji 字/;
+    expect(problems([{ ...ji, id: "t10-write-ji-01", pool: "trial" }]).join("\n")).toMatch(assessed);
+    expect(problems([{ ...ji, id: "m10-write-ji-01", pool: "mock" }]).join("\n")).toMatch(assessed);
+    expect(problems([{ ...ji, after: "を ていねいに かく。" }]).join("\n")).not.toMatch(assessed);
+  });
+
   it("reports every pair of prompts that share a kana, with differing texts", () => {
     const groups = writeHomophones();
     const kana = groups.map((g) => g.kana).sort();
