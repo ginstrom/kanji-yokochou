@@ -72,7 +72,7 @@
 | 17 | [17-plot-board.md](17-plot-board.md) | 4×3 board, selection, dig/sow/cover/water/fill, seed picker, opening flow §4.4, plot sprites | 16 | opus | done (`8b4e41e`, review fixes `6a9646c`, rain `233376c`, round 2 `8729557`) |
 | 18 | [18-growth-harvest-inventory.md](18-growth-harvest-inventory.md) | Growth on visit days, harvest, もちもの dialog and 手帳 row, `garden` quest, review scenes water plots, growth sprites | 17 | sonnet | done (`3396cad, scene-crop redraw and records in the next commit`) |
 | **Slice 4** | | **どんぐり, shop and rewards** | | | |
-| 19 | [19-donguri.md](19-donguri.md) | `earn`/`balance`, visit points, daily bonus, rank grants, harvest points, balance display and pop | 18 | sonnet | pending |
+| 19 | [19-donguri.md](19-donguri.md) | `earn`/`balance`, visit points, daily bonus, rank grants, harvest points, balance display and pop | 18 | sonnet | done (`462506a`, `6157361`, records in the next commit) |
 | 20 | [20-direct-grants.md](20-direct-grants.md) | Quest and badge grants (seeds, こて, はなまるの ちょうちん), back pay and Mugi's letter note | 19 | sonnet | pending |
 | 21 | [21-shop.md](21-shop.md) | むぎの なや: `buy`, offers, confirm card, double-tap and two-tab safety, `shop` quest | 20 | opus | pending |
 | 22 | [22-tools.md](22-tools.md) | スプリンクラー `waterAll`, こて move mode | 21 | sonnet | pending |
@@ -325,6 +325,7 @@ export type CatalogId = SeedId | ToolId | DecorationId;
 export interface CatalogEntry { id: CatalogId; kind: "seed" | "tool" | "decoration"; name: string; art: string;
   stackable: boolean; unique: boolean; price: number | null }   // name is ruby HTML from §A.4
 export const catalog: Record<CatalogId, CatalogEntry>;            // prices design §5.8
+// Step 19 additive: AttemptResult.acorns (number); commit(p, day, session, filter?) takes an optional QueueFilter for the daily bonus; Okeiko.balance().
 export const rates: { visit: 1; dailyBonus: 5; rank: Record<PracticeRank, number>; harvest: 3 };   // rank D3 C5 B8 A12 S20
 export interface GrantSpec { items: { id: CatalogId; count: number }[]; acorns: number; line: string | null }
 export function grantSpec(id: GrantId, p: Progress): GrantSpec | null;   // story:first-packets depends on garden.openingSeed

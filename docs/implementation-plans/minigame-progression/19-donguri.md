@@ -176,3 +176,17 @@ $R run --label "19 engineer" -- npm run content:check
 - [ ] Index row 19 set to `done` with the commit hash; any additive export recorded in the index; commit `Step 19: どんぐり earning and balance`.
 
 ## 7. Execution record
+
+Commits: `462506a` (earn/balance, play, harvest; tests first), `6157361` (balance view, toast and clear points, acorn sprite), records commit.
+
+Commands (runlog): npm test #1028 (952 passed), check #1033, sprites:check #1034, build #1035, content:check #1036, all exit 0. Browser: `.git/orchestrator/step19-qa.mjs` against my own `vite preview` on :4810 (stopped), Chromium Pixel 7 and WebKit iPhone 13, 390x844 and 320x568, reduced motion on and off, plus a stale-second-tab check: ALL PASSED on both engines (Chromium 100 checks). Screenshots in /private/tmp/claude-501/s/214708789849/scratchpad/step19/.
+
+Decisions and deviations:
+- `AttemptResult` gains `acorns: number` (additive). `commit(p, day, session, filter?)` gains an optional fourth argument, the session's `QueueFilter`, so the daily bonus can see an empty queue; without it only the visit pays. `Session.commit` passes it. C5's three-argument form still works.
+- `saveVersion` stays 5: no new field or shape; an older build reads the same wallet, grants and today fields.
+- Rank grants fire in `play.attempt` through `grant()` (grantSpec already carried the acorns). A stale tab holding fewer earned or lacking the grant adopts the stored save via the existing `isBehind`; tested, plus in-browser.
+- The 07b celebration panel is untouched and carries no points. The 「+n」 shows on the clear line (「{字} {R} クリア！ +n」) once the panel is dismissed (もう少し 練習), and the balance pops behind it. No new sound: the points pop is silent, so one cue per check holds.
+- New `mini` canvas (12x12) in art/sprite-tool.toml for the acorn.
+- Garden balance sits in a `.garden-tools` row with もちもの; it shows once the opening sprouted or anything was earned. The harvest line's +n is the actual change in balance.
+- Existing tests: `toEqual({cleared, capped})` became `toMatchObject`, and fixture AttemptResults gained `acorns: 0`.
+- Other tabs sync live through the `storage` event, so a stale tab arises only on a missed event; the browser check blocks those events to force it.
