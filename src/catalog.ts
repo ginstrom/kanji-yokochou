@@ -110,7 +110,7 @@ export interface CatalogEntry {
 }
 
 // Turns the design's "花(はな)" notation into ruby HTML.
-const rb = (text: string) => text.replace(/([一-龯々]+)\(([^)]+)\)/g, "<ruby>$1<rt>$2</rt></ruby>");
+const rb = (text: string) => text.replace(/([一-龯々]+)\(([^)]+)\)/g, "<ruby>$1<rt aria-hidden=\"true\">$2</rt></ruby>");
 
 const seed = (id: SeedId, name: string, art: string, price: number): CatalogEntry =>
   ({ id, kind: "seed", name: rb(name), art, stackable: true, unique: false, price });

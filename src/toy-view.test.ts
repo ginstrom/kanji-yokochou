@@ -12,7 +12,7 @@ import type { ToySceneDeps } from "./toy-view";
 // Step 23b: the bag in むぎの 納屋, the おもちゃ rows in 持ち物, the play scene and the 手帳 おもいで list.
 
 const day = 20_426; // 2025-12-04
-const plain = (html: string): string => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<\/?(ruby|rt)>/g, "")
+const plain = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<\/?(ruby|rt)[^>]*>/g, "")
   .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const noBareKanji = (html: string): void => {
   const text = html.replace(/<ruby>.*?<\/ruby>/g, "").replace(/aria-label="[^"]*"/g, "").replace(/<[^>]+>/g, "");
@@ -356,11 +356,11 @@ describe("おもちゃ in 持ち物", () => {
 describe("おもいで in 手帳", () => {
   it("writes dates with the counting reading over 「{n}日」 and ついたち for the 1st", () => {
     expect(plain(dateHtml(day))).toBe("12月4日");
-    expect(dateHtml(day)).toContain("<ruby>4日<rt>よっか</rt></ruby>");
-    expect(dateHtml(day)).toContain("<ruby>月<rt>がつ</rt></ruby>");
-    expect(dateHtml(day - 3)).toContain("<ruby>1日<rt>ついたち</rt></ruby>");
-    expect(dateHtml(day + 7)).toContain(`11${"<ruby>日<rt>にち</rt></ruby>"}`);
-    expect(dateHtml(day + 16)).toContain("<ruby>20日<rt>はつか</rt></ruby>");
+    expect(dateHtml(day)).toContain("<ruby>4日<rt aria-hidden=\"true\">よっか</rt></ruby>");
+    expect(dateHtml(day)).toContain("<ruby>月<rt aria-hidden=\"true\">がつ</rt></ruby>");
+    expect(dateHtml(day - 3)).toContain("<ruby>1日<rt aria-hidden=\"true\">ついたち</rt></ruby>");
+    expect(dateHtml(day + 7)).toContain(`11${"<ruby>日<rt aria-hidden=\"true\">にち</rt></ruby>"}`);
+    expect(dateHtml(day + 16)).toContain("<ruby>20日<rt aria-hidden=\"true\">はつか</rt></ruby>");
   });
 
   it("lists memories newest first, one line each, 「12月4日　線香花火を した」", () => {

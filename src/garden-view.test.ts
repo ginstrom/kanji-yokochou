@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { boardCopy } from "./garden-view";
 
-const plain = (html: string): string => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+const plain = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 const bare = (html: string): string => html.replace(/<ruby>.*?<\/ruby>/g, "").replace(/<[^>]+>/g, "");
 
 describe("sprinkler copy (step 22, design §A.4)", () => {

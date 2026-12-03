@@ -19,7 +19,7 @@ import { hasNewQuest, practiceQuest, questCopy, questPriority, quests } from "./
 import type { QuestEntry, QuestId, QuestState } from "./quests";
 
 const D = 100;
-const plain = (html: string): string => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+const plain = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 const summary = (list: QuestEntry[]): string[] => list.map((e) => `${e.id}:${e.state}`);
 const open = (list: QuestEntry[]): QuestEntry[] => list.filter((e) => e.state !== "done");
 const done = (list: QuestEntry[]): string[] => list.filter((e) => e.state === "done").map((e) => e.id);
@@ -535,8 +535,8 @@ describe("garden quest (step 18)", () => {
     expect(entry).toMatchObject({ id: "garden", state: "new", icon: "garden", target: { place: "garden" } });
     expect(plain(entry.status)).toBe("水が ほしい 畑が 2つ");
     expect(plain(entry.title)).toBe("畑の 世話");
-    expect(entry.status).toContain("<rt>みず</rt>");
-    expect(entry.status).toContain("<rt>はたけ</rt>");
+    expect(entry.status).toContain("<rt aria-hidden=\"true\">みず</rt>");
+    expect(entry.status).toContain("<rt aria-hidden=\"true\">はたけ</rt>");
   });
 
   it("says とれごろの 畑が あるよ when only a plot is ripe, and prefers the water status when both", () => {

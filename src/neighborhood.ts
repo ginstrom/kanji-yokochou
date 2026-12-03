@@ -149,7 +149,7 @@ export function mountNeighborhood(
    * in placement mode, a 44 px dashed button on every free spot. Decorations are art only (their names are on the board).
    */
   let freeSpots: readonly FrontSpot[] = [];
-  const plainText = (html: string): string => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+  const plainText = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
   function frontHtml(): string {
     const { front } = current().placements;
     const placed = frontSpots.flatMap((spot) => {
@@ -345,7 +345,7 @@ export function mountNeighborhood(
     const fresh = hasNewQuest(current(), day());
     for (const opener of document.querySelectorAll<HTMLElement>("[data-open-notebook]")) {
       opener.classList.toggle("has-new", fresh);
-      if (fresh) opener.setAttribute("aria-label", questCopy.dotLabel.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, ""));
+      if (fresh) opener.setAttribute("aria-label", questCopy.dotLabel.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, ""));
       else opener.removeAttribute("aria-label");
     }
     if (notebook.open) renderNotebook();

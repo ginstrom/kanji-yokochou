@@ -54,8 +54,8 @@ describe("item bank", () => {
   it("copies appendix item details", () => {
     const yasu = items["t10-read-yasu-01"];
     expect(yasu).toMatchObject({ term: "休", answer: "やす", accepted: ["やす"], tiles: ["や", "す", "き", "ゅ", "う"], after: "みです。" });
-    expect(yasu.task === "read" && yasu.before).toBe("あしたは <ruby>学校<rt>がっこう</rt></ruby>が ");
-    expect(items["t10-write-ame-01"]).toMatchObject({ before: "", kana: "あめ", answer: "雨", after: "が やんで、にじが <ruby>出<rt>で</rt></ruby>た。" });
+    expect(yasu.task === "read" && yasu.before).toBe("あしたは <ruby>学校<rt aria-hidden=\"true\">がっこう</rt></ruby>が ");
+    expect(items["t10-write-ame-01"]).toMatchObject({ before: "", kana: "あめ", answer: "雨", after: "が やんで、にじが <ruby>出<rt aria-hidden=\"true\">で</rt></ruby>た。" });
     expect(items["t10-order-ame-02"]).toMatchObject({ kanji: "雨", stroke: 3, answer: 3 });
     expect(items["t10-count-ao-01"]).toMatchObject({ kanji: "青", choices: [6, 7, 8, 9], answer: 8 });
     expect(items["p10-count-inu-01"]).toMatchObject({ choices: [3, 4, 5, 6], answer: 4 });
@@ -68,7 +68,7 @@ describe("item bank", () => {
       expect(item.kanji).toBe(item.term);
     }
     for (const item of all) {
-      if (item.task === "write") expect(item.kana).not.toMatch(/<ruby>|<rt>/);
+      if (item.task === "write") expect(item.kana).not.toMatch(/<ruby>|<rt[\s>]/);
     }
   });
 
@@ -102,7 +102,7 @@ describe("trial slots", () => {
 });
 
 describe("copy", () => {
-  const text = (html: string) => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+  const text = (html: string) => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 
   it("keeps appendix prompts verbatim", () => {
     expect(text(trialPrompts.read)).toBe("―せんの かん字の よみかたを、もじを ならべて こたえてね。");
@@ -180,7 +180,7 @@ describe("kana prompts for the other 77 kanji", () => {
       });
     }
     expect(items["p10-write-ame-01"]).toEqual({
-      id: "p10-write-ame-01", pool: "practice", kanji: "雨", task: "write", rank: 10, before: "", kana: "あめ", after: "の <ruby>中<rt>なか</rt></ruby>を あるく。", answer: "雨",
+      id: "p10-write-ame-01", pool: "practice", kanji: "雨", task: "write", rank: 10, before: "", kana: "あめ", after: "の <ruby>中<rt aria-hidden=\"true\">なか</rt></ruby>を あるく。", answer: "雨",
       provenance: { source: "original", author: "designer-draft", basis: "kanken-10-sample-section-7", reviewer: null, reviewStatus: "provisional", reviewedOn: null },
     });
     expect(items["p10-write-tsuchi-01"]).toMatchObject({ before: "", kana: "つち", after: "で だんごを つくる。", provenance: { author: "designer-draft" } });

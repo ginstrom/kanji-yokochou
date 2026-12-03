@@ -45,7 +45,7 @@ export const boughtLine = (id: CatalogId): string =>
   `むぎ「${catalog[id].kind === "decoration" ? shopCopy.boughtDecoration : shopCopy.boughtOther}」`;
 
 /** Ruby HTML to the words an `aria-label` uses: bare kanji, no readings. */
-const bare = (html: string): string => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+const bare = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 
 const held = (p: Progress, id: CatalogId): boolean => catalog[id].kind !== "seed" && owns(p, id as ToolId | DecorationId);
 

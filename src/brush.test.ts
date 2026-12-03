@@ -243,7 +243,7 @@ describe("hasGuide", () => {
 });
 
 describe("hand coaching copy (step 05 addendum C)", () => {
-  const r = (base: string, reading: string) => `<ruby>${base}<rt>${reading}</rt></ruby>`;
+  const r = (base: string, reading: string) => `<ruby>${base}<rt aria-hidden=\"true\">${reading}</rt></ruby>`;
 
   it("writes the 土 and 水 lines in kanji with ruby", () => {
     expect(guideFor("土")!.coaching).toEqual([
@@ -336,7 +336,7 @@ describe("scorer on thin and tall guides (step 10)", () => {
 });
 
 describe("derived guides (step 11)", () => {
-  const r = (base: string, reading: string) => `<ruby>${base}<rt>${reading}</rt></ruby>`;
+  const r = (base: string, reading: string) => `<ruby>${base}<rt aria-hidden=\"true\">${reading}</rt></ruby>`;
   const nudge = (ink: Ink): Ink => ink.map((stroke, i) =>
     stroke.map(({ x, y }, j) => ({ x: Math.min(plane, x + ((i + j) % 3) * 3 - 3), y: Math.min(plane, y + ((i * 2 + j) % 3) * 3 - 3) })));
 

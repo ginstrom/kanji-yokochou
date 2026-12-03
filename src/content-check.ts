@@ -16,9 +16,9 @@ const han = /\p{Script=Han}/u;
 const hanAll = /\p{Script=Han}/gu;
 const poolPrefix = { practice: "p", trial: "t", mock: "m" } as const;
 
-const stripRuby = (html: string) => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+const stripRuby = (html: string) => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 const withoutRubyBlocks = (html: string) => html.replace(/<ruby>.*?<\/ruby>/g, "");
-const rubyBases = (html: string) => [...html.matchAll(/<ruby>(.*?)<rt>/g)].map((m) => m[1]);
+const rubyBases = (html: string) => [...html.matchAll(/<ruby>(.*?)<rt[^>]*>/g)].map((m) => m[1]);
 
 function sentence(item: Item): string | null {
   if (item.task === "read") return stripRuby(item.before) + item.term + stripRuby(item.after);
@@ -58,13 +58,13 @@ function itemProblems(item: Item): string[] {
     if (!item.accepted.includes(item.answer)) fail("accepted does not include the answer");
     if (!kanji10.includes(item.term as never) || item.term.length !== 1) fail("term must be a single 10級 kanji");
     if (item.kanji !== item.term) fail("kanji differs from term");
-    if (/<ruby>|<rt>/.test(item.term)) fail("term must not carry ruby");
+    if (/<ruby>|<rt[\s>]/.test(item.term)) fail("term must not carry ruby");
     if (stripRuby(item.before + item.after).includes(item.term)) fail(`term ${item.term} appears again in the sentence`);
   }
   if (item.task === "write") {
     const text = item.before + item.kana + item.after;
     if (text.includes(item.answer)) fail(`answer ${item.answer} appears in the item text`);
-    if (/<ruby>|<rt>/.test(item.kana)) fail("kana must not carry ruby");
+    if (/<ruby>|<rt[\s>]/.test(item.kana)) fail("kana must not carry ruby");
     if (item.kanji !== item.answer) fail("kanji differs from answer");
   }
   if (item.task === "read" || item.task === "write") {

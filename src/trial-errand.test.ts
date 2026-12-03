@@ -104,11 +104,11 @@ describe("suggest (worked expectations)", () => {
   }
 
   it("fills the line with ruby, using the first kun reading without okurigana", () => {
-    expect(errandLine({ kanji: "花", task: "count" }, false)).toBe("<ruby>花<rt>はな</rt></ruby>は なんかくかな？ ゆびで かぞえてみよう。");
-    expect(errandLine({ kanji: "休", task: "read" }, false)).toBe("<ruby>休<rt>やす</rt></ruby>の よみかた、もういちど たしかめよう。");
-    expect(errandLine({ kanji: "雨", task: "write" }, false)).toContain("<ruby>雨<rt>あめ</rt></ruby>を ");
-    expect(errandLine({ kanji: "雨", task: "write" }, true)).toContain("<ruby>雨<rt>あめ</rt></ruby>は ");
-    expect(errandLine({ kanji: "土", task: "order" }, false)).toBe("<ruby>土<rt>つち</rt></ruby>の かきじゅんを、なぞって おぼえよう。");
+    expect(errandLine({ kanji: "花", task: "count" }, false)).toBe("<ruby>花<rt aria-hidden=\"true\">はな</rt></ruby>は なんかくかな？ ゆびで かぞえてみよう。");
+    expect(errandLine({ kanji: "休", task: "read" }, false)).toBe("<ruby>休<rt aria-hidden=\"true\">やす</rt></ruby>の よみかた、もういちど たしかめよう。");
+    expect(errandLine({ kanji: "雨", task: "write" }, false)).toContain("<ruby>雨<rt aria-hidden=\"true\">あめ</rt></ruby>を ");
+    expect(errandLine({ kanji: "雨", task: "write" }, true)).toContain("<ruby>雨<rt aria-hidden=\"true\">あめ</rt></ruby>は ");
+    expect(errandLine({ kanji: "土", task: "order" }, false)).toBe("<ruby>土<rt aria-hidden=\"true\">つち</rt></ruby>の かきじゅんを、なぞって おぼえよう。");
   });
 
   it("ranks by slot order, not by position in a run a deferral reordered", () => {

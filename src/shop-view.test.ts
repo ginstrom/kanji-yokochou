@@ -8,7 +8,7 @@ import type { ShopDeps } from "./shop-view";
 import type { ShopState } from "./shop-view";
 
 /** Visible text, with a space where elements meet (ruby bases stay joined to their word). */
-const plain = (html: string): string => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<\/?(ruby|rt)>/g, "")
+const plain = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<\/?(ruby|rt)[^>]*>/g, "")
   .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const noBareKanji = (html: string): void => {
   const text = html.replace(/<ruby>.*?<\/ruby>/g, "").replace(/aria-label="[^"]*"/g, "").replace(/<[^>]+>/g, "");

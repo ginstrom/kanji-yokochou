@@ -89,7 +89,7 @@ describe("copy helpers (§A.1, revised 2026-12-03)", () => {
     expect(toastFor(result(day), day)).toBe(`また すぐ ${ruby("出", "で")}るよ`);
     expect(toastFor(result(day + 1), day)).toBe(`${ruby("明日", "あした")} また ${ruby("出", "で")}るよ`);
     expect(toastFor(result(day + 3), day)).toBe(`${ruby("3日", "みっか")}${ruby("後", "ご")}に また ${ruby("出", "で")}るよ`);
-    expect(toastFor(result(day + 3), day)).toContain("<ruby>3日<rt>みっか</rt></ruby>");
+    expect(toastFor(result(day + 3), day)).toContain("<ruby>3日<rt aria-hidden=\"true\">みっか</rt></ruby>");
     expect(toastFor(result(day + 11), day)).toBe(`11${ruby("日", "にち")}${ruby("後", "ご")}に また ${ruby("出", "で")}るよ`);
   });
 
@@ -126,7 +126,7 @@ describe("copy helpers (§A.1, revised 2026-12-03)", () => {
   it("writes the empty-state lines, dropping the count at 0 and keeping each kanji's highest rank today", () => {
     const done = `${ruby("先生", "せんせい")}「${ruby("今日", "きょう")}の おけいこは おしまい！`;
     expect(emptyLine(2)).toBe(`${done} 2${ruby("枚", "まい")} ${ruby("書", "か")}いたね。」`);
-    expect(emptyLine(1)).toContain("1<ruby>枚<rt>まい</rt></ruby>");
+    expect(emptyLine(1)).toContain("1<ruby>枚<rt aria-hidden=\"true\">まい</rt></ruby>");
     expect(emptyLine(0)).toBe(`${done}」`);
     expect(clearedLine([])).toBeNull();
     expect(clearedLine([{ kanji: "土", rank: "D" }, { kanji: "水", rank: "D" }, { kanji: "土", rank: "C" }]))

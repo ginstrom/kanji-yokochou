@@ -10,7 +10,7 @@ import { memoryStorage } from "./test-support/memory-storage";
 import { v4StageSave } from "./test-support/fixtures/saves";
 
 const D = 50;
-const plain = (html: string): string => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+const plain = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 const growing = (cell: number, growth: Growth, wateredOn: number | null, seed: Plot["seed"] = "komatsuna"): Plot =>
   ({ cell, stage: "growing", seed, plantedOn: D - 5, wateredOn, grewOn: D - 5, growth });
 const board = (...plots: Plot[]): Garden => ({
@@ -54,7 +54,7 @@ describe("cell actions (design §4.4 table)", () => {
     for (const seed of ["flower", "red-flower", "blue-flower"] as const) {
       expect(summary(board(growing(2, 4, D - 1, seed)), 2)).toEqual(["harvest:花を つむ"]);
     }
-    expect(cellActions(board(growing(2, 4, D - 1)), 2, D)[0].label).toContain("<rt>しゅうかく</rt>");
+    expect(cellActions(board(growing(2, 4, D - 1)), 2, D)[0].label).toContain("<rt aria-hidden=\"true\">しゅうかく</rt>");
     expect(plain(stageLabel(growing(2, 4, D - 1)))).toBe("とれごろ");
   });
 
@@ -74,7 +74,7 @@ describe("cell actions (design §4.4 table)", () => {
   it("labels every stage with ruby", () => {
     expect(stageLabel(undefined)).toBe("");
     expect(plain(stageLabel(dig(board(), 0, false).plots[0]))).toBe("穴");
-    expect(stageLabel(dig(board(), 0, false).plots[0])).toContain("<rt>あな</rt>");
+    expect(stageLabel(dig(board(), 0, false).plots[0])).toContain("<rt aria-hidden=\"true\">あな</rt>");
     expect([0, 1, 2, 3, 4].map((growth) => plain(stageLabel(growing(0, growth as Growth, D))))).toEqual(
       ["種", "芽", "葉っぱ", "つぼみ", "とれごろ"],
     );
@@ -88,8 +88,8 @@ describe("cell names", () => {
     expect(cellName(g, 1, D)).toBe("2番：穴");
     expect(cellName(g, 2, D)).toBe("3番：小松菜、葉っぱ、水が ほしい");
     expect(cellName(g, 3, D)).toBe("4番：花、芽");
-    expect(cellStatus(g, 2, D)).toContain("<ruby>番<rt>ばん</rt></ruby>");
-    expect(cellStatus(g, 2, D)).toContain("<ruby>小松菜<rt>こまつな</rt></ruby>");
+    expect(cellStatus(g, 2, D)).toContain("<ruby>番<rt aria-hidden=\"true\">ばん</rt></ruby>");
+    expect(cellStatus(g, 2, D)).toContain("<ruby>小松菜<rt aria-hidden=\"true\">こまつな</rt></ruby>");
   });
 
   it("does not ask for water on any plot on the rainy sprout day", () => {
@@ -370,8 +370,8 @@ describe("harvest (step 18)", () => {
     expect(plain(harvestLine("daikon"))).toBe("大根が とれたよ！ 種も 一つ とれた。");
     expect(plain(harvestLine("flower"))).toBe("花を つんだよ！ 種も 一つ とれた。");
     expect(plain(harvestLine("red-flower"))).toBe("赤い 花を つんだよ！ 種も 一つ とれた。");
-    expect(harvestLine("flower")).toContain("<rt>たね</rt>");
-    expect(harvestLine("komatsuna")).toContain("<rt>ひと</rt>");
+    expect(harvestLine("flower")).toContain("<rt aria-hidden=\"true\">たね</rt>");
+    expect(harvestLine("komatsuna")).toContain("<rt aria-hidden=\"true\">ひと</rt>");
   });
 });
 
@@ -389,7 +389,7 @@ describe("growth line (PD11)", () => {
   it("says how many plants grew, with ruby", () => {
     expect(plain(growthLine(1))).toBe("1つ 育ったよ！");
     expect(plain(growthLine(4))).toBe("4つ 育ったよ！");
-    expect(growthLine(2)).toContain("<rt>そだ</rt>");
+    expect(growthLine(2)).toContain("<rt aria-hidden=\"true\">そだ</rt>");
   });
 });
 
@@ -535,8 +535,8 @@ describe("decorations on the board (step 23)", () => {
     expect(plain(frontName("door"))).toBe("玄関の 横");
     expect(plain(frontName("post"))).toBe("ポストの 横");
     expect(plain(frontName("fence"))).toBe("塀の 前");
-    for (const html of [decorationCopy.place, decorationCopy.move, decorationCopy.putAway, decorationCopy.prompt, decorationCopy.placed("<ruby>置物<rt>おきもの</rt></ruby>"),
-      decorationCopy.putAwayLine("<ruby>置物<rt>おきもの</rt></ruby>"), frontName("door"), frontName("fence")]) {
+    for (const html of [decorationCopy.place, decorationCopy.move, decorationCopy.putAway, decorationCopy.prompt, decorationCopy.placed("<ruby>置物<rt aria-hidden=\"true\">おきもの</rt></ruby>"),
+      decorationCopy.putAwayLine("<ruby>置物<rt aria-hidden=\"true\">おきもの</rt></ruby>"), frontName("door"), frontName("fence")]) {
       expect(html.replace(/<ruby>.*?<\/ruby>/g, "").replace(/<[^>]+>/g, "")).not.toMatch(/[一-鿿]/);
     }
   });

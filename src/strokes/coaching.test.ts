@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { typeCoaching } from "./coaching";
 
 // Design §4.3 coaching for derived guides: the first character of kvg:type picks the line (copy is provisional).
-const r = (base: string, reading: string) => `<ruby>${base}<rt>${reading}</rt></ruby>`;
+const r = (base: string, reading: string) => `<ruby>${base}<rt aria-hidden=\"true\">${reading}</rt></ruby>`;
 const kakume = r("画目", "かくめ");
 
 describe("typeCoaching", () => {

@@ -94,7 +94,7 @@ function openingLine(garden: Garden, puddle: boolean): string {
   return "";
 }
 
-const plainText = (html: string): string => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+const plainText = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 const reducedMotion = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenView {

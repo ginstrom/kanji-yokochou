@@ -56,7 +56,7 @@ export const toyCopy = {
 } as const;
 
 /** Ruby HTML to the words an `aria-label` uses: bare kanji, no readings. */
-const bare = (html: string): string => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+const bare = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 
 // ── The bag (a section of the shop) ──────────────────────────────────────────
 

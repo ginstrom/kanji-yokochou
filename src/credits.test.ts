@@ -7,7 +7,7 @@ import { kanjivgHeader } from "./strokes";
 
 const header = kanjivgHeader()!;
 const html = creditsHtml(header);
-const plain = (s: string): string => s.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+const plain = (s: string): string => s.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 const count = (s: string, part: string): number => s.split(part).length - 1;
 const anchors = [...html.matchAll(/<a\s[^>]*>/g)].map((m) => m[0]);
 
@@ -47,7 +47,7 @@ describe("credits panel", () => {
       from = at;
     }
     for (const [base, reading] of [["雨", "あめ"], ["土", "つち"], ["水", "みず"], ["字", "じ"], ["閉", "と"]]) {
-      expect(html).toContain(`<ruby>${base}<rt>${reading}</rt></ruby>`);
+      expect(html).toContain(`<ruby>${base}<rt aria-hidden=\"true\">${reading}</rt></ruby>`);
     }
     expect(plain(html)).toContain("閉じる");
     expect(html).toContain("KanjiVG");

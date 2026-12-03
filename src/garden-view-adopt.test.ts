@@ -8,7 +8,7 @@ import type { Progress } from "./progress";
 // save and re-renders the page. The view must then say nothing about the action and hand focus to a visible heading.
 
 const D = 60;
-const plain = (html: string): string => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+const plain = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 
 function garden(): Progress {
   const p = newProgress(D);

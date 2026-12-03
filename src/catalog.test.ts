@@ -74,7 +74,7 @@ describe("validInventory", () => {
   });
 });
 
-const plain = (html: string) => html.replace(/<ruby>(.*?)<rt>(.*?)<\/rt><\/ruby>/g, "$1($2)");
+const plain = (html: string) => html.replace(/<ruby>(.*?)<rt[^>]*>(.*?)<\/rt><\/ruby>/g, "$1($2)");
 const p = () => newProgress(10);
 
 describe("catalog", () => {

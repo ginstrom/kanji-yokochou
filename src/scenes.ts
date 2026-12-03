@@ -1,6 +1,6 @@
 import type { Hint, Skill } from "./reading";
 
-export const ruby = (base: string, reading: string) => `<ruby>${base}<rt>${reading}</rt></ruby>`;
+export const ruby = (base: string, reading: string) => `<ruby>${base}<rt aria-hidden="true">${reading}</rt></ruby>`;
 
 function hint(base: string, reading: string, id: Hint, prefix = "", suffix = ""): string {
   return `<button class="word" type="button" data-word="${id}" aria-label="「${prefix}${base}${suffix}」のヒント" aria-controls="gloss" aria-expanded="false">${prefix}${ruby(base, reading)}${suffix}</button>`;

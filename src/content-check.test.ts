@@ -23,7 +23,7 @@ describe("contentProblems", () => {
   });
 
   it("flags the writing answer appearing in the text", () => {
-    expect(problems([{ ...write, after: "が やんで、雨が <ruby>出<rt>で</rt></ruby>た。" }]).join("\n")).toMatch(/t10-write-ame-01.*answer/);
+    expect(problems([{ ...write, after: "が やんで、雨が <ruby>出<rt aria-hidden=\"true\">で</rt></ruby>た。" }]).join("\n")).toMatch(/t10-write-ame-01.*answer/);
   });
 
   it("flags a wrong count answer", () => {

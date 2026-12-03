@@ -17,7 +17,7 @@ export interface ActionButton { action: ButtonAction; label: string; disabled: b
 export type Outcome = "dug" | "filled" | "sown" | "covered" | "float" | "planted" | "plantedOpening" | "watered" | "puddle" | "harvested" | "none";
 export type OpeningPacket = "flower" | "komatsuna";
 
-const plainText = (html: string): string => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+const plainText = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 
 const labels = {
   dig: `${ruby("穴", "あな")}を ${ruby("掘", "ほ")}る`,

@@ -3,7 +3,7 @@ import { inventoryCopy, inventoryHtml } from "./inventory-view";
 import { newProgress } from "./progress";
 import { grant, addSeeds } from "./rewards";
 
-const plain = (html: string): string => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+const plain = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 const section = (html: string, id: string): string => html.split(`id="${id}"`)[1]?.split("</section>")[0] ?? "";
 
 describe("もちもの dialog (step 18)", () => {

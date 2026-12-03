@@ -11,7 +11,7 @@ import { fixtureDay, v4FullSave, v5Saves } from "./test-support/fixtures/saves";
 
 const day = 20_426;
 const p = (seed = 7) => newProgress(day, seed);
-const plain = (html: string) => html.replace(/<ruby>(.*?)<rt>(.*?)<\/rt><\/ruby>/g, "$1($2)");
+const plain = (html: string) => html.replace(/<ruby>(.*?)<rt[^>]*>(.*?)<\/rt><\/ruby>/g, "$1($2)");
 
 describe("toys in the catalog", () => {
   it("lists four toys of kind toy that stack, are never sold and have their own art", () => {

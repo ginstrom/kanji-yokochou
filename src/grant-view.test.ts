@@ -4,7 +4,7 @@ import { grantSpec } from "./catalog";
 import { newProgress } from "./progress";
 
 const p = newProgress(10);
-const plain = (html: string): string => html.replace(/<rt>[^<]*<\/rt>/g, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+const plain = (html: string): string => html.replace(/<rt[^>]*>[^<]*<\/rt>/g, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 
 describe("grant card (step 20)", () => {
   it("shows each item's sprite at 24 px, its name and count, and the speaker's line", () => {
@@ -27,8 +27,8 @@ describe("grant card (step 20)", () => {
 describe("Mugi's letter (step 20)", () => {
   it("opens with the design line, in ruby", () => {
     expect(plain(letterHead)).toBe("むぎからの お手紙：これまで がんばった 分、とって おいたよ。");
-    expect(letterHead).toContain("<ruby>手紙<rt>てがみ</rt></ruby>");
-    expect(letterHead).toContain("<ruby>分<rt>ぶん</rt></ruby>");
+    expect(letterHead).toContain("<ruby>手紙<rt aria-hidden=\"true\">てがみ</rt></ruby>");
+    expect(letterHead).toContain("<ruby>分<rt aria-hidden=\"true\">ぶん</rt></ruby>");
   });
 
   it("lists what arrived: seeds summed, one どんぐり total, and the teacher's line", () => {

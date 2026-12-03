@@ -78,9 +78,9 @@ describe("praiseLine (PF4, PF7)", () => {
   it("rotates the four lines in order and wraps", () => {
     const got = lines("C");
     expect(got.slice(0, 4)).toEqual([
-      "いいぞ！", "その <ruby>調子<rt>ちょうし</rt></ruby>！",
-      "<ruby>前<rt>まえ</rt></ruby>より <ruby>上手<rt>じょうず</rt></ruby>に なったね！",
-      "C に <ruby>近<rt>ちか</rt></ruby>づいたよ！",
+      "いいぞ！", "その <ruby>調子<rt aria-hidden=\"true\">ちょうし</rt></ruby>！",
+      "<ruby>前<rt aria-hidden=\"true\">まえ</rt></ruby>より <ruby>上手<rt aria-hidden=\"true\">じょうず</rt></ruby>に なったね！",
+      "C に <ruby>近<rt aria-hidden=\"true\">ちか</rt></ruby>づいたよ！",
     ]);
     expect(got.slice(4)).toEqual(got.slice(0, 4));
   });
