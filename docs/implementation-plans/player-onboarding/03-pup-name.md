@@ -107,3 +107,10 @@ Expected: all tests pass (baseline 1139 at `1fcab01`, plus the new ones, or the 
 - [ ] Index row 03 set to `done` with the commit hash; evidence in the execution record below; anything cumulative in [log.md](log.md).
 
 ## 7. Execution record
+
+Engineer record (commit `5793501`):
+
+- Red: `npx vitest run src/pup-name.test.ts` failed, module missing (runlog #1436). Green: 29 tests passed (#1437).
+- `npm test`: 1172 passed (1143 + 29) (#1438). `npm run check` clean (#1439). `ruby-aria.test.ts` passes within the full run.
+- Exports are exactly C4; no additional exports. No deviations. No browser check (nothing rendered yet).
+- For later steps: `pupNamePlain` returns the unescaped name (set via `setAttribute`); `pupName` escapes before `ruby()`. A half-width katakana reading is NFKC-folded before conversion to hiragana. A reading typed for a kana or Latin name is ignored (`reading: null`).
