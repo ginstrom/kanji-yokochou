@@ -42,6 +42,10 @@ export const chapters: readonly ChapterEntry[] = [
   { grade: "1", status: "coming", access: free, schoolYear: adult, newKanji: 3000 },
 ];
 
+/** Playtest-only layout fixture (`?playtest&picker`): 9級 startable, everything else as shipped. Never used for real state. */
+export const previewChapters: readonly ChapterEntry[] =
+  chapters.map((entry) => (entry.grade === "9" ? { ...entry, status: "startable" } : entry));
+
 /** Today nothing is owned. Ownership is supplied by the caller and never saved in `Progress`. */
 export const noneOwned: ReadonlySet<string> = new Set();
 

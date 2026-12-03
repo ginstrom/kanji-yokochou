@@ -16,7 +16,7 @@ import { shuji } from "./minigames/shuji";
 import type { MinigameTarget } from "./minigames/types";
 import type { Kanji10 } from "./curriculum";
 import { mountNeighborhood } from "./neighborhood";
-import { atLeast, chapters, gradeLabel, noneOwned } from "./chapters";
+import { atLeast, chapters, gradeLabel, noneOwned, previewChapters } from "./chapters";
 import type { GradeId } from "./chapters";
 import { renderMailbox, renderOrder, renderStudioDoor } from "./paint";
 import {
@@ -38,7 +38,7 @@ import type { QuestTarget } from "./quests";
 import { mountTrial } from "./trial-view";
 import { onboardingStep } from "./onboarding";
 import type { OnboardingStep } from "./onboarding";
-import { mountOnboarding, moveInLine, moveInStageLabel } from "./onboarding-view";
+import { mountOnboarding, moveInLine, moveInStageLabel, pickerHtml } from "./onboarding-view";
 
 const lane = document.querySelector<HTMLElement>("#lane-view")!;
 const map = document.querySelector<HTMLElement>("#map-view")!;
@@ -71,6 +71,7 @@ const meaning = document.querySelector<HTMLElement>("#meaning")!;
 const furiganaButton = document.querySelector<HTMLButtonElement>("#furigana")!;
 const furiganaState = document.querySelector<HTMLElement>("#furigana-state")!;
 const advanceDay = document.querySelector<HTMLButtonElement>("#advance-day")!;
+const previewPicker = document.querySelector<HTMLButtonElement>("#preview-picker")!;
 const previewChapter = document.querySelector<HTMLButtonElement>("#preview-chapter")!;
 const desk = document.querySelector<HTMLElement>("#brush-desk")!;
 const trialSection = document.querySelector<HTMLElement>("#trial-view")!;
@@ -445,7 +446,7 @@ function renderView(): void {
   const naming = step === "name" || step === "grade";
   onboardingSection.hidden = !naming;
   if (naming) {
-    for (const section of [moveIn, map, toolbar, lane, desk, trialSection, restart, advanceDay, previewChapter]) section.hidden = true;
+    for (const section of [moveIn, map, toolbar, lane, desk, trialSection, restart, advanceDay, previewChapter, previewPicker]) section.hidden = true;
     if (step !== shownOnboarding) onboarding.render(step);
     shownOnboarding = step;
     return;
@@ -476,6 +477,7 @@ function renderView(): void {
   toolbarNotebook.hidden = conversationReplay;
   restart.hidden = opening || conversationReplay || !progress.street.metMugi || brushing || trialing;
   advanceDay.hidden = opening || conversationReplay || !testEnabled;
+  previewPicker.hidden = opening || conversationReplay || !testEnabled || !params.has("picker");
   previewChapter.hidden = opening || conversationReplay || !testEnabled || progress.chapter === "9";
   previewChapter.innerHTML = `テスト：${gradeLabel(previewRank ? "10" : "9")}の${ruby("地図", "ちず")}`;
 
@@ -890,6 +892,22 @@ window.addEventListener("storage", (event) => {
     }
   }
 });
+
+// ?playtest&picker: the 級 picker for layout only. A tap says テスト and closes; it never commits or saves.
+const pickerPreview = document.querySelector<HTMLDialogElement>("#picker-preview")!;
+previewPicker.addEventListener("click", () => {
+  pickerPreview.innerHTML = pickerHtml(previewChapters.filter((entry) => entry.status === "startable"));
+  pickerPreview.showModal();
+  pickerPreview.querySelector<HTMLElement>("#onboarding-title")?.focus({ preventScroll: true });
+});
+pickerPreview.addEventListener("click", (event) => {
+  if (!(event.target as HTMLElement).closest("button[data-grade]")) return;
+  saveStatus.textContent = "テスト";
+  pickerPreview.close();
+  pickerPreview.innerHTML = "";
+  previewPicker.focus({ preventScroll: true });
+});
+pickerPreview.addEventListener("cancel", () => { pickerPreview.innerHTML = ""; });
 
 advanceDay.addEventListener("click", () => {
   clock.advance();

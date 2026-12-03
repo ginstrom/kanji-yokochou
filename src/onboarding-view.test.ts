@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { moveInLine, moveInStageLabel, nameErrorText, nameSheetHtml } from "./onboarding-view";
+import { chapters, gradeLabel, previewChapters } from "./chapters";
+import { moveInLine, moveInStageLabel, nameErrorText, nameSheetHtml, pickerHtml } from "./onboarding-view";
 import type { SheetState } from "./onboarding-view";
 import type { NameError } from "./pup-name";
 import { ruby } from "./scenes";
@@ -170,5 +171,35 @@ describe("rename commit (C7)", () => {
     commitName(p, { name: "コロ", reading: null }, chapters, new Set());
     expect(p.pup).toEqual({ name: "コロ", reading: null });
     expect({ ...p, pup: null }).toEqual({ ...before, pup: null });
+  });
+});
+
+describe("pickerHtml (design §A.6, provisional)", () => {
+  const html = pickerHtml(previewChapters.filter((e) => e.status === "startable"));
+  const buttons = [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].map((m) => m[0]);
+
+  it("has the heading and the footer", () => {
+    expect(html).toContain(`<h2 id="onboarding-title" tabindex="-1">どの ${ruby("級", "きゅう")}から はじめる？</h2>`);
+    expect(html).toContain(`ほかの ${ruby("級", "きゅう")}は ${ruby("準備中", "じゅんびちゅう")}だよ。`);
+  });
+
+  it("lists one button per option, 10級 then 9級, with two lines", () => {
+    expect(buttons.map((b) => b.match(/data-grade="([^"]+)"/)?.[1])).toEqual(["10", "9"]);
+    for (const [i, grade] of (["10", "9"] as const).entries()) {
+      const entry = chapters.find((e) => e.grade === grade)!;
+      expect(buttons[i]).toContain(`${gradeLabel(grade)}の ${ruby("漢字", "かんじ")}`);
+      expect(buttons[i]).toContain(`${entry.schoolYear}で ${ruby("習", "なら")}う ${entry.newKanji}${ruby("字", "じ")}`);
+    }
+  });
+
+  it("preselects nothing and says no 漢検", () => {
+    expect(html).not.toMatch(/aria-pressed|autofocus|checked/);
+    expect(html).not.toMatch(/漢検|漢字検定/);
+  });
+
+  it("hides every reading from screen readers", () => {
+    const rts = html.match(/<rt\b[^>]*>/g) ?? [];
+    expect(rts.length).toBeGreaterThan(0);
+    for (const rt of rts) expect(rt).toContain('aria-hidden="true"');
   });
 });

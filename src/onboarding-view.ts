@@ -1,6 +1,7 @@
 import hachimakiPup from "./assets/sprites/trainee_hachimaki.png";
+import { gradeLabel, isGradeId, startableGrades } from "./chapters";
 import type { ChapterEntry } from "./chapters";
-import { commitName } from "./onboarding";
+import { commitName, commitStart } from "./onboarding";
 import type { Progress } from "./progress";
 import { escapeHtml, hasKanji, nameSuggestions, pupName, pupNamePlain, validateName } from "./pup-name";
 import type { NameError, PupName } from "./pup-name";
@@ -66,6 +67,19 @@ export function nameSheetHtml(state: SheetState): string {
     <div id="pup-reading-slot">${hasKanji(state.name) ? readingFieldHtml(state.reading) : ""}</div>
     <p id="pup-error" class="feedback" role="status">${state.error ? errorText[state.error] : ""}</p>
     <div class="choices single onboarding-actions"><button type="button" id="pup-commit"${valid ? "" : " disabled"}>${ruby("決", "き")}める</button>${cancel}</div>
+  </div>`;
+}
+
+/** The 級 picker (design §2.1 R9, §A.6, provisional): one button per option, none preselected, a tap commits. */
+export function pickerHtml(options: readonly ChapterEntry[]): string {
+  const buttons = options.map((entry) => `<button type="button" class="grade-option" data-grade="${entry.grade}">
+      <span class="grade-line">${gradeLabel(entry.grade)}の ${ruby("漢字", "かんじ")}</span>
+      <span class="grade-detail">${entry.schoolYear}で ${ruby("習", "なら")}う ${entry.newKanji}${ruby("字", "じ")}</span>
+    </button>`).join("");
+  return `<div class="onboarding-sheet paper grade-picker">
+    <h2 id="onboarding-title" tabindex="-1">どの ${ruby("級", "きゅう")}から はじめる？</h2>
+    <div class="grade-options">${buttons}</div>
+    <p class="field-hint grade-footer">ほかの ${ruby("級", "きゅう")}は ${ruby("準備中", "じゅんびちゅう")}だよ。</p>
   </div>`;
 }
 
@@ -210,15 +224,29 @@ export function mountOnboarding(section: HTMLElement, deps: OnboardingDeps): Onb
     // The sheet's ids must not outlive it: the rename dialog draws the same ones.
     if (section.hidden) section.innerHTML = "";
   }, () => {});
+  /** Set by the first tap on an option; cleared when the picker is drawn anew (a double tap commits once). */
+  let picked = false;
+  section.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-grade]");
+    const grade = button?.dataset.grade;
+    if (!button || !section.contains(button) || picked || section.hidden || !isGradeId(grade)) return;
+    picked = true;
+    commitStart(deps.current(), grade);
+    deps.persist();
+    deps.done();
+    if (section.hidden) section.innerHTML = "";
+  });
   let renameBinding: SheetBinding | null = null;
   let renameDialog: HTMLDialogElement | null = null;
 
   return {
     render(step) {
       sheet.reset();
+      picked = false;
       if (step === "grade") {
-        // The 級 picker is step 07; with the shipped registry this step is never reached.
-        section.innerHTML = "";
+        const open = startableGrades(deps.registry(), deps.owned());
+        section.innerHTML = pickerHtml(deps.registry().filter((entry) => open.includes(entry.grade)));
+        section.querySelector<HTMLElement>("#onboarding-title")?.focus({ preventScroll: true });
         return;
       }
       section.innerHTML = nameSheetHtml({ mode: "new", name: "", reading: "", error: null });

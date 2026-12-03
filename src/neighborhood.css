@@ -330,6 +330,19 @@
 #pup-reading-slot:not(:empty) { display: grid; gap: 6px; }
 .onboarding-sheet #pup-error:not(:empty) { margin-top: 2px; background: #f6e2d6; color: #7a3a22; }
 .onboarding-actions { margin-top: 4px; }
+.grade-options { display: grid; gap: 8px; margin-top: 6px; }
+.grade-option {
+  display: grid; gap: 2px; width: 100%; min-height: 56px; padding: 8px 12px; text-align: left;
+  border: 1px solid #c7b9a2; border-radius: 6px; background: #f6ecda; color: inherit; font: inherit;
+  overflow-wrap: anywhere;
+}
+.grade-option:hover { background: #efe0c4; }
+.grade-option:active { background: #e4d2b1; }
+.grade-option:focus-visible { outline: 2px solid var(--moss); outline-offset: 2px; }
+.grade-line { font-size: 1.1rem; font-weight: 750; }
+.grade-detail { font-size: .9rem; line-height: 1.7; }
+.grade-footer { margin-top: 4px; }
+#picker-preview { max-width: min(92vw, 420px); padding: 0; border: 0; background: transparent; }
 
 #destination-art[data-place="paint"] { --pan: 76%; }
 #destination-art[data-place="pond"] { --pan: 100%; }

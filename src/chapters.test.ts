@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  atLeast, chapters, gradeIndex, gradeLabel, grades, isGradeId, noneOwned, startableGrades,
+  atLeast, chapters, gradeIndex, gradeLabel, grades, isGradeId, noneOwned, previewChapters, startableGrades,
 } from "./chapters";
 import type { ChapterEntry, GradeId } from "./chapters";
 import { ruby } from "./scenes";
@@ -125,5 +125,20 @@ describe("gradeLabel", () => {
       const label = gradeLabel(g);
       expect(label.match(/<rt\b[^>]*>/g)!.every((rt) => rt.includes('aria-hidden="true"')), g).toBe(true);
     }
+  });
+});
+
+describe("previewChapters (playtest-only)", () => {
+  it("differs from chapters only in 9級 being startable", () => {
+    expect(previewChapters.map((e) => e.grade)).toEqual(chapters.map((e) => e.grade));
+    const changed = previewChapters.filter((e, i) => JSON.stringify(e) !== JSON.stringify(chapters[i]));
+    expect(changed.map((e) => e.grade)).toEqual(["9"]);
+    expect(changed[0]!.status).toBe("startable");
+    expect(chapters.find((e) => e.grade === "9")!.status).toBe("street-only");
+  });
+
+  it("makes 10級 and 9級 startable, where the shipped registry has only 10級", () => {
+    expect(startableGrades(previewChapters, noneOwned)).toEqual(["10", "9"]);
+    expect(startableGrades(chapters, noneOwned)).toEqual(["10"]);
   });
 });

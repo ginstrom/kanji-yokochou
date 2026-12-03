@@ -161,3 +161,13 @@ All pass; the test count rises by the new tests.
 
 ## 7. Execution record
 
+
+**Engineer (sonnet).** Red run #1531 (`previewChapters` and `pickerHtml` missing). Green: `npm test` #1537 (1261 → 1269 tests), `npm run check`, `npm run build` and `npm run content:check` pass (the `check`/`build` lines are runlog runs after the unit tests); browser QA `onboarding-step07-qa.mjs` 112/112 on Chromium (Pixel 7) and WebKit (iPhone 13; preflight passed) at 390 × 844 and 320 × 568, furigana on and off, reduced motion on (#1538). Evidence: `.git/orchestrator/reports/player-onboarding/step07-*.png` and `step07-results.json`.
+
+- `previewChapters` added to `chapters.ts` (shipped `chapters` untouched). `pickerHtml` and the `"grade"` render path in `onboarding-view.ts`; a tap on `button[data-grade]` calls `commitStart`, one `persist()`, then `done()`, with a `picked` flag so a double tap commits once (cleared when the picker is drawn anew). The picker is drawn from `startableGrades` mapped back to entries; the heading takes focus.
+- Preview: `#preview-picker` in `.walk-footer` (shown only with `?playtest&picker`, outside the opening) opens `#picker-preview` (a `<dialog>`) with `pickerHtml` of the startable `previewChapters`; a tap writes 「テスト」 to `#save-status` and closes it. No `commitStart`, no `persist()`; the playtest save was byte-identical in every run.
+- Styles: `.grade-option` full width, min height 56 px, wraps without clipping at 320 px (checked).
+- Browser cases 1-4 of the task all pass; case 4 reads the accessibility snapshot of the dialog (names have 漢字, no readings).
+- Provisional strings: §A.6 picker heading, option lines 1 and 2, footer (exact); playtest-only 「テスト：級の えらび」 and 「テスト」.
+- The preview server ran on port 4180 and was stopped.
+- Assumption: the preview dialog reuses `id="onboarding-title"` for its heading; it can only open while `#onboarding` is hidden and empty, so ids do not clash.
