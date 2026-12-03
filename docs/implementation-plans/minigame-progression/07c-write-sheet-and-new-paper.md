@@ -39,7 +39,7 @@ Out of scope: お手本 mode (the model beside the sheet stays), 自分で and �
 
 ## 5. Execution record
 
-Engineer: sonnet. Code commit: see index row 07c.
+Engineer: sonnet. Code commit: 12ac352.
 
 - Layout choice (R-b): on a write card the model canvas moves (DOM move in `renderCard`) into `.write-model-slot`, the right-hand 96 px column of the `.write-tools` row, beside the peek button. Other cards keep it beside the sheet. The row has a fixed `min-height: 132px` (room for peek + reveal stacked, each up to 61 px when the label wraps), and stays in the layout after the reveal with the buttons hidden and the model shown. Not drawn inside the sheet.
 - Also needed for "sheet never moves": `.card-header` has `min-height: 59px` on write cards, because the kanji appears in the header only after the reveal and it grew the header by 17 px. Peek/reveal buttons are now hidden whenever the answer is shown (previously the whole row was hidden).
