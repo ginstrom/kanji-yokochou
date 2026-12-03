@@ -1,4 +1,4 @@
-import { startableGrades } from "./chapters";
+import { isGradeId, startableGrades } from "./chapters";
 import type { ChapterEntry, GradeId } from "./chapters";
 import type { Progress } from "./progress";
 import type { PupName } from "./pup-name";
@@ -29,4 +29,33 @@ export function commitStart(p: Progress, grade: GradeId): void {
   p.start = grade;
   p.studyGrade = grade;
   p.chapter = grade;
+}
+
+/** The entries the 級 picker lists: startable and accessible, in registry order. */
+export function pickerOptions(registry: readonly ChapterEntry[], owned: ReadonlySet<string>): ChapterEntry[] {
+  const open = startableGrades(registry, owned);
+  return registry.filter((entry) => open.includes(entry.grade));
+}
+
+export interface PickerTap {
+  /** A tap on an option. True when it started the game; false for a second tap or a value that is not a 級. */
+  choose(value: unknown): boolean;
+  /** Call when the picker is drawn anew: the next tap counts again. */
+  reset(): void;
+}
+
+/** The picker's tap path: the first tap commits the start, saves once, then calls `done`; later taps do nothing. */
+export function startPicker(deps: { current: () => Progress; persist: () => boolean; done: () => void }): PickerTap {
+  let picked = false;
+  return {
+    choose(value) {
+      if (picked || !isGradeId(value)) return false;
+      picked = true;
+      commitStart(deps.current(), value);
+      deps.persist();
+      deps.done();
+      return true;
+    },
+    reset() { picked = false; },
+  };
 }

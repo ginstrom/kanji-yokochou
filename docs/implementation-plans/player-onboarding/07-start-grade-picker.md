@@ -171,3 +171,7 @@ All pass; the test count rises by the new tests.
 - Provisional strings: §A.6 picker heading, option lines 1 and 2, footer (exact); playtest-only 「テスト：級の えらび」 and 「テスト」.
 - The preview server ran on port 4180 and was stopped.
 - Assumption: the preview dialog reuses `id="onboarding-title"` for its heading; it can only open while `#onboarding` is hidden and empty, so ids do not clash.
+
+**Review round 1 (sonnet): clean, two non-blocking items applied** (`.git/orchestrator/reports/07-reviewer-1.md`, reruns #1539–1542). Findings 3–4 left as is.
+- **Item 1 fixed (test first).** The tap path had no unit test. `src/onboarding.ts` now exports pure `pickerOptions(registry, owned)` (startable and accessible entries in registry order) and `startPicker(deps)` (`choose(value)`: first tap commits via `commitStart`, one `persist()`, then `done()`; later taps and non-級 values return false; `reset()` on redraw). `onboarding-view.ts` calls both; behaviour is unchanged. Red #1543 (5 failed); green `npm test` #1544 (1274 tests), check #1545, build #1546.
+- **Item 2 fixed.** The preview dialog has a 「テスト：とじる」 button (`#picker-preview-close`, playtest-only, provisional) that closes without saving or touching `#save-status`. Browser case 5 added (visible, ≥ 44 px, in viewport, closes, save byte-identical); QA 128/128 on Chromium and WebKit (#1547, port 4180, stopped).

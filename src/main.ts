@@ -896,13 +896,16 @@ window.addEventListener("storage", (event) => {
 // ?playtest&picker: the 級 picker for layout only. A tap says テスト and closes; it never commits or saves.
 const pickerPreview = document.querySelector<HTMLDialogElement>("#picker-preview")!;
 previewPicker.addEventListener("click", () => {
-  pickerPreview.innerHTML = pickerHtml(previewChapters.filter((entry) => entry.status === "startable"));
+  // Playtest-only (provisional): the close button is the way out on iOS, which has no Escape.
+  pickerPreview.innerHTML = `${pickerHtml(previewChapters.filter((entry) => entry.status === "startable"))}
+    <div class="choices single"><button type="button" id="picker-preview-close">テスト：とじる</button></div>`;
   pickerPreview.showModal();
   pickerPreview.querySelector<HTMLElement>("#onboarding-title")?.focus({ preventScroll: true });
 });
 pickerPreview.addEventListener("click", (event) => {
-  if (!(event.target as HTMLElement).closest("button[data-grade]")) return;
-  saveStatus.textContent = "テスト";
+  const target = event.target as HTMLElement;
+  if (target.closest("button[data-grade]")) saveStatus.textContent = "テスト";
+  else if (!target.closest("#picker-preview-close")) return;
   pickerPreview.close();
   pickerPreview.innerHTML = "";
   previewPicker.focus({ preventScroll: true });

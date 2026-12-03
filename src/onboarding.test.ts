@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chapters, noneOwned } from "./chapters";
 import type { ChapterEntry } from "./chapters";
-import { commitName, commitStart, onboardingStep } from "./onboarding";
+import { commitName, commitStart, onboardingStep, pickerOptions, startPicker } from "./onboarding";
 import { currentSaves } from "./test-support/fixtures/saves";
 
 // A registry where 9級 is startable and free: the picker path (R9), which the shipped registry never reaches.
@@ -105,4 +105,52 @@ describe("the name never leaves the device (R7)", () => {
       for (const banned of ["console.", "fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket"]) expect(source).not.toContain(banned);
     });
   }
+});
+
+describe("pickerOptions", () => {
+  it("lists the startable, accessible entries in registry order", () => {
+    expect(pickerOptions(twoStartable, noneOwned).map((e) => e.grade)).toEqual(["10", "9"]);
+    expect(pickerOptions(chapters, noneOwned).map((e) => e.grade)).toEqual(["10"]);
+  });
+  it("leaves out a chapter sold separately until it is owned", () => {
+    expect(pickerOptions(productNine, noneOwned).map((e) => e.grade)).toEqual(["10"]);
+    expect(pickerOptions(productNine, new Set(["grade-9"])).map((e) => e.grade)).toEqual(["10", "9"]);
+  });
+});
+
+describe("startPicker (the tap path)", () => {
+  function setup() {
+    const p = currentSaves.fresh();
+    commitName(p, hana, twoStartable, noneOwned);
+    const calls: string[] = [];
+    const tap = startPicker({
+      current: () => p,
+      persist: () => { calls.push(`persist:${p.start}`); return true; },
+      done: () => calls.push("done"),
+    });
+    return { p, calls, tap };
+  }
+  it("commits the start, persists once, then calls done", () => {
+    const { p, calls, tap } = setup();
+    expect(tap.choose("9")).toBe(true);
+    expect([p.start, p.studyGrade, p.chapter]).toEqual(["9", "9", "9"]);
+    expect(calls).toEqual(["persist:9", "done"]);
+  });
+  it("ignores taps after the first until reset", () => {
+    const { p, calls, tap } = setup();
+    tap.choose("9");
+    expect(tap.choose("10")).toBe(false);
+    expect([p.start, p.studyGrade, p.chapter]).toEqual(["9", "9", "9"]);
+    expect(calls).toEqual(["persist:9", "done"]);
+    tap.reset();
+    expect(tap.choose("10")).toBe(true);
+    expect(calls).toEqual(["persist:9", "done", "persist:10", "done"]);
+  });
+  it("ignores a value that is not a 級", () => {
+    const { p, calls, tap } = setup();
+    for (const bad of [undefined, "", "11", "準3"]) expect(tap.choose(bad)).toBe(false);
+    expect(p.start).toBeNull();
+    expect(calls).toEqual([]);
+    expect(tap.choose("9")).toBe(true);
+  });
 });

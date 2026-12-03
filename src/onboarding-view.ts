@@ -1,7 +1,7 @@
 import hachimakiPup from "./assets/sprites/trainee_hachimaki.png";
-import { gradeLabel, isGradeId, startableGrades } from "./chapters";
+import { gradeLabel } from "./chapters";
 import type { ChapterEntry } from "./chapters";
-import { commitName, commitStart } from "./onboarding";
+import { commitName, pickerOptions, startPicker } from "./onboarding";
 import type { Progress } from "./progress";
 import { escapeHtml, hasKanji, nameSuggestions, pupName, pupNamePlain, validateName } from "./pup-name";
 import type { NameError, PupName } from "./pup-name";
@@ -224,17 +224,11 @@ export function mountOnboarding(section: HTMLElement, deps: OnboardingDeps): Onb
     // The sheet's ids must not outlive it: the rename dialog draws the same ones.
     if (section.hidden) section.innerHTML = "";
   }, () => {});
-  /** Set by the first tap on an option; cleared when the picker is drawn anew (a double tap commits once). */
-  let picked = false;
+  const picker = startPicker(deps);
   section.addEventListener("click", (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-grade]");
-    const grade = button?.dataset.grade;
-    if (!button || !section.contains(button) || picked || section.hidden || !isGradeId(grade)) return;
-    picked = true;
-    commitStart(deps.current(), grade);
-    deps.persist();
-    deps.done();
-    if (section.hidden) section.innerHTML = "";
+    if (!button || !section.contains(button) || section.hidden) return;
+    if (picker.choose(button.dataset.grade) && section.hidden) section.innerHTML = "";
   });
   let renameBinding: SheetBinding | null = null;
   let renameDialog: HTMLDialogElement | null = null;
@@ -242,10 +236,9 @@ export function mountOnboarding(section: HTMLElement, deps: OnboardingDeps): Onb
   return {
     render(step) {
       sheet.reset();
-      picked = false;
+      picker.reset();
       if (step === "grade") {
-        const open = startableGrades(deps.registry(), deps.owned());
-        section.innerHTML = pickerHtml(deps.registry().filter((entry) => open.includes(entry.grade)));
+        section.innerHTML = pickerHtml(pickerOptions(deps.registry(), deps.owned()));
         section.querySelector<HTMLElement>("#onboarding-title")?.focus({ preventScroll: true });
         return;
       }
