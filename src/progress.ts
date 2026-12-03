@@ -20,10 +20,10 @@ import type { SrsState } from "./scheduler";
 import { emptyRanks, minigames, validRanks } from "./ranks";
 import type { MinigameId, Ranks } from "./ranks";
 import {
-  emptyInventory, emptyWallet, frontSpots, knownDecoration, knownSeed, knownTool, validGrantId, validGrants, validInventory,
-  validWallet,
+  emptyWallet, frontSpots, knownDecoration, knownSeed, knownTool, knownToy, validGrantId, validGrants, validInventory,
+  validMemories, validToys, validWallet,
 } from "./catalog";
-import type { DecorationId, FrontSpot, GrantId, Inventory, Wallet } from "./catalog";
+import type { DecorationId, FrontSpot, GrantId, Inventory, Memory, Wallet } from "./catalog";
 import { validVisit } from "./visit";
 import type { KanjiSkill } from "./curriculum";
 
@@ -48,7 +48,7 @@ export interface Placements {
 }
 
 export interface Progress {
-  version: 5;
+  version: 6;
   garden: Garden;
   place: Place;
   mapOpen: boolean;
@@ -84,6 +84,10 @@ export interface Progress {
   placements: Placements;
   /** `backPay`: the day a back-pay grant was last shown (step 20); null until then. */
   notes: { backPay: number | null; backPayIds?: GrantId[] };
+  /** Toys played (step 23b, v6), oldest first. Only ever grows; written only by `rewards.ts` `useToy`. */
+  memories: Memory[];
+  /** The stable per-save seed of the daily おたのしみ ぶくろ (step 23b, v6): an unsigned 32-bit integer, never changed. */
+  grabSeed: number;
 }
 
 /** The v1–v4 one-plot garden. v1/v2 readers still build it; only `upgradeToV5` maps it to the v5 Garden. */
@@ -93,11 +97,14 @@ export type LegacyGarden =
   | { stage: "planted"; seed: "flower" | "komatsuna"; plantedOn: number }
   | { stage: "sprout" | "delivered"; seed: "flower" | "komatsuna" };
 
+type V6Field = "memories" | "grabSeed";
 type V5Field = "placements" | "notes";
 type V4Field = "srs" | "ranks" | "grants" | "wallet" | "inventory" | "daily";
 type V3Field = "studyGrade" | "learning" | "trial" | "trials" | "badges" | "errand";
+/** The v5 save shape, before `upgradeToV6`: no toys, memories or pick seed. */
+export type ProgressV5 = Omit<Progress, "version" | "inventory" | V6Field> & { version: 5; inventory: Omit<Inventory, "toys"> };
 /** The v4 save shape, before `upgradeToV5`: the legacy garden, brush `practice` and `SkillRecord.review`. */
-export type ProgressV4 = Omit<Progress, "version" | "garden" | "brush" | "learning" | V5Field> & {
+export type ProgressV4 = Omit<ProgressV5, "version" | "garden" | "brush" | "learning" | V5Field> & {
   version: 4; garden: LegacyGarden; brush: LegacyBrush; learning: LegacyLearningState;
 };
 /** The v3 save shape, before `upgradeToV4`: its brush may still hold the legacy `practice` ranks. */
@@ -105,8 +112,33 @@ export type ProgressV3 = Omit<ProgressV4, "version" | V4Field> & { version: 3 };
 /** The v2 save shape (also the v1 builder's output), before `upgradeToV3`. */
 export type ProgressV2 = Omit<ProgressV3, "version" | V3Field> & { version: 2 };
 
-export function newProgress(day = 0): Progress {
-  return upgradeToV5(upgradeToV4(upgradeToV3(newV2()), day), day);
+/**
+ * A fresh save. `seed` is the おたのしみ ぶくろ seed (step 23b); the page passes a random one for a new player, and the
+ * default (from the day) keeps tests deterministic.
+ */
+export function newProgress(day = 0, seed = seedFrom(`new:${day}`)): Progress {
+  return upgradeToV6(upgradeToV5(upgradeToV4(upgradeToV3(newV2()), day), day), seed);
+}
+
+/** A 32-bit FNV-1a hash of `text`: the pick seed of a migrated save is the hash of the save text it was read from. */
+export function seedFrom(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+/** A random pick seed for a brand-new player (step 23b). */
+export function randomSeed(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0];
+}
+
+/**
+ * Adds the v6 fields (step 23b): no toys, no memories and the pick `seed`. Every v5 field is kept as it is. Does not
+ * mutate `p`.
+ */
+export function upgradeToV6(p: ProgressV5, seed: number): Progress {
+  const copy = structuredClone(p);
+  return { ...copy, version: 6, inventory: { ...copy.inventory, toys: {} }, memories: [], grabSeed: seed >>> 0 };
 }
 
 /** Adds the v3 fields; `learning` is rebuilt from scene evidence and brush ranks. Does not mutate `p`. */
@@ -137,7 +169,7 @@ export function upgradeToV4(p: ProgressV3, day: number): ProgressV4 {
   if (p.badges["collar-10"]) grants["badge:collar-10"] = day;
   return {
     ...p, version: 4, brush: { ...p.brush, study: null }, srs, ranks: { ...emptyRanks(), shuji: structuredClone(practice) },
-    grants, wallet: emptyWallet(day), inventory: emptyInventory(),
+    grants, wallet: emptyWallet(day), inventory: { seeds: {}, tools: [], decorations: [] },
   };
 }
 
@@ -171,7 +203,7 @@ function gardenFromLegacy(old: LegacyGarden, day: number): Garden {
  * `SkillRecord.review`. A save past `choose` records `story:first-packets` and gets the other packet ×1.
  * `quest:sprout` and `quest:paint` are not seeded (slice 4 back-pays them). Does not mutate `p`.
  */
-export function upgradeToV5(p: ProgressV4, day: number): Progress {
+export function upgradeToV5(p: ProgressV4, day: number): ProgressV5 {
   const copy = structuredClone(p);
   const { practice: _practice, ...brush } = copy.brush;
   const skills = Object.fromEntries(Object.entries(copy.learning.skills).map(([key, record]) => {
@@ -179,7 +211,7 @@ export function upgradeToV5(p: ProgressV4, day: number): Progress {
     return [key, rest];
   })) as LearningState["skills"];
   const garden = gardenFromLegacy(copy.garden, day);
-  const progress: Progress = {
+  const progress: ProgressV5 = {
     ...copy, version: 5, garden, brush, learning: { ...copy.learning, skills },
     placements: { garden: {}, front: {} }, notes: { backPay: null },
   };
@@ -390,6 +422,14 @@ function validV5(saved: Record<string, unknown>): boolean {
     validNotes(saved.notes);
 }
 
+const validSeed = (value: unknown): boolean => Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 0xffffffff;
+
+/** v6 (step 23b): v5 plus toy counts, memories and the pick seed. */
+function validV6(saved: Record<string, unknown>): boolean {
+  return validV5(saved) && record(saved.inventory) && validToys(saved.inventory.toys) && validMemories(saved.memories) &&
+    validSeed(saved.grabSeed);
+}
+
 /**
  * Removes a stray `brush.practice` or `SkillRecord.review` from a v5 save (step 16 review N3): v5 validation ignores
  * them, so a writer that reintroduces them never makes the save unreadable. Mutates the freshly parsed save.
@@ -419,12 +459,14 @@ function sanitize(progress: Progress): boolean {
   const trialReset = progress.trial !== null && !progress.trial.order.every(knownItem);
   if (trialReset) progress.trial = null;
   progress.grants = Object.fromEntries(Object.entries(progress.grants).filter(([id]) => validGrantId(id)));
-  const { seeds, tools, decorations } = progress.inventory;
+  const { seeds, tools, decorations, toys } = progress.inventory;
   progress.inventory = {
     seeds: Object.fromEntries(Object.entries(seeds).filter(([id]) => knownSeed(id))),
     tools: tools.filter(knownTool),
     decorations: decorations.filter(knownDecoration),
+    toys: Object.fromEntries(Object.entries(toys).filter(([id]) => knownToy(id))),
   };
+  progress.memories = progress.memories.filter((memory) => knownToy(memory.toy));
   // Placement invariant (design 5.7): owned, in one place at most, never on a cell with a plot. The extras are dropped.
   const seen = new Set<string>();
   const keep = <T extends object>(spots: T, free: (spot: string) => boolean): T => Object.fromEntries(Object.entries(spots).filter(([spot, id]) => {
@@ -454,14 +496,17 @@ function sanitizeDaily(progress: Progress): void {
 }
 
 /**
- * Reads any v1–v5 save as v5 without writing to storage; `day` dates the v4 and v5 migrations. Throws on an
- * unreadable or invalid save.
+ * Reads any v1–v6 save as v6 without writing to storage; `day` dates the v4 and v5 migrations, and a migrated save's
+ * pick seed is the hash of the stored text (two tabs reading the same save agree on it). Throws on an unreadable or
+ * invalid save.
  */
 export function readSave(storage: Storage, key: string, day: number): { progress: Progress; trialReset: boolean } {
   const raw = storage.getItem(key);
   if (raw === null) return { progress: newProgress(day), trialReset: false };
 
   const saved: unknown = JSON.parse(raw);
+  const seed = seedFrom(raw);
+  const toV6 = (v5: ProgressV5): Progress => upgradeToV6(v5, seed);
   if (record(saved)) {
     if (saved.version === 1) {
       // The opening demo kept no planting date. A planted legacy garden can resume at the return visit.
@@ -469,21 +514,25 @@ export function readSave(storage: Storage, key: string, day: number): { progress
       progress.garden = readGarden(saved, day - 1);
       progress.introSeen = true;
       progress.street.metMugi = progress.garden.stage !== "choose";
-      return { progress: upgradeToV5(upgradeToV4(upgradeToV3(progress), day), day), trialReset: false };
+      return { progress: toV6(upgradeToV5(upgradeToV4(upgradeToV3(progress), day), day)), trialReset: false };
     }
     if (saved.version === 2 && validProgress(saved)) {
       const v3 = upgradeToV3(normalize(saved) as unknown as ProgressV2);
-      return { progress: upgradeToV5(upgradeToV4(v3, day), day), trialReset: false };
+      return { progress: toV6(upgradeToV5(upgradeToV4(v3, day), day)), trialReset: false };
     }
     if (saved.version === 3 && validV3(saved)) {
-      const progress = upgradeToV5(upgradeToV4(normalize(saved) as unknown as ProgressV3, day), day);
+      const progress = toV6(upgradeToV5(upgradeToV4(normalize(saved) as unknown as ProgressV3, day), day));
       return { progress, trialReset: sanitize(progress) };
     }
     if (saved.version === 4 && validV4(saved)) {
-      const progress = upgradeToV5(normalize(saved) as unknown as ProgressV4, day);
+      const progress = toV6(upgradeToV5(normalize(saved) as unknown as ProgressV4, day));
       return { progress, trialReset: sanitize(progress) };
     }
     if (saved.version === 5 && validV5(saved)) {
+      const progress = toV6(stripLegacyKeys(saved) as unknown as ProgressV5);
+      return { progress, trialReset: sanitize(progress) };
+    }
+    if (saved.version === 6 && validV6(saved)) {
       const progress = stripLegacyKeys(saved) as unknown as Progress;
       return { progress, trialReset: sanitize(progress) };
     }
@@ -513,18 +562,24 @@ function shownElsewhere(next: Progress, stored: Progress): boolean {
 
 /**
  * True when writing `next` would lose progress that `stored` already holds: a grant, more どんぐり earned or spent,
- * more committed card grades (step 02), more seeds sown or plants harvested (step 16; these are checked first), a badge, a later chapter, a finished
+ * more toys played (`memories`, step 23b), more committed card grades (step 02), more seeds sown or plants harvested (step 16; these are checked first), a badge, a later chapter, a finished
  * trial run, an active trial run this tab is not in, more answered items in the same active run, or more errand
  * practice work (`errandBehind`). A stale second tab must adopt `stored` instead.
  */
 export function isBehind(next: Progress, stored: Progress): boolean {
   if (Object.keys(stored.grants).some((id) => !(id in next.grants))) return true;
-  // Inventory only ever grows (nothing is sold or consumed through step 23): a stored item this tab lacks is progress it
+  // Rule 5a, tools and decorations only: they never leave the inventory, so a stored one this tab lacks is progress it
   // would lose. Step 22 checked it: the sprinkler and the trowel are never used up (garden.test.ts pins this). Step 23
   // checked it too: しまう only clears a placement and a placed decoration never leaves `inventory.decorations`, so the rule
-  // holds (rewards.test.ts pins it); placements are deliberately not progress. 23b's toys leave the inventory and need their own rule.
+  // holds (rewards.test.ts pins it); placements are deliberately not progress.
   if (stored.inventory.tools.some((id) => !next.inventory.tools.includes(id))) return true;
   if (stored.inventory.decorations.some((id) => !next.inventory.decorations.includes(id))) return true;
+  // Toys are not in rule 5a (step 23b): a played toy leaves `inventory.toys`, so neither side's toy count is progress. A
+  // toy only arrives through a `grab:{day}` grant (the grant rule above) and only leaves through `useToy`, which appends
+  // to `memories`; more stored memories means another tab played a toy this tab still shows, so this tab is behind and
+  // the toy never comes back. Equal counts with different toys can only come from two plays racing: the view calls
+  // `storedAhead` before `useToy` (as the shop does before `buy`), which closes that gap (toys.test.ts pins both).
+  if (stored.memories.length > next.memories.length) return true;
   if (stored.wallet.earned > next.wallet.earned) return true;
   if (stored.wallet.spent > next.wallet.spent) return true;
   if (stored.srs.done > next.srs.done) return true;
@@ -584,7 +639,7 @@ export function storedAhead(storage: Storage, key: string, progress: Progress, d
 }
 
 /** The save version this code writes. A stored save with a higher version came from newer code. */
-export const saveVersion = 5;
+export const saveVersion = 6;
 
 /** Thrown instead of overwriting a save written by newer code (step 16 review N1). */
 export class NewerSaveError extends Error {

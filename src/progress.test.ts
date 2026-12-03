@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   backupUnreadableSave, isBehind, newProgress, places, playtestSaveKey, promoteGarden, readProgress, readSave, saveKey,
-  unreadableSuffix, upgradeToV3, upgradeToV4, upgradeToV5, saveUnlessBehind, writeProgress, NewerSaveError, refuseNewerSave,
+  unreadableSuffix, upgradeToV3, upgradeToV4, upgradeToV5, upgradeToV6, seedFrom, saveUnlessBehind, writeProgress, NewerSaveError, refuseNewerSave,
   saveVersion, unreadableSlots, growOnVisit,
 } from "./progress";
 import { openingGarden } from "./test-support/fixtures/gardens";
-import type { LegacyGarden, Progress, ProgressV3, ProgressV4 } from "./progress";
+import type { LegacyGarden, Progress, ProgressV3, ProgressV4, ProgressV5 } from "./progress";
 import { growPlots, harvest, plotAt, water } from "./garden";
 import type { Garden } from "./garden";
 import { cardFromReview, emptySrs } from "./scheduler";
@@ -49,6 +49,8 @@ const stripReviews = (learning: { skills: Record<string, object>; items: object 
   skills: Object.fromEntries(Object.entries(learning.skills).map(([key, r]) =>
     [key, Object.fromEntries(Object.entries(r).filter(([field]) => field !== "review"))])),
 });
+/** Step 23b: what `readSave` makes of a v5 shape read from `save`'s JSON text (empty toys and memories, seed from the text). */
+const v6Of = (save: unknown, v5: ProgressV5): Progress => upgradeToV6(v5, seedFrom(JSON.stringify(save)));
 /** `brush` without the legacy `practice`. */
 const v5Brush = (brush: object) => Object.fromEntries(Object.entries(brush).filter(([key]) => key !== "practice"));
 
@@ -107,9 +109,9 @@ describe("save v3", () => {
     expect(places).toContain("trial");
   });
 
-  it("starts new saves at v5 with empty trial fields", () => {
+  it("starts new saves at v6 with empty trial fields", () => {
     expect(newProgress()).toMatchObject({
-      version: 5, studyGrade: 10, learning: emptyLearning(), trial: null, trials: {}, badges: {}, errand: null,
+      version: 6, studyGrade: 10, learning: emptyLearning(), trial: null, trials: {}, badges: {}, errand: null,
     });
   });
 
@@ -128,7 +130,7 @@ describe("save v3", () => {
       }
       it(`loads stage ${stage} as v5`, () => {
         const { progress } = load(save);
-        expect(progress.version).toBe(5);
+        expect(progress.version).toBe(6);
         // The v1 demo kept no planting date: a planted garden is dated the day before load.
         const legacy = stage === "planted" ? { ...save, plantedOn: fixtureDay - 1 } : save;
         expect(progress.garden).toEqual(expectedGarden(legacy, fixtureDay));
@@ -144,7 +146,7 @@ describe("save v3", () => {
       it(`upgrades ${name} keeping every v2 field`, () => {
         const { progress, trialReset } = load(save);
         expect(trialReset).toBe(false);
-        expect(progress.version).toBe(5);
+        expect(progress.version).toBe(6);
         for (const field of keptFields) {
           const expected = field === "brush" ? { ...v5Brush(save.brush), study: null }
             : field === "garden" ? expectedGarden(save.garden, fixtureDay) : save[field];
@@ -161,7 +163,7 @@ describe("save v3", () => {
       const { progress, trialReset } = load(save);
       expect(trialReset).toBe(false);
       expect(progress).toMatchObject({
-        version: 5, chapter: 10, homeDoor: null, introSeen: true, mapOpen: true, painterPreview: false,
+        version: 6, chapter: 10, homeDoor: null, introSeen: true, mapOpen: true, painterPreview: false,
         street: { metMugi: true, greetingLine: null, discoveries: [] },
         garden: expectedGarden(save.garden, fixtureDay), evidence: save.evidence, reviews: save.reviews,
         studyGrade: 10, trial: null, trials: {}, badges: {}, errand: null,
@@ -195,7 +197,7 @@ describe("save v3", () => {
   describe("v3", () => {
     it("loads the full fixture as its v4 then v5 upgrade", () => {
       const save = v3Save();
-      const progress = upgradeToV5(upgradeToV4(save as unknown as ProgressV3, fixtureDay), fixtureDay);
+      const progress = v6Of(save, upgradeToV5(upgradeToV4(save as unknown as ProgressV3, fixtureDay), fixtureDay));
       expect(load(save)).toEqual({ progress, trialReset: false });
     });
 
@@ -212,7 +214,7 @@ describe("save v3", () => {
         const storage = memoryStorage({ [key]: JSON.stringify(v2Saves.delivered) });
         const first = readProgress(storage, key, fixtureDay);
         writeProgress(storage, key, first);
-        expect(JSON.parse(storage.getItem(key)!).version).toBe(5);
+        expect(JSON.parse(storage.getItem(key)!).version).toBe(6);
         expect(readProgress(storage, key, fixtureDay)).toEqual(first);
       }
     });
@@ -286,7 +288,8 @@ describe("save v3", () => {
         ["bad v2-shaped field", { ...save, place: "moon" }],
         ["missing trial", { ...save, trial: undefined }],
         ["v3 fields under version 5", { ...save, version: 5 }],
-        ["unknown version", { ...save, version: 6 }],
+        ["v3 fields under version 6", { ...save, version: 6 }],
+        ["unknown version", { ...save, version: 7 }],
       ];
       for (const [name, value] of cases) {
         it(name, () => {
@@ -390,15 +393,15 @@ describe("saveUnlessBehind", () => {
   it("writes over an unreadable save only after backing it up", () => {
     const storage = memoryStorage({ [saveKey]: "{broken" });
     expect(saveUnlessBehind(storage, saveKey, fresh(), fixtureDay)).toBeNull();
-    expect(readProgress(storage, saveKey, fixtureDay).version).toBe(5);
+    expect(readProgress(storage, saveKey, fixtureDay).version).toBe(6);
     expect(storage.getItem(saveKey + unreadableSuffix)).toBe("{broken");
   });
 
   // Step 16 review N1: a save written by newer code is never overwritten by this tab.
   describe("a stored save from a newer version", () => {
     for (const [name, raw] of [
-      ["version 6", JSON.stringify({ ...v5Saves.delivered(), version: 6, garden: { future: true } })],
-      ["version 6 with nothing else", '{"version":6}'],
+      ["version 7", JSON.stringify({ ...v5Saves.delivered(), version: 7, garden: { future: true } })],
+      ["version 7 with nothing else", '{"version":7}'],
       ["version 99", '{"version":99,"x":1}'],
     ] as const) {
       it(`refuses to write over ${name} and leaves it in place`, () => {
@@ -409,17 +412,17 @@ describe("saveUnlessBehind", () => {
     }
 
     it("refuses under the playtest key too", () => {
-      const storage = memoryStorage({ [playtestSaveKey]: '{"version":6}' });
+      const storage = memoryStorage({ [playtestSaveKey]: '{"version":7}' });
       expect(() => saveUnlessBehind(storage, playtestSaveKey, fresh(), fixtureDay)).toThrow(NewerSaveError);
-      expect(storage.getItem(playtestSaveKey)).toBe('{"version":6}');
+      expect(storage.getItem(playtestSaveKey)).toBe('{"version":7}');
     });
 
     it("refuseNewerSave lets this version, older versions, unreadable strings and an empty key through", () => {
-      for (const raw of [null, '{"version":5}', '{"version":4}', "{broken", '"just a string"', '{"version":"6"}']) {
+      for (const raw of [null, '{"version":6}', '{"version":5}', '{"version":4}', "{broken", '"just a string"', '{"version":"7"}']) {
         const storage = memoryStorage(raw === null ? {} : { [saveKey]: raw });
         expect(() => refuseNewerSave(storage, saveKey), String(raw)).not.toThrow();
       }
-      expect(saveVersion).toBe(5);
+      expect(saveVersion).toBe(6);
     });
   });
 
@@ -608,9 +611,9 @@ describe("save v4 (step 02)", () => {
 
   it("starts a new save (now v5) with the v4 defaults on the given day", () => {
     expect(newProgress(12)).toMatchObject({
-      version: 5, srs: emptySrs(12), ranks: { shuji: {} }, grants: {},
+      version: 6, srs: emptySrs(12), ranks: { shuji: {} }, grants: {},
       wallet: { earned: 0, spent: 0, today: { day: 12, cards: [], bonus: false } },
-      inventory: { seeds: {}, tools: [], decorations: [] },
+      inventory: { seeds: {}, tools: [], decorations: [], toys: {} },
     });
     expect(newProgress(12).brush.study).toBeNull();
     expect(newProgress().srs.intro.day).toBe(0);
@@ -693,9 +696,9 @@ describe("save v4 (step 02)", () => {
     it("loads every v1 and v2 fixture to v5", () => {
       for (const [stage, save] of Object.entries(v1Saves)) {
         if (stage === "sprout" || stage === "delivered") continue;
-        expect(load(save).progress.version).toBe(5);
+        expect(load(save).progress.version).toBe(6);
       }
-      for (const save of Object.values(v2Saves)) expect(load(save).progress.version).toBe(5);
+      for (const save of Object.values(v2Saves)) expect(load(save).progress.version).toBe(6);
       expect(load(v2Saves.delivered).progress.ranks.shuji).toEqual(v2Saves.delivered.brush.practice);
     });
   });
@@ -703,7 +706,7 @@ describe("save v4 (step 02)", () => {
   describe("v4", () => {
     it("loads the full fixture as its v5 upgrade", () => {
       const save = v4FullSave();
-      expect(load(save)).toEqual({ progress: upgradeToV5(save as unknown as ProgressV4, day), trialReset: false });
+      expect(load(save)).toEqual({ progress: v6Of(save, upgradeToV5(save as unknown as ProgressV4, day)), trialReset: false });
     });
 
     it("round-trips through writeProgress and readSave under both keys", () => {
@@ -720,7 +723,7 @@ describe("save v4 (step 02)", () => {
       const first = readProgress(storage, saveKey, day);
       writeProgress(storage, saveKey, first);
       const stored = JSON.parse(storage.getItem(saveKey)!);
-      expect(stored.version).toBe(5);
+      expect(stored.version).toBe(6);
       expect(stored.ranks.shuji.雨.cleared).toBe(3);
       expect(readProgress(storage, saveKey, day + 5)).toEqual(first);
     });
@@ -734,7 +737,7 @@ describe("save v4 (step 02)", () => {
       });
       expect(trialReset).toBe(false);
       expect(progress.grants).toEqual({ ...save.grants, "quest:nope": 3, "story:first-packets": day });
-      expect(progress.inventory).toEqual({ ...save.inventory, seeds: { ...save.inventory.seeds, komatsuna: 1 } });
+      expect(progress.inventory).toEqual({ ...save.inventory, seeds: { ...save.inventory.seeds, komatsuna: 1 }, toys: {} });
     });
 
     describe("per-minigame daily counts (C16)", () => {
@@ -746,7 +749,7 @@ describe("save v4 (step 02)", () => {
         writeProgress(storage, saveKey, progress);
         const written = JSON.parse(storage.getItem(saveKey)!);
         expect("daily" in written).toBe(false);
-        expect(written).toEqual(upgradeToV5(save as unknown as ProgressV4, day));
+        expect(written).toEqual(v6Of(save, upgradeToV5(save as unknown as ProgressV4, day)));
       });
 
       it("round-trips a saved count", () => {
@@ -908,7 +911,7 @@ describe("save v5 (step 16)", () => {
         const save = v4StageSave(stage);
         const { progress, trialReset } = load(save);
         expect(trialReset).toBe(false);
-        expect(progress.version).toBe(5);
+        expect(progress.version).toBe(6);
         expect(progress.garden).toEqual(expectedGarden(save.garden, day));
         for (const field of kept) expect(progress[field], field).toEqual(save[field as keyof typeof save]);
         expect(progress.trial?.kind).toBe("trial");
@@ -926,14 +929,14 @@ describe("save v5 (step 16)", () => {
         const { tools, decorations } = save.inventory;
         if (stage === "choose") {
           expect(progress.grants).toEqual(save.grants);
-          expect(progress.inventory).toEqual(save.inventory);
+          expect(progress.inventory).toEqual({ ...save.inventory, toys: {} });
           expect(progress.garden.sown).toBe(0);
         } else {
           const seed = (save.garden as { seed: string }).seed;
           expect(progress.grants).toEqual({ ...save.grants, "story:first-packets": day });
           const seeds = { ...save.inventory.seeds } as Record<string, number>;
           seeds[otherSeed(seed)] = (seeds[otherSeed(seed)] ?? 0) + 1;
-          expect(progress.inventory).toEqual({ seeds, tools, decorations });
+          expect(progress.inventory).toEqual({ seeds, tools, decorations, toys: {} });
           expect(progress.garden.sown).toBe(1);
         }
       });
@@ -964,7 +967,7 @@ describe("save v5 (step 16)", () => {
         const old = ((save as { garden?: LegacyGarden }).garden ?? save) as { stage: string; seed?: string; plantedOn?: number };
         // A v1 save kept no planting date: a planted garden is dated the day before load.
         const legacy = old.stage === "planted" && old.plantedOn === undefined ? { ...old, plantedOn: day - 1 } : old;
-        expect(progress.version, name).toBe(5);
+        expect(progress.version, name).toBe(6);
         expect(progress.garden, name).toEqual(expectedGarden(legacy, day));
         expect(progress.brush, name).not.toHaveProperty("practice");
         expect(Object.values(progress.learning.skills).some((r) => "review" in r!), name).toBe(false);
@@ -977,10 +980,10 @@ describe("save v5 (step 16)", () => {
   });
 
   describe("v5", () => {
-    it("loads each v5 fixture unchanged and round-trips it under both keys", () => {
+    it("loads each v5 fixture unchanged but for the v6 fields (step 23b) and round-trips it under both keys", () => {
       for (const [name, fixture] of Object.entries(v5Saves)) {
         const save = fixture();
-        expect(load(save).progress, name).toEqual(save);
+        expect(load(save).progress, name).toEqual(v6Of(save, save as unknown as ProgressV5));
         for (const key of [saveKey, playtestSaveKey]) {
           const storage = memoryStorage();
           const { progress } = load(save, key);
@@ -995,7 +998,7 @@ describe("save v5 (step 16)", () => {
         const storage = memoryStorage({ [saveKey]: JSON.stringify(v4StageSave(stage)) });
         const first = readProgress(storage, saveKey, day);
         writeProgress(storage, saveKey, first);
-        expect(JSON.parse(storage.getItem(saveKey)!).version).toBe(5);
+        expect(JSON.parse(storage.getItem(saveKey)!).version).toBe(6);
         expect(readProgress(storage, saveKey, day + 1), stage).toEqual(first);
       }
     });
@@ -1060,7 +1063,7 @@ describe("save v5 (step 16)", () => {
       });
       expect(trialReset).toBe(false);
       expect(progress.grants).toEqual(save.grants);
-      expect(progress.inventory).toEqual(save.inventory);
+      expect(progress.inventory).toEqual({ ...save.inventory, toys: {} });
       expect(progress.placements).toEqual(save.placements);
     });
 
@@ -1181,7 +1184,7 @@ describe("save v5 (step 16)", () => {
         const tab = readSave(memoryStorage({ [saveKey]: raw }), saveKey, day - 1).progress;
         const storage = memoryStorage({ [saveKey]: raw });
         expect(saveUnlessBehind(storage, saveKey, tab, day), stage).toBeNull();
-        expect(JSON.parse(storage.getItem(saveKey)!).version, stage).toBe(5);
+        expect(JSON.parse(storage.getItem(saveKey)!).version, stage).toBe(6);
         expect(readProgress(storage, saveKey, day), stage).toEqual(tab);
       }
     });

@@ -1,0 +1,19 @@
+canvas = "mini"
+outline = false
+
+# A シャボン玉 bubble (step 23b scene): a thin ring with a rainbow sheen and a bright window.
+[frames]
+main = """
+............
+....qqqq....
+...q.EE.q...
+..q.E...5q..
+..qE.....q..
+..q......q..
+..q.....hq..
+..q....hlq..
+...q..ll.q..
+....qqqq....
+............
+............
+"""

@@ -258,7 +258,7 @@ describe("backPay (step 20)", () => {
     a.garden = { ...a.garden, opening: "sprout", openingSeed: "flower" };
     expect(backPay(a, 20)).toEqual([]);
     expect(a.notes.backPay).toBeNull();
-    expect(a.inventory).toEqual({ seeds: {}, tools: [], decorations: [] });
+    expect(a.inventory).toEqual({ seeds: {}, tools: [], decorations: [], toys: {} });
   });
 
   it("gives the first-harvest trowel to a save that harvested before grants existed", () => {

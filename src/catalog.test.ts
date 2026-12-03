@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  catalog, decorationIds, emptyInventory, emptyWallet, grantSpec, rates, seedIds, toolIds, validGrantId, validGrants, validInventory, validWallet,
+  catalog, decorationIds, emptyInventory, toyIds, emptyWallet, grantSpec, rates, seedIds, toolIds, validGrantId, validGrants, validInventory, validWallet,
 } from "./catalog";
 import type { CatalogId, GrantId } from "./catalog";
 import { newProgress } from "./progress";
@@ -61,7 +61,7 @@ describe("validWallet", () => {
 
 describe("validInventory", () => {
   it("accepts the empty inventory and known or unknown well-formed IDs (sanitize drops unknown ones)", () => {
-    expect(emptyInventory()).toEqual({ seeds: {}, tools: [], decorations: [] });
+    expect(emptyInventory()).toEqual({ seeds: {}, tools: [], decorations: [], toys: {} });
     expect(validInventory(emptyInventory())).toBe(true);
     expect(validInventory({ seeds: { flower: 2, mystery: 1 }, tools: ["trowel", "hoe"], decorations: ["tanuki"] })).toBe(true);
   });
@@ -82,7 +82,8 @@ describe("catalog", () => {
     for (const id of seedIds) expect(catalog[id]).toMatchObject({ id, kind: "seed", stackable: true, unique: false });
     for (const id of toolIds) expect(catalog[id]).toMatchObject({ id, kind: "tool", stackable: false, unique: true });
     for (const id of decorationIds) expect(catalog[id]).toMatchObject({ id, kind: "decoration", stackable: false, unique: true });
-    expect(Object.keys(catalog)).toHaveLength(seedIds.length + toolIds.length + decorationIds.length);
+    for (const id of toyIds) expect(catalog[id]).toMatchObject({ id, kind: "toy", stackable: true, unique: false });
+    expect(Object.keys(catalog)).toHaveLength(seedIds.length + toolIds.length + decorationIds.length + toyIds.length);
   });
 
   it("prices follow design 5.8", () => {
@@ -90,6 +91,7 @@ describe("catalog", () => {
     expect(prices).toEqual({
       flower: 10, komatsuna: 10, "red-flower": 15, "blue-flower": 15, daikon: 20,
       sprinkler: 120, trowel: null, scarecrow: 60, lantern: 40, tanuki: 100, "lantern-hanamaru": null,
+      sparkler: null, bubbles: null, pinwheel: null, balloon: null,
     });
   });
 
@@ -98,6 +100,7 @@ describe("catalog", () => {
       flower: "花(はな)", komatsuna: "小松菜(こまつな)", "red-flower": "赤(あか)い 花(はな)", "blue-flower": "青(あお)い 花(はな)",
       daikon: "大根(だいこん)", sprinkler: "スプリンクラー", trowel: "こて", scarecrow: "かかし", lantern: "ちょうちん",
       tanuki: "たぬきの 置物(おきもの)", "lantern-hanamaru": "花丸(はなまる)の ちょうちん",
+      sparkler: "線香花火(せんこうはなび)", bubbles: "シャボン玉(だま)", pinwheel: "かざぐるま", balloon: "紙(かみ)ふうせん",
     };
     for (const e of Object.values(catalog)) {
       expect(plain(e.name)).toBe(names[e.id]);

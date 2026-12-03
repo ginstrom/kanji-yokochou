@@ -442,6 +442,77 @@
       32
     ]
   },
+  "fx_bubble": {
+    "anchor": [
+      6,
+      6
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      1,
+      8,
+      9
+    ],
+    "canvas": "mini",
+    "display_scale": 2,
+    "file": "fx_bubble.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          1,
+          8,
+          9
+        ],
+        "file": "fx_bubble.png"
+      }
+    },
+    "size": [
+      12,
+      12
+    ]
+  },
+  "fx_spark": {
+    "anchor": [
+      6,
+      6
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      1,
+      10,
+      9
+    ],
+    "canvas": "mini",
+    "display_scale": 2,
+    "file": "fx_spark.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          1,
+          9,
+          9
+        ],
+        "file": "fx_spark__main.png"
+      },
+      "twig": {
+        "bounds": [
+          1,
+          1,
+          10,
+          9
+        ],
+        "file": "fx_spark__twig.png"
+      }
+    },
+    "size": [
+      12,
+      12
+    ]
+  },
   "gift_flower": {
     "anchor": [
       8,
@@ -497,6 +568,37 @@
           13
         ],
         "file": "gift_komatsuna.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "grab_bag": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      0,
+      13,
+      16
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "grab_bag.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          0,
+          13,
+          16
+        ],
+        "file": "grab_bag.png"
       }
     },
     "size": [
@@ -1591,6 +1693,139 @@
           14
         ],
         "file": "stamp_hanamaru.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "toy_balloon": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      1,
+      14,
+      14
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "toy_balloon.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          1,
+          14,
+          14
+        ],
+        "file": "toy_balloon.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "toy_bubbles": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      0,
+      14,
+      16
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "toy_bubbles.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          0,
+          14,
+          16
+        ],
+        "file": "toy_bubbles.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "toy_pinwheel": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      0,
+      11,
+      16
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "toy_pinwheel.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          0,
+          11,
+          16
+        ],
+        "file": "toy_pinwheel__main.png"
+      },
+      "spin": {
+        "bounds": [
+          2,
+          0,
+          11,
+          12
+        ],
+        "file": "toy_pinwheel__spin.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "toy_sparkler": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      0,
+      14,
+      15
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "toy_sparkler.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          0,
+          14,
+          15
+        ],
+        "file": "toy_sparkler.png"
       }
     },
     "size": [

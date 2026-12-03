@@ -1,12 +1,14 @@
 import { catalog, decorationIds, frontSpots, grantSpec, rates, validGrantId } from "./catalog";
-import type { CatalogId, DecorationId, FrontSpot, GrantId, GrantSpec, SeedId, ToolId } from "./catalog";
+import type { CatalogId, DecorationId, FrontSpot, GrantId, GrantSpec, SeedId, ToolId, ToyId } from "./catalog";
 import type { Kanji10, KanjiSkill } from "./curriculum";
 import type { Progress } from "./progress";
 import { practiceRanks } from "./ranks";
 
 export type { FrontSpot } from "./catalog";
+export { grabPrize } from "./catalog";
 
-// The only writer of wallet.earned, wallet.spent, inventory and grants (design 5.7). Mutates in place; the caller persists once.
+// The only writer of wallet.earned, wallet.spent, inventory, grants and memories (design 5.7, step 23b). Mutates in
+// place; the caller persists once.
 // Nothing here imports the trial: rewards never feed evidence.
 
 export const seedCount = (p: Progress, seed: SeedId): number => p.inventory.seeds[seed] ?? 0;
@@ -32,6 +34,7 @@ function give(p: Progress, spec: GrantSpec): void {
   for (const { id: item, count } of spec.items) {
     const entry = catalog[item];
     if (entry.kind === "seed") addSeeds(p, item as SeedId, count);
+    else if (entry.kind === "toy") p.inventory.toys[item as ToyId] = toyCount(p, item as ToyId) + count;
     else if (!owns(p, item as ToolId | DecorationId)) {
       if (entry.kind === "tool") p.inventory.tools.push(item as ToolId);
       else p.inventory.decorations.push(item as DecorationId);
@@ -195,5 +198,36 @@ export function unplace(p: Progress, id: DecorationId): boolean {
   if (spot === null) return false;
   if ("front" in spot) delete p.placements.front[spot.front];
   else delete p.placements.garden[spot.cell];
+  return true;
+}
+
+// おたのしみ ぶくろ (step 23b): one free toy a day from むぎの 納屋. The pick is a grant (`grab:{day}`), so it is applied
+// once per day whatever the taps, reloads or tabs; nothing buys, earns or refreshes another one.
+
+/** The grant ID of `day`'s pick. */
+export const grabId = (day: number): GrantId => `grab:${day}`;
+
+/** True when `day`'s pick has been taken. */
+export const grabTaken = (p: Progress, day: number): boolean => p.grants[grabId(day)] !== undefined;
+
+/** Takes `day`'s pick: returns the toy given, or null when it was already taken (nothing changes). */
+export function pickGrab(p: Progress, day: number): ToyId | null {
+  const spec = grant(p, grabId(day), day);
+  return spec ? spec.items[0].id as ToyId : null;
+}
+
+/** How many of `toy` the player holds. */
+export const toyCount = (p: Progress, toy: ToyId): number => p.inventory.toys[toy] ?? 0;
+
+/**
+ * Plays one `toy` on `day`: the count drops by one and `{ toy, day }` is appended to `memories` (the toy leaves the
+ * inventory, the memory stays). False, with nothing changed, when none is held. `memories` only ever grows: it is the
+ * progress `isBehind` compares, since the toy count alone cannot tell a played toy from one never picked.
+ */
+export function useToy(p: Progress, toy: ToyId, day: number): boolean {
+  const n = toyCount(p, toy);
+  if (n <= 0) return false;
+  p.inventory.toys[toy] = n - 1;
+  p.memories.push({ toy, day });
   return true;
 }
