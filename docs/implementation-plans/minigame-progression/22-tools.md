@@ -125,3 +125,23 @@ $R run --label "22 engineer" -- npm run build
 - [ ] Index row 22 set to `done` with the commit hash; commit `Step 22: Sprinkler and trowel`.
 
 ## 7. Execution record
+
+Engineer: sonnet. Commits: `5cb7c98` (model, view, sprite), the follow-up commit with this record (double-tap guard on もちもの/納屋, QA-found).
+
+**Done.** `waterAll(g, day, rain = false)`, `waterableCells`, `move(p, from, to)` and `moveTargets(p)` in `garden.ts`; `needsWater` moved from `plot-board.ts` into `garden.ts` (re-exported there, same behaviour) so the sprinkler and the 「水が ほしい」 badge share one rule. `plot-board.ts` adds `moveState`, `moveButton`, `moveName`, `fullBoardLine`, `moveCopy`. `garden-view.ts`: sprinkler button above the board, move mode (`moving`, view state only), `boardCopy.sprinkler/sprinkled`. New sprite `art/sprinkler.sprite.toml` (catalog `art` replaces the placeholder; the trowel and watering-can sprites already existed). CSS for the dashed targets and the button.
+
+**Decisions.**
+- Sprinkler target set = exactly `needsWater(g, plot, day, rain)`: covered plots (they are planted by watering, so yes the sprinkler plants them, except the opening cell while `planting`) and growing plots not watered today. Therefore it also skips ripe plants, every growing plot on a rain day (the rain waters them lazily via `growGarden`; `waterAll` takes the same `rain` argument, additive to C14), and every growing plot while the opening is `planted` or `sprout` (`needsWater` is false then, so the badges and the button agree; the opening cell is skipped in those states, as the design wants). On a rain day the button still shows for covered plots.
+- Never grows twice: watering sets `wateredOn = day`, `needsWater` is then false, and `growPlots` advances at most once a day (unit-tested, plus a stale-tab browser case).
+- Tools never leave the inventory: neither function touches `inventory`; tested. The `isBehind` rule 5a comment now says step 22 checked it. No `isBehind` change.
+- Two tabs: no new rule. Move mode ends when `moveState` is no longer `ok` on any render (an adopted save, a new day, `leave()`), so a storage-event adopt cannot leave it open on a plant that moved or was harvested elsewhere; the stale-tab move saves through `saveUnlessBehind` (a stale tab behind on `harvested` adopts instead).
+- `saveVersion` stays 5: no new field; a moved plant is an ordinary plot at another cell, which an older v5 build loads unchanged.
+- 「植え替える」 is disabled (not hidden) on the locked opening plot and with no empty cell. Taps on non-targets, the source cell and decorated cells do nothing.
+- Double-tap safety: pick-up, 「やめる」, the sprinkler and every put-down use the 400 ms `tap-guard`. Browser QA found that the action row shrinks when move mode starts, so the second tap of a double tap landed on 「むぎの 納屋」 and opened the shop; fixed by putting the もちもの and 納屋 buttons behind the same guard. After a put-down focus moves to the destination cell, not to 「植え替える」.
+- Hidden write card leak: the garden is replaced by the desk when a write card is shown, and move mode is dropped on every render that finds it invalid or on `leave()`, so nothing of it can show after an adopt. The sprinkler has no overlay.
+- The full-board line 「空いている ところが ないよ。収穫 するか、こてで 動かそう。」 did not exist in code (the task says step 17 had it); added as `moveCopy.full`, appended to the status when a plant is selected on a full board.
+- Copy added (C15, provisional): 「、ここに 移せる」 (aria-label suffix, bare kanji), 「{n}番に 移したよ。」 after a move (ruby). Sprinkler line uses 畑/水 with ruby, per §A.4.
+
+**Commands.** `npm test` #1172 1045 passed (baseline #1156 area: 1023 before); `npm run check` #1173 ok; `npm run build` #1174 ok; `npm run sprites:check` #1175 up to date. Red runs: #1156 (14 model tests failing as expected). Browser, `.git/orchestrator/step22-qa.mjs` (Pixel 7 Chromium and iPhone 13 WebKit, 390x844 and 320x568, reduced motion on and off): Chromium #1170 ALL PASSED; WebKit #1171 (via awake.sh, blank-page click first) ALL PASSED. Earlier failed Chromium runs #1164-1168 were fixture and script faults, plus the double-tap shop bug fixed above. Screenshots: `/private/tmp/claude-501/s/214708789849/scratchpad/step22/`.
+
+**Later steps.** Step 23: `moveTargets` already treats `placements.garden[cell]` as blocking; `place` must refuse a cell with a plot (it does by C13) and the move-mode rule is unaffected. 23b makes items leave the inventory: rule 5a needs its own revisit (comment updated).

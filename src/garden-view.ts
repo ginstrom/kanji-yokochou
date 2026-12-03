@@ -467,6 +467,11 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       return true;
     }
     if (progress.garden.opening === "choose") return false;
+    // The action row changes height with the mode, so the next button can land under the finger of a double tap: the
+    // もちもの and 納屋 buttons wait out the same quiet period as the board's own buttons (step 22).
+    const guarded = board !== undefined || pick !== undefined ||
+      ["data-board-close", "data-sprinkler", "data-move-cancel", "data-inventory", "data-shop"].some((a) => button.hasAttribute(a));
+    if (guarded && !guard.allow()) return true;
     if (button.hasAttribute("data-inventory")) {
       deps.openInventory(button);
       return true;
@@ -479,8 +484,6 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       select(Number(cell));
       return true;
     }
-    const guarded = board !== undefined || pick !== undefined || ["data-board-close", "data-sprinkler", "data-move-cancel"].some((a) => button.hasAttribute(a));
-    if (guarded && !guard.allow()) return true;
     if (button.hasAttribute("data-sprinkler")) {
       sprinkle();
       return true;
