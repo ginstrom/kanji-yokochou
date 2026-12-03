@@ -108,7 +108,7 @@ try {
 
 const chapter = () => previewRank ? 9 : progress.chapter;
 // Step 06 (PD25): while a write answer is hidden, the masthead and toolbar show its kanji as kana (e.g. 「おと あり」).
-const chromeMask = createChromeMask(() => [document.querySelector(".masthead")!, toolbar, notebook]);
+const chromeMask = createChromeMask(() => [document.querySelector(".masthead")!, toolbar, notebook, document.querySelector("#credits")!]);
 let chromeTarget: Kanji10 | null = null;
 /** Masks the chrome only while the desk is on screen, so leaving the desk restores it. */
 const maskChrome = () => chromeMask(desk.hidden ? null : chromeTarget);
@@ -116,6 +116,8 @@ const shujiView = shuji.mount(desk, {
   current: () => progress, persist: () => persist(), leave: showMap, day: () => day, playtest: testEnabled,
   maskChrome: (target) => { chromeTarget = target; maskChrome(); },
   cue: (name) => cueIfSound(soundEnabled, (cue) => speechSound.play(cue), name),
+  // Step 12: `neighborhood` is created after the adapter, so pass a closure. The panel names 雨・土・水, so mask it too.
+  credits: () => { neighborhood.openCredits(); maskChrome(); },
 });
 // The second tap of a double tap on the trial's leave button (「くびわを つける」) must not land on the map that replaces
 // it, for example on the new ペンキ工房 pin. Same 400 ms settle as inside the trial view.

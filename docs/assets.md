@@ -27,3 +27,7 @@ Start with one quiet lane loop. Try a dry version and a sparser rainy version of
 Audition two or three takes on a phone while reading Mugi’s note. Judge how much attention the motif pulls, whether a quiet cue can be heard, and whether the seam is audible. Keep a lossless master, trim a clean repeat from the middle, and encode delivery copies after checking the seam. Use Yomi’s −24 LUFS-I as a starting point and turn it down if reading or optional narration needs room.
 
 For a commercial game, check the rights on the specific Suno generation before committing to the track. Suno describes paid commercial downloads as usable in games and trial downloads as personal, noncommercial. [Suno paid rights](https://help.suno.com/en/articles/9601665) · [Suno trial downloads](https://help.suno.com/en/articles/13926401)
+
+## Third-party data
+
+- **KanjiVG stroke data.** `src/strokes/kanjivg-k10.json` holds the stroke-order guides for 77 kanji, derived from KanjiVG `r20260714` (© Ulrich Apel, CC BY-SA 3.0, share-alike). The unchanged SVGs and the licence are in `vendor/kanjivg/`. The game shows the attribution under **手帳** → **このゲームについて** and on the 習字 wall. See the README section "Third-party data: KanjiVG" for the commit, the changes and the commands that regenerate the file.

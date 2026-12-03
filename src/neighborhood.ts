@@ -28,6 +28,7 @@ import komatsuna from "./assets/sprites/gift_komatsuna.png";
 import teacherArt from "./assets/sprites/brush_teacher.png";
 import { coverage, kanji10, ledger, tasks } from "./curriculum";
 import type { Task } from "./curriculum";
+import { mountCredits } from "./credits";
 import { paintInk } from "./ink-pad";
 import { splitQuests } from "./notebook-layout";
 import { hasNewQuest, questCopy, quests } from "./quests";
@@ -35,6 +36,7 @@ import type { QuestEntry, QuestIcon, QuestTarget } from "./quests";
 import type { Speaker } from "./dialogue";
 import { mailboxArt } from "./paint";
 import type { Place, Progress } from "./progress";
+import { kanjivgHeader } from "./strokes";
 import { ruby } from "./scenes";
 import { canVisit, studioIsNew } from "./street";
 import type { Chapter, Discovery } from "./street";
@@ -323,11 +325,13 @@ export function mountNeighborhood(
       follow(go);
     }
   });
+  const creditsPanel = mountCredits(document.querySelector<HTMLDialogElement>("#credits")!, kanjivgHeader());
+  notebook.querySelector("#open-credits")!.addEventListener("click", () => creditsPanel.open());
   coverageButton.addEventListener("click", () => {
     coverageMap.hidden = !coverageMap.hidden;
     coverageMap.innerHTML = coverageMap.hidden ? "" : coverageGrid();
     if (!coverageMap.hidden) coverageMap.scrollIntoView({ block: "nearest" });
   });
 
-  return { renderMap, renderPlace, refreshNotebook, animateSpeaker, speak: (line: string) => { say.textContent = line; } };
+  return { renderMap, renderPlace, refreshNotebook, animateSpeaker, openCredits: () => creditsPanel.open(), speak: (line: string) => { say.textContent = line; } };
 }

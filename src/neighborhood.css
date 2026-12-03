@@ -694,3 +694,29 @@ button.quest-row:active { transform: translateY(2px); box-shadow: none; }
 .coverage-marks i[data-mark="practice"] { background: #b8d4a8; color: #1f3a25; }
 .coverage-marks i[data-mark="trial"] { background: #e8b86e; color: #4a2f10; }
 .coverage-marks i[data-mark="both"] { background: #6e9e5c; color: #fff; }
+
+/* このゲームについて (step 12) */
+#credits {
+  width: min(calc(100vw - 16px), 420px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  padding: 13px 12px 16px;
+  border: 2px solid #947057;
+  border-radius: 8px;
+  background: #fff8e5;
+  color: #4e4037;
+  box-shadow: 0 5px #493c3050;
+}
+#credits::backdrop { background: #353c3973; }
+#credits header { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-bottom: 12px; }
+#credits h2 { margin: 0; font-size: 1.05rem; }
+#credits h3 { margin: 0 0 7px; font-size: .92rem; }
+#credits p { margin: 0 0 8px; font-size: .86rem; line-height: 1.7; overflow-wrap: anywhere; }
+#credits .credits-notice { font-size: .78rem; line-height: 1.55; color: #68574a; }
+#credits .credits-license { font-weight: 750; }
+#credits .credits-links { display: flex; flex-wrap: wrap; gap: 8px; }
+#credits .credits-link {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px;
+  border: 1.5px solid #947057; border-radius: 6px; color: #4a5f45; font-weight: 700; text-decoration: underline;
+}
+#credits .credits-trademark { margin-top: 12px; padding-top: 10px; border-top: 1px solid #d8c9a6; font-size: .78rem; color: #68574a; }

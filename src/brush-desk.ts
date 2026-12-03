@@ -276,7 +276,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
   let tab: "okeiko" | "wall" = "okeiko";
   let wallToast = false;
   const wall = mountWall(wallHost, {
-    current: deps.current, day: deps.day, game: "shuji", playable, playtest: deps.playtest ?? false,
+    current: deps.current, day: deps.day, game: "shuji", playable, playtest: deps.playtest ?? false, credits: deps.credits,
     remaining: () => okeiko.remaining(),
     masked: () => okeiko.hiddenTarget(),
     open: (kanji) => {

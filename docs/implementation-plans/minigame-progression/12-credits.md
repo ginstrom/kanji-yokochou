@@ -145,3 +145,16 @@ $R run --label "12 engineer" -- node scripts/kanjivg-import.mjs --check
 - [ ] Index row 12 set to `done` with the commit hash; commit `Step 12: Credits and attribution`.
 
 ## 7. Execution record
+
+### Execution record (engineer, 2026-12-03)
+
+- **Built (test-first; red = runlog #700-era `credits.test.ts` run failing on the missing module).** `src/credits.ts` (`creditsHtml`, `mountCredits`, `trademarkNotice`, `kanjivgLinks`, `creditsCopy`), a separate `<dialog id="credits">` in `index.html`, おもいで last row `#open-credits`, `mountNeighborhood().openCredits()` (C11), `MinigameDeps.credits` passed through `brush-desk.ts` to `mountWall`, `main.ts` passes `() => { neighborhood.openCredits(); maskChrome(); }`. README "Third-party data: KanjiVG" and a `docs/assets.md` section. The `src/credits.test.ts` suite covers the attribution (once, escaped, never repeated in TS source), licence, A.2 lines in order, links, trademark notice verbatim, and wall footer with and without `credits`.
+- **Checks (runlog):** npm test 745/745 (#738), check (#739), content:check (#740), kanjivg-import --check (#741); build (final run, last line above); browser QA `.git/orchestrator/step12-qa.mjs` Chromium Pixel 7 216/216 (#737), WebKit iPhone 13 216/216 (#736, run under `awake.sh`), both sizes, reduced motion on/off, furigana on/off, real mouse input.
+- **Deviations / notes.**
+  1. The JSON `attribution` reads "KanjiVG (http://kanjivg.tagaini.net). Copyright (C) 2009/2010/2011 Ulrich Apel. ... Creative Commons Attribution-Share Alike 3.0 Licence. https://creativecommons.org/...", not the sketch's 「KanjiVG © Ulrich Apel ・ CC BY-SA 3.0」. The panel shows the attribution verbatim, plus a line with the JSON `license` ("CC BY-SA 3.0") so the licence name is also shown.
+  2. Leak guard: the panel names 雨・土・水, so `#credits` is added to the chrome mask roots (PD25). While a 雨 `write` card is hidden, the panel shows あめ (checked in the browser).
+  3. The trademark notice contains kanji of the wider 80 (漢, 字, 検, 日, 本, 力 ...). A unit test asserts it holds no currently served kanji, so widening `servedKanji` to include one will fail it until the mask/notice conflict is resolved (see PD25 widening checklist; 字 is already on that list).
+  4. Safari does not focus buttons on click and restores focus to the dialog underneath, so `mountCredits` remembers the last clicked button and refocuses it after close (deferred one tick). Found by the WebKit run.
+  5. The KanjiVG home page returned HTTP 200, so https://kanjivg.tagaini.net/ is used.
+- **Provisional copy:** all credits strings (heading, subheading, body, changes, link labels, 閉じる, row, footer, trademark notice) are provisional, awaiting user confirmation.
+

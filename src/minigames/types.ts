@@ -19,6 +19,8 @@ export interface MinigameDeps {
   cue?: (name: MinigameCue) => void;
   /** Step 07: `?playtest` is on, so the wall shows its playtest line. */
   playtest?: boolean;
+  /** Step 12 (C11): opens the credits panel; the 習字 wall shows its KanjiVG footer line only when this is given. */
+  credits?: () => void;
 }
 export type MinigameTarget = "study" | "wall" | { focus: Kanji10; task?: Task; mode?: BrushMode };
 export interface MinigameView { open(target: MinigameTarget): void; render(): void }
