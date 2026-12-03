@@ -10,7 +10,7 @@
 
 **Coordinator decisions from the step 05 review (2026-12-03).** (1) When the queue has nothing left but cards skipped this session, they are offered again in skip order before 「おしまい」; today's counts and the new-kanji limit are unchanged, so 「きょう あと Nまい」 agrees with what is offered (C1 `QueueSession.skipped`, `nextCard` fallback). (2) PD9 is overridden for the card count (see PD9 below). (3) Every newly opened visit starts on a blank, unchecked sheet.
 
-**Coordinator decision, 2026-12-03 (user request, `docs/feedback.md`): progress bar and personal-best feedback, folded into step 07b.** "The progression in the shuuji kyoushitsu should show the bar moving as the player gets closer to earning a rank. If the progress is better than the current best, that should have encouraging feedback, maybe a taiko festival style sound and 'ii zo', 'sono choushi' etc." Step 07b's part PF specifies it. "Progress" is the kanji's best score since the last clear over the next tier's goal (`practicePercent`); the line and cue fire only on a new best that neither clears nor is capped, and a clear uses the celebration instead.
+**Coordinator decision, 2026-12-03 (user request, `docs/feedback.md`): progress bar and personal-best feedback, folded into step 07b.** "The progression in the shuuji kyoushitsu should show the bar moving as the player gets closer to earning a rank. If the progress is better than the current best, that should have encouraging feedback, maybe a taiko festival style sound and 'ii zo', 'sono choushi' etc." Step 07b's part PF specifies it. "Progress" is the kanji's best score since the last clear over the next tier's goal (`practicePercent`); the first check on a kanji always gets a warm line and a soft cue (unless it clears); later, the line and cue fire only on a new best that neither clears nor is capped, and a clear uses the celebration instead.
 
 **Progress log.** [log.md](log.md) holds run histories, measurements and review summaries.
 
@@ -228,7 +228,7 @@ The session never persists; the caller persists once after each mutating call. `
 export interface Minigame { id: MinigameId; place: Place; tasks: readonly Task[];
   content(kanji: Kanji10, task: Task): boolean; mount(host: HTMLElement, deps: MinigameDeps): MinigameView }
 export interface MinigameDeps { current: () => Progress; persist: () => boolean; leave: () => void; day: () => number;
-  cue?: (name: "clear" | "progress") => void }   // 07b: sound cues, main.ts gates them by the sound setting
+  cue?: (name: "clear" | "progress" | "start") => void }   // 07b: sound cues, main.ts gates them by the sound setting
 export type MinigameTarget = "study" | "wall" | { focus: Kanji10; task?: Task; mode?: BrushMode };
 export interface MinigameView { open(target: MinigameTarget): void; render(): void }
 export const shuji: Minigame;   // tasks ["order", "write"]; content: order → hasGuide(k); write → hasGuide(k) && !!practiceWriteItem(k)
@@ -385,7 +385,7 @@ Opening rules (design §5.6): `isStreetOpen(garden)` = `opening ∈ {planted, sp
 - Credits panel close button (12): 「閉(と)じる」.
 - Trowel move mode, empty cell accessible-name suffix (22): 「、ここに 移せる」 (an `aria-label`, so bare kanji).
 - Clear celebration (07b): 「よく 書(か)けたね！」 and 「もう 少(すこ)し 練習(れんしゅう)」.
-- Progress feedback (07b): 「ベスト {n} / {goal}」, 「最高(さいこう)ランク」, 「なぞらずに 書(か)くと 進(すす)むよ」, and the rotating personal-best lines 「いいぞ！」, 「その 調子(ちょうし)！」, 「前(まえ)より 上手(じょうず)に なったね！」, 「{R} に 近(ちか)づいたよ！」.
+- Progress feedback (07b): 「ベスト {n} / {goal}」, 「最高(さいこう)ランク」, 「なぞらずに 書(か)くと 進(すす)むよ」, and the rotating personal-best lines 「はじめの 一枚(いちまい)、がんばったね！」 (first check on a kanji), 「いいぞ！」, 「その 調子(ちょうし)！」, 「前(まえ)より 上手(じょうず)に なったね！」, 「{R} に 近(ちか)づいたよ！」.
 
 ### C16. Per-minigame daily counts (step 05 fix round, coordinator decision B) — `src/progress.ts`, `src/play.ts`
 
