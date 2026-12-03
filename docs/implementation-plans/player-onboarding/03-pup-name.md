@@ -114,3 +114,5 @@ Engineer record (commit `5793501`):
 - `npm test`: 1172 passed (1143 + 29) (#1438). `npm run check` clean (#1439). `ruby-aria.test.ts` passes within the full run.
 - Exports are exactly C4; no additional exports. No deviations. No browser check (nothing rendered yet).
 - For later steps: `pupNamePlain` returns the unescaped name (set via `setAttribute`); `pupName` escapes before `ruby()`. A half-width katakana reading is NFKC-folded before conversion to hiragana. A reading typed for a kana or Latin name is ignored (`reading: null`).
+
+Review round 1 (reviewer sonnet): clean, no findings. Report `.git/orchestrator/reports/03-reviewer-1.md`; reruns #1443 (`npm test`, 1172 passed) and #1444 (`npm run check`).
