@@ -566,6 +566,37 @@
       16
     ]
   },
+  "rank_s_corner": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      2,
+      9,
+      9
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "rank_s_corner.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          2,
+          9,
+          9
+        ],
+        "file": "rank_s_corner.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
   "seed_flower": {
     "anchor": [
       8,

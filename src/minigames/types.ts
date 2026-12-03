@@ -13,6 +13,8 @@ export interface MinigameDeps {
   current: () => Progress; persist: () => boolean; leave: () => void; day: () => number;
   /** Step 06 (PD25): the kanji the page chrome must mask while a write answer is hidden, or null to restore it. */
   maskChrome?: (target: Kanji10 | null) => void;
+  /** Step 07: `?playtest` is on, so the wall shows its playtest line. */
+  playtest?: boolean;
 }
 export type MinigameTarget = "study" | "wall" | { focus: Kanji10; task?: Task; mode?: BrushMode };
 export interface MinigameView { open(target: MinigameTarget): void; render(): void }

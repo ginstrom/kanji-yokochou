@@ -100,6 +100,16 @@ export interface Okeiko {
   next(): void;
   /** 「つづける」 on the rest card. */
   resume(): void;
+  /** The open visit came from the wall or a quest (えらんだ 字): it has return buttons instead of つぎへ. */
+  isFocus(): boolean;
+  /** えらんだ 字 whose kanji also has a `write` card: the 「お手本で / 自分で」 toggle is shown. */
+  canToggle(): boolean;
+  /** Switches the open focus visit to the kanji's other card: free before a check, committing after one. */
+  toggle(): void;
+  /** 「‹ 壁に 戻る」: commits the visit (a skip when unchecked), leaves no card open and persists once. */
+  leaveToWall(): void;
+  /** Tells the chrome mask what is hidden without opening anything (the wall opened over an open visit). */
+  sync(): void;
   toast(): string | null;
   clearLine(): string | null;
   capHint(): boolean;
@@ -245,6 +255,25 @@ export function createOkeiko(deps: MinigameDeps,
       openNext();
       deps.persist();
     },
+    isFocus: () => session().current()?.source === "focus",
+    canToggle() {
+      const visit = session().current();
+      return visit?.source === "focus" && content(kanjiOf(visit), "write");
+    },
+    toggle() {
+      const visit = session().current();
+      if (!visit || !okeiko.canToggle()) return;
+      okeiko.open({ focus: kanjiOf(visit), task: isWrite(visit) ? "order" : "write" });
+    },
+    leaveToWall() {
+      resting = false;
+      const result = session().commit();
+      toast = result ? toastFor(result, deps.day()) : null;
+      clearLine = null;
+      capped = false;
+      deps.persist();
+    },
+    sync() {},
     toast: () => toast,
     // A rank clear on a write card names the kanji, so it waits until the answer is shown.
     clearLine: () => hidden(session().current()) ? null : clearLine,
@@ -296,6 +325,9 @@ export function createOkeiko(deps: MinigameDeps,
     setMode: (mode) => report(okeiko.setMode(mode)),
     next: () => report(okeiko.next()),
     resume: () => report(okeiko.resume()),
+    toggle: () => report(okeiko.toggle()),
+    leaveToWall: () => report(okeiko.leaveToWall()),
+    sync: () => report(undefined),
     reveal: () => report(okeiko.reveal()),
   };
 }
@@ -307,6 +339,6 @@ export const shuji: Minigame = {
   content,
   mount(host: HTMLElement, deps: MinigameDeps): MinigameView {
     const okeiko = createOkeiko(deps);
-    return mountDesk(host, okeiko, deps);
+    return mountDesk(host, okeiko, deps, (kanji) => content(kanji, "order"));
   },
 };

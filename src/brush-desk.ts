@@ -17,6 +17,7 @@ import { maskTarget, plainText } from "./minigames/mask";
 import { practiceWriteItem } from "./curriculum-items";
 import { rankOf } from "./ranks";
 import { ruby } from "./scenes";
+import { mountWall, wallCopy } from "./kanji-wall";
 
 /** Step 02 (Q1): tracing clears D and C only. Plan copy (C15), provisional. */
 export const traceCapHint = `B からは、なぞらずに ${ruby("書", "か")}いてみよう。`;
@@ -41,6 +42,12 @@ const tierLabel = (rank: string) => `${rank} ランクまでの ${ruby("進", "�
 export const deskCopy = {
   title: ruby("習字", "しゅうじ"),
   tab: "おけいこ",
+  tabWall: wallCopy.tab,
+  toggleOrder: `お${ruby("手本", "てほん")}で`,
+  toggleWrite: `${ruby("自分", "じぶん")}で`,
+  focusWall: `‹ ${ruby("壁", "かべ")}に ${ruby("戻", "もど")}る`,
+  focusQueue: `おけいこに ${ruby("戻", "もど")}る ›`,
+  emptyWall: `${ruby("字", "じ")}の ${ruby("壁", "かべ")}を ${ruby("見", "み")}る`,
   ladder: `ランクの ${ruby("見方", "みかた")}`,
   legend: `D→C→B→A→S の ${ruby("順", "じゅん")}に ${ruby("上手", "じょうず")}に なるよ。`,
   capHint: traceCapHint,
@@ -70,11 +77,13 @@ export function deskTemplate(): string {
     <div class="desk-heading">
       <h2 id="brush-title" tabindex="-1" data-copy="title"></h2>
       <div class="desk-tabs" role="group" aria-labelledby="brush-title">
-        <button type="button" class="desk-tab" aria-pressed="true" data-copy="tab"></button>
+        <button type="button" class="desk-tab" data-tab="okeiko" aria-pressed="true" data-copy="tab"></button>
+        <button type="button" class="desk-tab" data-tab="wall" aria-pressed="false" data-copy="tabWall"></button>
       </div>
       <img class="desk-teacher" src="${teacher}" width="42" height="42" alt="">
     </div>
     <p id="okeiko-queue" class="okeiko-queue" role="status"></p>
+    <section id="kanji-wall" aria-labelledby="brush-title" hidden></section>
     <section id="okeiko-card" class="okeiko-card" aria-labelledby="card-heading">
       <div class="card-header">
         <span id="card-chip" class="card-chip"></span>
@@ -96,6 +105,10 @@ export function deskTemplate(): string {
         </div>
         <p class="ladder-legend" data-copy="legend"></p>
       </details>
+      <div class="focus-toggle" role="group" hidden>
+        <button type="button" data-task="order" aria-pressed="true" data-copy="toggleOrder"></button>
+        <button type="button" data-task="write" aria-pressed="false" data-copy="toggleWrite"></button>
+      </div>
       <h3 id="card-heading" class="card-heading"></h3>
       <p id="write-prompt" class="write-prompt" hidden></p>
       <div class="brush-modes" role="group" data-copy-label="modes">
@@ -123,6 +136,10 @@ export function deskTemplate(): string {
         <button type="button" id="save-sheet" data-copy="save" data-copy-label="saveLabel"></button>
       </div>
       <button type="button" id="okeiko-next" class="okeiko-next" data-copy="next"></button>
+      <div class="focus-actions" hidden>
+        <button type="button" id="focus-wall" data-copy="focusWall"></button>
+        <button type="button" id="focus-queue" data-copy="focusQueue"></button>
+      </div>
       <p id="brush-status" class="feedback" role="status"></p>
     </section>
     <p id="okeiko-toast" class="okeiko-toast" role="status"></p>
@@ -136,7 +153,8 @@ export function deskTemplate(): string {
     <div id="okeiko-empty" class="okeiko-panel" hidden>
       <p id="okeiko-empty-line"></p>
       <p id="okeiko-empty-ranks" hidden></p>
-      <div class="choices single">
+      <div class="choices">
+        <button type="button" id="okeiko-empty-wall" data-copy="emptyWall"></button>
         <button type="button" id="okeiko-empty-leave" data-copy="emptyLeave"></button>
       </div>
     </div>
@@ -184,7 +202,8 @@ function drawGuide(context: CanvasRenderingContext2D, character: BrushCharacter,
   });
 }
 
-export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps): MinigameView {
+export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
+  playable: (kanji: Kanji10) => boolean = () => true): MinigameView {
   const brushOf = () => deps.current().brush;
   desk.innerHTML = deskTemplate();
 
@@ -231,6 +250,26 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
   const peekButton = $<HTMLButtonElement>("#peek-model");
   const revealButton = $<HTMLButtonElement>("#reveal-answer");
   const answer = $("#write-answer");
+  const wallHost = $("#kanji-wall");
+  const tabButtons = desk.querySelectorAll<HTMLButtonElement>("[data-tab]");
+  const toggle = $(".focus-toggle");
+  const focusActions = $(".focus-actions");
+
+  // The wall is a view, not saved state: `tab` resets to おけいこ on every page load.
+  let tab: "okeiko" | "wall" = "okeiko";
+  let wallToast = false;
+  const wall = mountWall(wallHost, {
+    current: deps.current, day: deps.day, game: "shuji", playable, playtest: deps.playtest ?? false,
+    remaining: () => okeiko.remaining(),
+    masked: () => okeiko.hiddenTarget(),
+    open: (kanji) => {
+      reset();
+      tab = "okeiko";
+      okeiko.open({ focus: kanji });
+      render();
+      renderGallery();
+    },
+  });
 
   let active: Stroke | null = null;
   let coaching: ReturnType<typeof coachBrush> | undefined;
@@ -350,6 +389,12 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
     save.disabled = !hasInk;
     check.disabled = !hasInk;
     put(check, brush.checked ? keepWriting : showTeacher);
+    const focused = okeiko.isFocus();
+    next.hidden = focused;
+    focusActions.hidden = !focused;
+    toggle.hidden = !okeiko.canToggle();
+    toggle.querySelectorAll("button").forEach((button) =>
+      button.setAttribute("aria-pressed", String(button.dataset.task === (writing ? "write" : "order"))));
     modeGroup.hidden = writing;
     writeTools.hidden = !writing || !hidden;
     prompt.hidden = !writing;
@@ -406,11 +451,21 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
   function render(): void {
     const screen = okeiko.screen();
     maskFor(screen === "card" ? okeiko.hiddenTarget() : null);
+    const onWall = tab === "wall";
+    tabButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.tab === tab)));
+    wallHost.hidden = !onWall;
+    queue.hidden = onWall;
     put(queue, queueLine(okeiko.remaining()));
-    put(toast, okeiko.toast() ?? "");
-    card.hidden = screen !== "card";
-    rest.hidden = screen !== "rest";
-    empty.hidden = screen !== "empty";
+    put(toast, !onWall || wallToast ? okeiko.toast() ?? "" : "");
+    card.hidden = onWall || screen !== "card";
+    rest.hidden = onWall || screen !== "rest";
+    empty.hidden = onWall || screen !== "empty";
+    // Off the wall, a hidden write answer still masks the (display: none) wall cells, so no stale kanji stays in the page.
+    if (onWall || okeiko.hiddenTarget()) wall.render();
+    if (onWall) {
+      stopPeek();
+      return;
+    }
     if (screen === "card") {
       const id = okeiko.visit()!.card;
       if (displayedCard !== null && displayedCard !== id) {
@@ -544,6 +599,49 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
     if (okeiko.screen() === "card") next.focus({ preventScroll: true });
     else (okeiko.screen() === "rest" ? $("#okeiko-resume") : $("#okeiko-empty-leave")).focus({ preventScroll: true });
   });
+  tabButtons.forEach((button) => button.addEventListener("click", () => {
+    const target = button.dataset.tab as typeof tab;
+    if (target === tab) return;
+    reset();
+    tab = target;
+    wallToast = false;
+    okeiko.sync();
+    if (target === "okeiko") {
+      okeiko.show();
+      render();
+      renderGallery();
+    } else render();
+  }));
+  toggle.querySelectorAll("button").forEach((button) => button.addEventListener("click", () => {
+    if (button.getAttribute("aria-pressed") === "true") return;
+    reset();
+    okeiko.toggle();
+    render();
+    renderGallery();
+  }));
+  $("#focus-wall").addEventListener("click", () => {
+    const kanji = okeiko.visit()?.card.split(":")[0];
+    reset();
+    okeiko.leaveToWall();
+    tab = "wall";
+    wallToast = true;
+    render();
+    renderGallery();
+    wallHost.querySelector<HTMLElement>(`[data-kanji="${kanji}"]`)?.focus({ preventScroll: true });
+  });
+  $("#focus-queue").addEventListener("click", () => {
+    reset();
+    okeiko.next();
+    render();
+    renderGallery();
+    if (okeiko.screen() === "card") next.focus({ preventScroll: true });
+    else (okeiko.screen() === "rest" ? $("#okeiko-resume") : $("#okeiko-empty-leave")).focus({ preventScroll: true });
+  });
+  $("#okeiko-empty-wall").addEventListener("click", () => {
+    tab = "wall";
+    wallToast = false;
+    render();
+  });
   $("#okeiko-resume").addEventListener("click", () => {
     reset();
     okeiko.resume();
@@ -556,13 +654,19 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
   return {
     open(target): void {
       reset();
-      okeiko.open(target);
+      wallToast = false;
+      tab = target === "wall" ? "wall" : "okeiko";
+      if (target === "wall") {
+        okeiko.sync();
+        deps.persist();   // the place changed: one save, like every other way into the desk
+      } else okeiko.open(target);
       render();
       renderGallery();
     },
     render(): void {
       reset();
-      okeiko.show();
+      if (tab === "wall") okeiko.sync();
+      else okeiko.show();
       render();
       renderGallery();
     },

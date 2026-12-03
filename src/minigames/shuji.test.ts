@@ -13,6 +13,7 @@ import { smallInk } from "../test-support/fixtures/saves";
 import { chipFor, clearedLine, createOkeiko, dayReading, emptyLine, queueFilter, queueLine, restEvery, shuji, toastFor, writeCopy, writePrompt } from "./shuji";
 import { maskTarget } from "./mask";
 import { gradedToday } from "../play";
+import { newAllowance } from "../scheduler";
 import { recordAnswer } from "../learning";
 import { items } from "../curriculum-items";
 import { ruby } from "../scenes";
@@ -786,5 +787,118 @@ describe("chrome mask (step 06, PD25)", () => {
     expect(state.p.brush.study?.card).toBe("水:order");
     expect(last()).toBeNull();
     expect(calls.length).toBeGreaterThan(3);
+  });
+});
+
+describe("えらんだ 字 from the wall (step 07)", () => {
+  /** A planted save with `introduced` kanji already counted today, so the queue is never the thing under test. */
+  const withIntro = (kanji: Kanji10[]) => {
+    const p = planted();
+    p.srs.intro = { day, kanji };
+    return p;
+  };
+
+  it("uses a new-kanji slot only once a focus visit is graded, not on opening alone", () => {
+    const { state, deps } = harness(withIntro(["一", "右", "円", "王"]));
+    const desk = createOkeiko(deps, { score: () => 55 });
+    desk.open({ focus: "火" });
+    expect(newAllowance(state.p.srs, day)).toBe(1);
+    desk.leaveToWall();   // no check: a skip
+    expect(newAllowance(state.p.srs, day)).toBe(1);
+    expect(state.p.srs.intro.kanji).toEqual(["一", "右", "円", "王"]);
+
+    desk.open({ focus: "火" });
+    draw(state.p, guide("火"));
+    desk.check();
+    desk.leaveToWall();
+    expect(newAllowance(state.p.srs, day)).toBe(0);
+    expect(desk.remaining().fresh).toBe(0);
+  });
+
+  it("holds the same-day guard: a second good focus visit leaves interval and due as after the first", () => {
+    const { state, deps } = harness();
+    const desk = createOkeiko(deps, { score: () => 75 });
+    for (let visit = 0; visit < 2; visit++) {
+      desk.open({ focus: "土" });
+      draw(state.p, guide("土"));
+      desk.check();
+      desk.leaveToWall();
+      if (visit === 0) var first = structuredClone(state.p.srs.cards["土:order"]!);
+    }
+    const again = state.p.srs.cards["土:order"]!;
+    expect({ interval: again.interval, due: again.due }).toEqual({ interval: first!.interval, due: first!.due });
+  });
+
+  it("leaves the wall after one persist: toast for a graded visit, none for a skip, no card open", () => {
+    const { state, deps } = harness();
+    const desk = createOkeiko(deps, { score: () => 55 });
+    desk.open({ focus: "土" });
+    draw(state.p, guide("土"));
+    desk.check();
+    const writes = state.writes;
+    desk.leaveToWall();
+    expect(state.writes).toBe(writes + 1);
+    expect(desk.toast()).toBe(tomorrow);
+    expect(state.p.srs.cards["土:order"]).toMatchObject({ lastDay: day });
+    expect(state.p.brush.study).toBeNull();
+    desk.open({ focus: "水" });
+    const srs = JSON.stringify(state.p.srs);
+    desk.leaveToWall();
+    expect(JSON.stringify(state.p.srs)).toBe(srs);
+    expect(desk.toast()).toBeNull();
+  });
+
+  it("offers the toggle only on a focus visit whose kanji has a write card", () => {
+    const { deps } = harness();
+    const queued = createOkeiko(deps);
+    queued.open("study");
+    expect(queued.isFocus()).toBe(false);
+    expect(queued.canToggle()).toBe(false);
+    const { deps: other } = harness();
+    const focused = createOkeiko(other);
+    focused.open({ focus: "雨" });
+    expect(focused.isFocus()).toBe(true);
+    expect(focused.canToggle()).toBe(true);
+    focused.toggle();   // now on the write card: the toggle stays so the player can go back
+    expect(focused.canToggle()).toBe(true);
+  });
+
+  it("toggles before a check without grading: the order card is byte-identical and the write card opens", () => {
+    const { state, deps } = harness();
+    const desk = createOkeiko(deps);
+    desk.open({ focus: "雨" });
+    const srs = JSON.stringify(state.p.srs);
+    const done = state.p.srs.done;
+    desk.toggle();
+    expect(state.p.brush.study).toMatchObject({ card: "雨:write", source: "focus", checks: 0 });
+    expect(JSON.stringify(state.p.srs)).toBe(srs);
+    expect(state.p.srs.done).toBe(done);
+    desk.toggle();
+    expect(state.p.brush.study?.card).toBe("雨:order");
+    expect(JSON.stringify(state.p.srs)).toBe(srs);
+  });
+
+  it("toggles after a check by committing the visit first", () => {
+    const { state, deps } = harness();
+    const desk = createOkeiko(deps, { score: () => 55 });
+    desk.open({ focus: "雨" });
+    draw(state.p, guide("雨"));
+    desk.check();
+    desk.toggle();
+    expect(state.p.srs.done).toBe(1);
+    expect(state.p.srs.cards["雨:order"]).toMatchObject({ lastDay: day });
+    expect(state.p.brush.study).toMatchObject({ card: "雨:write", source: "focus", checks: 0 });
+    expect(desk.hiddenTarget()).toBe("雨");
+  });
+
+  it("tells the chrome mask what is hidden when the wall opens over a hidden write card", () => {
+    const { state, deps } = harness();
+    const seen: (Kanji10 | null)[] = [];
+    const desk = createOkeiko({ ...deps, maskChrome: (k) => seen.push(k) });
+    desk.open({ focus: "雨", task: "write" });
+    seen.length = 0;
+    desk.sync();
+    expect(seen).toEqual(["雨"]);
+    expect(state.p.brush.study?.card).toBe("雨:write");
   });
 });

@@ -113,7 +113,7 @@ let chromeTarget: Kanji10 | null = null;
 /** Masks the chrome only while the desk is on screen, so leaving the desk restores it. */
 const maskChrome = () => chromeMask(desk.hidden ? null : chromeTarget);
 const shujiView = shuji.mount(desk, {
-  current: () => progress, persist: () => persist(), leave: showMap, day: () => day,
+  current: () => progress, persist: () => persist(), leave: showMap, day: () => day, playtest: testEnabled,
   maskChrome: (target) => { chromeTarget = target; maskChrome(); },
 });
 // The second tap of a double tap on the trial's leave button (「くびわを つける」) must not land on the map that replaces

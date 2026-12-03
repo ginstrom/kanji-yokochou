@@ -258,3 +258,17 @@ $R run --label "07 engineer" -- npm run sprites:check
 - [ ] Index row 07 set to `done` with the commit hash; commit `Step 07: 字の かべ and えらんだ 字`.
 
 ## 7. Execution record
+
+**Engineer, 2026-12-03.** Built test-first. New: `src/kanji-wall.ts` (+ `.css`, `.test.ts`: C7 `wallCells`, `wallCounts`, `wallCellName`, `playtestLine`, `wallCopy`, `mountWall`), `art/rank_s_corner.sprite.toml` → `rank_s_corner.png`. `Okeiko` gained `isFocus`, `canToggle`, `toggle`, `leaveToWall`, `sync`. `mountDesk` has the tabs, wall, toggle, return buttons and an empty-state 「字の 壁を 見る」 (it was missing from step 05's empty state). `main.ts` passes `playtest`.
+
+**Commands (runlog).** Baseline `npm test` #589 (674 pass); red #590 (7 fail, expected: missing methods and module); green `npm test` #613 → 691 pass; `check` #614, `build` #615, `content:check` #616, `sprites:check` #617 exit 0. Browser: `step07-qa.mjs` full matrix (Pixel 7 Chromium, iPhone 13 WebKit, 390×844 and 320×568, motion on/off, furigana on/off) 624/624 (#618); `step06-qa.mjs` matrix (with the reviewer's probe-D seed) see the final report.
+
+**Deviations.**
+1. `WallDeps` has two optional extras beyond C7: `remaining` (the playtest line's `due`) and `masked` (PD25: the wall cell of a hidden `write` target shows its reading, has no `data-kanji`, and the off-screen wall is re-rendered masked). `MinigameDeps` gained optional `playtest` (index C6 updated).
+2. At 320 px the desk leaves 267 px, so six 44 px cells need a 3 px gap and an 8 px bleed (`@media (max-width: 345px)`); the design's 4 px gap holds at 390 px.
+3. Dark-mode frame tokens: the app has no dark theme, so the frames reuse the desk's rank `--metal-*` tokens (light only).
+4. Toast after 「‹ 壁に 戻る」 shows in the desk's toast line above the wall until the next tab switch or open.
+5. 「‹ 壁に 戻る」 does not count toward the rest card's every-10 counter; 「おけいこに 戻る ›」 does (it is `next()`).
+6. Step 06 follow-up: the sheet-saved status 「この 紙を 残したよ」 is kept; design §A has no string for it (open question for the coordinator).
+
+**For later steps.** The wall is a view (`tab` in `mountDesk`), reset to おけいこ on load. `data-kanji` is absent on the masked cell only. `credits` is plumbed in `mountWall` but `MinigameDeps` has no `credits` yet (step 12).
