@@ -14,11 +14,16 @@
 **Outcome.**
 
 - A new player names the pup in the first screen, picks a starting 級 when more than one is playable, and then sees the existing move-in story with their name in it.
-- A player with an existing save is asked for a name once, can postpone, and can rename at any time from 手帳.
+- The player can rename the pup at any time from 手帳.
+- The save logic loses its migration chain. A save from another version starts a fresh game, and the two-tab guard stays.
 - A chapter registry says which 級 exist, which can be started, and how each is accessed. The picker and the release plan both read it.
 - All player-facing copy follows one set of rules. The user reviews every new or changed string, and each is marked provisional until then.
 
-**Status: ready for planning.** No question blocks implementation. §8 lists the non-blocking questions with the defaults this design assumes. One new user note, in the uncommitted `docs/feedback.md` ("Save format does not need to be backward-compatible yet. Please simplify the save logic with this in mind."), affects §5.4. The design works whichever way the coordinator settles it (§8 Q1).
+**Status: approved by the user on 2026-12-04**, with these decisions (§8 lists them in full):
+
+1. Saves do not need to be backward-compatible yet. There is no v6 → v7 migration and no "ask existing players once" path. An older or mismatched save is discarded and the game starts fresh. Simplifying the save logic is the first slice.
+2. Release: a free 10級-only beta (TestFlight and Play testing) comes first. The free 10級 + 9級 launch follows once 9級 is built ([release plan](../release-plan.md)).
+3. Naming defaults are accepted: kanji names with a reading, the fallback 「こいぬ」, and the suggestions ハナ / コロ / タロウ (provisional).
 
 **Baseline.** `main` at `87e58b5`. HEAD is now `ca4a7a9`, which only adds `docs/competitor-analysis.md`. 1139 tests pass (runlog #1413).
 
@@ -26,16 +31,27 @@
 
 | Slice | Name | What the player gets |
 | --- | --- | --- |
-| 1 | `naming` | Name sheet at the start, name in the move-in, the nameplate and the 手帳 heading, a one-time ask for existing saves, rename from 手帳. Save v7. |
-| 2 | `start-grade` | Chapter registry, `GradeId`, and the starting-級 picker, shown only when two or more 級 can be started. Today it is skipped. |
-| 3 | `copy-pass` | Every pre-existing hiragana string rewritten under §A rules. Old → new table for the user's review. |
+| 1 | `save-reset` | Nothing visible, except that a save from another version starts a fresh game with a short note. The migration chain and compatibility code are removed, a version stamp is kept, and the two-tab guard is unchanged (§5.0). |
+| 2 | `naming` | Name sheet at the start, name in the move-in, the nameplate and the 手帳 heading, rename from 手帳. Save v7. |
+| 3 | `start-grade` | Chapter registry, `GradeId`, and the starting-級 picker, shown only when two or more 級 can be started. Today it is skipped. |
+| 4 | `copy-pass` | Every pre-existing hiragana string rewritten under §A rules. Old → new table for the user's review. |
 | Later | `tobikyu` | 飛び級 and "try one level down" suggestions (§4.4). Not planned in this feature. |
 
 ## 2. Requirements and scope
 
 ### 2.1 Functional requirements
 
-**Slice 1: naming**
+**Slice 1: save reset** (requirement IDs R16–R20 were added on approval; earlier IDs keep their numbers)
+
+| ID | Requirement |
+| --- | --- |
+| R16 | **One save format.** `readSave` reads only the current `saveVersion`. Every reader for an older version is removed (v1–v6 builders, `upgradeToV3`…`upgradeToV6`, legacy types and validators). So is every field kept only for old saves (§5.0 lists them). |
+| R17 | **Mismatched saves start fresh.** A stored save with an older version, no version, or contents that fail validation is discarded: the page starts a fresh game and replaces the stored save on its first write. A short status line says so (§A.6). There is no backup slot. |
+| R18 | **Newer saves are never overwritten.** A stored save with a higher version than the page writes (another tab running newer code) is left untouched. The page refuses to write (`refuseNewerSave`, as today) and shows the existing status message. |
+| R19 | **Two-tab guard unchanged.** `isBehind`, `saveUnlessBehind` and `storedAhead` keep every rule that compares two current-version saves. `sanitize` keeps dropping item IDs that the content bank no longer has, because content can change without a format change. |
+| R20 | **Version rule.** Any change to the save's shape raises `saveVersion`, and saves from the old version reset (R17). From the first public store build, this rule is replaced by lossless migrations ([release plan §4.2](../release-plan.md)). |
+
+**Slice 2: naming**
 
 | ID | Requirement |
 | --- | --- |
@@ -43,11 +59,11 @@
 | R2 | **Validation** (§5.2). The name is NFKC-normalised and trimmed. It allows hiragana, katakana, ー, 々, kanji (`\p{Script=Han}`) and Latin letters A–Z and a–z. It must be 1–8 characters (code points), with no spaces, digits, symbols or emoji. Errors are shown inline in Japanese. Validation runs on submit and on `input` after composition ends; it never runs during IME composition. |
 | R3 | **Kanji names need a reading.** When the normalised name contains a kanji, a second field, 読み方 (hiragana or katakana, 1–12 characters, stored as hiragana), appears and is required. The name is then shown as ruby (`ruby(name, reading)`) under the furigana setting. Kana and Latin names have no reading. |
 | R4 | **Where the name appears** (slots N1–N4, §4.1). When no name is set, each slot shows the fallback in §4.1. Other copy may keep 「きみ」. |
-| R5 | **Existing saves.** A save that has passed the move-in (`introSeen`) but has no name sees the name sheet once, on its next load, with an extra **あとで** button. After 決める or あとで the sheet never opens on its own again. A save that has not passed the move-in is treated as a new player (R1). |
-| R6 | **Rename.** 手帳 → 思い出 has a **名前を 変える** button. It opens the same sheet, prefilled, with **やめる** in place of あとで. A rename changes only the name and its reading. |
+| R5 | *Withdrawn 2026-12-04.* Existing saves are not migrated (R17), so there is no one-time ask and no あとで. |
+| R6 | **Rename.** 手帳 → 思い出 has a **名前を 変える** button. It opens the same sheet, prefilled, with **やめる** below 決める. A rename changes only the name and its reading. |
 | R7 | The name never leaves the device: no network request carries it, and it is not written to logs or to the playtest panel. It is escaped wherever it is rendered, even though the allowed characters cannot form markup. |
 
-**Slice 2: starting 級**
+**Slice 3: starting 級**
 
 | ID | Requirement |
 | --- | --- |
@@ -56,7 +72,7 @@
 | R10 | Choosing a 級 sets `start`, `studyGrade` and `chapter` to it. It grants no badge and no reward for lower 級. The opening story (Mugi, the garden, the 習字 invitation) plays the same for every start. |
 | R11 | Grades are stored as `GradeId` strings. The save validator accepts all twelve, so a later chapter does not need a new grade encoding. |
 
-**Slice 3: copy pass**
+**Slice 4: copy pass**
 
 | ID | Requirement |
 | --- | --- |
@@ -94,10 +110,10 @@
 | AC1 | R1, R4 | A fresh save shows the name sheet, not the move-in. Tapping 「ハナ」 fills the field, and 決める shows the move-in with 「ハナ、一級をめざす。」. Mugi's dialogue nameplate on the pup's line reads ハナ, and the 手帳 heading reads 「ハナの 漢字手帳」. Reloading at any point after 決める resumes past the name sheet. |
 | AC2 | R2 | `validateName` returns the table in §5.2 exactly. The sheet shows the matching error for each rejected input, and 決める stays disabled. |
 | AC3 | R3, R13 | Entering 「花子」 reveals 読み方, and 決める stays disabled until 「はなこ」 is entered. Move-in renders `<ruby>花子<rt aria-hidden="true">はなこ</rt></ruby>、…`. With furigana off, the reading is hidden. The accessible name of the move-in stage contains 「花子が」, not 「はなこ」. |
-| AC4 | R5 | A v6 fixture with `introSeen: true` loads as v7 with `pup: null`, and the sheet shows once with あとで. After あとで, reloads and day changes never show it again, and slot fallbacks show. A v6 fixture with `introSeen: false` shows the sheet without あとで. |
+| AC4 | R16–R18 | With v7 in place, a stored v6 save (any stage, including a passed collar), a save with no `version`, and a v7 save that fails validation each load as a fresh game. Each shows the name sheet and the 「はじめから」 status line, and the first write replaces the stored save. A stored v8 save is left byte-identical, and the page shows the existing newer-save status. `src/progress.ts` and the files listed in §5.0 contain no reader for an older version (no `upgradeTo*`, `Legacy*`, `migrateLearning`, `cardFromReview`, `readGarden` or `normalize`). |
 | AC5 | R6 | From 手帳, 名前を 変える opens the sheet prefilled. やめる leaves the save byte-identical. 決める with 「コロ」 updates N1–N4 without a reload. |
 | AC6 | R8–R10 | With the shipped registry, a new player goes name → move-in, and the save has `start: "10"`, `studyGrade: "10"`, `chapter: "10"`. With a fixture registry where 9級 is startable, the picker lists 10級 and 9級. Choosing 9級 stores `"9"` in all three fields and no badge or grant. |
-| AC7 | R11 | v1–v6 fixtures (every garden stage, a passed collar with chapter 9, an active trial) migrate to v7 with every listed field unchanged except `chapter` and `studyGrade`, which become strings. `isBehind` gives the same answers on the migrated fixtures as on their v6 originals. A v6 page refuses to write over a v7 save (`refuseNewerSave`). |
+| AC7 | R11, R19, R20 | Current-version fixtures (every garden stage, a passed collar with chapter `"9"`, an active trial, an open errand) built from `newProgress` and the game's own actions round-trip through write and read unchanged. Every existing `isBehind`, `storedAhead` and two-tab test still passes once rebuilt on these fixtures, including grants, wallet, memories, cards, sown and harvested counts, badges, chapter (now by `gradeIndex`), trial runs and errands. `sanitize` still drops an unknown item ID. |
 | AC8 | R12–R14 | Appendix B lists every changed string, old → new. `ruby-aria.test.ts` passes, and a new check finds no hiragana-only sentence of 6 or more characters outside the allow-list in the §4.3 files. The browser pass in §7 shows no line wrapping that hides a button at 320 px, with furigana on and off. |
 
 ## 3. Current system (inspected)
@@ -105,7 +121,12 @@
 - **Start of play.** [`index.html`](../../index.html) has `#move-in` with `#move-in-stage` (`role="img"`, `aria-label="はちまきをした こいぬが にもつを はこんでくる"`), the line 「こいぬ、一級をめざす。」, the promise, and 「むぎの畑へ」. [`src/main.ts`](../../src/main.ts) shows it while `!progress.introSeen || replayingMoveIn`, and the continue button sets `introSeen = true` and goes to the garden. 手帳 has 「引っ越しを見る」 to replay it. These are the only two uses of こいぬ.
 - **Dialogue.** [`src/dialogue.ts`](../../src/dialogue.ts) `greetingCard` labels the pup's lines 「ぼく」. The pup's one line is 「修行です！」.
 - **Other second-person copy.** 「きみの じ」 in the trial result, 「きみの 畑」 in Mugi's delivered line ([`src/garden-view.ts`](../../src/garden-view.ts)), and 「きみの いえの 戸」 in the painter's first line. The painter's line also exists as learning content in [`src/curriculum-items.ts`](../../src/curriculum-items.ts) (`studioFirstVisit`).
-- **Save.** [`src/progress.ts`](../../src/progress.ts) `saveVersion = 6`. The reader chain is v1 → … → v6. `studyGrade: 10` is a literal (v3 validation requires `=== 10`), and `chapter: Chapter` is `10 | 9` ([`src/street.ts`](../../src/street.ts)). `grantCollar` sets `chapter = 9` ([`src/trial.ts`](../../src/trial.ts)). `canVisit("studio")` is `chapter <= 9`. `isBehind` compares `stored.chapter < next.chapter`. `refuseNewerSave` stops an older page from overwriting a newer save. Unknown top-level keys survive a v6 read, but a string `studyGrade` would make a v6 page reject the save.
+- **Save.** [`src/progress.ts`](../../src/progress.ts) `saveVersion = 6`. The reader chain is v1 → … → v6. `studyGrade: 10` is a literal (v3 validation requires `=== 10`), and `chapter: Chapter` is `10 | 9` ([`src/street.ts`](../../src/street.ts)). `grantCollar` sets `chapter = 9` ([`src/trial.ts`](../../src/trial.ts)). `canVisit("studio")` is `chapter <= 9`. `isBehind` compares `stored.chapter < next.chapter`. `refuseNewerSave` stops an older page from overwriting a newer save. Unknown top-level keys survive a v6 read, but a string `studyGrade` would make a v6 page reject the save. An unreadable save is copied to up to five `:unreadable` backup slots before it is replaced.
+- **Compatibility code** (inspected, removed by slice 1):
+  - in `progress.ts`: `newV2`, `upgradeToV3`…`upgradeToV6`, `gardenFromLegacy`, `readGarden`, `normalize`, `stripLegacyKeys`, the `ProgressV2`…`ProgressV5` and `LegacyGarden` types, the `legacy` flags on the validators, and the backup slots
+  - elsewhere: `LegacyBrush` and `readBrush` (`brush.ts`), `LegacySkillRecord`, `LegacyLearningState` and `migrateLearning` (`learning.ts`), and `cardFromReview` (`scheduler.ts`)
+  - in `main.ts`: the copy of the first phone preview's save and its sessionStorage clock into the playtest key
+  - the migration paths in back pay (`rewards.ts`), the "migrated saves have no `plantedOn`" branch (`garden.ts`), the legacy じぶんで mode reading (`minigames/shuji.ts`), and the v1–v5 fixtures in `src/test-support/fixtures/saves.ts`
 - **Grades.** No registry exists. `rankLabel(n)` renders 「{n}級」 ([`src/neighborhood.ts`](../../src/neighborhood.ts)). The curriculum is 10級-only: `kanji10`, `Kanji10` and ``KanjiSkill = `${Kanji10}:${Task}` `` in [`src/curriculum.ts`](../../src/curriculum.ts). The trial is `trial-k10-town` with badge `collar-10`. `?playtest&rank=9` previews the 9級 map.
 - **Furigana.** `ruby()` in [`src/scenes.ts`](../../src/scenes.ts) emits `<rt aria-hidden="true">`. The global toggle adds `.furigana-off` (`rt { visibility: hidden }`). [`src/ruby-aria.test.ts`](../../src/ruby-aria.test.ts) forbids a bare `<rt>` in any source file and in `index.html`.
 - **Write-card masking.** While a write card's answer is hidden, `createChromeMask` in `main.ts` masks the target kanji in the masthead, toolbar, 手帳 and dialogs (`maskTarget` turns a whole ruby word into its reading).
@@ -131,7 +152,7 @@ fresh save ─▶ name sheet ─決める─▶ [級 picker, if ≥ 2 startable]
 - A text field labelled 「名前」, with hint text 「ひらがな・カタカナ・漢字・ローマ字で 8文字まで」.
 - Three suggestion buttons: 「ハナ」「コロ」「タロウ」. A tap fills the field and moves focus to 決める.
 - For a kanji name, a 「読み方（ひらがな）」 field appears below with its own hint.
-- The error line, then 決める (primary). あとで (R5) or やめる (R6) appears below it as a quiet button.
+- The error line, then 決める (primary). When renaming (R6), やめる appears below it as a quiet button. A new player has no skip button.
 
 **Name slots.**
 
@@ -142,11 +163,13 @@ fresh save ─▶ name sheet ─決める─▶ [級 picker, if ≥ 2 startable]
 | N3 | dialogue nameplate on the pup's lines | 「{名前}」 | 「こいぬ」 (replaces 「ぼく」) |
 | N4 | 手帳 heading | 「{名前}の 漢字手帳」 | 「漢字手帳」 (as today) |
 
+The fallback is defensive: no save can pass the name sheet without a name. It is kept, as the user approved, so that a future skip or a corrupted name still renders something sensible.
+
 `{名前}` is `ruby(name, reading)` when there is a reading and the escaped name otherwise. Other copy keeps 「きみ」. The painter's line stays as it is because it is also learning content (`studioFirstVisit`). New copy may use `{名前}`, but only through the `pupName` helper (§5.2).
 
 **Masking.** During a write card, the 手帳 heading is inside the chrome mask. A kanji name containing the target kanji is shown as its reading, just like any other ruby word. A kanji name always has a reading (R3), so the mask always has kana to show.
 
-**Existing saves (R5).** On load, `onboardingStep(p)` returns `"name-later"` when `introSeen && pup === null && notes.nameAsked === undefined`. The sheet opens over the current place. あとで sets `notes.nameAsked = day` and saves. 決める sets the name and `notes.nameAsked = day`.
+**Older saves.** A save from another version starts a fresh game (R17), so it goes through this same flow.
 
 **Rename (R6).** 名前を 変える sits in the 思い出 fold of 手帳, after 持ち物. It closes 手帳 and opens the sheet. やめる or 決める returns focus to 手帳's opener.
 
@@ -216,19 +239,38 @@ This step is not built here. It is recorded so that the registry and save shapes
 
 ## 5. Technical design
 
+### 5.0 Save reset (slice 1)
+
+**Reading a save** (`readSave`, replacing the version ladder):
+
+| Stored value | Result |
+| --- | --- |
+| absent | fresh game |
+| not JSON, not an object, no numeric `version`, or `version < saveVersion` | fresh game; `reset: true` (status line, §A.6) |
+| `version > saveVersion` | `NewerSaveError`; nothing is written (R18, the existing `refuseNewerSave` path and message) |
+| `version === saveVersion` and `validCurrent` passes | the save, after `sanitize` (unknown item IDs dropped; an active run cleared, `trialReset` as today) |
+| `version === saveVersion` and validation fails | fresh game; `reset: true` |
+
+- **Signature.** `readSave(storage, key, day)` returns `{ progress, trialReset, reset }` and no longer throws on an unreadable save. The `:unreadable` backup slots and `backupUnreadableSave` are removed.
+- **Fresh-game write.** `main.ts` writes nothing until the first action, as today. That first write replaces the old stored value through `saveUnlessBehind`, which now treats an unreadable or older stored value as "no stored save" and never as "ahead".
+- **Removed.** Every item under "Compatibility code" in §3. Validators lose their `legacy` parameters. `newProgress` builds the current shape directly, without the upgrade chain. Before deleting each migration-only branch, the plan checks whether a fresh save can reach it. Back pay, for example, also pays the lantern after a trial pass in the same tab, so that path stays. Only branches that serve old saves are removed.
+- **Kept.** `saveVersion`, `NewerSaveError` and `refuseNewerSave`, `isBehind`, `storedAhead`, `saveUnlessBehind`, `sanitize` and `sanitizeDaily`, every validator for current fields, and the separate playtest save key.
+- **Tests.** Migration tests and the v1–v5 fixtures are deleted. Two-tab and validation tests are rebuilt on current-version fixtures made with `newProgress` and real actions (AC7). New tests cover each row of the table above (AC4).
+
 ### 5.1 Files (all proposed)
 
 | File | Slice | Change |
 | --- | --- | --- |
-| `src/pup-name.ts` | 1 | `validateName`, `validateReading`, `PupName`, `pupName(p)` (HTML for visible text), `pupNamePlain(p)` (for attributes), suggestions, fallback |
-| `src/onboarding.ts` | 1–2 | `onboardingStep(p, registry, owned)`. `commitName(p, value, day)`, `postponeName(p, day)` and `commitStart(p, grade)` are pure mutations of `Progress`. |
-| `src/onboarding-view.ts` | 1–2 | `mountOnboarding(section, deps)`: renders the sheet and the picker as HTML strings, handles IME-safe validation, and focus |
-| `src/chapters.ts` | 2 | `grades`, `GradeId`, `gradeIndex`, `atLeast(a, b)`, `ChapterEntry`, `chapters` (the registry), `startableGrades`, `gradeLabel` (replaces `rankLabel`'s number argument) |
-| `src/progress.ts` | 1–2 | v7 (§5.4) |
-| `src/street.ts`, `src/trial.ts`, `src/quests.ts`, `src/neighborhood.ts`, `src/main.ts` | 2 | `Chapter` becomes `GradeId`. Comparisons go through `atLeast`/`gradeIndex`, and `grantCollar` sets `"9"`. |
-| `src/dialogue.ts`, `index.html`, `src/neighborhood.ts`, `src/main.ts` | 1 | slots N1–N4, the 名前を 変える button, the `#onboarding` section |
-| `src/copy-check.test.ts` | 3 | the hiragana-run check (AC8) with an explicit allow-list |
-| files in §4.3 | 3 | copy changes |
+| `src/progress.ts`, `brush.ts`, `learning.ts`, `scheduler.ts`, `rewards.ts`, `garden.ts`, `minigames/shuji.ts`, `main.ts`, `test-support/fixtures/saves.ts` | 1 | save reset (§5.0) |
+| `src/pup-name.ts` | 2 | `validateName`, `PupName`, `pupName(p)` (HTML for visible text), `pupNamePlain(p)` (for attributes), suggestions, fallback |
+| `src/onboarding.ts` | 2–3 | `onboardingStep(p, registry, owned)`. `commitName(p, value)` and `commitStart(p, grade)` are pure mutations of `Progress`. |
+| `src/onboarding-view.ts` | 2–3 | `mountOnboarding(section, deps)`: renders the sheet (new and rename modes) and the picker as HTML strings, handles IME-safe validation, and focus |
+| `src/chapters.ts` | 3 | `grades`, `GradeId`, `gradeIndex`, `atLeast(a, b)`, `ChapterEntry`, `chapters` (the registry), `startableGrades`, `gradeLabel` (replaces `rankLabel`'s number argument) |
+| `src/progress.ts` | 2–3 | v7 shape (§5.4) |
+| `src/street.ts`, `src/trial.ts`, `src/quests.ts`, `src/neighborhood.ts`, `src/main.ts` | 3 | `Chapter` becomes `GradeId`. Comparisons go through `atLeast`/`gradeIndex`, and `grantCollar` sets `"9"`. |
+| `src/dialogue.ts`, `index.html`, `src/neighborhood.ts`, `src/main.ts` | 2 | slots N1–N4, the 名前を 変える button, the `#onboarding` section |
+| `src/copy-check.test.ts` | 4 | the hiragana-run check (AC8) with an explicit allow-list |
+| files in §4.3 | 4 | copy changes |
 
 ### 5.2 Name model and validation
 
@@ -291,59 +333,51 @@ export function startableGrades(list: readonly ChapterEntry[], owned: ReadonlySe
 ```ts
 interface Progress {
   version: 7;
-  // … every v6 field, except:
+  // … every current v6 field, except:
   chapter: GradeId;            // was 10 | 9
   studyGrade: GradeId;         // was the literal 10
-  pup: PupName | null;         // new; null = not named
+  pup: PupName | null;         // new; null = not named yet
   start: GradeId | null;       // new; null = onboarding not finished
-  notes: { backPay: number | null; backPayIds?: GrantId[]; nameAsked?: number }; // nameAsked new
 }
 ```
 
-- **`upgradeToV7(v6)`:**
-  - `version: 7`
-  - `chapter: String(v6.chapter)`
-  - `studyGrade: "10"`
-  - `pup: null`
-  - `start: v6.introSeen ? "10" : null`
-  - `notes` unchanged (no `nameAsked`)
-- **`newProgress`.** It ends with `upgradeToV7`, so a fresh save has `pup: null` and `start: null`.
-- **Validation (`validV7`).** `validV6` with the two grade fields replaced by `grades.includes`. `pup` is null or `validateName(pup.name, pup.reading ?? "")` returns ok with the same value. `start` is null or a GradeId. `notes.nameAsked` is absent or a safe integer. A save that fails validation takes the existing `:unreadable` backup path.
-- **`saveVersion = 7`.** This is required: a v6 page would reject a string `studyGrade` and back the save up as unreadable, so `refuseNewerSave` must stop it first.
-- **If the user's 2026-12-04 save note leads to a simplified save chain first** (§8 Q1), v7 becomes "write v7 and treat older saves as new players". R5 and AC4 then apply only to playtest saves written before the simplification, and AC7 shrinks to v7 round-trips.
+- **No migration.** A v6 save starts a fresh game (§5.0). `newProgress` returns `pup: null`, `start: null`, `chapter: "10"` and `studyGrade: "10"`.
+- **Validation (`validCurrent`).**
+  - The v6 rules apply, with the two grade fields checked by `grades.includes`.
+  - `pup` is null, or `validateName(pup.name, pup.reading ?? "")` returns ok with the same value.
+  - `start` is null or a GradeId.
+  - A save that fails validation starts a fresh game.
+- **`saveVersion = 7`.** The shape changes, so a v6 page must refuse to write over a v7 save (R18). Slice 1 changes only the reader and keeps v6, so current v6 saves keep working until slices 2 and 3 introduce v7 together.
 
 ### 5.5 Onboarding state
 
 ```ts
-type Step = "name" | "name-later" | "grade" | "move-in" | null;
+type Step = "name" | "grade" | "move-in" | null;
 function onboardingStep(p: Progress, registry, owned): Step {
-  if (!p.introSeen) {
-    if (p.pup === null) return "name";
-    if (p.start === null) return startableGrades(registry, owned).length >= 2 ? "grade" : /* auto */ "move-in";
-    return "move-in";
-  }
-  if (p.pup === null && p.notes.nameAsked === undefined) return "name-later";
-  return null;
+  if (p.introSeen) return null;
+  if (p.pup === null) return "name";
+  if (p.start === null) return "grade";   // only reachable when ≥ 2 are startable (see below)
+  return "move-in";
 }
 ```
 
-- **Writing `start`.** When the picker is skipped, `commitName` also sets `start = "10"`, `studyGrade = "10"` and `chapter = "10"`, so `start` is never null once a fresh player is past the name sheet.
-- **Rendering.** `main.ts` `renderView` checks `onboardingStep` before its existing `opening` logic. `"name"` and `"grade"` show `#onboarding` and hide everything else. `"name-later"` shows the sheet as a modal `<dialog>` over the current view (the same sheet markup, with あとで). `"move-in"` keeps today's behaviour.
+- **Writing `start`.** When fewer than two 級 are startable, `commitName` also sets `start = "10"`, `studyGrade = "10"` and `chapter = "10"`, so the picker is skipped. Otherwise `commitStart` sets all three.
+- **Rendering.** `main.ts` `renderView` checks `onboardingStep` before its existing `opening` logic. `"name"` and `"grade"` show `#onboarding` and hide everything else. `"move-in"` keeps today's behaviour. Rename opens the sheet as a modal `<dialog>` over the current view, with the same markup and やめる.
 - **Saving.** Each commit calls `persist()` once.
 
-### 5.6 Copy check (slice 3)
+### 5.6 Copy check (slice 4)
 
 `copy-check.test.ts` scans the §4.3 source files for string literals and template text, after removing `ruby(…)` calls, tags and `${…}`. It fails on any run of 6 or more hiragana characters, ignoring spaces and punctuation, unless the run is on an allow-list. The allow-list covers §A "kana where children's books use kana" words and the kana-only exceptions: `confirm` text, write prompts, and answer choices. Each allow-list entry gives its reason. The check is a guard against regressions, not proof of good copy. The user's review is that proof.
 
 ## 6. Consequences
 
-- **Compatibility.** v7 is one-way, as earlier versions are. The `:unreadable` backup stays. The `GradeId` change touches each `chapter` comparison (`canVisit`, `isBehind`, quests, the playtest preview), and tests pin each of them (AC7).
-- **Two tabs.** The name, `start` and `nameAsked` are not progress. If two tabs rename, the last write wins. A stale tab that adopts the stored save also adopts its name. Naming in one tab while another shows the move-in can leave the second tab on the sheet until it reloads or adopts the stored save, which is acceptable. `isBehind` gets no new rule. `stored.chapter < next.chapter` becomes a `gradeIndex` comparison with the same meaning.
+- **Compatibility.** None, by the user's decision. Every existing save, including playtesters' saves and the playtest key, starts fresh once v7 ships, and again after every later format change until the first public store build ([release plan §4.2](../release-plan.md)). There are no backups. The `GradeId` change touches each `chapter` comparison (`canVisit`, `isBehind`, quests, the playtest preview), and tests pin each of them (AC7).
+- **Two tabs.** The name and `start` are not progress. The two-tab guard is unchanged (R19). A tab running older code cannot overwrite a newer save (R18), and a tab running newer code resets an older save only when it writes. If two tabs rename, the last write wins. A stale tab that adopts the stored save also adopts its name. Naming in one tab while another shows the move-in can leave the second tab on the sheet until it reloads or adopts the stored save, which is acceptable. `isBehind` gets no new rule. `stored.chapter < next.chapter` becomes a `gradeIndex` comparison with the same meaning.
 - **Privacy.** The name is the only personal-looking data the game stores. It stays in `localStorage` (on device in the native shell), with no network calls, analytics or logs. The release plan's privacy statements depend on this staying true. Children may type their own name, and that is fine for the same reason. A profanity filter is not needed while names are never shown to anyone else. If sharing is ever added, revisit this.
 - **Accessibility.** The nameplate and N1 read the bare name. N2 is an attribute, so it uses the bare kanji. The furigana decision (rt never read) extends to the name.
 - **Trademark.** Onboarding copy says 「{n}級の 漢字」 and never 漢検 or 漢字検定, following [vision.md](../vision.md) "Trademark usage". The promise line is unchanged.
 - **Performance.** The changes are negligible: one new view module and a 12-entry table.
-- **Rollback.** Slices 1 and 2 share v7, so ship them together or ship slice 1's v7 with `GradeId` included. Slice 3 is copy only and can be reverted on its own.
+- **Rollback.** Code can be reverted, but saves written after a format change cannot be read by older code (they reset or are refused). Slices 2 and 3 share v7, so ship them together or ship slice 2's v7 with `GradeId` included. Slice 4 is copy only and can be reverted on its own.
 
 ## 7. Verification
 
@@ -352,35 +386,36 @@ function onboardingStep(p: Progress, registry, owned): Step {
 - `validateName`: the §5.2 table, plus katakana-to-hiragana readings, `ー` in a reading, and 8 versus 9 code points with surrogate-free kanji.
 - `pupName` / `pupNamePlain`: ruby with `aria-hidden`, escaping, and fallbacks per slot.
 - `onboardingStep`: every row of §5.5 with the shipped registry and a two-startable fixture registry.
-- `commitName`, `postponeName` and `commitStart`: field effects, no grants or badges, and `start` never null after commitName with the shipped registry.
+- `commitName` and `commitStart`: field effects, no grants or badges, and `start` never null after commitName with the shipped registry.
 - `chapters`: one entry per grade in order, `atLeast`, `startableGrades` with and without `owned`, and the content check for `startable`.
-- Migration: v1–v6 fixtures to v7 (AC7). `isBehind` parity on migrated fixtures. A v6 page refuses a v7 save.
-- View HTML: the sheet in its new, later and rename modes, the picker with two options, and every `<rt>` hidden (extend `ruby-aria.test.ts` to these modules).
-- Copy check (slice 3).
+- Save reset: each row of the §5.0 table (AC4). Current-version round-trips and the rebuilt two-tab suite (AC7). A v6 page refuses a v7 save. A check that no `upgradeTo*`, `Legacy*` or `migrateLearning` symbol remains.
+- View HTML: the sheet in its new and rename modes, the picker with two options, and every `<rt>` hidden (extend `ruby-aria.test.ts` to these modules).
+- Copy check (slice 4).
 
 **Browser QA** (Playwright, mobile Chromium and WebKit, 320 × 568 and 390 × 844, furigana on and off, reduced motion on). On macOS, use `.git/orchestrator/awake.sh` for WebKit.
 
 - A fresh save: suggestion tap, then typed kana (`insertText`), a kanji name with a reading, every error message, Enter during composition (simulate `compositionstart` and `compositionend`), reload after 決める, and the move-in, nameplate and 手帳 heading.
-- A seeded v6 save with `introSeen`: the sheet appears once, あとで, reload, then no sheet. Rename from 手帳, focus return, and やめる with no write.
+- A seeded v6 save: the page opens on the name sheet with the 「はじめから」 status line, and after 決める the stored save is v7. Rename from 手帳, focus return, and やめる with no write. Two tabs: the existing two-tab QA scripts still pass.
 - A write card for 花 with the name 花子: the 手帳 heading shows はなこ while the answer is hidden.
 - The picker, through a playtest-only fixture registry (`?playtest&picker`), which lists 9級 as startable for layout only. Choosing it in that mode shows 「テスト」 and saves nothing.
 - The accessibility tree: the move-in stage name and the nameplate contain the bare name, and no `rt` text is exposed.
-- After slice 3: walk the opening, park, paint, pond, review, trial (intro, items, result) and 手帳 at 320 px with furigana on and off. Check that no button text wraps out of view.
+- After slice 4: walk the opening, park, paint, pond, review, trial (intro, items, result) and 手帳 at 320 px with furigana on and off. Check that no button text wraps out of view.
 - `npm run check`, `npm test`, `npm run build` and `npm run content:check`.
 
-**Playtest (phone).** Record how long naming takes, whether children type or tap a suggestion, which input method they use (kana or kanji), and whether a parent helps. After slice 3, ask a child to read three changed lines aloud with furigana on and note any stumbles.
+**Playtest (phone).** Record how long naming takes, whether children type or tap a suggestion, which input method they use (kana or kanji), and whether a parent helps. After slice 4, ask a child to read three changed lines aloud with furigana on and note any stumbles.
 
 ## 8. Open questions and assumptions
 
-**Open questions** (none block; the design assumes the recommendation):
+**Decisions (user, 2026-12-04).** Nothing is open.
 
-| Q | Question | Recommendation | Affects |
+| Q | Question | Decision | Affects |
 | --- | --- | --- | --- |
-| Q1 | The user's new note says backward-compatible saves are not needed yet. Should this feature still migrate v6 saves (R5, AC4, AC7), or should a separate "simplify save logic" task go first and let old saves reset? | Keep `upgradeToV7` (small, additive) unless the simplification task is scheduled first. The release plan makes compatibility mandatory from the first store build. | §5.4, AC4, AC7. Not the onboarding UI. |
-| Q2 | Allow kanji names (with a required reading)? | Yes. Children often know how to type their own or a pet's kanji, and the reading keeps the ruby rule. The alternative is kana and Latin only, which is simpler but less natural. | R3 |
-| Q3 | Fallback when a migrated player postpones naming: 「こいぬ」 or a suggested name? | 「こいぬ」: it is what they already know, and it is honest that no name was chosen. | §4.1 slots |
-| Q4 | The suggested names 「ハナ」「コロ」「タロウ」. | Keep them as provisional copy. The user may prefer others. | §A.6 |
-| Q5 | Store grades as strings (`"準2"`) or keep numbers until 準2級 exists? | Strings now. v7 is already changing these fields, and strings keep the 準 grades from forcing another encoding change later. | R11, §5.3 |
+| Q1 | Migrate v6 saves, or simplify the save logic and let old saves reset? | Backward compatibility is not needed yet. Drop the v6 → v7 migration and the one-time ask. Simplifying the save logic is slice 1, and older or mismatched saves start fresh. | R5 (withdrawn), R16–R20, §5.0, §5.4, AC4, AC7 |
+| Q2 | Allow kanji names (with a required reading)? | Yes. | R3 |
+| Q3 | Fallback name | 「こいぬ」. No skip path exists now (R1), so it is defensive only. | §4.1 slots |
+| Q4 | Suggested names | 「ハナ」「コロ」「タロウ」, provisional. | §A.6 |
+| Q5 | Store grades as strings (`"準2"`) or numbers? | Strings (the default in the approved design). | R11, §5.3 |
+| — | Release order | A free 10級-only beta first, then the free 10級 + 9級 launch once 9級 is built. | [release plan](../release-plan.md) |
 
 **Assumptions.**
 
@@ -453,7 +488,7 @@ Ruby is written as 字(よみ). The build uses `ruby()`.
 | error reading-chars | 読(よ)み方(かた)は ひらがなで 入(い)れてね |
 | error reading-long | 読(よ)み方(かた)は 12文字(もじ)までに してね |
 | commit | 決(き)める |
-| postpone (existing saves) | あとで |
+| reset status line (R17) | 前(まえ)の 記録(きろく)は 使(つか)えないので、はじめから に したよ。 |
 | cancel (rename) | やめる |
 | existing-save intro line | この 子(こ)に 名前(なまえ)を つけよう。 |
 | 手帳 button | 名前(なまえ)を 変(か)える |
@@ -468,4 +503,4 @@ Ruby is written as 字(よみ). The build uses `ruby()`.
 
 ## B. Copy pass: old → new (produced by the plan's copy step; all `provisional`)
 
-To be filled in by slice 3. Header first: the carried review items in §4.3. Then one row per changed string: file, key or context, old, new, and the §A rule applied.
+To be filled in by slice 4. Header first: the carried review items in §4.3. Then one row per changed string: file, key or context, old, new, and the §A rule applied.

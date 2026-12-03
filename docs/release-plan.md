@@ -2,9 +2,9 @@
 
 ## 1. Purpose and status
 
-**Goal.** Ship 漢字横丁 on iPhone and Android with 10級 and 9級 free. Later chapters can be added, paid or free, and a player adds a chapter and keeps playing in the same save. This was the user's decision, recorded in [vision.md](vision.md) and the [player-onboarding feature record](features/player-onboarding.md).
+**Goal.** First, a free 10級-only beta on iPhone and Android (TestFlight and Play testing). Then, once 9級 is built, ship 漢字横丁 on both stores with 10級 and 9級 free. Later chapters can be added, paid or free, and a player adds a chapter and keeps playing in the same save. This was the user's decision, recorded in [vision.md](vision.md) and the [player-onboarding feature record](features/player-onboarding.md).
 
-**Status: proposal.** The packaging and pricing options below each carry a recommendation, and the user decides (§9). The onboarding design ([designs/player-onboarding.md](designs/player-onboarding.md)) builds the chapter registry and grade IDs that this plan relies on. Nothing in this document is built yet.
+**Status: release order decided by the user on 2026-12-04** (10級-only beta first, then the free 10級 + 9級 launch). So was save compatibility: none needed until the public launch (§4.2). Packaging and pricing remain proposals with recommendations (§9). The onboarding design ([designs/player-onboarding.md](designs/player-onboarding.md)) builds the chapter registry and grade IDs that this plan relies on. Nothing in this document is built yet.
 
 **Inputs.**
 
@@ -18,26 +18,27 @@
 | --- | --- | --- | --- |
 | 10級 | Full chapter: 80 kanji, all four tasks, town trial, collar | 80 stroke guides, 80 write prompts, trial bank of 8 slots; reading items for 7 kanji; all items `provisional` | Reading, stroke-order and stroke-count items for every kanji; Japanese review of all items, prompts and the 77 derived guides (`content:release-check` green) |
 | 9級 | Full chapter: 160 new kanji, the painter's errands, trial, collar | Paint studio and front door only; no 9級 ledger, items, trial or stroke data | `grade-9-chapter` feature (needs an architecture brief: the curriculum types are 10級-only) plus content authoring and review |
-| Onboarding | Name, starting 級 picker (10級 or 9級) | Not built | `player-onboarding` slices 1–2 |
-| Copy | Reviewed child-audience Japanese | Mixed; newer copy provisional | `player-onboarding` slice 3, then the user's review |
+| Saves | One format, reset on mismatch until launch; lossless migrations from launch | v1–v6 migration chain | `player-onboarding` slice 1 (removes the chain); migrations return at M5 (§4.2) |
+| Onboarding | Name, starting 級 picker (10級 or 9級) | Not built | `player-onboarding` slices 2–3 |
+| Copy | Reviewed child-audience Japanese | Mixed; newer copy provisional | `player-onboarding` slice 4, then the user's review |
 | Platforms | iPhone, Android, from the stores | Mobile web (Vite), Playwright QA on Chromium and WebKit | Native shell (§4) and device testing |
 | Purchases | None (everything free) | None | None for launch. §5 prepares for later chapters |
 
-9級 is the largest item. It is about twice 10級's kanji count, and nothing beyond the studio exists. The recommendation in §9 Q3 is not to let it hold back a 10級-only beta.
+9級 is the largest item. It is about twice 10級's kanji count, and nothing beyond the studio exists. By the user's decision it does not hold back the 10級-only beta (M3). It gates only the public launch (M5).
 
 ## 3. Milestones and gates
 
 | M | Milestone | Done when |
 | --- | --- | --- |
-| M0 | `player-onboarding` | Naming, the registry and the copy pass are merged. Copy rows are listed for review. |
+| M0 | `player-onboarding` | Save reset, naming, the registry and the copy pass are merged. Copy rows are listed for review. |
 | M1 | Native shell spike | Capacitor builds run the current game on a real iPhone and a real Android phone: brush input, audio, saves surviving app restarts and OS updates, the furigana toggle, and a VoiceOver/TalkBack check that furigana is not read. Storage adapter decided (§4.2). |
-| M2 | 10級 content complete | Every 10級 kanji has items for each task. `content:release-check` passes, and the stroke-order and copy reviews are approved. |
-| M3 | `grade-9-chapter` | 9級 ledger, items, stroke data, trial and the painter's errands are in place. The registry marks 9級 `startable`, and the picker appears. Reviews are approved. |
-| M4 | Closed beta | TestFlight and the Play closed-testing track, with families. This is the playtest from vision.md "First playable build" plus two-visit return rates. |
-| M5 | Store launch (free 10級 + 9級) | The §8 checklist is complete. |
+| M2 | 10級 content complete | Every 10級 kanji has items for each task. `content:release-check` passes for 10級, and the stroke-order and copy reviews are approved. |
+| M3 | **Free 10級-only beta** | TestFlight and the Play testing track, with families. This is the playtest from vision.md "First playable build" plus two-visit return rates and the authoring cost per quest. The picker is skipped because only 10級 is startable. Testers are told that saves may reset between beta builds. |
+| M4 | `grade-9-chapter` | 9級 ledger, items, stroke data, trial and the painter's errands are in place. The registry marks 9級 `startable`, and the picker appears. Reviews are approved. A beta build with 9級 goes to the same testers. |
+| M5 | **Store launch (free 10級 + 9級)** | The §8 checklist is complete. The save format is frozen and migrations are back (§4.2). |
 | M6+ | Each later chapter | §5 |
 
-Optional: an earlier **10級-only open beta** after M2, run in parallel with M3. It gets real-world returns sooner, and the competitor analysis suggests measuring returns and authoring cost before committing to more free grades.
+M1 and M2 can run in parallel. M4 can start during M3.
 
 ## 4. Packaging
 
@@ -61,7 +62,9 @@ Optional: an earlier **10級-only open beta** after M2, run in parallel with M3.
 - **One save per install.** The two-tab rules (`isBehind`, `storedAhead`) stay harmless in the app. The app has one WebView.
 - **Device backup.** iCloud and Google backup include app data, so a restored device keeps the save. `refuseNewerSave` covers a backup restored into an older app version.
 - **External links.** The credits panel links to KanjiVG and its licence. Store builds put these behind a parental gate (§6).
-- **Pre-launch save compatibility.** The user noted on 2026-12-04 that saves need not be backward-compatible yet. The plan adopts that until M4. From the first build that goes to testers outside the team, every save must migrate forward with no loss, under the project's existing reader-chain rule. Pre-launch playtest saves may be reset once at that point.
+- **Save compatibility, by phase** (user decision, 2026-12-04):
+  - **Now through the beta (M0–M4).** No backward compatibility. `player-onboarding` slice 1 removes the migration chain. Every format change raises `saveVersion`, and an older save starts a fresh game. Beta testers are told that this can happen.
+  - **From the public launch (M5).** The format at launch is frozen as the first supported version. Every later format change adds a lossless, tested upgrade step from each supported version, and `refuseNewerSave` stays. Launch players never lose a save.
 
 ## 5. Adding chapters after launch
 
@@ -85,7 +88,7 @@ Optional: an earlier **10級-only open beta** after M2, run in parallel with M3.
 | Subscription | Recurring revenue | Poor fit for parents of young children and for the kids-category rules. Not recommended. |
 | Consumables, gacha, ads | — | Excluded: children's audience and store policies |
 
-**Recommendation.** Per-chapter non-consumables, with bundles added if playtests show that parents prefer them. Set the first price after M4, using the competitor reference points (¥500–¥650) and measured authoring cost. 10級 and 9級 stay free permanently.
+**Recommendation.** Per-chapter non-consumables, with bundles added if playtests show that parents prefer them. Set the first price after the beta (M3), using the competitor reference points (¥500–¥650) and measured authoring cost. 10級 and 9級 stay free permanently.
 
 ### 5.3 Code contracts that must hold
 
@@ -95,7 +98,7 @@ The first two come from the onboarding design. The rest are rules for every chap
 2. **Grade IDs in the save** (`GradeId`, save v7). `chapter`, `studyGrade` and `start` accept all twelve 級, so adding a chapter needs no new encoding.
 3. **Stable, 級-scoped IDs.** Badges `collar-{grade}`, trials `trial-k{grade}-town`, items `t{grade}-…` and `p{grade}-…`. Skills stay `{kanji}:{task}`, which is unique across 級 because the official table assigns each kanji to one 級. Pin the table edition, currently 2020, in each ledger's `source`.
 4. **Save versioning.**
-   - Every chapter release that stores new IDs (badges, trial records, catalog items) raises `saveVersion` with an additive, lossless migration (minigame-progression convention C14).
+   - Every chapter release that stores new IDs (badges, trial records, catalog items) raises `saveVersion`. Before launch, this resets older saves. From launch on, it comes with an additive, lossless upgrade step (§4.2).
    - `refuseNewerSave` keeps an older build from overwriting a newer save.
    - The save never holds purchases.
 5. **Entitlements outside `Progress`.** Store receipts are the source of truth. A small cache lives under its own storage key and is refreshed at launch and by restore. `startableGrades(registry, owned)` takes the owned set as an argument. Losing the cache never loses progress. It only re-locks content until restore.
@@ -131,7 +134,7 @@ The first two come from the onboarding design. The rest are rules for every chap
 - [ ] `content:release-check` green for every served 級: items, prompts and derived stroke guides approved.
 - [ ] Copy review approved: player-onboarding appendix B and minigame-progression §A.5.
 - [ ] Real-device QA on at least one small iPhone, one current iPhone and two Android phones. Covers handwriting calibration, the 320-px layout and screen readers (furigana not read).
-- [ ] Save compatibility frozen: v1.0 saves migrate in every later build. Migration tests are part of `npm test`.
+- [ ] Save format frozen at launch. The upgrade-step policy (§4.2) is in place before the first post-launch format change, and its tests are part of `npm test`.
 - [ ] Parental gate on external links and purchases. No third-party SDKs that collect data.
 - [ ] Privacy policy published. Store privacy and data-safety forms filled.
 - [ ] Store listing text and screenshots checked against §7. Trademark notice present.
@@ -143,6 +146,6 @@ The first two come from the onboarding design. The rest are rules for every chap
 | --- | --- | --- | --- |
 | Q1 | Packaging | Capacitor on both platforms (§4.1 A) | M1 |
 | Q2 | Paid model for later chapters | Per-chapter non-consumables. Price set after the beta. No subscriptions or ads. | M6 only |
-| Q3 | Must 9級 be complete before any store release? | No. Run a 10級-only beta (TestFlight / closed testing) after M2. Launch publicly with both when M3 is done, as decided. | M4 timing |
+| Q3 | Must 9級 be complete before any store release? | **Decided (2026-12-04):** no. A free 10級-only beta (TestFlight and Play testing) comes first, and the public launch with free 10級 and 9級 follows once 9級 is built. | — |
 | Q4 | Apple Kids Category? | Yes, ages 6–8. The game already meets its rules apart from the parental gate. | Store listing |
 | Q5 | Keep the web build public after launch? | Keep it as the playtest channel only (unlisted). A public web build would need its own trademark and privacy review. | None |
