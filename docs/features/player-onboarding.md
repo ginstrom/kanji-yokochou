@@ -2,7 +2,12 @@
 
 ## State
 
-- Status. Queued: this is the next feature after `minigame-progression`, decided by the user on 2026-12-03. Not started. Begin with `/orchestrator player-onboarding`.
+- Status. Phase 2 Design, started 2026-12-04 (coordinator default; the user said "work on the next tasks"). Size: medium (save field for the name, onboarding flow, copy pass, release-plan doc; no new contracts) → design, plan, implement, verify; architecture skipped. Branch: work on `main` with standing authorization (minigame-progression, 2026-12-03: merge and push when tests pass). Source revision `87e58b5`.
+- Next action. Opus planner writing `docs/implementation-plans/player-onboarding/` from the revised design `96ff532`; wait id `player-onboarding-plan-planner-1`. Then assign step tiers and implement on `main`.
+- Coordinator default 2026-12-04: no skip button on the name sheet (three one-tap suggested names cover it); こいぬ stays only as a safety-net fallback. Revisit if the user asks.
+- Decisions 2026-12-04 (user). Design `ebaa1ee` approved. Saves: no backward compatibility; drop the v6→v7 migration and make simplifying the save logic (strip the migration chain) the first plan step (user note moved from `docs/feedback.md`, verbatim: "Save format does not need to be backward-compatible yet. Please simplify the save logic with this in mind."). Release: a free 10級-only beta first, then the 10級+9級 launch. Naming defaults accepted: kanji names with a reading, fallback こいぬ, suggestions ハナ / コロ / タロウ (provisional).
+- Status thread. `C0CMCLX2G8G`, ts `"1796329556.178409"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796329556178409
+- Tiers. Designer opus. Planner opus.
 - Scope (user decision, 2026-12-03):
   - Player naming in place of the fixed こいぬ.
   - Choosing the starting 級 during onboarding, with 飛び級 or a suggestion to drop a level as a stretch goal.
