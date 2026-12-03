@@ -65,7 +65,7 @@
 | 12 | [12-credits.md](12-credits.md) | このゲームについて credits panel, wall footer link, README and `docs/assets.md` third-party section | 08, 11 | sonnet | done (`bab296b`) |
 | 13 | [13-write-prompts.md](13-write-prompts.md) | 77 provisional `p10-write-*` items; `write` cards for every served kanji | 10 | sonnet | done (`fc2adfd`, follow-ups `c4949d3`) |
 | **Slice 3** | | **garden plots** | | | |
-| 14 | [14-garden-view-extract.md](14-garden-view-extract.md) | `main.ts` split: garden rendering and handlers move to `garden-view.ts`, no behaviour change | 09 | sonnet | done (`PENDING`) |
+| 14 | [14-garden-view-extract.md](14-garden-view-extract.md) | `main.ts` split: garden rendering and handlers move to `garden-view.ts`, no behaviour change | 09 | sonnet | done (`3504951`) |
 | 15 | [15-catalog-rewards.md](15-catalog-rewards.md) | `catalog.ts` entries and `rewards.ts` grant/inventory core (idempotent grants, seed counts) | 02 | sonnet | pending |
 | 16 | [16-garden-v5.md](16-garden-v5.md) | Garden v5 model and pure actions, save v5 migration (drops legacy fields), `isBehind` sown/harvested, opening rules; existing opening UI still plays | 14, 15 | opus | pending |
 | 17 | [17-plot-board.md](17-plot-board.md) | 4×3 board, selection, dig/sow/cover/water/fill, seed picker, opening flow §4.4, plot sprites | 16 | opus | pending |
