@@ -271,3 +271,9 @@ $R run --label "07b engineer" -- npm run sprites:check
 
 - Align the 「ランクの 見方」 summary (`src/style.css:694`, flex summary puts ruby and plain text at different heights): wrap the label in a span or use `align-items: baseline`.
 - Keep 「先生に 見せる」 on one line at 320 px (it wraps with 「る」 alone), in both furigana modes.
+
+## Carried from step 07 (coordinator decision)
+
+- After これで よし on a hidden `write` card, the status line reads 「この 紙(かみ)を 残(のこ)したよ。答(こた)えの あとで 見(み)られるよ。」 (provisional copy) instead of 「この 紙を 残したよ」, because the sheet only appears in the gallery after the answer is shown. Order cards and revealed or correct write cards keep the current line.
+- Step 07 review finding 1: after opening a wall cell (mouse or Enter), move focus to `#card-heading`; focus currently falls to BODY.
+- Step 07 review finding 3 (pre-existing, `src/play.ts:163`): tapping the wall cell of the kanji whose queue card is already open should open it as えらんだ 字 (focus visit), not land back on the queue card with つぎへ.
