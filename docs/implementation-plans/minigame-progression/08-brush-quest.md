@@ -31,7 +31,7 @@
 
 ## 3. Dependencies and prerequisites
 
-- **Steps 07 and 07b (done before this; 07b adds only the clear celebration and changes no target or return-button behaviour):** the wall and えらんだ 字 exist; `MinigameView.open({ focus, task?, mode? })` opens えらんだ 字 with 「‹ 壁に 戻る」 / 「おけいこに 戻る ›」.
+- **Steps 07 and 07b (done before this; 07b adds only the clear celebration and the view-only rank progress feedback, and changes no target or return-button behaviour):** the wall and えらんだ 字 exist; `MinigameView.open({ focus, task?, mode? })` opens えらんだ 字 with 「‹ 壁に 戻る」 / 「おけいこに 戻る ›」.
 - **Step 01, contract C1 (`src/scheduler.ts`), the parts used here:**
 
 ```ts
