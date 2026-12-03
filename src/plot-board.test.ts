@@ -91,6 +91,35 @@ describe("cell names", () => {
   });
 });
 
+// Review round 2, B1: only watering plants a covered plot (rain does not), so it always asks for water, rain days
+// included, except the opening cell while it is being planted (that would give away the note's answer).
+describe("covered plots ask for water", () => {
+  const covered = (g: Garden, cell: number): Garden => {
+    const p = met();
+    p.garden = dig(g, cell, false);
+    addSeeds(p, "komatsuna", 1);
+    sow(p, cell, "komatsuna");
+    return cover(p.garden, cell);
+  };
+
+  it("on dry days, rain days and the sprout days", () => {
+    const sprout: Garden = covered({ ...board(growing(8, 1, D - 1, "flower")), opening: "sprout", openingCell: 8 }, 2);
+    expect(needsWater(sprout, plotAt(sprout, 2), D)).toBe(true);
+    expect(cellName(sprout, 2, D, true)).toBe("3番：小松菜、土、水が ほしい");
+    const delivered: Garden = { ...sprout, opening: "delivered" };
+    expect(cellName(delivered, 2, D + 1)).toBe("3番：小松菜、土、水が ほしい");
+    expect(cellName(delivered, 2, D + 2, true)).toBe("3番：小松菜、土、水が ほしい");
+  });
+
+  it("except the opening cell while the opening is planted", () => {
+    const p = met();
+    choosePacket(p, "flower", D);
+    for (const action of ["dig", "sow", "cover"] as const) act(p, 9, action, D);
+    expect(needsWater(p.garden, plotAt(p.garden, 9), D)).toBe(false);
+    expect(cellName(p.garden, 9, D)).toBe("10番：花、土");
+  });
+});
+
 describe("choosing Mugi's packet", () => {
   it("starts planting with no cell yet and puts both packets in the inventory, once", () => {
     const p = met();

@@ -40,10 +40,13 @@ export function stageLabel(plot: Plot | undefined): string {
 }
 
 /**
- * A growing plot not watered today asks for water, except on a rain day (`rain`, from `gardenRain` in garden.ts, or the
+ * A covered plot always asks for water (below). A growing plot not watered today asks for water, except on a rain day (`rain`, from `gardenRain` in garden.ts, or the
  * sprout day, whose note says watering is off): rain waters every growing plot (`growGarden`).
  */
 export function needsWater(g: Garden, plot: Plot | undefined, day: number, rain = false): boolean {
+  // A covered plot is planted only by watering (rain does not plant it): it always asks, except the opening cell while
+  // the opening is planted, where a badge would give away the answer to the note's reading test (review round 2, B1).
+  if (plot?.stage === "covered") return !(g.opening === "planting" && plot.cell === g.openingCell);
   return plot?.stage === "growing" && plot.wateredOn !== day && !rain && g.opening !== "sprout";
 }
 
