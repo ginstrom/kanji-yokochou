@@ -281,7 +281,7 @@ Record per-engine pass/fail and screenshots of the sheet at 320 × 568 (furigana
 
 ## 7. Execution record
 
-**Engineer, 2026-12-04, on `main` from `1569ff7`.**
+**Engineer, 2026-12-04, on `main` from `1569ff7`; commit `49f2f8e`.**
 
 Built: `src/onboarding.ts` (C7), `src/onboarding-view.ts` (`nameSheetHtml`, `nameErrorText`, `moveInLine` (N1), `moveInStageLabel` (N2), `mountOnboarding` with `render("name" | "grade")`), `#onboarding` and `#move-in-line` in `index.html`, the sheet styles in `src/neighborhood.css`, and the `main.ts` wiring (the sheet is drawn only when its step starts; N1 and N2 are set on every move-in render, including the 手帳 replay; はじめから focuses the sheet heading; `#onboarding-title` added to `visibleHeading()`).
 
