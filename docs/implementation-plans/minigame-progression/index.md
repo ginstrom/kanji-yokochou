@@ -74,7 +74,7 @@
 | **Slice 4** | | **どんぐり, shop and rewards** | | | |
 | 19 | [19-donguri.md](19-donguri.md) | `earn`/`balance`, visit points, daily bonus, rank grants, harvest points, balance display and pop | 18 | sonnet | done (`462506a`, `6157361`, records in the next commit) |
 | 20 | [20-direct-grants.md](20-direct-grants.md) | Quest and badge grants (seeds, こて, はなまるの ちょうちん), back pay and Mugi's letter note | 19 | sonnet | done (`fb1f2d1`, `3b26349`) |
-| 21 | [21-shop.md](21-shop.md) | むぎの なや: `buy`, offers, confirm card, double-tap and two-tab safety, `shop` quest | 20 | opus | done (`79be8ef`) |
+| 21 | [21-shop.md](21-shop.md) | むぎの なや: `buy`, offers, confirm card, double-tap and two-tab safety, `shop` quest | 20 | opus | done (`79be8ef`, `112ee7b`) |
 | 22 | [22-tools.md](22-tools.md) | スプリンクラー `waterAll`, こて move mode | 21 | sonnet | pending |
 | 23 | [23-decorations.md](23-decorations.md) | Decorations: かざる/うごかす/しまう on grid and three house-front spots, scene art, sprites | 22 | sonnet | pending |
 | 23b | [23b-daily-grab-bag.md](23b-daily-grab-bag.md) | User request 2026-12-04: once-a-day free pick from 「おたのしみ ぶくろ」 at むぎの なや; toys (線香花火, シャボン玉, …) are played once in a short scene, then kept as a dated おもいで in 手帳; deterministic per day, no gacha feel; first item that leaves the inventory (rule 5a, memories as progress) | 21, 23 | opus | pending |
