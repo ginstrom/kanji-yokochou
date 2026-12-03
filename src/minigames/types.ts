@@ -9,6 +9,10 @@ export interface Minigame {
   id: MinigameId; place: Place; tasks: readonly Task[];
   content(kanji: Kanji10, task: Task): boolean; mount(host: HTMLElement, deps: MinigameDeps): MinigameView;
 }
-export interface MinigameDeps { current: () => Progress; persist: () => boolean; leave: () => void; day: () => number }
+export interface MinigameDeps {
+  current: () => Progress; persist: () => boolean; leave: () => void; day: () => number;
+  /** Step 06 (PD25): the kanji the page chrome must mask while a write answer is hidden, or null to restore it. */
+  maskChrome?: (target: Kanji10 | null) => void;
+}
 export type MinigameTarget = "study" | "wall" | { focus: Kanji10; task?: Task; mode?: BrushMode };
 export interface MinigameView { open(target: MinigameTarget): void; render(): void }

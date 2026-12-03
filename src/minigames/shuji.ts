@@ -165,7 +165,7 @@ export function createOkeiko(deps: MinigameDeps,
     }
   }
 
-  return {
+  const okeiko: Okeiko = {
     screen: () => resting ? "rest" : session().current() ? "card" : "empty",
     visit: () => session().current(),
     open(target) {
@@ -281,6 +281,22 @@ export function createOkeiko(deps: MinigameDeps,
     },
     today: () => ({ cards: gradedToday(deps.current(), game, deps.day()), cleared: session().today().cleared }),
     remaining: () => session().remaining(),
+  };
+
+  // The chrome outside the desk (toolbar, masthead) masks the same target (PD25): report it after every change.
+  const report = <R>(result: R): R => {
+    deps.maskChrome?.(okeiko.hiddenTarget());
+    return result;
+  };
+  return {
+    ...okeiko,
+    open: (target) => report(okeiko.open(target)),
+    show: () => report(okeiko.show()),
+    check: () => report(okeiko.check()),
+    setMode: (mode) => report(okeiko.setMode(mode)),
+    next: () => report(okeiko.next()),
+    resume: () => report(okeiko.resume()),
+    reveal: () => report(okeiko.reveal()),
   };
 }
 

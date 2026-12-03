@@ -273,3 +273,13 @@ Final run 736/752; the 16 failures are the toolbar 音 check, one per configurat
 **Open question (blocks completion).** PD25 says the toolbar leaks matter only for 手 or 字, but 音 is served and the toolbar's sound toggle reads 「音 あり」. Recommendation, following PD25's own recommendation: while a write answer is hidden, the desk asks `main.ts` to show the sound label in kana (おと), as PD25 proposes for 手帳. The step stays `in progress` until the coordinator decides.
 
 **For later steps.** Step 07's return buttons should call `next()`/commit like つぎへ. Any new desk string must be a `deskCopy` key or go through `put`/`label`; `brush-desk.test.ts` fails if Japanese text enters the template.
+
+**Follow-up: mask the target in the toolbar (2026-12-03; coordinator decision, resolves PD25's mechanism).** The coordinator accepted the recommendation and generalised it: any served write target in the persistent chrome is masked like the desk.
+- `MinigameDeps` gains the optional `maskChrome?(target: Kanji10 | null)`. The 習字 adapter calls it with `hiddenTarget()` after `open`, `show`, `check`, `setMode`, `next`, `resume` and `reveal`.
+- `src/chrome-mask.ts` (new) is a reversible mask over the masthead and the place toolbar. Ruby words containing the target become their reading; bare targets in text become `kanjiReading`; `aria-label`, `title` and `alt` become the masked plain text. `apply(null)` restores every changed node that is still on the page.
+- `main.ts` applies the mask only while the desk is on screen and reapplies it after its own `render()`. So reveal, a correct check, a card change and leaving the desk all restore the chrome. On the 音 card the sound toggle reads 「おと あり」.
+- This also covers 手帳 (手) for widening. The document `<title>` stays, as PD25 recommends, since it is not on the page.
+
+Red #557 (hook never called); green #558, refactor #559. `npm test` #561 (670 passed), `npm run check` #562, `npm run build` #560, `npm run content:check` #563, browser matrix #564: 832/832. That is the earlier 752 plus 5 new 音 checks in each of the 16 configurations: masked label, still masked after an unscorable check, restored with ruby on reveal, masked after reload, restored after leaving the desk.
+
+**Step 06 done.** Commits: `Step 06: write cards in おけいこ` (`e263c2d`), `Step 06: mask the target in the toolbar`.

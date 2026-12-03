@@ -743,3 +743,48 @@ describe("write cards (step 06)", () => {
       `うーん、よく ${ruby("見", "み")}えなかったよ。もう いちど ${ruby("書", "か")}いてみよう。`);
   });
 });
+
+describe("chrome mask (step 06, PD25)", () => {
+  function writeDueBoth(): Progress {
+    const p = planted();
+    for (const k of ["雨", "土"] as const) p.srs.cards[`${k}:order`] = { due: day + 3, interval: 4, ease: 2.5, reps: 1, lapses: 0, lastDay: day - 1 };
+    p.srs.intro = { day: day - 1, kanji: ["雨", "土"] };
+    return p;
+  }
+  function masked(p: Progress, score: number | null) {
+    const { state, deps } = harness(p);
+    const calls: (Kanji10 | null)[] = [];
+    const desk = createOkeiko({ ...deps, maskChrome: (k) => calls.push(k) }, { score: () => score });
+    return { state, desk, calls, last: () => calls.at(-1) };
+  }
+
+  it("asks for the write target while its answer is hidden, and clears it on a correct check", () => {
+    const { state, desk, last } = masked(writeDueBoth(), 60);
+    desk.open("study");
+    const first = state.p.brush.study!.card.split(":")[0];
+    expect(last()).toBe(first);
+    desk.peek();
+    expect(last()).toBe(first);
+    draw(state.p, guide(first as Kanji10));
+    desk.check();
+    expect(last()).toBeNull();
+    desk.next();
+    expect(last()).toBe(state.p.brush.study!.card.split(":")[0]);
+    expect(last()).not.toBe(first);
+  });
+
+  it("clears it on a reveal, and on render or open of an order card", () => {
+    const { state, desk, last, calls } = masked(writeDueBoth(), null);
+    desk.show();
+    expect(last()).toBe(state.p.brush.study!.card.split(":")[0]);
+    draw(state.p, [[{ x: 10, y: 10 }, { x: 20, y: 12 }]]);
+    desk.check();
+    expect(last()).not.toBeNull();
+    desk.reveal();
+    expect(last()).toBeNull();
+    desk.open({ focus: "水" });
+    expect(state.p.brush.study?.card).toBe("水:order");
+    expect(last()).toBeNull();
+    expect(calls.length).toBeGreaterThan(3);
+  });
+});

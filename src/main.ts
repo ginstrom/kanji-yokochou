@@ -4,6 +4,7 @@ import komatsunaSprout from "./assets/sprites/sprout_komatsuna.png";
 import flowerGift from "./assets/sprites/gift_flower.png";
 import komatsunaGift from "./assets/sprites/gift_komatsuna.png";
 import coatPup from "./assets/sprites/pup_raincoat.png";
+import { createChromeMask } from "./chrome-mask";
 import { makeClock, playtestClockKey, readClockOffset } from "./clock";
 import { greetingCard, mugiGreeting } from "./dialogue";
 import type { Speaker } from "./dialogue";
@@ -13,6 +14,7 @@ import type { Seed } from "./garden";
 import { recordSceneExposure } from "./learning";
 import { shuji } from "./minigames/shuji";
 import type { MinigameTarget } from "./minigames/types";
+import type { Kanji10 } from "./curriculum";
 import { mountNeighborhood, rankLabel } from "./neighborhood";
 import { renderMailbox, renderOrder, renderStudioDoor } from "./paint";
 import {
@@ -105,7 +107,15 @@ try {
 }
 
 const chapter = () => previewRank ? 9 : progress.chapter;
-const shujiView = shuji.mount(desk, { current: () => progress, persist: () => persist(), leave: showMap, day: () => day });
+// Step 06 (PD25): while a write answer is hidden, the masthead and toolbar show its kanji as kana (e.g. 「おと あり」).
+const chromeMask = createChromeMask(() => [document.querySelector(".masthead")!, toolbar]);
+let chromeTarget: Kanji10 | null = null;
+/** Masks the chrome only while the desk is on screen, so leaving the desk restores it. */
+const maskChrome = () => chromeMask(desk.hidden ? null : chromeTarget);
+const shujiView = shuji.mount(desk, {
+  current: () => progress, persist: () => persist(), leave: showMap, day: () => day,
+  maskChrome: (target) => { chromeTarget = target; maskChrome(); },
+});
 // The second tap of a double tap on the trial's leave button (「くびわを つける」) must not land on the map that replaces
 // it, for example on the new ペンキ工房 pin. Same 400 ms settle as inside the trial view.
 let mapSettleUntil = 0;
@@ -357,6 +367,7 @@ function renderReview(): string {
 function render(): void {
   renderView();
   neighborhood.refreshNotebook();
+  maskChrome();
 }
 
 function renderView(): void {
