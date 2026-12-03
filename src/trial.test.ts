@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { guideFor } from "./strokes";
 import {
   answerItem, answeredCount, collarBadge, currentItem, deferItem, emptyPending, finishRun, giveUpUnclear,
   grantCollar, isDeferred, markUncertain, maxWritingRetries, passes, pickVariants, restAfter, restDue, retryUnlocked, retryWriting, startRun,
@@ -7,7 +8,7 @@ import {
 import type { AnswerResult, AnswerValue } from "./trial";
 import { itemById, trialSlots } from "./curriculum-items";
 import type { Item, ItemId } from "./curriculum-items";
-import { brushLessons, brushScore } from "./brush";
+import { brushScore } from "./brush";
 import type { Ink } from "./brush";
 import { newProgress } from "./progress";
 import { canVisit } from "./street";
@@ -166,7 +167,7 @@ describe("trial rules", () => {
   const good = (item: Item): AnswerValue => {
     switch (item.task) {
       case "read": return item.accepted[0];
-      case "write": return brushLessons[item.answer].guide;
+      case "write": return guideFor(item.answer)!.strokes;
       default: return item.answer;
     }
   };
@@ -329,7 +330,7 @@ describe("trial rules", () => {
       expect(response).toMatchObject({ outcome: "correct", answer: "", ink, day: day0 });
       expect(response.score).toBeGreaterThanOrEqual(writeAcceptScore);
       for (const c of ["雨", "土", "水"] as const) {
-        expect(brushScore(c, brushLessons[c].guide)).toBeGreaterThanOrEqual(writeAcceptScore);
+        expect(brushScore(c, guideFor(c)!.strokes)).toBeGreaterThanOrEqual(writeAcceptScore);
       }
     });
 
@@ -342,7 +343,7 @@ describe("trial rules", () => {
     it("accepts a trial 雨 written in another stroke order (shape only, decision a2d1fb0)", () => {
       const { p, item } = atWrite();
       expect(item.id).toBe("t10-write-ame-01");
-      const g = brushLessons["雨"].guide;
+      const g = guideFor("雨")!.strokes;
       const ink = [g[0], g[3], g[1], g[2], g[4], g[6], g[5], g[7]]; // centre vertical second, dots row by row
       expect(brushScore("雨", ink)).toBeNull();
       expect(answerItem(p, item.id, ink, day0)).toBe("advanced");
@@ -361,7 +362,7 @@ describe("trial rules", () => {
       }
       const mizu = currentItem(p)!;
       expect(mizu.id).toBe("t10-write-mizu-01");
-      const soil = brushLessons["土"].guide;
+      const soil = guideFor("土")!.strokes;
       const reversed = [soil[0], soil[1], [soil[2][0], { x: 200, y: 300 }], [{ x: 200, y: 300 }, soil[2][1]]]; // 土 in 4 strokes
       expect(answerItem(p, mizu.id, reversed, day0)).toBe("uncertain");
       expect(p.trial!.current).toBe(6);

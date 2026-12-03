@@ -4,7 +4,8 @@ import collarArt from "./assets/sprites/collar_10.png";
 import collarGlint from "./assets/sprites/collar_10__glint.png";
 import hanamaru from "./assets/sprites/stamp_hanamaru.png";
 import pupArt from "./assets/sprites/trainee.png";
-import { brushLessons, plane } from "./brush";
+import { plane } from "./brush";
+import { guideFor } from "./strokes";
 import type { BrushCharacter, BrushMode, Ink, Stroke } from "./brush";
 import { itemById, resultLines, tileLayout, trialPrompts } from "./curriculum-items";
 import type { Item, OrderItem } from "./curriculum-items";
@@ -305,7 +306,7 @@ export function mountTrial(section: HTMLElement, deps: {
         const trace = practice && errand?.brushLink
           ? `<div class="practice-tools"><button type="button" data-act="trace">${copy.trace}</button></div>` : "";
         return `<canvas class="order-canvas" width="400" height="400" role="img" aria-label="${copy.order}"></canvas>${trace}
-          ${numberButtons(brushLessons[item.kanji].guide.map((_, index) => index + 1), pending.choice)}
+          ${numberButtons(guideFor(item.kanji)!.strokes.map((_, index) => index + 1), pending.choice)}
           <div class="choices single">${submitButton(item, pending.choice !== null)}</div>`;
       }
       case "count":
@@ -338,7 +339,7 @@ export function mountTrial(section: HTMLElement, deps: {
     const context = canvas.getContext("2d")!;
     context.setTransform(canvas.width / plane, 0, 0, canvas.height / plane, 0, 0);
     context.clearRect(0, 0, plane, plane);
-    const { guide } = brushLessons[item.kanji];
+    const guide = guideFor(item.kanji)!.strokes;
     drawInk(context, guide, "#b1a696", 10);
     drawInk(context, [guide[item.stroke - 1]], "#b53c31", 18);
   }
@@ -350,7 +351,7 @@ export function mountTrial(section: HTMLElement, deps: {
     context.setTransform(sheet.width / plane, 0, 0, sheet.height / plane, 0, 0);
     context.clearRect(0, 0, plane, plane);
     const item = currentItem(deps.current());
-    if (item?.task === "write" && performance.now() < peekUntil) drawInk(context, brushLessons[item.answer].guide, modelColor, 9);
+    if (item?.task === "write" && performance.now() < peekUntil) drawInk(context, guideFor(item.answer)!.strokes, modelColor, 9);
     const ink: Ink = active ? [...trial.pending.draft, active] : trial.pending.draft;
     drawInk(context, ink, inkColor, 9);
   }
@@ -456,7 +457,7 @@ export function mountTrial(section: HTMLElement, deps: {
       context.setTransform(canvas.width / plane, 0, 0, canvas.height / plane, 0, 0);
       context.clearRect(0, 0, plane, plane);
       const { mine, model } = canvas.dataset;
-      if (model) drawInk(context, brushLessons[model as BrushCharacter].guide, inkColor, 12);
+      if (model) drawInk(context, guideFor(model as BrushCharacter)!.strokes, inkColor, 12);
       if (mine !== undefined) drawInk(context, write?.items[Number(mine)]?.response?.ink ?? [], inkColor, 12);
     }
     for (const canvas of body.querySelectorAll<HTMLCanvasElement>("[data-order]")) {

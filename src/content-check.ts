@@ -1,6 +1,10 @@
-import { brushLessons } from "./brush";
 import { coverageSummary, kanji10, ledger, sceneKanji, tasks, type ReviewStatus } from "./curriculum";
+import type { Kanji10 } from "./curriculum";
 import { items as shippedItems, served, trialPrompts, trialSlots as shippedSlots, type Item, type ItemId, type TrialSlot } from "./curriculum-items";
+import { brushScore, plane, strokeErrors } from "./brush";
+import type { Ink } from "./brush";
+import { guideFor, guidedKanji } from "./strokes";
+import { isServed, servedKanji } from "./strokes/served";
 import { scenes } from "./scenes";
 
 export interface ContentData { items: Record<ItemId, Item>; trialSlots: readonly TrialSlot[] }
@@ -68,8 +72,12 @@ function itemProblems(item: Item): string[] {
     if (withoutRubyBlocks(text).match(han)) fail("a kanji in the sentence has no ruby");
     for (const base of rubyBases(text)) for (const ch of base) if (!kanji10.includes(ch as never)) fail(`ruby on ${ch}, which is not a 10級 kanji`);
   }
+  if ((item.task === "order" || item.task === "write") && served(item)) {
+    const kanji = item.task === "order" ? item.kanji : item.answer;
+    if (!guideFor(kanji)) fail(`${kanji} has no stroke guide`);
+  }
   if (item.task === "order") {
-    const length = brushLessons[item.kanji]?.guide.length ?? 0;
+    const length = guideFor(item.kanji)?.strokes.length ?? 0;
     if (item.stroke < 1 || item.stroke > length) fail(`stroke ${item.stroke} is outside 1..${length}`);
     if (item.answer !== item.stroke) fail("answer must equal stroke");
   }
@@ -82,7 +90,7 @@ function itemProblems(item: Item): string[] {
 }
 
 export function contentProblems(data: ContentData = { items: shippedItems, trialSlots: shippedSlots }): string[] {
-  const problems = ledgerProblems();
+  const problems = [...ledgerProblems(), ...guideProblems()];
   const all = Object.entries(data.items);
 
   const seen = new Map<string, string>();
@@ -129,6 +137,65 @@ export function contentProblems(data: ContentData = { items: shippedItems, trial
   return problems;
 }
 
+const jitterAmount = 8;
+const jitterSeed = 20260307;
+const selfScore = 96;
+const jitterScore = 50;
+/** Reversed strokes count as "differently shaped" when some stroke error against the original is at least this. */
+const differentShape = 0.1;
+
+/** Mulberry32: a small deterministic PRNG, so the jitter check never depends on `Math.random`. */
+function prng(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function jittered(ink: Ink, seed: number): Ink {
+  const random = prng(seed);
+  const move = (value: number) => Math.round(Math.min(plane, Math.max(0, value + (random() * 2 - 1) * jitterAmount)));
+  return ink.map((stroke) => stroke.map(({ x, y }) => ({ x: move(x), y: move(y) })));
+}
+
+/** Every registered guide, served or not: stroke count, plane, self score, jitter, reverse order (design §5.5). */
+export function guideProblems(): string[] {
+  const problems: string[] = [];
+  for (const kanji of guidedKanji()) {
+    const guide = guideFor(kanji)!;
+    const fail = (message: string) => problems.push(`guide ${kanji}: ${message}`);
+    const { strokes } = guide;
+    if (strokes.length !== ledger[kanji].strokes) fail(`has ${strokes.length} strokes, the ledger says ${ledger[kanji].strokes}`);
+    if (strokes.some((stroke) => stroke.length === 0)) { fail("has an empty stroke"); continue; }
+    const onPlane = strokes.every((stroke) => stroke.every(({ x, y }) =>
+      Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x <= plane && y >= 0 && y <= plane));
+    if (!onPlane) { fail(`has a point that is not an integer on the 0-${plane} plane`); continue; }
+    if (!statuses.includes(guide.reviewStatus)) fail(`invalid reviewStatus ${String(guide.reviewStatus)}`);
+
+    const self = brushScore(kanji, strokes);
+    if (self === null || self < selfScore) fail(`scores ${self ?? "null"} against itself (needs ${selfScore})`);
+    const noisy = brushScore(kanji, jittered(strokes, jitterSeed + kanji.codePointAt(0)!));
+    if (noisy === null || noisy < jitterScore) fail(`a +-${jitterAmount} jitter scores ${noisy ?? "null"} (needs ${jitterScore})`);
+
+    if (strokes.length >= 2) {
+      const reversed = [...strokes].reverse();
+      const differs = strokeErrors(kanji, reversed).some((error) => error >= differentShape);
+      const score = brushScore(kanji, reversed);
+      if (differs && score !== null && score >= jitterScore) fail(`written in reverse order it still scores ${score} (needs null or below ${jitterScore})`);
+    }
+  }
+  return problems;
+}
+
+/** Every registered guide that is not approved: served ones first, then unserved, each in ledger order. */
+export function unapprovedGuides(): Kanji10[] {
+  const open = guidedKanji().filter((kanji) => guideFor(kanji)!.reviewStatus !== "approved");
+  return [...open.filter(isServed), ...open.filter((kanji) => !isServed(kanji))];
+}
+
 export function unapprovedServedItems(): ItemId[] {
   return Object.values(shippedItems).filter((item) => served(item) && item.provenance.reviewStatus !== "approved").map((item) => item.id);
 }
@@ -145,6 +212,7 @@ export function coverageReport(): string {
   const exposureOnly = kanji10.filter((k) => exposed.has(k) && !withItem.has(k));
   lines.push(`exposure only (scene text, no reading item): ${exposureOnly.join(" ")}`);
   lines.push(`all scene exposure (${exposed.size}): ${kanji10.filter((k) => exposed.has(k)).join(" ")}`);
+  lines.push(`guides: ${guidedKanji().length}/80 registered, ${servedKanji.filter((k) => guideFor(k)).length} served`);
   lines.push(`provisional served items: ${unapprovedServedItems().length}`);
   return lines.join("\n");
 }

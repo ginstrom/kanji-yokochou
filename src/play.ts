@@ -1,5 +1,5 @@
-import { brushCharacters, chooseBrushCharacter } from "./brush";
-import type { BrushCharacter, BrushMode } from "./brush";
+import { chooseBrushCharacter, hasGuide } from "./brush";
+import type { BrushMode } from "./brush";
 import type { Kanji10, KanjiSkill, Task } from "./curriculum";
 import { practiceWriteItem } from "./curriculum-items";
 import { recordAnswer, recordBrushScored } from "./learning";
@@ -22,8 +22,6 @@ const shujiTasks: readonly Task[] = ["order", "write"];
 const game: MinigameId = "shuji";
 
 const splitSkill = (skill: KanjiSkill): [Kanji10, Task] => skill.split(":") as [Kanji10, Task];
-const isBrushCharacter = (kanji: Kanji10): kanji is BrushCharacter =>
-  (brushCharacters as readonly Kanji10[]).includes(kanji);
 
 /** Design §4.1 grade table for the whole visit; null = skip (no check yet). */
 export function visitGrade(visit: Visit): Grade | null {
@@ -47,7 +45,7 @@ export function openVisit(p: Progress, skill: KanjiSkill, source: CardSource, da
   };
   void day;   // part of the contract; introduction happens at commit
   p.brush.study = visit;
-  if (isBrushCharacter(kanji)) chooseBrushCharacter(p.brush, kanji);
+  if (hasGuide(kanji)) chooseBrushCharacter(p.brush, kanji);
   return visit;
 }
 

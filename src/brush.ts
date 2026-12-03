@@ -1,26 +1,26 @@
+import { kanji10 } from "./curriculum";
 import type { Kanji10 } from "./curriculum";
 import { practicePercent, practiceRanks, validRankProgress } from "./ranks";
 import type { PracticeRank, RankProgress } from "./ranks";
 import { ruby } from "./scenes";
+import { guideFor } from "./strokes";
+import { handGuides } from "./strokes/hand";
+import { isServed } from "./strokes/served";
+import type { Ink, Point, Stroke, StrokeGuide } from "./strokes/types";
 import { validVisit } from "./visit";
 import type { Visit } from "./visit";
 
 export { practicePercent, practiceRanks };
 export type { PracticeRank, RankProgress };
 
-export interface Point {
-  x: number;
-  y: number;
-}
-export type Stroke = Point[];
-export type Ink = Stroke[];
+export type { Ink, Point, Stroke };
 export type BrushMode = "recall" | "model" | "trace";
-export const brushCharacters = ["雨", "土", "水"] as const;
-export type BrushCharacter = (typeof brushCharacters)[number];
+export const handCharacters = ["雨", "土", "水"] as const;
+export type BrushCharacter = Kanji10;
 
-/** Whether the kanji has a stroke guide the desk can play (slice 1: 雨・土・水; step 10 reads the guide registry). */
+/** The minigames' playable check: served (strokes/served.ts) and a registered guide. Cheap: a Set and a Map lookup. */
 export function hasGuide(kanji: Kanji10): boolean {
-  return (brushCharacters as readonly Kanji10[]).includes(kanji);
+  return isServed(kanji) && guideFor(kanji) !== undefined;
 }
 
 interface Sheet {
@@ -53,69 +53,19 @@ const minExtent = plane * 0.28;
 const maxStrokes = 32;
 const maxPoints = 161;
 
-export const rainGuide: Ink = [
-  [{ x: 93, y: 78 }, { x: 306, y: 74 }],
-  [{ x: 61, y: 151 }, { x: 75, y: 332 }],
-  [{ x: 65, y: 153 }, { x: 337, y: 139 }, { x: 334, y: 205 }, { x: 325, y: 268 }, { x: 307, y: 335 }, { x: 281, y: 317 }],
-  [{ x: 199, y: 78 }, { x: 199, y: 337 }],
-  [{ x: 108, y: 194 }, { x: 152, y: 222 }],
-  [{ x: 107, y: 252 }, { x: 151, y: 282 }],
-  [{ x: 241, y: 187 }, { x: 282, y: 215 }],
-  [{ x: 237, y: 244 }, { x: 279, y: 272 }],
-];
+export const rainGuide: Ink = handGuides.雨.strokes;
 
-// Hand coaching for 雨・土・水 (step 05 addendum C): natural kanji with ruby under the furigana setting.
-const ue = ruby("上", "うえ");
+// Ruby for the 雨 coaching lines (the 土・水 lines live with their guides in strokes/hand.ts).
 const shita = ruby("下", "した");
 const hidari = ruby("左", "ひだり");
 const sen = ruby("線", "せん");
 const ten = ruby("点", "てん");
 const yoko = ruby("横", "よこ");
-const yokosen = ruby("横線", "よこせん");
 const sukoshi = ruby("少", "すこ");
 const naga = ruby("長", "なが");
 const bent = ruby("曲", "ま");
 const mannaka = `${ruby("真", "ま")}ん${ruby("中", "なか")}`;
 const kakou = `${ruby("書", "か")}こう`;
-
-export const brushLessons: Record<BrushCharacter, {
-  reading: string;
-  guide: Ink;
-  turns: Partial<Record<number, number>>;
-  coaching: readonly string[];
-}> = {
-  雨: { reading: "あめ", guide: rainGuide, turns: { 2: 1 }, coaching: [] },
-  土: {
-    reading: "つち",
-    guide: [
-      [{ x: 96, y: 180 }, { x: 303, y: 172 }],
-      [{ x: 199, y: 77 }, { x: 200, y: 303 }],
-      [{ x: 62, y: 310 }, { x: 340, y: 299 }],
-    ],
-    turns: {},
-    coaching: [
-      `${ue}の ${yokosen}は、${sukoshi}し ${ruby("短", "みじか")}く。`,
-      `${mannaka}の ${sen}を、まっすぐ ${shita}へ。`,
-      `${shita}の ${yokosen}を、${ue}より ${naga}く。`,
-    ],
-  },
-  水: {
-    reading: "みず",
-    guide: [
-      [{ x: 193, y: 68 }, { x: 195, y: 307 }, { x: 183, y: 328 }, { x: 164, y: 309 }],
-      [{ x: 76, y: 175 }, { x: 147, y: 157 }, { x: 135, y: 200 }, { x: 108, y: 235 }, { x: 76, y: 260 }],
-      [{ x: 306, y: 111 }, { x: 274, y: 143 }, { x: 216, y: 173 }],
-      [{ x: 211, y: 181 }, { x: 255, y: 234 }, { x: 327, y: 285 }],
-    ],
-    turns: { 0: 2, 1: 1 },
-    coaching: [
-      `${mannaka}を ${shita}へ。${ruby("終", "お")}わりで、${hidari}に はねよう。`,
-      `${hidari}の ${sen}は、${bent}がってから ${shita}へ。`,
-      `${ruby("右上", "みぎうえ")}から、${mannaka}に ${ruby("向", "む")}かって はらおう。`,
-      `${mannaka}から、${ruby("右下", "みぎした")}へ はらおう。`,
-    ],
-  },
-};
 
 export function emptyBrush(): BrushProgress {
   return {
@@ -176,18 +126,61 @@ function bounds(ink: Ink) {
   return { left, top, width, height };
 }
 
-function normalize(ink: Ink): Ink {
+/** Longer side over shorter side, each at least 1. */
+const aspect = ({ width, height }: { width: number; height: number }): number =>
+  Math.max(width, height) / Math.max(Math.min(width, height), 1);
+
+/** Guides longer than this (一 and the like) are normalised by one scale, so a thin line stays thin. */
+const uniformAspect = 3;
+
+/** Per-axis normalisation (every guide up to 3:1, so 雨・土・水 score as before), or one scale by the larger side. */
+function normalize(ink: Ink, uniform = false): Ink {
   const { left, top, width, height } = bounds(ink);
+  if (uniform) {
+    const scale = Math.max(width, height, 1);
+    const offsetX = (scale - width) / 2, offsetY = (scale - height) / 2;
+    return ink.map((stroke) => stroke.map(({ x, y }) => ({ x: (x - left + offsetX) / scale, y: (y - top + offsetY) / scale })));
+  }
   return ink.map((stroke) => stroke.map(({ x, y }) => ({
     x: (x - left) / Math.max(width, 1),
     y: (y - top) / Math.max(height, 1),
   })));
 }
 
+/** A guide's normalised model, cached per guide object (lazily; not all 80 at load). */
+interface Model { guide: StrokeGuide; ink: Ink; uniform: boolean; bounds: ReturnType<typeof bounds> }
+const models = new WeakMap<StrokeGuide, Model>();
+
+function modelOf(kanji: Kanji10): Model | undefined {
+  const guide = guideFor(kanji);
+  if (!guide) return undefined;
+  let model = models.get(guide);
+  if (!model) {
+    const box = bounds(guide.strokes);
+    const uniform = aspect(box) > uniformAspect;
+    model = { guide, ink: normalize(guide.strokes, uniform), uniform, bounds: box };
+    models.set(guide, model);
+  }
+  return model;
+}
+
+/** Whether the ink is big enough on every axis the model itself fills (一 is checked on width only). */
+function bigEnough(model: Model, ink: Ink): boolean {
+  const { width, height } = bounds(ink);
+  return !(model.bounds.width >= minExtent && width < minExtent) && !(model.bounds.height >= minExtent && height < minExtent);
+}
+
+/** A model point mapped back onto the ink's own box. */
+function toInk(model: Model, point: Point, ink: Ink): Point {
+  const { left, top, width, height } = bounds(ink);
+  if (!model.uniform) return { x: left + point.x * width, y: top + point.y * height };
+  const scale = Math.max(width, height, 1);
+  return { x: left + point.x * scale - (scale - width) / 2, y: top + point.y * scale - (scale - height) / 2 };
+}
+
 const sample = normalize(rainGuide);
-const samples: Record<BrushCharacter, Ink> = {
-  雨: sample, 土: normalize(brushLessons.土.guide), 水: normalize(brushLessons.水.guide),
-};
+/** The hand-authored 雨 as shipped: `confidentRain` and `coachRain` stay specific to it, whatever the registry holds. */
+const rainModel: Model = { guide: handGuides.雨, ink: sample, uniform: false, bounds: bounds(rainGuide) };
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const midpoint = (stroke: Stroke): Point => ({
   x: (stroke[0].x + stroke[stroke.length - 1].x) / 2,
@@ -208,19 +201,25 @@ function distanceFromStroke(point: Point, stroke: Stroke): number {
   return gap;
 }
 
-function shapeErrors(normalized: Ink, character: BrushCharacter = "雨"): number[] {
-  const modelInk = samples[character];
-  const { turns } = brushLessons[character];
-  return normalized.slice(0, modelInk.length).map((stroke, i) => {
-    const model = modelInk[i];
-    const ends = (distance(stroke[0], model[0]) + distance(stroke.at(-1)!, model.at(-1)!)) / 2;
+function shapeErrors(ink: Ink, model: Model): number[] {
+  const normalized = normalize(ink, model.uniform);
+  const { turns } = model.guide;
+  return normalized.slice(0, model.ink.length).map((stroke, i) => {
+    const modelStroke = model.ink[i];
+    const ends = (distance(stroke[0], modelStroke[0]) + distance(stroke.at(-1)!, modelStroke.at(-1)!)) / 2;
     const turn = turns[i];
     if (turn !== undefined) {
-      const bend = model[turn];
+      const bend = modelStroke[turn];
       return Math.max(ends, distanceFromStroke(bend, stroke) * 1.4);
     }
     return ends;
   });
+}
+
+/** Per-stroke shape errors of the ink against the guide, in stroke order (for the content checks). */
+export function strokeErrors(character: Kanji10, ink: Ink): number[] {
+  const model = modelOf(character);
+  return model ? shapeErrors(ink, model) : [];
 }
 
 export function confidentRain(ink: Ink): boolean {
@@ -229,13 +228,13 @@ export function confidentRain(ink: Ink): boolean {
   const { width, height } = bounds(ink);
   if (width < minExtent || height < minExtent) return false;
 
-  const errors = shapeErrors(normalize(ink));
+  const errors = shapeErrors(ink, rainModel);
   return errors.slice(0, 4).every((error) => error < 0.26) && errors.slice(4).every((error) => error < 0.3);
 }
 
 export function coachRain(ink: Ink): { stroke: Stroke; guide: Stroke; message: string } {
   const normalized = normalize(ink);
-  const errors = shapeErrors(normalized);
+  const errors = shapeErrors(ink, rainModel);
   let index = 0;
   for (let i = 1; i < errors.length; i++) {
     if (errors[i] > errors[index]) index = i;
@@ -275,38 +274,49 @@ export function coachRain(ink: Ink): { stroke: Stroke; guide: Stroke; message: s
   return { stroke: ink[index], guide, message };
 }
 
+const genericCoaching = (index: number): string =>
+  `${index + 1}${ruby("画目", "かくめ")}を お${ruby("手本", "てほん")}と ${ruby("比", "くら")}べてみよう。`;
+
 export function coachBrush(character: BrushCharacter, ink: Ink): ReturnType<typeof coachRain> {
   if (character === "雨") return coachRain(ink);
 
-  const errors = shapeErrors(normalize(ink), character);
+  const model = modelOf(character);
+  if (!model) return { stroke: ink[0] ?? [], guide: [], message: genericCoaching(0) };
+  const errors = shapeErrors(ink, model);
   const index = errors.indexOf(Math.max(...errors));
-  const { left, top, width, height } = bounds(ink);
-  const guide = samples[character][index].map(({ x, y }) => ({ x: left + x * width, y: top + y * height }));
-  return { stroke: ink[index], guide, message: brushLessons[character].coaching[index] };
+  const guide = model.ink[index].map((point) => toInk(model, point, ink));
+  return { stroke: ink[index], guide, message: model.guide.coaching?.[index] ?? genericCoaching(index) };
 }
 
 export function brushScore(character: BrushCharacter, ink: Ink): number | null {
-  const { guide } = brushLessons[character];
-  if (ink.length !== guide.length) return null;
+  const model = modelOf(character);
+  if (!model || ink.length !== model.ink.length) return null;
   if (character === "雨" && !confidentRain(ink)) return null;
-  const { width, height } = bounds(ink);
-  if (width < minExtent || height < minExtent) return null;
-  return scoreErrors(character, shapeErrors(normalize(ink), character), width, height);
+  if (!bigEnough(model, ink)) return null;
+  return scoreErrors(model, shapeErrors(ink, model), ink);
 }
 
-function scoreErrors(character: BrushCharacter, errors: number[], width: number, height: number): number | null {
+/**
+ * Up to 3:1 guides keep the proportion term (written aspect against the model's, extents clamped to 1). Longer guides
+ * (一) are normalised by one scale, so their aspect already counts as shape error and the term is skipped.
+ */
+function scoreErrors(model: Model, errors: number[], ink: Ink): number | null {
   const worst = Math.max(...errors);
   if (worst > 0.36) return null;
   const mean = errors.reduce((sum, error) => sum + error, 0) / errors.length;
-  const modelBounds = bounds(brushLessons[character].guide);
-  const proportionError = Math.abs(Math.log(width * modelBounds.height / (height * modelBounds.width)));
+  let proportionError = 0;
+  if (!model.uniform) {
+    const { width, height } = bounds(ink);
+    const one = (value: number) => Math.max(value, 1);
+    proportionError = Math.abs(Math.log(one(width) * one(model.bounds.height) / (one(height) * one(model.bounds.width))));
+  }
   return Math.max(0, Math.round(100 * (1 - 1.7 * mean - 0.95 * worst - 0.28 * proportionError)));
 }
 
 /** One stroke against one model stroke, either way round: the ends, and the bend for strokes that turn. */
-function strokeError(stroke: Stroke, character: BrushCharacter, index: number): number {
-  const model = samples[character][index];
-  const turn = brushLessons[character].turns[index];
+function strokeError(stroke: Stroke, guide: Model, index: number): number {
+  const model = guide.ink[index];
+  const turn = guide.guide.turns[index];
   const ends = Math.min(
     (distance(stroke[0], model[0]) + distance(stroke.at(-1)!, model.at(-1)!)) / 2,
     (distance(stroke.at(-1)!, model[0]) + distance(stroke[0], model.at(-1)!)) / 2,
@@ -318,9 +328,10 @@ function strokeError(stroke: Stroke, character: BrushCharacter, index: number): 
  * Per model stroke, the error of the written stroke matched to it, choosing the matching (each written stroke used
  * once) with the least total error. Order and direction do not matter; only the shape does.
  */
-function matchedErrors(normalized: Ink, character: BrushCharacter): number[] {
+function matchedErrors(ink: Ink, guide: Model): number[] {
+  const normalized = normalize(ink, guide.uniform);
   const n = normalized.length;
-  const cost = normalized.map((stroke) => samples[character].map((_, model) => strokeError(stroke, character, model)));
+  const cost = normalized.map((stroke) => guide.ink.map((_, model) => strokeError(stroke, guide, model)));
   // best[mask]: least total error matching model strokes 0..popcount(mask)-1 to the written strokes in mask.
   const best = new Array<number>(1 << n).fill(Infinity);
   const pick = new Array<number>(1 << n).fill(-1);
@@ -354,17 +365,17 @@ function matchedErrors(normalized: Ink, character: BrushCharacter): number[] {
  * questions are marked. The stroke count must still match. 習字 and errand practice keep the order-strict brushScore.
  */
 export function shapeScore(character: BrushCharacter, ink: Ink): number | null {
-  if (ink.length !== brushLessons[character].guide.length) return null;
-  const { width, height } = bounds(ink);
-  if (width < minExtent || height < minExtent) return null;
-  const errors = matchedErrors(normalize(ink), character);
+  const model = modelOf(character);
+  if (!model || ink.length !== model.ink.length) return null;
+  if (!bigEnough(model, ink)) return null;
+  const errors = matchedErrors(ink, model);
   if (character === "雨" && !(errors.slice(0, 4).every((error) => error < 0.26) && errors.slice(4).every((error) => error < 0.3))) return null;
-  return scoreErrors(character, errors, width, height);
+  return scoreErrors(model, errors, ink);
 }
 
 export function strokeCountMismatch(character: BrushCharacter, ink: Ink): number | null {
-  const { length } = brushLessons[character].guide;
-  return ink.length > 0 && ink.length !== length ? length : null;
+  const length = guideFor(character)?.strokes.length;
+  return length !== undefined && ink.length > 0 && ink.length !== length ? length : null;
 }
 
 export function clearDraft(brush: BrushProgress): void {
@@ -389,6 +400,8 @@ export function validInk(value: unknown): boolean {
       Number.isInteger(point?.y) && point.y >= 0 && point.y <= plane));
 }
 
+const isKanji10 = (value: unknown): boolean => (kanji10 as readonly unknown[]).includes(value);
+
 function validDraft({ draft, checked, passedRank, traced }: BrushDraft): boolean {
   return validInk(draft) && typeof checked === "boolean" && (!checked || draft.length > 0) &&
     (traced === undefined || typeof traced === "boolean") &&
@@ -397,7 +410,7 @@ function validDraft({ draft, checked, passedRank, traced }: BrushDraft): boolean
 
 function validCharacters<T>(entries: Partial<Record<BrushCharacter, T>> | undefined, check: (value: T) => boolean): boolean {
   return entries === undefined || (!!entries && typeof entries === "object" && !Array.isArray(entries) &&
-    Object.entries(entries).every(([key, value]) => brushCharacters.includes(key as BrushCharacter) && check(value as T)));
+    Object.entries(entries).every(([key, value]) => isKanji10(key) && check(value as T)));
 }
 
 export function validBrush(value: unknown): boolean {
@@ -405,12 +418,12 @@ export function validBrush(value: unknown): boolean {
   const brush = value as BrushProgress;
   const { mode, character, practice, drafts, sheets, hanging, study } = brush;
   return (mode === "model" || mode === "recall" || mode === "trace") &&
-    validDraft(brush) && (character === undefined || brushCharacters.includes(character)) &&
+    validDraft(brush) && (character === undefined || isKanji10(character)) &&
     validCharacters(practice, validRankProgress) &&
     (study === undefined || validVisit(study)) &&
     validCharacters(drafts, (item) => !!item && validDraft(item)) &&
     Array.isArray(sheets) && sheets.every((sheet, index) =>
       sheet?.id === index + 1 && validInk(sheet.ink) && sheet.ink.length > 0 &&
-      (sheet.character === undefined || brushCharacters.includes(sheet.character))) &&
+      (sheet.character === undefined || isKanji10(sheet.character))) &&
     (hanging === null || sheets.some(({ id }) => id === hanging));
 }

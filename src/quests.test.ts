@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brushCharacters } from "./brush";
+import { handCharacters } from "./brush";
 import type { Errand } from "./trial";
 import { collarBadge, startRun, trialId } from "./trial";
 import { newProgress, readSave, saveKey } from "./progress";
@@ -87,7 +87,7 @@ const fixtures: Record<string, { p: () => Progress; day: number; open: string[];
       p.garden = { stage: "delivered", seed: "flower" };
       p.raincoat.earned = true;
       p.evidence.paint = { variant: "paint", day: D, hinted: false, retried: false } as never;
-      for (const c of brushCharacters) p.ranks.shuji[c] = { cleared: 5, best: 95 };
+      for (const c of handCharacters) p.ranks.shuji[c] = { cleared: 5, best: 95 };
       p.homeDoor = "red";
       return p;
     },
@@ -330,7 +330,7 @@ describe("targets and invariants", () => {
     p.evidence.parkClosed = { variant: "parkClosed", day: D, hinted: false, retried: false } as never;
     p.evidence.paint = { variant: "paint", day: D, hinted: false, retried: false } as never;
     p.raincoat.earned = false;
-    for (const c of brushCharacters) p.ranks.shuji[c] = { cleared: 5, best: 95 };
+    for (const c of handCharacters) p.ranks.shuji[c] = { cleared: 5, best: 95 };
     ranTrial(p);
     p.errand = errand();
     p.errand.done = false;

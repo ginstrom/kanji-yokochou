@@ -1,5 +1,5 @@
 import type { BrushProgress } from "./brush";
-import { brushCharacters } from "./brush";
+import { handCharacters } from "./brush";
 import { kanji10, sceneKanji, tasks } from "./curriculum";
 import type { Kanji10, KanjiSkill } from "./curriculum";
 import type { SceneId } from "./scenes";
@@ -90,7 +90,7 @@ export function migrateLearning(p: { evidence: Progress["evidence"]; brush: Brus
   for (const [scene, entry] of Object.entries(p.evidence) as [keyof typeof sceneKanji, { day: number }][]) {
     for (const kanji of sceneKanji[scene] ?? []) recordExposure(learning, `${kanji}:read`, entry.day);
   }
-  for (const c of brushCharacters) {
+  for (const c of handCharacters) {
     const cleared = p.brush.practice?.[c]?.cleared ?? 0;
     if (cleared > 0) skillOf(learning, `${c}:order`).hinted = cleared;
   }

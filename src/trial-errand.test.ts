@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { brushLessons } from "./brush";
+import { guideFor } from "./strokes";
+
 import type { Ink } from "./brush";
 import { itemById, trialSlots } from "./curriculum-items";
 import type { ItemId } from "./curriculum-items";
@@ -256,7 +257,7 @@ describe("practice answering", () => {
   it("scores practice writing at 40: the guide ink is correct, a stroke-less or wrong ink is a miss", () => {
     const write = "p10-write-ame-01";
     const good = practising([write]);
-    expect(answerItem(good, write, brushLessons["雨"].guide, day0)).toBe("finished");
+    expect(answerItem(good, write, guideFor("雨")!.strokes, day0)).toBe("finished");
     expect(good.trial).toBeNull();
     expect(good.learning.skills["雨:write"]!.unaided).toBe(1);
 
@@ -270,7 +271,7 @@ describe("practice answering", () => {
 
   it("keeps practice writing strict about stroke order (only the trial scores shape alone)", () => {
     const write = "p10-write-ame-01";
-    const g = brushLessons["雨"].guide;
+    const g = guideFor("雨")!.strokes;
     const p = practising([write]);
     expect(answerItem(p, write, [g[0], g[3], g[1], g[2], g[4], g[6], g[5], g[7]], day0)).toBe("missed-once");
   });

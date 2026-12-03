@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { guideFor, registerGuidesForTest } from "./strokes";
+import type { StrokeGuide } from "./strokes";
 import {
-  appendStroke, brushCharacters, brushLessons, coachBrush, brushScore, chooseBrushCharacter, clearDraft, emptyBrush, hasGuide, plane,
+  appendStroke, handCharacters, coachBrush, brushScore, chooseBrushCharacter, clearDraft, emptyBrush, hasGuide, plane,
   practicePercent, practiceRanks, rainGuide, readBrush, saveSheet, shapeScore, strokeCountMismatch, validBrush,
 } from "./brush";
 import type { Ink, Stroke } from "./brush";
@@ -20,7 +22,7 @@ describe("strokeCountMismatch", () => {
   });
 
   it("returns 3 for 土 written with 2 strokes", () => {
-    expect(strokeCountMismatch("土", brushLessons["土"].guide.slice(0, 2))).toBe(3);
+    expect(strokeCountMismatch("土", guideFor("土")!.strokes.slice(0, 2))).toBe(3);
   });
 
   it("returns null for empty ink", () => {
@@ -55,15 +57,15 @@ describe("brushScore at the trial's accept score (identity, not beauty)", () => 
     });
   }
 
-  it.each(brushCharacters)("accepts %s written in the model's stroke order with a hand's wobble", (character) => {
+  it.each(handCharacters)("accepts %s written in the model's stroke order with a hand's wobble", (character) => {
     seed = 11;
-    const scores = Array.from({ length: 200 }, () => brushScore(character, handwritten(brushLessons[character].guide)));
+    const scores = Array.from({ length: 200 }, () => brushScore(character, handwritten(guideFor(character)!.strokes)));
     expect(scores.filter((score) => score !== null && score >= writeAcceptScore)).toHaveLength(200);
   });
 
-  it.each(brushCharacters)("still needs the right stroke count for %s", (character) => {
+  it.each(handCharacters)("still needs the right stroke count for %s", (character) => {
     seed = 12;
-    const ink = handwritten(brushLessons[character].guide);
+    const ink = handwritten(guideFor(character)!.strokes);
     expect(brushScore(character, ink.slice(1))).toBeNull();
     expect(brushScore(character, [...ink, [{ x: 200, y: 200 }, { x: 210, y: 210 }]])).toBeNull();
   });
@@ -111,7 +113,7 @@ describe("brushScore at the trial's accept score (identity, not beauty)", () => 
       expect(shapeScore("雨", [top, left, hook, middle, reversed(dot1), dot2, reversed(dot3), dot4])).toBeGreaterThanOrEqual(writeAcceptScore);
     });
 
-    it.each(brushCharacters)("accepts %s written by hand in any stroke order", (character) => {
+    it.each(handCharacters)("accepts %s written by hand in any stroke order", (character) => {
       seed = 13;
       const shuffled = (ink: Ink): Ink => {
         const out = [...ink];
@@ -121,18 +123,18 @@ describe("brushScore at the trial's accept score (identity, not beauty)", () => 
         }
         return out;
       };
-      const scores = Array.from({ length: 200 }, () => shapeScore(character, shuffled(handwritten(brushLessons[character].guide))));
+      const scores = Array.from({ length: 200 }, () => shapeScore(character, shuffled(handwritten(guideFor(character)!.strokes))));
       expect(scores.filter((score) => score !== null && score >= writeAcceptScore)).toHaveLength(200);
     });
 
-    it.each(brushCharacters)("still needs the right stroke count for %s", (character) => {
-      const { guide } = brushLessons[character];
+    it.each(handCharacters)("still needs the right stroke count for %s", (character) => {
+      const guide = guideFor(character)!.strokes;
       expect(shapeScore(character, guide.slice(1))).toBeNull();
       expect(shapeScore(character, [...guide, [{ x: 200, y: 200 }, { x: 210, y: 210 }]])).toBeNull();
     });
 
     it("rejects another character's shape at the right stroke count", () => {
-      const soil = brushLessons["土"].guide, water = brushLessons["水"].guide;
+      const soil = guideFor("土")!.strokes, water = guideFor("水")!.strokes;
       // 土 padded to 8 strokes for 雨; 水 squeezed into 3 strokes for 土; 土 split to 4 strokes for 水.
       expect(shapeScore("雨", [...split(soil[0], 3), ...split(soil[1], 3), ...split(soil[2], 2)])).toBeNull();
       expect(shapeScore("土", [water[0], water[1], [water[2][0], water[3].at(-1)!]])).toBeNull();
@@ -239,12 +241,12 @@ describe("hand coaching copy (step 05 addendum C)", () => {
   const r = (base: string, reading: string) => `<ruby>${base}<rt>${reading}</rt></ruby>`;
 
   it("writes the 土 and 水 lines in kanji with ruby", () => {
-    expect(brushLessons.土.coaching).toEqual([
+    expect(guideFor("土")!.coaching).toEqual([
       `${r("上", "うえ")}の ${r("横線", "よこせん")}は、${r("少", "すこ")}し ${r("短", "みじか")}く。`,
       `${r("真", "ま")}ん${r("中", "なか")}の ${r("線", "せん")}を、まっすぐ ${r("下", "した")}へ。`,
       `${r("下", "した")}の ${r("横線", "よこせん")}を、${r("上", "うえ")}より ${r("長", "なが")}く。`,
     ]);
-    expect(brushLessons.水.coaching).toEqual([
+    expect(guideFor("水")!.coaching).toEqual([
       `${r("真", "ま")}ん${r("中", "なか")}を ${r("下", "した")}へ。${r("終", "お")}わりで、${r("左", "ひだり")}に はねよう。`,
       `${r("左", "ひだり")}の ${r("線", "せん")}は、${r("曲", "ま")}がってから ${r("下", "した")}へ。`,
       `${r("右上", "みぎうえ")}から、${r("真", "ま")}ん${r("中", "なか")}に ${r("向", "む")}かって はらおう。`,
@@ -253,15 +255,72 @@ describe("hand coaching copy (step 05 addendum C)", () => {
   });
 
   it("writes the 雨 lines in kanji with ruby", () => {
-    const reversed = structuredClone(brushLessons.雨.guide);
+    const reversed = structuredClone(guideFor("雨")!.strokes);
     reversed[0] = [...reversed[0]].reverse();
     expect(coachBrush("雨", reversed).message).toBe(`${r("左", "ひだり")}から ${r("右", "みぎ")}へ、${r("横", "よこ")}に ${r("書", "か")}こう。`);
     const messages = new Set<string>();
     for (let i = 0; i < 8; i++) {
-      const ink = structuredClone(brushLessons.雨.guide);
+      const ink = structuredClone(guideFor("雨")!.strokes);
       ink[i] = ink[i].map(({ x, y }) => ({ x: x + 40, y: y + 25 }));
       messages.add(coachBrush("雨", ink).message);
     }
     for (const message of messages) expect(message).toContain("<ruby>");
+  });
+});
+
+describe("scorer on thin and tall guides (step 10)", () => {
+  const line = (x1: number, y1: number, x2: number, y2: number): Stroke => [{ x: x1, y: y1 }, { x: x2, y: y2 }];
+  const one: Ink = [line(60, 200, 340, 200)];
+  const vertical: Ink = [line(200, 60, 200, 340)];
+  const kawa: Ink = [line(100, 70, 105, 330), line(200, 60, 200, 340), line(300, 70, 295, 330)];
+  const guideOf = (strokes: Ink): StrokeGuide =>
+    ({ strokes, numbers: null, types: null, turns: {}, coaching: null, source: "kanjivg", reviewStatus: "provisional" });
+  const jitter = (ink: Ink, seed: number): Ink => {
+    let s = seed;
+    const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    return ink.map((stroke) => stroke.map(({ x, y }) => ({ x: Math.round(x + (r() * 2 - 1) * 8), y: Math.round(y + (r() * 2 - 1) * 8) })));
+  };
+  let restore = () => {};
+  beforeEach(() => { restore = registerGuidesForTest({ 一: guideOf(one), 十: guideOf(vertical), 川: guideOf(kawa) }); });
+  afterEach(() => restore());
+
+  it.each([["一", one], ["十", vertical], ["川", kawa]] as const)("scores %s against itself and a ±8 jitter", (kanji, strokes) => {
+    expect(brushScore(kanji, strokes)).toBeGreaterThanOrEqual(96);
+    expect(shapeScore(kanji, strokes)).toBeGreaterThanOrEqual(96);
+    for (let seed = 1; seed <= 20; seed++) expect(brushScore(kanji, jitter(strokes, seed))).toBeGreaterThanOrEqual(50);
+  });
+
+  it("does not reject a thin 一 on height, but rejects a short one on width", () => {
+    expect(brushScore("一", [line(100, 200, 300, 206)])).toBeGreaterThanOrEqual(90);
+    expect(shapeScore("一", [line(100, 200, 300, 206)])).toBeGreaterThanOrEqual(90);
+    expect(brushScore("一", [line(100, 200, 160, 200)])).toBeNull();
+    expect(shapeScore("一", [line(100, 200, 160, 200)])).toBeNull();
+  });
+
+  it("checks the vertical axis of a vertical guide, not the horizontal", () => {
+    expect(brushScore("十", [line(200, 60, 206, 340)])).toBeGreaterThanOrEqual(90);
+    expect(brushScore("十", [line(200, 100, 200, 160)])).toBeNull();
+  });
+
+  it("still scores a 一 written as a slanted line below D", () => {
+    expect(brushScore("一", [line(60, 120, 340, 280)]) ?? 0).toBeLessThan(50);
+  });
+
+  it("keeps the size check on both axes for a guide that fills both", () => {
+    expect(brushScore("川", kawa.map((s) => s.map(({ x, y }) => ({ x: Math.round(x / 3 + 130), y }))))).toBeNull();
+  });
+
+  it("coaches with the generic line and a guide on the ink's box for a guide without coaching", () => {
+    const coach = coachBrush("川", [line(100, 70, 105, 330), line(200, 60, 200, 340), line(300, 70, 250, 330)]);
+    expect(coach.message).toContain("3");
+    expect(coach.message).toContain("画目");
+    expect(coach.guide).toHaveLength(2);
+    expect(coach.guide[1].y).toBeGreaterThan(300);
+  });
+
+  it("returns null for a kanji with no guide", () => {
+    expect(brushScore("火", [line(60, 60, 340, 340)])).toBeNull();
+    expect(shapeScore("火", [line(60, 60, 340, 340)])).toBeNull();
+    expect(strokeCountMismatch("火", [line(60, 60, 340, 340)])).toBeNull();
   });
 });

@@ -225,7 +225,7 @@ export function mountNeighborhood(
     garden: image(gardenPin), park: image(parkPin), paint: image(paintPin), brush: image(brushPin), studio: image(studioPin),
     teacher: image(teacherArt), letter: '<span class="quest-letter"></span>',
   };
-  const brushNames: Record<BrushCharacter, string> = { 雨: "雨", 土: "土", 水: "水" };
+  const brushNames: Partial<Record<BrushCharacter, string>> = { 雨: "雨", 土: "土", 水: "水" };
   let shown: QuestEntry[] = [];
 
   function questRow(entry: QuestEntry): string {

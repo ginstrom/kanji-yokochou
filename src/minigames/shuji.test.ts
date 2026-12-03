@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { appendStroke, brushLessons, clearDraft, hasGuide } from "../brush";
+import { guideFor } from "../strokes";
+import { appendStroke, clearDraft, hasGuide } from "../brush";
 import type { BrushCharacter, Ink } from "../brush";
 import { kanji10 } from "../curriculum";
 import type { Kanji10 } from "../curriculum";
@@ -41,7 +42,7 @@ function draw(p: Progress, ink: Ink): void {
   for (const stroke of ink) appendStroke(p.brush, structuredClone(stroke));
 }
 
-const guide = (k: BrushCharacter): Ink => structuredClone(brushLessons[k].guide);
+const guide = (k: BrushCharacter): Ink => structuredClone(guideFor(k)!.strokes);
 const tomorrow = `${ruby("明日", "あした")} また ${ruby("出", "で")}るよ`;
 
 describe("shuji adapter (C6)", () => {

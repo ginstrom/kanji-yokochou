@@ -1,4 +1,4 @@
-import { brushCharacters, brushScore, shapeScore, validInk } from "./brush";
+import { handCharacters, brushScore, shapeScore, validInk } from "./brush";
 import type { Ink } from "./brush";
 import { kanji10, kanjiReading, tasks } from "./curriculum";
 import type { Kanji10, Task } from "./curriculum";
@@ -359,7 +359,7 @@ export function suggest(
     run.responses[item.id]?.outcome === "correct") || (p.learning.skills[`${kanji}:read`]?.unaided ?? 0) > 0;
   return {
     kanji, task, items: errandItems(kanji, task), line: errandLine({ kanji, task }, readingKnown),
-    createdOn: day, done: false, brushLink: task === "order" && oneOf(brushCharacters, kanji),
+    createdOn: day, done: false, brushLink: task === "order" && oneOf(handCharacters, kanji),
   };
 }
 

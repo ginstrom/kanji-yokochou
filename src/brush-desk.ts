@@ -1,10 +1,11 @@
 import teacher from "./assets/sprites/brush_teacher.png";
 import {
-  brushLessons, brushScore, clearDraft, coachBrush, confidentRain, plane, practicePercent, practiceRanks, saveSheet,
+  brushScore, clearDraft, coachBrush, confidentRain, plane, practicePercent, practiceRanks, saveSheet,
   appendStroke, strokeCountMismatch,
 } from "./brush";
 import type { BrushCharacter, BrushMode, Stroke } from "./brush";
 import { kanjiReading } from "./curriculum";
+import { guideFor } from "./strokes";
 import type { Kanji10 } from "./curriculum";
 import { attachInkInput, drawInk, paintInk } from "./ink-pad";
 import type { MinigameDeps, MinigameView } from "./minigames/types";
@@ -28,13 +29,14 @@ const line = ruby("線", "せん");
 const modes: [BrushMode, string][] = [["model", modelWord], ["trace", "なぞり"]];
 
 function drawGuide(context: CanvasRenderingContext2D, character: BrushCharacter, guideColor: string): void {
-  const { guide } = brushLessons[character];
-  drawInk(context, guide, guideColor, 10);
+  const { strokes, numbers } = guideFor(character)!;
+  drawInk(context, strokes, guideColor, 10);
   context.fillStyle = "#635b51";
   context.font = "16px system-ui";
-  guide.forEach(([start], index) => {
+  strokes.forEach(([start], index) => {
     const offset = character === "雨" && index === 2 ? 10 : -15;
-    context.fillText(String(index + 1), start.x + offset, start.y - 10);
+    const at = numbers?.[index] ?? { x: start.x + offset, y: start.y - 10 };
+    context.fillText(String(index + 1), at.x, at.y);
   });
 }
 
@@ -212,7 +214,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
     const { character } = brush;
     const kanji = visit.card.split(":")[0] as Kanji10;
     if (character !== displayedCharacter) {
-      const { guide } = brushLessons[character];
+      const guide = guideFor(character)!.strokes;
       model.setAttribute("aria-label", `${character}の お手本`);
       sheet.setAttribute("aria-label", `${character}を 書く 紙`);
       modelCtx.clearRect(0, 0, plane, plane);

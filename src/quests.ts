@@ -1,4 +1,4 @@
-import { brushCharacters, practiceRanks } from "./brush";
+import { handCharacters, practiceRanks } from "./brush";
 import type { BrushCharacter, PracticeRank } from "./brush";
 import { nextReview } from "./progress";
 import type { Place, Progress } from "./progress";
@@ -94,12 +94,12 @@ const targets: Record<QuestId, QuestTarget | null> = {
 const cleared = (p: Progress, c: BrushCharacter): number => p.ranks.shuji[c]?.cleared ?? 0;
 
 function brushChips(p: Progress): NonNullable<QuestEntry["chips"]> {
-  return brushCharacters.map((character) => ({ character, next: practiceRanks[cleared(p, character)] ?? "S" }));
+  return handCharacters.map((character) => ({ character, next: practiceRanks[cleared(p, character)] ?? "S" }));
 }
 
-/** The character with the fewest cleared ranks; ties go to `brushCharacters` order. */
+/** The character with the fewest cleared ranks; ties go to `handCharacters` order. */
 function lowestBrush(p: Progress): BrushCharacter {
-  return brushCharacters.reduce((low, c) => (cleared(p, c) < cleared(p, low) ? c : low));
+  return handCharacters.reduce((low, c) => (cleared(p, c) < cleared(p, low) ? c : low));
 }
 
 function entry(p: Progress, id: QuestId, state: QuestState, status: string): QuestEntry {
@@ -153,7 +153,7 @@ function paint(p: Progress): Rule {
 
 function brush(p: Progress): Rule {
   if (!isStreetOpen(p.garden)) return null;
-  if (brushCharacters.every((c) => cleared(p, c) === 5)) return { state: "done" };
+  if (handCharacters.every((c) => cleared(p, c) === 5)) return { state: "done" };
   return { state: Object.keys(p.ranks.shuji).length > 0 || p.brush.sheets.length > 0 ? "doing" : "new" };
 }
 

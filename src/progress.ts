@@ -4,7 +4,7 @@ import { scheduleReview, skillIds } from "./reading";
 import type { ReadingAttempt, ReadingEvidence, Review, Skill } from "./reading";
 import { colors, reviewGroups, scenes } from "./scenes";
 import type { PaintColor, ReviewSceneId, SceneId } from "./scenes";
-import { brushCharacters, emptyBrush, readBrush, validBrush } from "./brush";
+import { handCharacters, emptyBrush, readBrush, validBrush } from "./brush";
 import type { BrushProgress } from "./brush";
 import { discoveries } from "./street";
 import type { Chapter, Street } from "./street";
@@ -104,7 +104,7 @@ export function upgradeToV4(p: ProgressV3, day: number): Progress {
     if (record?.review) srs.cards[skill as KanjiSkill] = cardFromReview(record.review);
   }
   const practice = p.brush.practice ?? {};
-  for (const c of brushCharacters) {
+  for (const c of handCharacters) {
     if (practice[c] && !srs.cards[`${c}:order`]) {
       srs.cards[`${c}:order`] = { reps: 1, interval: 1, ease: 2.5, lapses: 0, due: day, lastDay: day - 1 };
     }

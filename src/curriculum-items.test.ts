@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { brushLessons } from "./brush";
+import { guideFor } from "./strokes";
+
 import { kanji10 } from "./curriculum";
 import { itemById, items, practiceWriteItem, resultLines, served, suggestionLines, tileLayout, trialPrompts, trialSlots, type ReadItem } from "./curriculum-items";
 
@@ -73,7 +74,7 @@ describe("item bank", () => {
       if (item.task !== "order") continue;
       expect(item.answer).toBe(item.stroke);
       expect(item.stroke).toBeGreaterThanOrEqual(1);
-      expect(item.stroke).toBeLessThanOrEqual(brushLessons[item.kanji].guide.length);
+      expect(item.stroke).toBeLessThanOrEqual(guideFor(item.kanji)!.strokes.length);
     }
   });
 });

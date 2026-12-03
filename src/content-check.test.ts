@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { Kanji10 } from "./curriculum";
 import { items, trialSlots, type CountItem, type Item, type OrderItem, type ReadItem, type WriteItem } from "./curriculum-items";
-import { contentProblems, coverageReport, unapprovedServedItems } from "./content-check";
+import { contentProblems, coverageReport, guideProblems, unapprovedGuides, unapprovedServedItems } from "./content-check";
+import { guideFor, registerGuidesForTest } from "./strokes";
+import type { StrokeGuide } from "./strokes";
 
 const read = items["t10-read-yasu-01"] as ReadItem;
 const write = items["t10-write-ame-01"] as WriteItem;
@@ -88,5 +91,66 @@ describe("release check and report", () => {
     expect(report).toMatch(/gap/);
     expect(report).toMatch(/exposure only.*: 一 花 犬 二/);
     expect(report).toMatch(/provisional.*31/);
+  });
+});
+
+describe("guideProblems and unapprovedGuides", () => {
+  const line = (x1: number, y1: number, x2: number, y2: number) => [{ x: x1, y: y1 }, { x: x2, y: y2 }];
+  const guide = (strokes: StrokeGuide["strokes"], over: Partial<StrokeGuide> = {}): StrokeGuide =>
+    ({ strokes, numbers: null, types: null, turns: {}, coaching: null, source: "kanjivg", reviewStatus: "provisional", ...over });
+  const withGuides = (guides: Partial<Record<Kanji10, StrokeGuide>>, run: () => void) => {
+    const restore = registerGuidesForTest(guides);
+    try { run(); } finally { restore(); }
+  };
+  const good = guide([line(60, 100, 340, 100), line(60, 200, 340, 200), line(60, 300, 340, 300)]);   // 三
+
+  it("is empty for the shipped data", () => {
+    expect(guideProblems()).toEqual([]);
+    expect(unapprovedGuides()).toEqual([]);
+  });
+
+  it("accepts a sound registered guide", () => {
+    withGuides({ 三: good }, () => expect(guideProblems()).toEqual([]));
+  });
+
+  it("flags a stroke count that differs from the ledger", () => {
+    withGuides({ 三: guide([line(60, 100, 340, 100), line(60, 200, 340, 200)]) }, () =>
+      expect(guideProblems().join("\n")).toMatch(/三.*2 strokes.*ledger.*3/));
+  });
+
+  it("flags a point off the plane or not an integer", () => {
+    withGuides({ 三: guide([line(60, 100, 440, 100), line(60, 200, 340, 200), line(60, 300, 340.5, 300)]) }, () =>
+      expect(guideProblems().join("\n")).toMatch(/三.*plane/));
+  });
+
+  it("flags a guide that does not score 96 against itself", () => {
+    const bent = { ...guideFor("雨")!, strokes: guideFor("雨")!.strokes.map((s, i) => (i === 4 ? s.map(({ x, y }) => ({ x: x + 120, y: y + 60 })) : s)) };
+    withGuides({ 雨: bent }, () => expect(guideProblems().join("\n")).toMatch(/雨.*against itself/));
+  });
+
+  it("flags a guide that a +-8 jitter pushes below D", () => {
+    const tiny = guide([line(100, 100, 108, 100), line(100, 110, 108, 110), line(100, 120, 108, 120)]);
+    withGuides({ 三: tiny }, () => expect(guideProblems().join("\n")).toMatch(/三.*jitter/));
+  });
+
+  it("flags a guide that still scores 50 or more in reverse order", () => {
+    const mirror = guide([line(60, 100, 340, 100), line(200, 80, 200, 340), line(60, 140, 340, 140)]);
+    withGuides({ 三: mirror }, () => expect(guideProblems().join("\n")).toMatch(/三.*reverse/));
+  });
+
+  it("does not flag the reverse order of a guide whose strokes are all alike", () => {
+    const same = guide([line(60, 100, 340, 100), line(60, 100, 340, 100), line(60, 100, 340, 100)]);
+    withGuides({ 三: same }, () => expect(guideProblems().join("\n")).not.toMatch(/reverse/));
+  });
+
+  it("lists registered guides that are not approved, served ones first", () => {
+    withGuides({ 森: good, 一: guide([line(60, 200, 340, 200)]), 火: guide([line(60, 100, 340, 100)], { reviewStatus: "approved" }) }, () =>
+      expect(unapprovedGuides()).toEqual(["一", "森"]));
+  });
+
+  it("flags a served order or write item whose kanji has no guide", () => {
+    const order = items["t10-order-tsuchi-01"] as OrderItem;
+    const stray: OrderItem = { ...order, id: "p10-order-stray-01", pool: "practice", kanji: "火", stroke: 1, answer: 1 };
+    expect(problems([stray]).join("\n")).toMatch(/p10-order-stray-01.*guide/);
   });
 });
