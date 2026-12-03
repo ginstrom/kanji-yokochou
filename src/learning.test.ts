@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyLearning, migrateLearning, recordAnswer, recordBrushScored, recordExposure, validLearning } from "./learning";
-import type { LearningState } from "./learning";
+import type { LearningState, LegacySkillRecord, SkillRecord } from "./learning";
 import type { Item, Pool } from "./curriculum-items";
 import type { Kanji10, Task } from "./curriculum";
 import { emptyBrush } from "./brush";
@@ -21,7 +21,7 @@ describe("recordExposure", () => {
     const l = emptyLearning();
     recordExposure(l, "水:read", 105);
     recordExposure(l, "水:read", 100);
-    expect(l.skills["水:read"]).toEqual({ exposures: 2, firstSeen: 100, lastSeen: 105, hinted: 0, unaided: 0, missed: 0, review: null });
+    expect(l.skills["水:read"]).toEqual({ exposures: 2, firstSeen: 100, lastSeen: 105, hinted: 0, unaided: 0, missed: 0 });
   });
 });
 
@@ -30,7 +30,8 @@ describe("recordBrushScored", () => {
     const l = emptyLearning();
     recordBrushScored(l, "雨");
     expect(Object.keys(l.skills)).toEqual(["雨:order"]);
-    expect(l.skills["雨:order"]).toMatchObject({ hinted: 1, review: null, unaided: 0 });
+    expect(l.skills["雨:order"]).toMatchObject({ hinted: 1, unaided: 0 });
+    expect(l.skills["雨:order"]).not.toHaveProperty("review");
   });
 });
 
@@ -58,14 +59,14 @@ describe("practice answers", () => {
   it("an unclear answer is exposure only", () => {
     const l = emptyLearning();
     recordAnswer(l, practice("a"), { outcome: "unclear", hinted: false, retried: false }, 100, null);
-    expect(l.skills["雨:read"]).toEqual({ exposures: 1, firstSeen: 100, lastSeen: 100, hinted: 0, unaided: 0, missed: 0, review: null });
+    expect(l.skills["雨:read"]).toEqual({ exposures: 1, firstSeen: 100, lastSeen: 100, hinted: 0, unaided: 0, missed: 0 });
   });
   it("a repeated first-try correct answer does not raise unaided", () => {
     const l = emptyLearning();
     recordAnswer(l, practice("a"), first, 100, null);
     recordAnswer(l, practice("a"), first, 101, null);
     expect(l.skills["雨:read"]?.unaided).toBe(1);
-    expect(l.skills["雨:read"]?.review).toBeNull();
+    expect(l.skills["雨:read"]).not.toHaveProperty("review");
     expect(l.items["p10-read-a"]?.day).toBe(101);
   });
   it("a hinted first answer then an unhinted correct one does not raise unaided", () => {
@@ -96,14 +97,14 @@ describe("trial answers", () => {
   it("unclear is exposure only", () => {
     const l = emptyLearning();
     recordAnswer(l, trial("a"), { outcome: "unclear", hinted: false, retried: false }, 100, null);
-    expect(l.skills["雨:read"]).toMatchObject({ exposures: 1, unaided: 0, missed: 0, review: null });
+    expect(l.skills["雨:read"]).toMatchObject({ exposures: 1, unaided: 0, missed: 0 });
   });
   it("answering the same item again keeps unaided but updates the item day", () => {
     const l = emptyLearning();
     recordAnswer(l, trial("a"), first, 100, null);
     recordAnswer(l, trial("a"), first, 105, null);
     expect(l.skills["雨:read"]?.unaided).toBe(1);
-    expect(l.skills["雨:read"]?.review).toBeNull();
+    expect(l.skills["雨:read"]).not.toHaveProperty("review");
     expect(l.items["t10-read-a"]).toEqual({ day: 105, outcome: "correct", hinted: false });
   });
   it("correct ignores result.hinted and result.retried", () => {
@@ -151,7 +152,7 @@ describe("card grading (step 03)", () => {
     const srs = emptySrs(10);
     const l = answer(srs, practice("a"), "correct");
     expect(srs.cards[key]).toEqual(grade("good", 10));
-    expect(l.skills[key]).toMatchObject({ unaided: 1, hinted: 0, review: null });
+    expect(l.skills[key]).toMatchObject({ unaided: 1, hinted: 0 });
   });
   it("a hinted or retried correct practice answer grades hard", () => {
     for (const flags of [{ hinted: true }, { retried: true }]) {
@@ -197,7 +198,7 @@ describe("card grading (step 03)", () => {
       const before = JSON.stringify(srs);
       const l = answer(srs, it, "unclear");
       expect(JSON.stringify(srs)).toBe(before);
-      expect(l.skills[key]).toMatchObject({ exposures: 1, unaided: 0, hinted: 0, missed: 0, review: null });
+      expect(l.skills[key]).toMatchObject({ exposures: 1, unaided: 0, hinted: 0, missed: 0 });
     }
   });
   it("srs null records the same evidence and writes no card", () => {
@@ -210,16 +211,16 @@ describe("card grading (step 03)", () => {
       }
     }
   });
-  it("never writes SkillRecord.review and keeps an existing value", () => {
+  it("never writes SkillRecord.review and leaves a legacy value alone", () => {
     const l = emptyLearning();
     const review = { due: 150, lastDay: 140, streak: 2 };
-    l.skills[key] = { exposures: 0, firstSeen: null, lastSeen: null, hinted: 0, unaided: 0, missed: 0, review: { ...review } };
+    l.skills[key] = { exposures: 0, firstSeen: null, lastSeen: null, hinted: 0, unaided: 0, missed: 0, review: { ...review } } as SkillRecord;
     const srs = emptySrs(10);
     recordAnswer(l, trial("a"), first, 10, srs);
     recordAnswer(l, practice("b"), { outcome: "incorrect", hinted: false, retried: true }, 11, srs);
-    expect(l.skills[key]?.review).toEqual(review);
+    expect((l.skills[key] as LegacySkillRecord).review).toEqual(review);
     const fresh = answer(srs, trial("c", "土"), "correct");
-    expect(fresh.skills["土:read"]?.review).toBeNull();
+    expect(fresh.skills["土:read"]).not.toHaveProperty("review");
   });
   it("leaves srs.done, srs.intro and other cards alone", () => {
     const srs = emptySrs(10);
@@ -276,7 +277,7 @@ describe("migrateLearning", () => {
     for (const k of ["白", "赤", "花", "一"] as const) expect(s[`${k}:read`]).toMatchObject({ exposures: 1, firstSeen: 102 });
     expect(s["雨:order"]?.hinted).toBe(2);
     expect(s["土:order"]).toBeUndefined();
-    expect(Object.values(s).every((r) => r?.unaided === 0 && r.review === null)).toBe(true);
+    expect(Object.values(s).every((r) => r?.unaided === 0 && !("review" in r!))).toBe(true);
   });
   it("returns an empty state for an empty save", () => {
     expect(migrateLearning({ evidence: {}, brush: emptyBrush() })).toEqual(emptyLearning());
@@ -290,7 +291,7 @@ describe("migrateLearning", () => {
 });
 
 describe("validLearning", () => {
-  const record = { exposures: 0, firstSeen: null, lastSeen: null, hinted: 0, unaided: 0, missed: 0, review: null };
+  const record = { exposures: 0, firstSeen: null, lastSeen: null, hinted: 0, unaided: 0, missed: 0 };
   const withSkill = (key: string, patch: object = {}): unknown => ({ skills: { [key]: { ...record, ...patch } }, items: {} });
   it("accepts empty and migrated states", () => {
     expect(validLearning(emptyLearning())).toBe(true);
@@ -299,12 +300,20 @@ describe("validLearning", () => {
     recordAnswer(l, trial("a"), first, 100, null);
     expect(validLearning(l)).toBe(true);
   });
+  it("accepts the legacy review only for v1–v4 saves (step 16 drops it)", () => {
+    const legacy = withSkill("雨:read", { review: { due: 2, lastDay: 1, streak: 3 } });
+    expect(validLearning(legacy, true)).toBe(true);
+    expect(validLearning(withSkill("雨:read", { review: null }), true)).toBe(true);
+    expect(validLearning(withSkill("雨:read"), true)).toBe(true);
+    expect(validLearning(legacy)).toBe(false);
+    expect(validLearning(withSkill("雨:read", { review: null }))).toBe(false);
+  });
   it("rejects malformed values", () => {
     expect(validLearning(withSkill("猫:read"))).toBe(false);
     expect(validLearning(withSkill("雨:draw"))).toBe(false);
     expect(validLearning(withSkill("雨:read", { missed: -1 }))).toBe(false);
     expect(validLearning(withSkill("雨:read", { firstSeen: 1.5 }))).toBe(false);
-    expect(validLearning(withSkill("雨:read", { review: { due: 2, lastDay: 1, streak: 4 } }))).toBe(false);
+    expect(validLearning(withSkill("雨:read", { review: { due: 2, lastDay: 1, streak: 4 } }), true)).toBe(false);
     expect(validLearning({ skills: {}, items: { "t10-read-a": { day: 1, outcome: "maybe", hinted: false } } })).toBe(false);
     expect(validLearning({ skills: {}, items: { "t10-read-a": { day: 1.5, outcome: "correct", hinted: false } } })).toBe(false);
     expect(validLearning({ skills: {}, items: { nonsense: { day: 1, outcome: "correct", hinted: false } } })).toBe(false);

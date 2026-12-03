@@ -2,6 +2,8 @@ import { catalog, grantSpec } from "./catalog";
 import type { DecorationId, GrantId, GrantSpec, SeedId, ToolId } from "./catalog";
 import type { Progress } from "./progress";
 
+export type { FrontSpot } from "./catalog";
+
 // The only writer of wallet.earned, inventory and grants (design 5.7). Mutates in place; the caller persists once.
 // Nothing here imports the trial: rewards never feed evidence.
 

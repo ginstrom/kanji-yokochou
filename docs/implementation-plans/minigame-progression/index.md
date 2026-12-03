@@ -68,7 +68,7 @@
 | **Slice 3** | | **garden plots** | | | |
 | 14 | [14-garden-view-extract.md](14-garden-view-extract.md) | `main.ts` split: garden rendering and handlers move to `garden-view.ts`, no behaviour change | 09 | sonnet | done (`3504951`) |
 | 15 | [15-catalog-rewards.md](15-catalog-rewards.md) | `catalog.ts` entries and `rewards.ts` grant/inventory core (idempotent grants, seed counts) | 02 | sonnet | done (`c1220d0`) |
-| 16 | [16-garden-v5.md](16-garden-v5.md) | Garden v5 model and pure actions, save v5 migration (drops legacy fields), `isBehind` sown/harvested, opening rules; existing opening UI still plays | 14, 15 | opus | pending |
+| 16 | [16-garden-v5.md](16-garden-v5.md) | Garden v5 model and pure actions, save v5 migration (drops legacy fields), `isBehind` sown/harvested, opening rules; existing opening UI still plays | 14, 15 | opus | done |
 | 17 | [17-plot-board.md](17-plot-board.md) | 4×3 board, selection, dig/sow/cover/water/fill, seed picker, opening flow §4.4, plot sprites | 16 | opus | pending |
 | 18 | [18-growth-harvest-inventory.md](18-growth-harvest-inventory.md) | Growth on visit days, harvest, もちもの dialog and 手帳 row, `garden` quest, review scenes water plots, growth sprites | 17 | sonnet | pending |
 | **Slice 4** | | **どんぐり, shop and rewards** | | | |
@@ -315,7 +315,7 @@ export interface GardenView { render(): string; handle(action: string, button: H
 export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenView;
 ```
 
-`main.ts` keeps scene notes, `complete`, `retry` and routing, and delegates garden rendering, the soil swipe, `waterSprout` and garden button handling to the view. Later steps add deps (balance, shop, credits) additively. Step 14 also moved `actionLabels`/`choiceButtons` to `src/choice-buttons.ts`; `refresh()` is unused until step 16 and does not call `setTitle`, so step 16 should make it a true render-in-place (reviewer note, `.git/orchestrator/reports/14-step14-reviewer-1.md`).
+`main.ts` keeps scene notes, `complete`, `retry` and routing, and delegates garden rendering, the soil swipe, `waterSprout` and garden button handling to the view. Later steps add deps (balance, shop, credits) additively. Step 14 also moved `actionLabels`/`choiceButtons` to `src/choice-buttons.ts`. Step 16 made `refresh()` a true render-in-place (it sets the title for every stage) and uses it after a cover; `garden-view.ts` also exports the compatibility helpers `legacyStage`, `chooseOpening`, `tendOpening`, `deliverOpening` until step 17 replaces the opening UI.
 
 ### C13. Catalog and rewards (step 15; 19–23 add) — `src/catalog.ts`, `src/rewards.ts`
 
@@ -381,6 +381,8 @@ export function upgradeToV5(p: ProgressV4, day: number): Progress;   // design �
 ```
 
 Opening rules (design §5.6): `isStreetOpen(garden)` = `opening ∈ {planted, sprout, delivered}`; `promoteGarden` moves `planted` → `sprout` on a later day and sets `place = "garden"`; `activeScene()` returns `plant` while `opening === "planting"` and the opening plot is seeded or covered, `sprout` while `opening === "sprout"`. Migration puts the opening plot in cell 8 and records `story:first-packets` for every save past `choose`, giving the other packet ×1.
+
+As built (step 16): `harvest` is implemented and tested; `waterAll` and `move` are not exported yet (step 22). `garden.ts` also exports `newGarden()` and `validGarden()`. `FrontSpot`/`frontSpots` live in `catalog.ts` (re-exported as a type from `rewards.ts`). `ProgressV4` and `LegacyGarden` are exported from `progress.ts`; `validBrush` and `validLearning` take `legacy = false` (v1–v4 saves pass `true`). A migrated `sprout`/`delivered` plot has `plantedOn` = load day − 1 (no older date exists) and `garden.plantedOn` null.
 
 ### C15. Copy added by this plan (provisional)
 

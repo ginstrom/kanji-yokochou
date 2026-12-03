@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  backupUnreadableSave, isBehind, newProgress, places, playtestSaveKey, readProgress, readSave, saveKey, unreadableSuffix, upgradeToV3,
-  upgradeToV4, saveUnlessBehind, writeProgress,
+  backupUnreadableSave, isBehind, newProgress, places, playtestSaveKey, promoteGarden, readProgress, readSave, saveKey,
+  unreadableSuffix, upgradeToV3, upgradeToV4, upgradeToV5, saveUnlessBehind, writeProgress,
 } from "./progress";
-import type { Progress, ProgressV3 } from "./progress";
+import type { LegacyGarden, Progress, ProgressV3, ProgressV4 } from "./progress";
+import type { Garden } from "./garden";
 import { cardFromReview, emptySrs } from "./scheduler";
 import { emptyLearning, migrateLearning } from "./learning";
 import { playtestClockKey } from "./clock";
@@ -12,8 +13,41 @@ import { memoryStorage } from "./test-support/memory-storage";
 import { answerItem, currentItem, startErrand, startRun } from "./trial";
 import type { ItemId } from "./curriculum-items";
 import {
-  fixtureDay, keptFields, maxInk, olderV2Save, v1Saves, v2Saves, v3BadgedSave, v3BrushedSave, v3Save, v4FullSave,
+  fixtureDay, keptFields, maxInk, olderV2Save, v1Saves, v2Saves, v3BadgedSave, v3BrushedSave, v3Save, v4FullSave, v4Gardens,
+  v4StageSave, v5Saves,
 } from "./test-support/fixtures/saves";
+
+/** Design §5.11's v4 → v5 garden table, written out independently of the code. */
+function expectedGarden(old: { stage: string; seed?: string; plantedOn?: number }, day: number): Garden {
+  if (old.stage === "choose") {
+    return { opening: "choose", openingSeed: null, openingCell: null, plantedOn: null, plots: [], sown: 0, harvested: 0 };
+  }
+  const seed = old.seed as Garden["openingSeed"] & string;
+  const base = { openingSeed: seed, openingCell: 8, sown: 1, harvested: 0 };
+  const plot = { cell: 8, seed, plantedOn: null, wateredOn: null, grewOn: null, growth: 0 as const };
+  switch (old.stage) {
+    case "seeds": return { ...base, opening: "planting", plantedOn: null, plots: [{ ...plot, stage: "seeded" }] };
+    case "covered": return { ...base, opening: "planting", plantedOn: null, plots: [{ ...plot, stage: "covered" }] };
+    case "planted": {
+      const on = old.plantedOn!;
+      return { ...base, opening: "planted", plantedOn: on, plots: [{ ...plot, stage: "growing", plantedOn: on, wateredOn: on, grewOn: on }] };
+    }
+    default:
+      return {
+        ...base, opening: old.stage as "sprout" | "delivered", plantedOn: null,
+        plots: [{ ...plot, stage: "growing", plantedOn: day - 1, wateredOn: null, grewOn: day, growth: 1 }],
+      };
+  }
+}
+const otherSeed = (seed: string) => (seed === "flower" ? "komatsuna" : "flower");
+/** `learning` without the legacy `SkillRecord.review`. */
+const stripReviews = (learning: { skills: Record<string, object>; items: object }) => ({
+  ...learning,
+  skills: Object.fromEntries(Object.entries(learning.skills).map(([key, r]) =>
+    [key, Object.fromEntries(Object.entries(r).filter(([field]) => field !== "review"))])),
+});
+/** `brush` without the legacy `practice`. */
+const v5Brush = (brush: object) => Object.fromEntries(Object.entries(brush).filter(([key]) => key !== "practice"));
 
 describe("backupUnreadableSave", () => {
   it("uses the :unreadable suffix", () => {
@@ -67,9 +101,9 @@ describe("save v3", () => {
     expect(places).toContain("trial");
   });
 
-  it("starts new saves at v4 with empty trial fields", () => {
+  it("starts new saves at v5 with empty trial fields", () => {
     expect(newProgress()).toMatchObject({
-      version: 4, studyGrade: 10, learning: emptyLearning(), trial: null, trials: {}, badges: {}, errand: null,
+      version: 5, studyGrade: 10, learning: emptyLearning(), trial: null, trials: {}, badges: {}, errand: null,
     });
   });
 
@@ -86,11 +120,12 @@ describe("save v3", () => {
         });
         continue;
       }
-      it(`loads stage ${stage} as v4`, () => {
+      it(`loads stage ${stage} as v5`, () => {
         const { progress } = load(save);
-        expect(progress.version).toBe(4);
-        expect(progress.garden.stage).toBe(stage);
-        if (progress.garden.stage === "planted") expect(progress.garden.plantedOn).toBe(fixtureDay - 1);
+        expect(progress.version).toBe(5);
+        // The v1 demo kept no planting date: a planted garden is dated the day before load.
+        const legacy = stage === "planted" ? { ...save, plantedOn: fixtureDay - 1 } : save;
+        expect(progress.garden).toEqual(expectedGarden(legacy, fixtureDay));
         expect(progress.introSeen).toBe(true);
         expect(progress.street.metMugi).toBe(stage !== "choose");
         expect(progress).toMatchObject({ studyGrade: 10, learning: emptyLearning(), trial: null, trials: {}, badges: {}, errand: null });
@@ -103,9 +138,11 @@ describe("save v3", () => {
       it(`upgrades ${name} keeping every v2 field`, () => {
         const { progress, trialReset } = load(save);
         expect(trialReset).toBe(false);
-        expect(progress.version).toBe(4);
+        expect(progress.version).toBe(5);
         for (const field of keptFields) {
-          expect(progress[field], field).toEqual(field === "brush" ? { ...save.brush, study: null } : save[field]);
+          const expected = field === "brush" ? { ...v5Brush(save.brush), study: null }
+            : field === "garden" ? expectedGarden(save.garden, fixtureDay) : save[field];
+          expect(progress[field], field).toEqual(expected);
         }
         expect(progress).toMatchObject({ studyGrade: 10, trial: null, trials: {}, badges: {}, errand: null });
         expect(progress.learning).toEqual(migrateLearning(save as never));
@@ -118,9 +155,9 @@ describe("save v3", () => {
       const { progress, trialReset } = load(save);
       expect(trialReset).toBe(false);
       expect(progress).toMatchObject({
-        version: 4, chapter: 10, homeDoor: null, introSeen: true, mapOpen: true, painterPreview: false,
+        version: 5, chapter: 10, homeDoor: null, introSeen: true, mapOpen: true, painterPreview: false,
         street: { metMugi: true, greetingLine: null, discoveries: [] },
-        garden: save.garden, evidence: save.evidence, reviews: save.reviews,
+        garden: expectedGarden(save.garden, fixtureDay), evidence: save.evidence, reviews: save.reviews,
         studyGrade: 10, trial: null, trials: {}, badges: {}, errand: null,
       });
     });
@@ -150,9 +187,10 @@ describe("save v3", () => {
   });
 
   describe("v3", () => {
-    it("loads the full fixture as its v4 upgrade", () => {
+    it("loads the full fixture as its v4 then v5 upgrade", () => {
       const save = v3Save();
-      expect(load(save)).toEqual({ progress: upgradeToV4(save as unknown as ProgressV3, fixtureDay), trialReset: false });
+      const progress = upgradeToV5(upgradeToV4(save as unknown as ProgressV3, fixtureDay), fixtureDay);
+      expect(load(save)).toEqual({ progress, trialReset: false });
     });
 
     it("round-trips through writeProgress and readSave", () => {
@@ -168,7 +206,7 @@ describe("save v3", () => {
         const storage = memoryStorage({ [key]: JSON.stringify(v2Saves.delivered) });
         const first = readProgress(storage, key, fixtureDay);
         writeProgress(storage, key, first);
-        expect(JSON.parse(storage.getItem(key)!).version).toBe(4);
+        expect(JSON.parse(storage.getItem(key)!).version).toBe(5);
         expect(readProgress(storage, key, fixtureDay)).toEqual(first);
       }
     });
@@ -191,7 +229,7 @@ describe("save v3", () => {
         const items = { ...save.learning.items, "t10-read-gone-01": { day: 1, outcome: "correct", hinted: false } };
         const { progress, trialReset } = load({ ...save, learning: { ...save.learning, items } });
         expect(progress.learning.items).toEqual(save.learning.items);
-        expect(progress.learning.skills).toEqual(save.learning.skills);
+        expect(progress.learning.skills).toEqual(stripReviews(save.learning).skills);
         expect(trialReset).toBe(false);
       });
 
@@ -241,7 +279,8 @@ describe("save v3", () => {
         ["bad errand", { ...save, errand: { ...save.errand, task: "draw" } }],
         ["bad v2-shaped field", { ...save, place: "moon" }],
         ["missing trial", { ...save, trial: undefined }],
-        ["unknown version", { ...save, version: 5 }],
+        ["v3 fields under version 5", { ...save, version: 5 }],
+        ["unknown version", { ...save, version: 6 }],
       ];
       for (const [name, value] of cases) {
         it(name, () => {
@@ -345,7 +384,7 @@ describe("saveUnlessBehind", () => {
   it("writes over an unreadable save (it was backed up at load)", () => {
     const storage = memoryStorage({ [saveKey]: "{broken" });
     expect(saveUnlessBehind(storage, saveKey, fresh(), fixtureDay)).toBeNull();
-    expect(readProgress(storage, saveKey, fixtureDay).version).toBe(4);
+    expect(readProgress(storage, saveKey, fixtureDay).version).toBe(5);
   });
 
   it("throws when the write fails, so the caller can show the save error", () => {
@@ -496,9 +535,9 @@ describe("save v4 (step 02)", () => {
   const v4Fields = ["srs", "ranks", "grants", "wallet", "inventory"] as const;
   const v3Fixtures = { full: v3Save, brushed: v3BrushedSave, badged: v3BadgedSave };
 
-  it("starts a new save at v4 with the new defaults on the given day", () => {
+  it("starts a new save (now v5) with the v4 defaults on the given day", () => {
     expect(newProgress(12)).toMatchObject({
-      version: 4, srs: emptySrs(12), ranks: { shuji: {} }, grants: {},
+      version: 5, srs: emptySrs(12), ranks: { shuji: {} }, grants: {},
       wallet: { earned: 0, spent: 0, today: { day: 12, cards: [], bonus: false } },
       inventory: { seeds: {}, tools: [], decorations: [] },
     });
@@ -506,11 +545,14 @@ describe("save v4 (step 02)", () => {
     expect(newProgress().srs.intro.day).toBe(0);
   });
 
+  // The v3 → v4 step is checked on upgradeToV4 itself; readSave now continues to v5 (AC11 tests below).
+  const toV4 = (save: unknown): ProgressV4 => upgradeToV4(save as ProgressV3, day);
+
   describe("v3 → v4", () => {
     for (const [name, fixture] of Object.entries(v3Fixtures)) {
-      it(`loads ${name} keeping every v3 field, with the documented brush addition`, () => {
+      it(`upgrades ${name} keeping every v3 field, with the documented brush addition`, () => {
         const save = fixture() as Record<string, unknown>;
-        const { progress } = load(save);
+        const progress = toV4(save);
         expect(progress.version).toBe(4);
         const rest = Object.fromEntries(Object.entries(progress).filter(([key]) =>
           !(v4Fields as readonly string[]).includes(key) && key !== "version" && key !== "brush"));
@@ -526,7 +568,7 @@ describe("save v4 (step 02)", () => {
 
     it("carries 雨 at B and 土 at D with the same sheets and hanging sheet (AC4)", () => {
       const save = v3BrushedSave();
-      const { progress } = load(save);
+      const progress = toV4(save);
       expect(progress.ranks.shuji).toEqual({ 雨: { cleared: 3, best: 40 }, 土: { cleared: 1, best: 0 } });
       expect(progress.brush.sheets).toEqual(save.brush.sheets);
       expect(progress.brush.hanging).toBe(2);
@@ -534,7 +576,7 @@ describe("save v4 (step 02)", () => {
     });
 
     it("makes cards from reviews and a load-day review card for brush-practised kanji", () => {
-      const { cards } = load(v3BrushedSave()).progress.srs;
+      const { cards } = toV4(v3BrushedSave()).srs;
       expect(cards["雨:read"]).toEqual(cardFromReview({ due: 12, lastDay: 9, streak: 2 }));
       expect(cards["雨:read"]).toMatchObject({ interval: 3, reps: 2 });
       const reviewCard = { reps: 1, interval: 1, ease: 2.5, lapses: 0, due: day, lastDay: day - 1 };
@@ -548,21 +590,23 @@ describe("save v4 (step 02)", () => {
       const save = v3BrushedSave();
       const review = { due: 30, lastDay: 27, streak: 3 };
       save.learning.skills["雨:order"] = { ...save.learning.skills["雨:order"], review } as never;
-      expect(load(save).progress.srs.cards["雨:order"]).toEqual(cardFromReview(review));
+      expect(toV4(save).srs.cards["雨:order"]).toEqual(cardFromReview(review));
     });
 
     it("seeds story grants but no rank grants", () => {
-      expect(load(v3BrushedSave()).progress.grants).toEqual({ "quest:park": day });
-      const badged = load(v3BadgedSave()).progress.grants;
+      expect(toV4(v3BrushedSave()).grants).toEqual({ "quest:park": day });
+      const badged = toV4(v3BadgedSave()).grants;
       expect(badged).toEqual({ "quest:park": day, "badge:collar-10": day });
       expect(Object.keys(badged).some((id) => id.startsWith("rank:"))).toBe(false);
       expect(load(v2Saves.fresh).progress.grants).toEqual({});
+      expect(load(v3BrushedSave()).progress.grants).toEqual({ "quest:park": day, "story:first-packets": day });
     });
 
     it("keeps saved ranks above C (PD2)", () => {
       const save = v3BrushedSave();
       save.brush.practice = { 雨: { cleared: 4, best: 10 }, 土: { cleared: 1, best: 0 } };
       expect(load(save).progress.ranks.shuji.雨).toEqual({ cleared: 4, best: 10 });
+      expect(toV4(save).ranks.shuji.雨).toEqual({ cleared: 4, best: 10 });
     });
 
     it("upgradeToV4 does not mutate its input and copies ranks deeply", () => {
@@ -575,20 +619,20 @@ describe("save v4 (step 02)", () => {
       expect(upgraded.version).toBe(4);
     });
 
-    it("loads every v1 and v2 fixture to v4", () => {
+    it("loads every v1 and v2 fixture to v5", () => {
       for (const [stage, save] of Object.entries(v1Saves)) {
         if (stage === "sprout" || stage === "delivered") continue;
-        expect(load(save).progress.version).toBe(4);
+        expect(load(save).progress.version).toBe(5);
       }
-      for (const save of Object.values(v2Saves)) expect(load(save).progress.version).toBe(4);
+      for (const save of Object.values(v2Saves)) expect(load(save).progress.version).toBe(5);
       expect(load(v2Saves.delivered).progress.ranks.shuji).toEqual(v2Saves.delivered.brush.practice);
     });
   });
 
   describe("v4", () => {
-    it("loads the full fixture unchanged", () => {
+    it("loads the full fixture as its v5 upgrade", () => {
       const save = v4FullSave();
-      expect(load(save)).toEqual({ progress: save, trialReset: false });
+      expect(load(save)).toEqual({ progress: upgradeToV5(save as unknown as ProgressV4, day), trialReset: false });
     });
 
     it("round-trips through writeProgress and readSave under both keys", () => {
@@ -605,7 +649,7 @@ describe("save v4 (step 02)", () => {
       const first = readProgress(storage, saveKey, day);
       writeProgress(storage, saveKey, first);
       const stored = JSON.parse(storage.getItem(saveKey)!);
-      expect(stored.version).toBe(4);
+      expect(stored.version).toBe(5);
       expect(stored.ranks.shuji.雨.cleared).toBe(3);
       expect(readProgress(storage, saveKey, day + 5)).toEqual(first);
     });
@@ -618,8 +662,8 @@ describe("save v4 (step 02)", () => {
         inventory: { seeds: { ...save.inventory.seeds, mystery: 3 }, tools: ["sprinkler", "hoe"], decorations: ["gnome", "tanuki"] },
       });
       expect(trialReset).toBe(false);
-      expect(progress.grants).toEqual({ ...save.grants, "quest:nope": 3 });
-      expect(progress.inventory).toEqual(save.inventory);
+      expect(progress.grants).toEqual({ ...save.grants, "quest:nope": 3, "story:first-packets": day });
+      expect(progress.inventory).toEqual({ ...save.inventory, seeds: { ...save.inventory.seeds, komatsuna: 1 } });
     });
 
     describe("per-minigame daily counts (C16)", () => {
@@ -629,7 +673,9 @@ describe("save v4 (step 02)", () => {
         const progress = readProgress(storage, saveKey, day);
         expect("daily" in progress).toBe(false);
         writeProgress(storage, saveKey, progress);
-        expect(JSON.parse(storage.getItem(saveKey)!)).toEqual(save);
+        const written = JSON.parse(storage.getItem(saveKey)!);
+        expect("daily" in written).toBe(false);
+        expect(written).toEqual(upgradeToV5(save as unknown as ProgressV4, day));
       });
 
       it("round-trips a saved count", () => {
@@ -771,6 +817,259 @@ describe("save v4 (step 02)", () => {
       const adopted = saveUnlessBehind(storage, saveKey, stale((p) => { p.grants = {}; }), day);
       expect(adopted).toEqual(stored);
       expect(storage.getItem(saveKey)).toBe(before);
+    });
+  });
+});
+
+describe("save v5 (step 16)", () => {
+  const day = fixtureDay;
+  const load = (save: unknown, key = saveKey) => readSave(memoryStorage({ [key]: JSON.stringify(save) }), key, day);
+  // Fields that must come through the v4 → v5 upgrade deep-equal (AC11). `daily` is checked separately.
+  const kept = [
+    "place", "mapOpen", "introSeen", "chapter", "attempts", "street", "evidence", "reviews", "raincoat", "paint",
+    "reviewPaint", "mailbox", "homeDoor", "painterPreview", "activeReview", "lastReviewDay", "studyGrade", "ranks", "srs",
+    "trial", "trials", "badges", "errand", "wallet",
+  ] as const;
+
+  describe("v4 → v5 (AC11)", () => {
+    for (const stage of Object.keys(v4Gardens) as (keyof typeof v4Gardens)[]) {
+      it(`loads the ${stage} fixture with the §5.11 garden and every listed field`, () => {
+        const save = v4StageSave(stage);
+        const { progress, trialReset } = load(save);
+        expect(trialReset).toBe(false);
+        expect(progress.version).toBe(5);
+        expect(progress.garden).toEqual(expectedGarden(save.garden, day));
+        for (const field of kept) expect(progress[field], field).toEqual(save[field as keyof typeof save]);
+        expect(progress.trial?.kind).toBe("trial");
+        expect(progress.badges["collar-10"]).toEqual({ day: 153, run: 1 });
+        expect(progress.brush).toEqual(v5Brush(save.brush));
+        expect(progress.brush).not.toHaveProperty("practice");
+        expect(progress.brush.sheets).toHaveLength(2);
+        expect(progress.learning).toEqual(stripReviews(save.learning));
+        expect(Object.values(progress.learning.skills).some((r) => "review" in r!)).toBe(false);
+        expect(progress.placements).toEqual({ garden: {}, front: {} });
+        expect(progress.notes).toEqual({ backPay: null });
+        expect("daily" in progress).toBe(false);
+        expect(progress.grants).not.toHaveProperty("quest:sprout");
+        expect(progress.grants).not.toHaveProperty("quest:paint");
+        const { tools, decorations } = save.inventory;
+        if (stage === "choose") {
+          expect(progress.grants).toEqual(save.grants);
+          expect(progress.inventory).toEqual(save.inventory);
+          expect(progress.garden.sown).toBe(0);
+        } else {
+          const seed = (save.garden as { seed: string }).seed;
+          expect(progress.grants).toEqual({ ...save.grants, "story:first-packets": day });
+          const seeds = { ...save.inventory.seeds } as Record<string, number>;
+          seeds[otherSeed(seed)] = (seeds[otherSeed(seed)] ?? 0) + 1;
+          expect(progress.inventory).toEqual({ seeds, tools, decorations });
+          expect(progress.garden.sown).toBe(1);
+        }
+      });
+    }
+
+    it("keeps a v4 daily count unchanged (C16)", () => {
+      const save = { ...v4StageSave("planted"), daily: { shuji: { day: 199, graded: 3 } } };
+      expect(load(save).progress.daily).toEqual({ shuji: { day: 199, graded: 3 } });
+    });
+
+    it("upgradeToV5 does not mutate its input", () => {
+      const v4 = v4StageSave("seeds") as unknown as ProgressV4;
+      const copy = structuredClone(v4);
+      const upgraded = upgradeToV5(v4, day);
+      expect(v4).toEqual(copy);
+      upgraded.inventory.seeds.flower = 99;
+      upgraded.srs.cards["雨:read"]!.due = 1;
+      expect(v4).toEqual(copy);
+    });
+
+    it("migrates every v1, v2 and v3 fixture through to v5 without legacy fields", () => {
+      const fixtures: [string, unknown][] = [
+        ...Object.entries(v1Saves).filter(([stage]) => stage !== "sprout" && stage !== "delivered"),
+        ...Object.entries(v2Saves), ["v3", v3Save()], ["v3 brushed", v3BrushedSave()], ["v3 badged", v3BadgedSave()],
+      ];
+      for (const [name, save] of fixtures) {
+        const { progress } = load(save);
+        const old = ((save as { garden?: LegacyGarden }).garden ?? save) as { stage: string; seed?: string; plantedOn?: number };
+        // A v1 save kept no planting date: a planted garden is dated the day before load.
+        const legacy = old.stage === "planted" && old.plantedOn === undefined ? { ...old, plantedOn: day - 1 } : old;
+        expect(progress.version, name).toBe(5);
+        expect(progress.garden, name).toEqual(expectedGarden(legacy, day));
+        expect(progress.brush, name).not.toHaveProperty("practice");
+        expect(Object.values(progress.learning.skills).some((r) => "review" in r!), name).toBe(false);
+        expect(progress.grants["story:first-packets"], name).toBe(old.stage === "choose" ? undefined : day);
+        expect(progress.placements, name).toEqual({ garden: {}, front: {} });
+        expect(progress.notes, name).toEqual({ backPay: null });
+      }
+      expect(load(v3BrushedSave()).progress.ranks.shuji).toEqual(v3BrushedSave().brush.practice);
+    });
+  });
+
+  describe("v5", () => {
+    it("loads each v5 fixture unchanged and round-trips it under both keys", () => {
+      for (const [name, fixture] of Object.entries(v5Saves)) {
+        const save = fixture();
+        expect(load(save).progress, name).toEqual(save);
+        for (const key of [saveKey, playtestSaveKey]) {
+          const storage = memoryStorage();
+          const { progress } = load(save, key);
+          writeProgress(storage, key, progress);
+          expect(readSave(storage, key, day + 3), name).toEqual({ progress, trialReset: false });
+        }
+      }
+    });
+
+    it("a migrated v4 save survives write and reload as the same v5 save", () => {
+      for (const stage of Object.keys(v4Gardens) as (keyof typeof v4Gardens)[]) {
+        const storage = memoryStorage({ [saveKey]: JSON.stringify(v4StageSave(stage)) });
+        const first = readProgress(storage, saveKey, day);
+        writeProgress(storage, saveKey, first);
+        expect(JSON.parse(storage.getItem(saveKey)!).version).toBe(5);
+        expect(readProgress(storage, saveKey, day + 1), stage).toEqual(first);
+      }
+    });
+
+    it("does not write to storage when it reads", () => {
+      const raw = JSON.stringify(v4StageSave("covered"));
+      const storage = memoryStorage({ [saveKey]: raw });
+      readSave(storage, saveKey, day);
+      expect(storage.getItem(saveKey)).toBe(raw);
+    });
+
+    describe("rejects invalid v5 fields", () => {
+      const save = v5Saves.delivered();
+      const plots = save.garden.plots;
+      const garden = (patch: object) => ({ ...save, garden: { ...save.garden, ...patch } });
+      const plot = (patch: object) => garden({ plots: [plots[0], { ...plots[1], ...patch }] });
+      const cases: [string, unknown][] = [
+        ["duplicate plot cell", plot({ cell: 2 })],
+        ["cell 12", plot({ cell: 12 })],
+        ["growth 5", plot({ growth: 5 })],
+        ["growing with null plantedOn", plot({ plantedOn: null })],
+        ["seed null on a seeded plot", plot({ stage: "seeded", seed: null, plantedOn: null, wateredOn: null, grewOn: null, growth: 0 })],
+        ["decoration placed on a cell with a plot", { ...save, placements: { ...save.placements, garden: { 2: "scarecrow" } } }],
+        ["a decoration in two places", { ...save, placements: { garden: { 5: "tanuki" }, front: { door: "tanuki" } } }],
+        ["negative sown", garden({ sown: -1 })],
+        ["negative harvested", garden({ harvested: -1 })],
+        ["placement key not a cell", { ...save, placements: { ...save.placements, garden: { x: "scarecrow" } } }],
+        ["unknown front spot", { ...save, placements: { ...save.placements, front: { roof: "tanuki" } } }],
+        ["missing placements", { ...save, placements: undefined }],
+        ["bad notes.backPay", { ...save, notes: { backPay: "199" } }],
+        ["missing notes", { ...save, notes: undefined }],
+        ["legacy brush.practice", { ...save, brush: { ...save.brush, practice: {} } }],
+        ["legacy SkillRecord.review", { ...save, learning: v3Save().learning }],
+        ["a v4 garden under version 5", { ...save, garden: { stage: "delivered", seed: "flower" } }],
+        ["bad v4 field", { ...save, wallet: { ...save.wallet, spent: 99 } }],
+      ];
+      for (const [name, value] of cases) {
+        it(name, () => {
+          expect(() => load(value)).toThrow();
+        });
+      }
+    });
+
+    it("drops unknown seed IDs, grant IDs and unknown or unowned placed decorations, and still loads", () => {
+      const save = v5Saves.delivered();
+      const { progress, trialReset } = load({
+        ...save,
+        grants: { ...save.grants, bogus: 4 },
+        inventory: { ...save.inventory, seeds: { ...save.inventory.seeds, mystery: 2 } },
+        placements: { garden: { 5: "scarecrow", 6: "gnome", 7: "lantern" }, front: { door: "tanuki", post: "gnome-2" } },
+      });
+      expect(trialReset).toBe(false);
+      expect(progress.grants).toEqual(save.grants);
+      expect(progress.inventory).toEqual(save.inventory);
+      expect(progress.placements).toEqual(save.placements);
+    });
+
+    it("backs up a corrupt v5 string under :unreadable once", () => {
+      const raw = '{"version":5,"garden":';
+      const storage = memoryStorage({ [saveKey]: raw });
+      expect(() => readSave(storage, saveKey, day)).toThrow();
+      backupUnreadableSave(storage, saveKey);
+      storage.setItem(saveKey, "later");
+      backupUnreadableSave(storage, saveKey);
+      expect(storage.getItem(saveKey + unreadableSuffix)).toBe(raw);
+    });
+
+    it("leaves the furigana, sound and clock keys byte-identical after load and write", () => {
+      const others = { "kanji-no-sanpo:furigana": "on", "kanji-no-sanpo:sound": "off", [playtestClockKey]: "4" };
+      const storage = memoryStorage({ ...others, [saveKey]: JSON.stringify(v4StageSave("sprout")) });
+      writeProgress(storage, saveKey, readProgress(storage, saveKey, day));
+      writeProgress(storage, saveKey, readProgress(storage, saveKey, day));
+      for (const [key, value] of Object.entries(others)) expect(storage.getItem(key)).toBe(value);
+    });
+  });
+
+  describe("isBehind: sown and harvested", () => {
+    const base = (): Progress => load(v5Saves.delivered()).progress;
+
+    it("is true when the stored save sowed or harvested more", () => {
+      const stored = base();
+      stored.garden.sown = 4;
+      expect(isBehind(base(), stored)).toBe(true);
+      const harvested = base();
+      harvested.garden.harvested = 2;
+      expect(isBehind(base(), harvested)).toBe(true);
+    });
+
+    it("is false at equal counts and when this tab is ahead", () => {
+      expect(isBehind(base(), base())).toBe(false);
+      const ahead = base();
+      ahead.garden = { ...ahead.garden, sown: 9, harvested: 9 };
+      expect(isBehind(ahead, base())).toBe(false);
+    });
+
+    it("runs before the existing rules", () => {
+      const next = base();
+      next.trials["trial-k10-town"]!.runs = 9;
+      const stored = base();
+      stored.garden.sown = 4;
+      expect(isBehind(next, stored)).toBe(true);
+    });
+
+    it("a stale tab that sows adopts the stored save", () => {
+      const stored = base();
+      stored.garden.sown = 2;
+      const storage = memoryStorage({ [saveKey]: JSON.stringify(stored) });
+      const before = storage.getItem(saveKey);
+      const stale = base();
+      stale.garden.sown = 1;
+      const adopted = saveUnlessBehind(storage, saveKey, stale, day);
+      expect(adopted).toEqual(stored);
+      expect(storage.getItem(saveKey)).toBe(before);
+    });
+  });
+
+  describe("promoteGarden", () => {
+    const planted = (on: number): Progress => {
+      const p = load(v4StageSave("planted")).progress;
+      p.garden = { ...p.garden, plantedOn: on, plots: [{ ...p.garden.plots[0], plantedOn: on, wateredOn: on, grewOn: on }] };
+      p.place = "trial";
+      return p;
+    };
+
+    it("waits on the planting day", () => {
+      const p = planted(day);
+      const before = structuredClone(p);
+      expect(promoteGarden(p, day)).toBe(false);
+      expect(p).toEqual(before);
+    });
+
+    it("shows the sprout on a later day: opening sprout, place garden, the plant at め", () => {
+      const p = planted(day);
+      expect(promoteGarden(p, day + 1)).toBe(true);
+      expect(p.garden.opening).toBe("sprout");
+      expect(p.place).toBe("garden");
+      expect(p.garden.plots[0]).toMatchObject({ stage: "growing", growth: 1, grewOn: day + 1 });
+      expect(promoteGarden(p, day + 2)).toBe(false);
+    });
+
+    it("leaves every other opening alone", () => {
+      for (const stage of ["choose", "seeds", "covered", "sprout", "delivered"] as const) {
+        const p = load(v4StageSave(stage)).progress;
+        expect(promoteGarden(p, day + 5), stage).toBe(false);
+      }
     });
   });
 });

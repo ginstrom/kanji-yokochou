@@ -1,4 +1,4 @@
-// Save fixtures for the v1 → v2 → v3 migration tests (step 05). Each value is what JSON.parse would return.
+// Save fixtures for the v1 → v5 migration tests (steps 05, 02, 16). Each value is what JSON.parse would return.
 import type { Ink } from "../../brush";
 
 export const fixtureDay = 200;
@@ -226,4 +226,72 @@ export const v4FullSave = () => {
     wallet: { earned: 30, spent: 10, today: { day: 200, cards: ["雨:read", "土:order"], bonus: true } },
     inventory: { seeds: { flower: 2, daikon: 1 }, tools: ["sprinkler"], decorations: ["tanuki"] },
   };
+};
+
+/** The six v4 garden stages (the v3 union, kept unchanged in v4: PD13). */
+export const v4Gardens = {
+  choose: { stage: "choose" },
+  seeds: { stage: "seeds", seed: "flower" },
+  covered: { stage: "covered", seed: "komatsuna" },
+  planted: { stage: "planted", seed: "flower", plantedOn: 198 },
+  sprout: { stage: "sprout", seed: "komatsuna" },
+  delivered: { stage: "delivered", seed: "flower" },
+} as const;
+
+/**
+ * Step 16 (AC11): one v4 save per garden stage, each with brush ranks (the legacy `practice` v4 still carried) and
+ * sheets, an active trial run, a passed badge, `srs` cards, grants, a used wallet, inventory and `review` records.
+ */
+export const v4StageSave = (stage: keyof typeof v4Gardens) => {
+  const full = v4FullSave();
+  return {
+    ...full,
+    garden: v4Gardens[stage],
+    trial: v3Save().trial,
+    brush: { ...full.brush, practice: { 雨: { cleared: 3, best: 40 }, 土: { cleared: 1, best: 0 } } },
+  };
+};
+
+const v5Learning = {
+  skills: {
+    "雨:read": { exposures: 2, firstSeen: 151, lastSeen: 153, hinted: 0, unaided: 1, missed: 0 },
+    "雨:order": { exposures: 0, firstSeen: null, lastSeen: null, hinted: 3, unaided: 0, missed: 0 },
+  },
+  items: { "t10-read-ame-01": { day: 154, outcome: "correct", hinted: false } },
+};
+
+const growingPlot = (cell: number, seed: string, plantedOn: number, growth: number) =>
+  ({ cell, stage: "growing", seed, plantedOn, wateredOn: plantedOn + growth - 1, grewOn: plantedOn + growth, growth });
+
+/** v5 saves (step 16), written as the game writes them. */
+export const v5Saves = {
+  fresh: () => ({
+    ...fresh, ...v3Defaults, version: 5,
+    garden: { opening: "choose", openingSeed: null, openingCell: null, plantedOn: null, plots: [], sown: 0, harvested: 0 },
+    brush: (({ practice: _practice, ...brush }) => ({ ...brush, study: null }))(emptyBrush),
+    srs: { cards: {}, intro: { day: 200, kanji: [] }, done: 0 }, ranks: { shuji: {} }, grants: {},
+    wallet: { earned: 0, spent: 0, today: { day: 200, cards: [], bonus: false } },
+    inventory: { seeds: {}, tools: [], decorations: [] },
+    placements: { garden: {}, front: {} }, notes: { backPay: null },
+  }),
+  midPlanting: () => ({
+    ...v4FullSave(), version: 5, learning: v5Learning,
+    garden: {
+      opening: "planting", openingSeed: "komatsuna", openingCell: 8, plantedOn: null, sown: 1, harvested: 0,
+      plots: [{ cell: 8, stage: "covered", seed: "komatsuna", plantedOn: null, wateredOn: null, grewOn: null, growth: 0 }],
+    },
+    grants: { ...v4FullSave().grants, "story:first-packets": 200 },
+    inventory: { seeds: { flower: 3, daikon: 1 }, tools: ["sprinkler"], decorations: ["tanuki"] },
+    placements: { garden: {}, front: {} }, notes: { backPay: null },
+  }),
+  delivered: () => ({
+    ...v4FullSave(), version: 5, learning: v5Learning,
+    garden: {
+      opening: "delivered", openingSeed: "flower", openingCell: 8, plantedOn: 190, sown: 3, harvested: 1,
+      plots: [growingPlot(2, "daikon", 195, 4), growingPlot(8, "flower", 190, 2)],
+    },
+    grants: { ...v4FullSave().grants, "story:first-packets": 190 },
+    inventory: { seeds: { komatsuna: 1, daikon: 1 }, tools: ["sprinkler"], decorations: ["tanuki", "scarecrow"] },
+    placements: { garden: { 5: "scarecrow" }, front: { door: "tanuki" } }, notes: { backPay: 199 },
+  }),
 };

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { openingGarden } from "./test-support/fixtures/gardens";
 import { guideFor } from "./strokes";
 import {
   answerItem, answeredCount, collarBadge, currentItem, deferItem, emptyPending, finishRun, giveUpUnclear,
@@ -160,7 +161,7 @@ describe("trial rules", () => {
   const day0 = 300;
   const planted = (): P => {
     const p = newProgress();
-    p.garden = { stage: "planted", seed: "flower", plantedOn: 100 };
+    p.garden = openingGarden("planted", "flower", 100);
     return p;
   };
   const clone = (p: P): P => JSON.parse(JSON.stringify(p)) as P;
@@ -614,13 +615,13 @@ describe("trial rules", () => {
       play(p, day0, (item) => !missed.includes(item.id));
       expect(p.badges[collarBadge]).toBeUndefined();
       expect(p.learning.skills["雨:read"]).toMatchObject({ unaided: 1, missed: 0 });
-      expect(p.learning.skills["土:read"]).toMatchObject({ unaided: 0, missed: 1, review: null });
+      expect(p.learning.skills["土:read"]).toMatchObject({ unaided: 0, missed: 1 });
       expect(p.srs.cards["土:read"]).toMatchObject({ due: day0 + 1, reps: 0 });
       expect(p.srs.cards["雨:read"]).toMatchObject({ reps: 1, lastDay: day0 });
       expect(p.srs.cards["土:write"]).toBeUndefined(); // unclear grades nothing
       expect(p.srs.done).toBe(0);
       expect(p.learning.skills["雨:write"]).toMatchObject({ unaided: 1, missed: 0 }); // write-1 (雨) correct
-      expect(p.learning.skills["土:write"]).toMatchObject({ exposures: 1, unaided: 0, missed: 0, review: null }); // write-2 unclear
+      expect(p.learning.skills["土:write"]).toMatchObject({ exposures: 1, unaided: 0, missed: 0 }); // write-2 unclear
       expect(p.learning.items["t10-write-tsuchi-02"]).toMatchObject({ outcome: "unclear" });
       expect(JSON.stringify(p.reviews)).toBe(reviews);
       expect(JSON.stringify(p.evidence)).toBe(evidence);
@@ -636,7 +637,7 @@ describe("trial rules", () => {
     it("an unclear-only skill gets exposure and no review", () => {
       const p = started();
       play(p, day0, (item) => item.task !== "write");
-      expect(p.learning.skills["雨:write"]).toMatchObject({ exposures: 1, unaided: 0, missed: 0, review: null });
+      expect(p.learning.skills["雨:write"]).toMatchObject({ exposures: 1, unaided: 0, missed: 0 });
     });
   });
 

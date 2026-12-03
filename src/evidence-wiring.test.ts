@@ -32,6 +32,6 @@ describe("scene and brush evidence wiring", () => {
     recordBrushScored(learning, "水");
     recordBrushScored(learning, "水");
     expect(learning.skills["水:order"]!.hinted).toBe(2);
-    expect(learning.skills["水:order"]!.review).toBeNull();
+    expect(learning.skills["水:order"]).not.toHaveProperty("review");
   });
 });

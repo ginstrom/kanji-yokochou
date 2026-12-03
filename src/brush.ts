@@ -41,13 +41,14 @@ interface BrushDraft {
 export interface BrushProgress extends BrushDraft {
   mode: BrushMode;
   character: BrushCharacter;
-  /** v1–v3 desk ranks: read only by the v4 migration, never written (ranks live in `Progress.ranks`). */
-  practice?: Partial<Record<BrushCharacter, RankProgress>>;
   study: Visit | null;
   drafts: Partial<Record<BrushCharacter, BrushDraft>>;
   sheets: Sheet[];
   hanging: number | null;
 }
+
+/** A v1–v4 brush: `practice` holds the old desk ranks, read only by the v3 and v4 migrations; v5 drops it. */
+export type LegacyBrush = BrushProgress & { practice?: Partial<Record<BrushCharacter, RankProgress>> };
 
 export const plane = 400;
 const minExtent = plane * 0.28;
@@ -75,7 +76,7 @@ export function emptyBrush(): BrushProgress {
   };
 }
 
-export function readBrush(saved: BrushProgress): BrushProgress {
+export function readBrush(saved: LegacyBrush): LegacyBrush {
   return {
     ...emptyBrush(), ...saved,
     sheets: saved.sheets.map((sheet) => ({ ...sheet, character: sheet.character ?? "雨" })),
@@ -414,13 +415,14 @@ function validCharacters<T>(entries: Partial<Record<BrushCharacter, T>> | undefi
     Object.entries(entries).every(([key, value]) => isKanji10(key) && check(value as T)));
 }
 
-export function validBrush(value: unknown): boolean {
+/** `legacy` (v1–v4) accepts the old `practice` ranks; a v5 brush must not have them. */
+export function validBrush(value: unknown, legacy = false): boolean {
   if (!value || typeof value !== "object") return false;
-  const brush = value as BrushProgress;
+  const brush = value as LegacyBrush;
   const { mode, character, practice, drafts, sheets, hanging, study } = brush;
   return (mode === "model" || mode === "recall" || mode === "trace") &&
     validDraft(brush) && (character === undefined || isKanji10(character)) &&
-    validCharacters(practice, validRankProgress) &&
+    (legacy ? validCharacters(practice, validRankProgress) : !("practice" in brush)) &&
     (study === undefined || validVisit(study)) &&
     validCharacters(drafts, (item) => !!item && validDraft(item)) &&
     Array.isArray(sheets) && sheets.every((sheet, index) =>

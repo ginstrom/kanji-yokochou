@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newProgress, readSave, saveUnlessBehind } from "./progress";
+import { isBehind, newProgress, readSave, saveUnlessBehind } from "./progress";
 import { addSeeds, grant, owns, seedCount, takeSeed } from "./rewards";
 import trialSource from "./trial.ts?raw";
 import { memoryStorage } from "./test-support/memory-storage";
@@ -100,10 +100,23 @@ describe("two tabs", () => {
     grant(a, "quest:sprout", 10);
     expect(saveUnlessBehind(storage, "k", a, 10)).toBeNull();
     grant(b, "quest:sprout", 10);
-    const adopted = saveUnlessBehind(storage, "k", b, 10);
+    saveUnlessBehind(storage, "k", b, 10);
     const stored = readSave(storage, "k", 10).progress;
-    expect(adopted ?? stored).toEqual(stored);
     expect(stored.inventory.seeds).toEqual({ flower: 1, komatsuna: 1 });
+  });
+
+  it("a stale tab lacking another tab's grant is behind and adopts the stored save", () => {
+    const storage = memoryStorage();
+    saveUnlessBehind(storage, "k", p(), 10);
+    const a = readSave(storage, "k", 10).progress;
+    const b = readSave(storage, "k", 10).progress;
+    grant(a, "quest:sprout", 10);
+    expect(saveUnlessBehind(storage, "k", a, 10)).toBeNull();
+    const storedAfterA = readSave(storage, "k", 10).progress;
+    grant(b, "rank:shuji:土:C", 10);
+    expect(isBehind(b, storedAfterA)).toBe(true);
+    expect(saveUnlessBehind(storage, "k", b, 10)).toEqual(storedAfterA);
+    expect(readSave(storage, "k", 10).progress).toEqual(storedAfterA);
   });
 });
 

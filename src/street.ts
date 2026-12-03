@@ -14,7 +14,7 @@ export interface Street {
 }
 
 export function isStreetOpen(garden: Garden): boolean {
-  return garden.stage === "planted" || garden.stage === "sprout" || garden.stage === "delivered";
+  return garden.opening === "planted" || garden.opening === "sprout" || garden.opening === "delivered";
 }
 
 export function canVisit(place: Place, progress: Progress, chapter: Chapter): boolean {

@@ -31,7 +31,7 @@ function filterOf(order: readonly Kanji10[], write: readonly Kanji10[] = [], tas
 function seen(entries: [Kanji10, number][]): LearningState {
   const learning = emptyLearning();
   for (const [k, day] of entries) {
-    learning.skills[`${k}:read`] = { exposures: 1, firstSeen: day, lastSeen: day, hinted: 0, unaided: 0, missed: 0, review: null };
+    learning.skills[`${k}:read`] = { exposures: 1, firstSeen: day, lastSeen: day, hinted: 0, unaided: 0, missed: 0 };
   }
   return learning;
 }

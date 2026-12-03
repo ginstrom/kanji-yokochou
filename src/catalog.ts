@@ -14,6 +14,8 @@ import placeholderArt from "./assets/sprites/item_placeholder.png";
 export const seedIds = ["flower", "komatsuna", "red-flower", "blue-flower", "daikon"] as const; export type SeedId = (typeof seedIds)[number];
 export const toolIds = ["sprinkler", "trowel"] as const; export type ToolId = (typeof toolIds)[number];
 export const decorationIds = ["scarecrow", "lantern", "tanuki", "lantern-hanamaru"] as const; export type DecorationId = (typeof decorationIds)[number];
+/** Decoration spots in front of the house (placed in step 23). */
+export const frontSpots = ["door", "post", "fence"] as const; export type FrontSpot = (typeof frontSpots)[number];
 export type GrantId = `story:${string}` | `quest:${string}` | `badge:${string}` | `rank:shuji:${Kanji10}:${PracticeRank}`;
 export interface Wallet { earned: number; spent: number; today: { day: number; cards: KanjiSkill[]; bonus: boolean } }
 export interface Inventory { seeds: Partial<Record<SeedId, number>>; tools: ToolId[]; decorations: DecorationId[] }

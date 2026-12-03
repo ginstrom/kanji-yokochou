@@ -104,16 +104,16 @@ function mugi(p: Progress): Rule {
 
 function plant(p: Progress): Rule {
   if (!p.street.metMugi) return null;
-  const { stage } = p.garden;
-  if (stage === "choose") return { state: "new" };
-  return { state: stage === "seeds" || stage === "covered" ? "doing" : "done" };
+  const { opening } = p.garden;
+  if (opening === "choose") return { state: "new" };
+  return { state: opening === "planting" ? "doing" : "done" };
 }
 
 function sprout(p: Progress, day: number): Rule {
   const { garden } = p;
-  if (garden.stage !== "planted" && garden.stage !== "sprout" && garden.stage !== "delivered") return null;
-  if (garden.stage === "delivered") return { state: "done" };
-  if (garden.stage === "planted" && day <= garden.plantedOn) return { state: "tomorrow" };
+  if (garden.opening !== "planted" && garden.opening !== "sprout" && garden.opening !== "delivered") return null;
+  if (garden.opening === "delivered") return { state: "done" };
+  if (garden.opening === "planted" && garden.plantedOn !== null && day <= garden.plantedOn) return { state: "tomorrow" };
   return { state: p.attempts.sprout ? "doing" : "new" };
 }
 

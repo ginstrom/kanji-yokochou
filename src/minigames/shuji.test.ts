@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { openingGarden } from "../test-support/fixtures/gardens";
 import { guideFor, registerGuidesForTest } from "../strokes";
 import { appendStroke, clearDraft, hasGuide } from "../brush";
-import type { BrushCharacter, Ink } from "../brush";
+import type { BrushCharacter, Ink, LegacyBrush } from "../brush";
 import { kanji10 } from "../curriculum";
 import type { Kanji10 } from "../curriculum";
 import { practiceWriteItem } from "../curriculum-items";
@@ -28,7 +29,7 @@ const newlyServed: Kanji10[] = ["一", "右", "円", "王", "音", "下", "火",
 /** A fresh v4 save that has planted (the story's 「習字をのぞく」 point). */
 const planted = (): Progress => {
   const p = newProgress(day);
-  p.garden = { stage: "planted", seed: "flower", plantedOn: day };
+  p.garden = openingGarden("planted", "flower", day);
   return p;
 };
 
@@ -596,17 +597,17 @@ describe("step 05 review round 1", () => {
     draw(state.p, guide("雨"));
     desk.check();
     desk.next();
-    expect(state.p.brush.practice).toBeUndefined();
+    expect(state.p.brush).not.toHaveProperty("practice");
 
     const legacy = planted();
-    legacy.brush.practice = { 雨: { cleared: 2, best: 30 } };
+    (legacy.brush as LegacyBrush).practice = { 雨: { cleared: 2, best: 30 } };
     const old = harness(legacy);
     const oldDesk = createOkeiko(old.deps, { score: () => 95 });
     oldDesk.open("study");
     draw(old.state.p, guide("雨"));
     oldDesk.check();
     oldDesk.next();
-    expect(old.state.p.brush.practice).toEqual({ 雨: { cleared: 2, best: 30 } });
+    expect((old.state.p.brush as LegacyBrush).practice).toEqual({ 雨: { cleared: 2, best: 30 } });
   });
 });
 

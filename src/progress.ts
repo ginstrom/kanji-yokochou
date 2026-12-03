@@ -1,15 +1,16 @@
-import type { Garden } from "./garden";
+import { growPlots, newGarden, validGarden } from "./garden";
+import type { Garden, Plot, Seed } from "./garden";
 import { mugiGreeting } from "./dialogue";
 import { scheduleReview, skillIds } from "./reading";
 import type { ReadingAttempt, ReadingEvidence, Review, Skill } from "./reading";
 import { colors, reviewGroups, scenes } from "./scenes";
 import type { PaintColor, ReviewSceneId, SceneId } from "./scenes";
 import { handCharacters, emptyBrush, readBrush, validBrush } from "./brush";
-import type { BrushProgress } from "./brush";
+import type { BrushProgress, LegacyBrush } from "./brush";
 import { discoveries } from "./street";
 import type { Chapter, Street } from "./street";
 import { migrateLearning, validLearning } from "./learning";
-import type { LearningState } from "./learning";
+import type { LearningState, LegacyLearningState } from "./learning";
 import { itemById } from "./curriculum-items";
 import type { ItemId } from "./curriculum-items";
 import { answeredCount, trialId, validBadges, validErrand, validTrialRecords, validTrialState } from "./trial";
@@ -19,9 +20,10 @@ import type { SrsState } from "./scheduler";
 import { emptyRanks, minigames, validRanks } from "./ranks";
 import type { MinigameId, Ranks } from "./ranks";
 import {
-  emptyInventory, emptyWallet, knownDecoration, knownSeed, knownTool, validGrantId, validGrants, validInventory, validWallet,
+  emptyInventory, emptyWallet, frontSpots, knownDecoration, knownSeed, knownTool, validGrantId, validGrants, validInventory,
+  validWallet,
 } from "./catalog";
-import type { GrantId, Inventory, Wallet } from "./catalog";
+import type { DecorationId, FrontSpot, GrantId, Inventory, Wallet } from "./catalog";
 import { validVisit } from "./visit";
 import type { KanjiSkill } from "./curriculum";
 
@@ -39,8 +41,14 @@ export interface Painting {
 /** Visits graded by one minigame on `day` (C16). */
 export interface DailyCount { day: number; graded: number }
 
+/** Where decorations stand (placed in step 23): garden cells 0–11 and the front spots. */
+export interface Placements {
+  garden: Partial<Record<number, DecorationId>>;
+  front: Partial<Record<FrontSpot, DecorationId>>;
+}
+
 export interface Progress {
-  version: 4;
+  version: 5;
   garden: Garden;
   place: Place;
   mapOpen: boolean;
@@ -73,17 +81,32 @@ export interface Progress {
   inventory: Inventory;
   /** Per-minigame count of visits graded today (C16); absent = no counts yet. Written only by `play.ts`. */
   daily?: Partial<Record<MinigameId, DailyCount>>;
+  placements: Placements;
+  /** `backPay`: the day a back-pay grant was last shown (step 20); null until then. */
+  notes: { backPay: number | null };
 }
 
+/** The v1–v4 one-plot garden. v1/v2 readers still build it; only `upgradeToV5` maps it to the v5 Garden. */
+export type LegacyGarden =
+  | { stage: "choose" }
+  | { stage: "seeds" | "covered"; seed: "flower" | "komatsuna" }
+  | { stage: "planted"; seed: "flower" | "komatsuna"; plantedOn: number }
+  | { stage: "sprout" | "delivered"; seed: "flower" | "komatsuna" };
+
+type V5Field = "placements" | "notes";
 type V4Field = "srs" | "ranks" | "grants" | "wallet" | "inventory" | "daily";
 type V3Field = "studyGrade" | "learning" | "trial" | "trials" | "badges" | "errand";
+/** The v4 save shape, before `upgradeToV5`: the legacy garden, brush `practice` and `SkillRecord.review`. */
+export type ProgressV4 = Omit<Progress, "version" | "garden" | "brush" | "learning" | V5Field> & {
+  version: 4; garden: LegacyGarden; brush: LegacyBrush; learning: LegacyLearningState;
+};
 /** The v3 save shape, before `upgradeToV4`: its brush may still hold the legacy `practice` ranks. */
-export type ProgressV3 = Omit<Progress, "version" | V4Field> & { version: 3 };
+export type ProgressV3 = Omit<ProgressV4, "version" | V4Field> & { version: 3 };
 /** The v2 save shape (also the v1 builder's output), before `upgradeToV3`. */
 export type ProgressV2 = Omit<ProgressV3, "version" | V3Field> & { version: 2 };
 
 export function newProgress(day = 0): Progress {
-  return upgradeToV4(upgradeToV3(newV2()), day);
+  return upgradeToV5(upgradeToV4(upgradeToV3(newV2()), day), day);
 }
 
 /** Adds the v3 fields; `learning` is rebuilt from scene evidence and brush ranks. Does not mutate `p`. */
@@ -95,10 +118,10 @@ export function upgradeToV3(p: ProgressV2): ProgressV3 {
 
 /**
  * Adds the v4 fields (design §5.11). Cards come from each scheduled review; a brush-practised kanji with no order
- * card gets one due on `day`. Desk ranks are copied to `ranks.shuji` (`brush.practice` stays, read only); rank
+ * card gets one due on `day`. Desk ranks are copied to `ranks.shuji` (`brush.practice` stays until `upgradeToV5` drops it); rank
  * grants are not seeded. Does not mutate `p`.
  */
-export function upgradeToV4(p: ProgressV3, day: number): Progress {
+export function upgradeToV4(p: ProgressV3, day: number): ProgressV4 {
   const srs = emptySrs(day);
   for (const [skill, record] of Object.entries(p.learning.skills)) {
     if (record?.review) srs.cards[skill as KanjiSkill] = cardFromReview(record.review);
@@ -116,6 +139,56 @@ export function upgradeToV4(p: ProgressV3, day: number): Progress {
     ...p, version: 4, brush: { ...p.brush, study: null }, srs, ranks: { ...emptyRanks(), shuji: structuredClone(practice) },
     grants, wallet: emptyWallet(day), inventory: emptyInventory(),
   };
+}
+
+/** Migrated saves put the opening plant in cell 8 (design A8). */
+const migratedCell = 8;
+const otherPacket = (seed: Seed): Seed => (seed === "flower" ? "komatsuna" : "flower");
+
+/** The design §5.11 table: the old one-plot garden as the v5 opening plus its plot in cell 8. */
+function gardenFromLegacy(old: LegacyGarden, day: number): Garden {
+  if (old.stage === "choose") return newGarden();
+  const plot = (over: Partial<Plot>): Plot => ({
+    cell: migratedCell, stage: "growing", seed: old.seed, plantedOn: null, wateredOn: null, grewOn: null, growth: 0, ...over,
+  });
+  const base = { openingSeed: old.seed, openingCell: migratedCell, plantedOn: null, sown: 1, harvested: 0 };
+  switch (old.stage) {
+    case "seeds":
+    case "covered":
+      return { ...base, opening: "planting", plots: [plot({ stage: old.stage === "seeds" ? "seeded" : "covered" })] };
+    case "planted": {
+      const on = old.plantedOn;
+      return { ...base, opening: "planted", plantedOn: on, plots: [plot({ plantedOn: on, wateredOn: on, grewOn: on })] };
+    }
+    default:
+      // No planting date was kept past `planted`; the plant is one day older than its last growth (め on load day).
+      return { ...base, opening: old.stage, plots: [plot({ plantedOn: day - 1, grewOn: day, growth: 1 })] };
+  }
+}
+
+/**
+ * Maps the garden (design §5.11), adds `placements` and `notes`, and drops `brush.practice` and every
+ * `SkillRecord.review`. A save past `choose` records `story:first-packets` and gets the other packet ×1.
+ * `quest:sprout` and `quest:paint` are not seeded (slice 4 back-pays them). Does not mutate `p`.
+ */
+export function upgradeToV5(p: ProgressV4, day: number): Progress {
+  const copy = structuredClone(p);
+  const { practice: _practice, ...brush } = copy.brush;
+  const skills = Object.fromEntries(Object.entries(copy.learning.skills).map(([key, record]) => {
+    const { review: _review, ...rest } = record!;
+    return [key, rest];
+  })) as LearningState["skills"];
+  const garden = gardenFromLegacy(copy.garden, day);
+  const progress: Progress = {
+    ...copy, version: 5, garden, brush, learning: { ...copy.learning, skills },
+    placements: { garden: {}, front: {} }, notes: { backPay: null },
+  };
+  if (garden.openingSeed !== null && progress.grants["story:first-packets"] === undefined) {
+    progress.grants["story:first-packets"] = day;
+    const other = otherPacket(garden.openingSeed);
+    progress.inventory.seeds[other] = (progress.inventory.seeds[other] ?? 0) + 1;
+  }
+  return progress;
 }
 
 function newV2(): ProgressV2 {
@@ -179,11 +252,12 @@ export function nextReview(progress: Progress, day: number): ReviewSceneId | nul
   return chosen;
 }
 
+/** The opening plant shows its sprout on a later day: `planted` → `sprout`, and it grows to め in the same pass. */
 export function promoteGarden(progress: Progress, day: number): boolean {
   const { garden } = progress;
-  if (garden.stage !== "planted" || day <= garden.plantedOn) return false;
+  if (garden.opening !== "planted" || garden.plantedOn === null || day <= garden.plantedOn) return false;
 
-  progress.garden = { stage: "sprout", seed: garden.seed };
+  progress.garden = growPlots({ ...garden, opening: "sprout" }, day).garden;
   progress.place = "garden";
   return true;
 }
@@ -209,7 +283,7 @@ function validStreet(value: unknown): boolean {
     value.discoveries.every((item) => discoveries.some((id) => id === item));
 }
 
-function readGarden(value: unknown, plantedOn?: number): Garden {
+function readGarden(value: unknown, plantedOn?: number): LegacyGarden {
   if (record(value)) {
     const { seed, stage } = value;
     if (stage === "choose") return { stage };
@@ -225,7 +299,8 @@ function readGarden(value: unknown, plantedOn?: number): Garden {
   throw new Error("Unrecognized garden save");
 }
 
-function validProgress(value: Record<string, unknown>): boolean {
+/** The v2 fields. `legacy` (v1–v4) lets the brush keep its old `practice` ranks. */
+function validProgress(value: Record<string, unknown>, legacy = true): boolean {
   const { place, mapOpen, introSeen, chapter, attempts, evidence, reviews, raincoat, paint, reviewPaint, mailbox,
     homeDoor, painterPreview, activeReview, lastReviewDay, brush, street } = value;
   return places.some((entry) => entry === place) &&
@@ -247,7 +322,7 @@ function validProgress(value: Record<string, unknown>): boolean {
     (painterPreview === undefined || typeof painterPreview === "boolean") &&
     (street === undefined || validStreet(street)) &&
     (activeReview === null || reviewGroups.some(({ variants }) => variants.some((entry) => entry === activeReview))) &&
-    (lastReviewDay === null || dayNumber(lastReviewDay)) && validBrush(brush);
+    (lastReviewDay === null || dayNumber(lastReviewDay)) && validBrush(brush, legacy);
 }
 
 // Optional v2 fields get their defaults; the v3 fields pass through untouched.
@@ -256,7 +331,7 @@ function normalize(saved: Record<string, unknown>): Record<string, unknown> {
   const street = saved.street as Street | undefined;
   return {
     painterPreview: false, chapter: 10, homeDoor: null, introSeen: true, mapOpen: saved.place !== "brush", ...saved, garden,
-    brush: readBrush(saved.brush as BrushProgress),
+    brush: readBrush(saved.brush as LegacyBrush),
     street: {
       metMugi: street?.metMugi ?? (garden.stage !== "choose"), greetingLine: street?.greetingLine ?? null,
       discoveries: street?.discoveries ?? [],
@@ -264,15 +339,41 @@ function normalize(saved: Record<string, unknown>): Record<string, unknown> {
   };
 }
 
-function validV3(saved: Record<string, unknown>): boolean {
-  return validProgress(saved) && saved.studyGrade === 10 && validLearning(saved.learning) &&
+function validV3(saved: Record<string, unknown>, legacy = true): boolean {
+  return validProgress(saved, legacy) && saved.studyGrade === 10 && validLearning(saved.learning, legacy) &&
     validTrialState(saved.trial) && validTrialRecords(saved.trials) && validBadges(saved.badges) &&
     validErrand(saved.errand);
 }
 
-function validV4(saved: Record<string, unknown>): boolean {
-  return validV3(saved) && validSrs(saved.srs) && validRanks(saved.ranks) && validGrants(saved.grants) &&
+function validV4(saved: Record<string, unknown>, legacy = true): boolean {
+  return validV3(saved, legacy) && validSrs(saved.srs) && validRanks(saved.ranks) && validGrants(saved.grants) &&
     validWallet(saved.wallet) && validInventory(saved.inventory) && record(saved.brush) && validVisit(saved.brush.study);
+}
+
+const placedIds = (value: Record<string, unknown>): unknown[] => [
+  ...Object.values(record(value.garden) ? value.garden : {}), ...Object.values(record(value.front) ? value.front : {}),
+];
+
+/**
+ * Placement shape: garden keys are cells 0–11 with no plot in them, front keys are spots, values are strings, and a
+ * decoration stands in one place at most. Unknown or unowned decorations are dropped by `sanitize`, not rejected.
+ */
+function validPlacements(value: unknown, garden: Garden): boolean {
+  if (!record(value) || !record(value.garden) || !record(value.front)) return false;
+  const cellsOk = Object.keys(value.garden).every((key) => {
+    const cell = Number(key);
+    return String(cell) === key && Number.isInteger(cell) && cell >= 0 && cell < 12 && !garden.plots.some((p) => p.cell === cell);
+  });
+  const spotsOk = Object.keys(value.front).every((key) => (frontSpots as readonly string[]).includes(key));
+  const ids = placedIds(value);
+  return cellsOk && spotsOk && ids.every((id) => typeof id === "string") && new Set(ids).size === ids.length;
+}
+
+const validNotes = (value: unknown): boolean => record(value) && (value.backPay === null || dayNumber(value.backPay));
+
+function validV5(saved: Record<string, unknown>): boolean {
+  return validV4(saved, false) && validGarden(saved.garden) && validPlacements(saved.placements, saved.garden) &&
+    validNotes(saved.notes);
 }
 
 const knownItem = (id: string): boolean => itemById(id) !== undefined;
@@ -298,6 +399,9 @@ function sanitize(progress: Progress): boolean {
     tools: tools.filter(knownTool),
     decorations: decorations.filter(knownDecoration),
   };
+  const placed = (id: unknown) => typeof id === "string" && knownDecoration(id) && progress.inventory.decorations.includes(id);
+  const keep = <T extends object>(spots: T): T => Object.fromEntries(Object.entries(spots).filter(([, id]) => placed(id))) as T;
+  progress.placements = { garden: keep(progress.placements.garden), front: keep(progress.placements.front) };
   sanitizeDaily(progress);
   return trialReset;
 }
@@ -318,8 +422,8 @@ function sanitizeDaily(progress: Progress): void {
 }
 
 /**
- * Reads any v1–v4 save as v4 without writing to storage; `day` dates the v4 migration. Throws on an unreadable or
- * invalid save.
+ * Reads any v1–v5 save as v5 without writing to storage; `day` dates the v4 and v5 migrations. Throws on an
+ * unreadable or invalid save.
  */
 export function readSave(storage: Storage, key: string, day: number): { progress: Progress; trialReset: boolean } {
   const raw = storage.getItem(key);
@@ -333,17 +437,22 @@ export function readSave(storage: Storage, key: string, day: number): { progress
       progress.garden = readGarden(saved, day - 1);
       progress.introSeen = true;
       progress.street.metMugi = progress.garden.stage !== "choose";
-      return { progress: upgradeToV4(upgradeToV3(progress), day), trialReset: false };
+      return { progress: upgradeToV5(upgradeToV4(upgradeToV3(progress), day), day), trialReset: false };
     }
     if (saved.version === 2 && validProgress(saved)) {
-      return { progress: upgradeToV4(upgradeToV3(normalize(saved) as unknown as ProgressV2), day), trialReset: false };
+      const v3 = upgradeToV3(normalize(saved) as unknown as ProgressV2);
+      return { progress: upgradeToV5(upgradeToV4(v3, day), day), trialReset: false };
     }
     if (saved.version === 3 && validV3(saved)) {
-      const progress = upgradeToV4(normalize(saved) as unknown as ProgressV3, day);
+      const progress = upgradeToV5(upgradeToV4(normalize(saved) as unknown as ProgressV3, day), day);
       return { progress, trialReset: sanitize(progress) };
     }
     if (saved.version === 4 && validV4(saved)) {
-      const progress = normalize(saved) as unknown as Progress;
+      const progress = upgradeToV5(normalize(saved) as unknown as ProgressV4, day);
+      return { progress, trialReset: sanitize(progress) };
+    }
+    if (saved.version === 5 && validV5(saved)) {
+      const progress = saved as unknown as Progress;
       return { progress, trialReset: sanitize(progress) };
     }
   }
@@ -360,7 +469,7 @@ export function writeProgress(storage: Storage, key: string, progress: Progress)
 
 /**
  * True when writing `next` would lose progress that `stored` already holds: a grant, more どんぐり earned or spent,
- * more committed card grades (step 02, checked first), a badge, a later chapter, a finished
+ * more committed card grades (step 02), more seeds sown or plants harvested (step 16; these are checked first), a badge, a later chapter, a finished
  * trial run, an active trial run this tab is not in, more answered items in the same active run, or more errand
  * practice work (`errandBehind`). A stale second tab must adopt `stored` instead.
  */
@@ -369,6 +478,8 @@ export function isBehind(next: Progress, stored: Progress): boolean {
   if (stored.wallet.earned > next.wallet.earned) return true;
   if (stored.wallet.spent > next.wallet.spent) return true;
   if (stored.srs.done > next.srs.done) return true;
+  if (stored.garden.sown > next.garden.sown) return true;
+  if (stored.garden.harvested > next.garden.harvested) return true;
   if (Object.keys(stored.badges).some((badge) => !(badge in next.badges))) return true;
   if (stored.chapter < next.chapter) return true;
   const runs = (p: Progress) => p.trials[trialId]?.runs ?? 0;

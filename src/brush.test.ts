@@ -151,7 +151,7 @@ describe("brushScore at the trial's accept score (identity, not beauty)", () => 
 describe("desk state (step 02; ranks moved to play.ts in step 05)", () => {
   it("starts with no study visit and no practice record", () => {
     expect(emptyBrush().study).toBeNull();
-    expect(emptyBrush().practice).toBeUndefined();
+    expect(emptyBrush()).not.toHaveProperty("practice");
   });
 
   it("re-exports the moved rank names", () => {
@@ -159,12 +159,15 @@ describe("desk state (step 02; ranks moved to play.ts in step 05)", () => {
     expect(practicePercent).toBe(ranksModule.practicePercent);
   });
 
-  it("validBrush accepts a legacy practice record and a study visit, and rejects a bad study", () => {
+  it("validBrush accepts a legacy practice record only for v1–v4 saves, a study visit, and rejects a bad study", () => {
     const study = {
       card: "雨:order", source: "queue", checks: 1, best: 60, correct: false, firstCorrect: false,
       peeked: false, traced: false, revealed: false,
     };
-    expect(validBrush({ ...emptyBrush(), practice: { 雨: { cleared: 1, best: 0 } } })).toBe(true);
+    expect(validBrush({ ...emptyBrush(), practice: { 雨: { cleared: 1, best: 0 } } }, true)).toBe(true);
+    expect(validBrush({ ...emptyBrush(), practice: { 雨: { cleared: 9, best: 0 } } }, true)).toBe(false);
+    expect(validBrush({ ...emptyBrush(), practice: { 雨: { cleared: 1, best: 0 } } })).toBe(false);
+    expect(validBrush({ ...emptyBrush(), practice: undefined })).toBe(false);
     expect(validBrush({ ...emptyBrush(), study })).toBe(true);
     expect(validBrush({ ...emptyBrush(), study: { ...study, checks: -1 } })).toBe(false);
   });

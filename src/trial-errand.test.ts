@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { openingGarden } from "./test-support/fixtures/gardens";
 import { guideFor } from "./strokes";
 
 import type { Ink } from "./brush";
@@ -17,7 +18,7 @@ type P = ReturnType<typeof newProgress>;
 const day0 = 300;
 const planted = (): P => {
   const p = newProgress();
-  p.garden = { stage: "planted", seed: "flower", plantedOn: 100 };
+  p.garden = openingGarden("planted", "flower", 100);
   return p;
 };
 const clone = (p: P): P => JSON.parse(JSON.stringify(p)) as P;
@@ -87,7 +88,7 @@ describe("suggest (worked expectations)", () => {
   for (const row of rows) {
     it(row.name, () => {
       const p = finished(row.variant, row.misses, (q) => {
-        if (row.unaided) q.learning.skills["雨:read"] = { exposures: 0, firstSeen: null, lastSeen: null, hinted: 0, unaided: row.unaided!, missed: 0, review: null };
+        if (row.unaided) q.learning.skills["雨:read"] = { exposures: 0, firstSeen: null, lastSeen: null, hinted: 0, unaided: row.unaided!, missed: 0 };
       });
       expect(p.trial).toBeNull();
       expect(!!p.badges[collarBadge]).toBe(row.passed);
@@ -222,7 +223,7 @@ describe("practice answering", () => {
     expect(p.trial!.pending.tries).toBe(0);
     const skill = p.learning.skills["雨:read"]!;
     expect([skill.missed, skill.hinted, skill.unaided]).toEqual([1, 1, 0]);
-    expect(skill.review).toBeNull();
+    expect(skill).not.toHaveProperty("review");
     expect(p.srs.cards["雨:read"]).toMatchObject({ due: day0 + 1, reps: 0, lastDay: day0 });
   });
 

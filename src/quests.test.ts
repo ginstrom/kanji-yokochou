@@ -10,6 +10,7 @@ import { newProgress, readSave, saveKey } from "./progress";
 import { memoryStorage } from "./test-support/memory-storage";
 import { fixtureDay, v3BrushedSave } from "./test-support/fixtures/saves";
 import type { Progress } from "./progress";
+import { openingGarden } from "./test-support/fixtures/gardens";
 import { parkScene } from "./street";
 import { hasNewQuest, practiceQuest, questCopy, questPriority, quests } from "./quests";
 import type { QuestEntry, QuestId, QuestState } from "./quests";
@@ -26,7 +27,7 @@ const label = (e: QuestEntry): string => (e.state === "new" ? e.id : `${e.id}:${
 function planted(): Progress {
   const p = newProgress();
   p.street.metMugi = true;
-  p.garden = { stage: "planted", seed: "flower", plantedOn: D };
+  p.garden = openingGarden("planted", "flower", D);
   p.evidence.plant = { variant: "plant", day: D, hinted: false, retried: false } as Progress["evidence"]["plant"];
   return p;
 }
@@ -88,7 +89,7 @@ const fixtures: Record<string, { p: () => Progress; day: number; open: string[];
     p: () => {
       const p = withBadge(planted());
       ranTrial(p, D);
-      p.garden = { stage: "delivered", seed: "flower" };
+      p.garden = openingGarden("delivered", "flower", D);
       p.raincoat.earned = true;
       p.evidence.paint = { variant: "paint", day: D, hinted: false, retried: false } as never;
       for (const c of handCharacters) p.ranks.shuji[c] = { cleared: 5, best: 95 };
@@ -147,7 +148,7 @@ describe("states of single entries", () => {
   it("plant is doing at seeds and covered", () => {
     const p = newProgress();
     p.street.metMugi = true;
-    for (const garden of [{ stage: "seeds", seed: "flower" }, { stage: "covered", seed: "flower" }] as const) {
+    for (const garden of [openingGarden("seeds"), openingGarden("covered")]) {
       p.garden = garden;
       expect(find(quests(p, D), "plant")!.state).toBe("doing");
       expect(plain(find(quests(p, D), "plant")!.status)).toBe("むぎの メモを よんでね");
@@ -156,11 +157,11 @@ describe("states of single entries", () => {
 
   it("sprout is doing with an attempt, and done when delivered", () => {
     const p = planted();
-    p.garden = { stage: "sprout", seed: "flower" };
+    p.garden = openingGarden("sprout", "flower", D);
     expect(find(quests(p, D + 1), "sprout")!.state).toBe("new");
     p.attempts.sprout = { hinted: false, retried: false };
     expect(find(quests(p, D + 1), "sprout")!.state).toBe("doing");
-    p.garden = { stage: "delivered", seed: "flower" };
+    p.garden = openingGarden("delivered", "flower", D);
     expect(find(quests(p, D + 1), "sprout")!.state).toBe("done");
   });
 

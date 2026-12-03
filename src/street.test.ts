@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { newProgress } from "./progress";
-import { studioIsNew } from "./street";
+import { isStreetOpen, studioIsNew } from "./street";
+import { openingGarden } from "./test-support/fixtures/gardens";
+
+describe("isStreetOpen (v5 opening)", () => {
+  it("opens once the opening plant is planted", () => {
+    for (const stage of ["planted", "sprout", "delivered"] as const) expect(isStreetOpen(openingGarden(stage)), stage).toBe(true);
+    expect(isStreetOpen(newProgress().garden)).toBe(false);
+    expect(isStreetOpen(openingGarden("seeds"))).toBe(false);
+    expect(isStreetOpen(openingGarden("covered"))).toBe(false);
+  });
+});
 
 describe("studioIsNew", () => {
   it("is false without the collar badge", () => {

@@ -5,7 +5,8 @@ import { makeClock, playtestClockKey, readClockOffset } from "./clock";
 import { greetingCard, mugiGreeting } from "./dialogue";
 import type { Speaker } from "./dialogue";
 import { cueIfSound, makeDialogueSound } from "./dialogue-sound";
-import { gardenTitle, mountGarden } from "./garden-view";
+import { gardenTitle, legacyStage, mountGarden } from "./garden-view";
+import { openingPlot } from "./garden";
 import { choiceButtons } from "./choice-buttons";
 import { recordSceneExposure } from "./learning";
 import { shuji } from "./minigames/shuji";
@@ -159,7 +160,7 @@ function renderSound(): void {
 }
 
 function showSaveStatus(): void {
-  saveStatus.textContent = progress.garden.stage === "choose" ? "" : "つづきから あそべるよ。";
+  saveStatus.textContent = progress.garden.opening === "choose" ? "" : "つづきから あそべるよ。";
 }
 
 // Content changed under an active trial run: save the sanitized progress once so the message does not recur.
@@ -205,9 +206,12 @@ function adopt(next: Progress): void {
 
 function activeScene(): SceneId | null {
   switch (progress.place) {
-    case "garden":
-      if (progress.garden.stage === "seeds" || progress.garden.stage === "covered") return "plant";
-      return progress.garden.stage === "sprout" ? "sprout" : null;
+    case "garden": {
+      const { garden } = progress;
+      const plot = openingPlot(garden)?.stage;
+      if (garden.opening === "planting" && (plot === "seeded" || plot === "covered")) return "plant";
+      return garden.opening === "sprout" ? "sprout" : null;
+    }
     case "park":
       return parkScene(progress, day);
     case "paint":
@@ -316,7 +320,7 @@ function renderView(): void {
   const dryReview = id === "reviewDry" ||
     (!onMap && progress.place === "review" && !id && progress.evidence.reviewDry?.day === day);
   const rainy = !dryReview && (
-    garden.stage === "sprout" || (garden.stage === "planted" && garden.plantedOn === day)
+    garden.opening === "sprout" || (garden.opening === "planted" && garden.plantedOn === day)
     || progress.evidence.sprout?.day === day || progress.evidence.parkClosed?.day === day
     || progress.evidence.parkInside?.day === day || id === "parkClosed" || id === "parkInside"
     || id === "reviewWet" || id === "reviewParkClosed" || id === "reviewParkInside"
@@ -490,7 +494,7 @@ function advanceGreeting(skip = false): void {
 }
 
 function talkToMugi(): void {
-  const { stage } = progress.garden;
+  const stage = legacyStage(progress.garden);
   if (greetingReplay !== null || progress.street.greetingLine !== null) {
     advanceGreeting();
     return;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { kanji10 } from "./curriculum";
 import type { Kanji10 } from "./curriculum";
-import { newProgress, upgradeToV4 } from "./progress";
+import { newProgress, upgradeToV4, upgradeToV5 } from "./progress";
 import type { Progress, ProgressV3 } from "./progress";
 import { recordRankScore } from "./ranks";
 import { servedKanji } from "./strokes/served";
@@ -16,7 +16,7 @@ const served = (k: Kanji10) => servedKanji.includes(k);
 
 /** 土 tried (graded order card), 水 at S, 花 with a rank entry and no clear, 火 at D, 雨 at B from a migrated v3 save. */
 function fixture(): Progress {
-  const p = upgradeToV4(v3BrushedSave() as unknown as ProgressV3, day);
+  const p = upgradeToV5(upgradeToV4(v3BrushedSave() as unknown as ProgressV3, day), day);
   p.srs.cards = { "土:order": card(day - 1), "一:order": card(null) };
   p.ranks.shuji = { 雨: { cleared: 3, best: 40 }, 水: { cleared: 5, best: 0 }, 花: { cleared: 0, best: 40 }, 火: { cleared: 1, best: 10 } };
   return p;

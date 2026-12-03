@@ -1,20 +1,140 @@
-export type Seed = "flower" | "komatsuna";
-export type Garden =
-  | { stage: "choose" }
-  | { stage: "seeds" | "covered"; seed: Seed }
-  | { stage: "planted"; seed: Seed; plantedOn: number }
-  | { stage: "sprout" | "delivered"; seed: Seed };
+import { knownSeed } from "./catalog";
+import type { SeedId } from "./catalog";
+import type { Progress } from "./progress";
+import { addSeeds, takeSeed } from "./rewards";
 
-export type GardenAction = "cover" | "water";
+// The v5 garden (contract C14, design §5.6): an opening story beat plus up to 12 plots on a fixed 4×3 grid.
+// Actions are pure: they return a new Garden, or the same object when the move is not allowed. `sow` and `harvest`
+// touch the inventory through rewards.ts, so they take and mutate the Progress (like trial.ts rules).
 
-export function tendGarden(garden: Garden, action: GardenAction, day: number): Garden {
-  if (garden.stage === "seeds" && action === "cover") {
-    return { ...garden, stage: "covered" };
+export type Seed = SeedId;
+export type Opening = "choose" | "planting" | "planted" | "sprout" | "delivered";
+export type Growth = 0 | 1 | 2 | 3 | 4; // たね, め, はっぱ, つぼみ, とれごろ
+export interface Plot {
+  cell: number; stage: "hole" | "seeded" | "covered" | "growing"; seed: Seed | null;
+  plantedOn: number | null; wateredOn: number | null; grewOn: number | null; growth: Growth;
+}
+export interface Garden {
+  opening: Opening; openingSeed: Seed | null; openingCell: number | null; plantedOn: number | null;
+  plots: Plot[]; sown: number; harvested: number;
+}
+
+export const gridCells = 12;
+export const doorstepCells: readonly number[] = [8, 9, 10, 11];
+const ripe: Growth = 4;
+
+export function newGarden(): Garden {
+  return { opening: "choose", openingSeed: null, openingCell: null, plantedOn: null, plots: [], sown: 0, harvested: 0 };
+}
+
+export const plotAt = (g: Garden, cell: number): Plot | undefined => g.plots.find((plot) => plot.cell === cell);
+export const openingPlot = (g: Garden): Plot | undefined => (g.openingCell === null ? undefined : plotAt(g, g.openingCell));
+
+const inGrid = (cell: unknown): cell is number => Number.isInteger(cell) && (cell as number) >= 0 && (cell as number) < gridCells;
+const withPlot = (g: Garden, plot: Plot): Garden => ({ ...g, plots: g.plots.map((p) => (p.cell === plot.cell ? plot : p)) });
+const without = (g: Garden, cell: number): Garden => ({ ...g, plots: g.plots.filter((p) => p.cell !== cell) });
+
+/** Empty, unblocked cell → hole. `blocked` is true when a decoration sits in the cell. */
+export function dig(g: Garden, cell: number, blocked: boolean): Garden {
+  if (blocked || !inGrid(cell) || plotAt(g, cell) || g.plots.length >= gridCells) return g;
+  const hole: Plot = { cell, stage: "hole", seed: null, plantedOn: null, wateredOn: null, grewOn: null, growth: 0 };
+  return { ...g, plots: [...g.plots, hole].sort((a, b) => a.cell - b.cell) };
+}
+
+/** Hole → empty cell. */
+export function fill(g: Garden, cell: number): Garden {
+  return plotAt(g, cell)?.stage === "hole" ? without(g, cell) : g;
+}
+
+/** Hole + one seed from the inventory → seeded; `sown++`. False (nothing changed) without a hole or a seed. */
+export function sow(p: Progress, cell: number, seed: Seed): boolean {
+  const plot = plotAt(p.garden, cell);
+  if (plot?.stage !== "hole" || !knownSeed(seed) || !takeSeed(p, seed)) return false;
+  p.garden = { ...withPlot(p.garden, { ...plot, stage: "seeded", seed }), sown: p.garden.sown + 1 };
+  return true;
+}
+
+/** Seeded → covered. */
+export function cover(g: Garden, cell: number): Garden {
+  const plot = plotAt(g, cell);
+  return plot?.stage === "seeded" ? withPlot(g, { ...plot, stage: "covered" }) : g;
+}
+
+/**
+ * Covered → growing ("planted"); growing → watered today ("watered", or "none" when already watered today);
+ * seeded → unchanged ("float": the caller shows the seeds floating up); a hole or empty cell → "none".
+ */
+export function water(g: Garden, cell: number, day: number): { garden: Garden; result: "planted" | "watered" | "float" | "none" } {
+  const plot = plotAt(g, cell);
+  switch (plot?.stage) {
+    case "seeded":
+      return { garden: g, result: "float" };
+    case "covered":
+      return {
+        garden: withPlot(g, { ...plot, stage: "growing", plantedOn: day, wateredOn: day, grewOn: day, growth: 0 }),
+        result: "planted",
+      };
+    case "growing":
+      return plot.wateredOn === day
+        ? { garden: g, result: "none" }
+        : { garden: withPlot(g, { ...plot, wateredOn: day }), result: "watered" };
+    default:
+      return { garden: g, result: "none" };
   }
+}
 
-  if (garden.stage === "covered" && action === "water") {
-    return { ...garden, stage: "planted", plantedOn: day };
-  }
+/** A growing plot watered after it last grew, on an earlier day, advances one stage; at most one per day, never past 4. */
+export function growPlots(g: Garden, day: number): { garden: Garden; grew: number } {
+  let grew = 0;
+  const plots = g.plots.map((plot) => {
+    const { stage, growth, wateredOn, grewOn } = plot;
+    if (stage !== "growing" || growth >= ripe || wateredOn === null || wateredOn >= day || grewOn === null || wateredOn < grewOn) {
+      return plot;
+    }
+    grew++;
+    return { ...plot, growth: (growth + 1) as Growth, grewOn: day };
+  });
+  return grew === 0 ? { garden: g, grew } : { garden: { ...g, plots }, grew };
+}
 
-  return garden;
+/** A ripe plant → empty cell, `harvested++` and +1 seed of its kind. Null (nothing changed) otherwise. */
+export function harvest(p: Progress, cell: number, _day: number): Seed | null {
+  const plot = plotAt(p.garden, cell);
+  if (plot?.stage !== "growing" || plot.growth !== ripe || plot.seed === null) return null;
+  p.garden = { ...without(p.garden, cell), harvested: p.garden.harvested + 1 };
+  addSeeds(p, plot.seed, 1);
+  return plot.seed;
+}
+
+// waterAll and move (sprinkler, trowel) land in step 22.
+
+const record = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const day = (v: unknown): boolean => Number.isSafeInteger(v);
+const dayOrNull = (v: unknown): boolean => v === null || day(v);
+const count = (v: unknown): boolean => Number.isSafeInteger(v) && (v as number) >= 0;
+const openings: readonly string[] = ["choose", "planting", "planted", "sprout", "delivered"];
+const stages: readonly string[] = ["hole", "seeded", "covered", "growing"];
+
+function validPlot(v: unknown): boolean {
+  if (!record(v) || !inGrid(v.cell) || !stages.includes(v.stage as string)) return false;
+  const { stage, seed, plantedOn, wateredOn, grewOn, growth } = v;
+  const growingPlot = stage === "growing";
+  return (stage === "hole" ? seed === null : typeof seed === "string" && knownSeed(seed)) &&
+    Number.isInteger(growth) && (growth as number) >= 0 && (growth as number) <= ripe && (growingPlot || growth === 0) &&
+    (growingPlot
+      ? day(plantedOn) && day(grewOn) && dayOrNull(wateredOn)
+      : plantedOn === null && wateredOn === null && grewOn === null);
+}
+
+/** Rejects, never repairs (design §5.11). Placements are checked by progress.ts, which also knows the inventory. */
+export function validGarden(v: unknown): v is Garden {
+  if (!record(v) || !openings.includes(v.opening as string)) return false;
+  const { opening, openingSeed, openingCell, plantedOn, plots, sown, harvested } = v;
+  const choosing = opening === "choose";
+  return (choosing ? openingSeed === null && openingCell === null
+    : typeof openingSeed === "string" && knownSeed(openingSeed) && inGrid(openingCell)) &&
+    (opening === "planted" ? day(plantedOn) : dayOrNull(plantedOn)) &&
+    Array.isArray(plots) && plots.length <= gridCells && plots.every(validPlot) &&
+    new Set(plots.map((plot: Plot) => plot.cell)).size === plots.length &&
+    count(sown) && count(harvested);
 }

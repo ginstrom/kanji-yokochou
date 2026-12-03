@@ -129,7 +129,7 @@ export function mountNeighborhood(
       const place = button.dataset.place as Pin;
       button.hidden = !canVisit(place, state, chapter());
       if (place === "studio") button.toggleAttribute("data-new", studioIsNew(state));
-      button.classList.toggle("has-letter", place === "garden" && state.garden.stage === "sprout");
+      button.classList.toggle("has-letter", place === "garden" && state.garden.opening === "sprout");
     }
   }
 
@@ -151,9 +151,9 @@ export function mountNeighborhood(
     let props = "";
     switch (place) {
       case "garden": {
-        const crop = garden.stage === "sprout" || garden.stage === "delivered"
-          ? image(garden.seed === "flower" ? (garden.stage === "sprout" ? sproutFlower : flower)
-            : (garden.stage === "sprout" ? sproutKomatsuna : komatsuna), "scene-crop") : "";
+        const crop = garden.opening === "sprout" || garden.opening === "delivered"
+          ? image(garden.openingSeed === "flower" ? (garden.opening === "sprout" ? sproutFlower : flower)
+            : (garden.opening === "sprout" ? sproutKomatsuna : komatsuna), "scene-crop") : "";
         const post = state.evidence.paint ? mailboxArt(state.mailbox.body, state.mailbox.flower) : mailboxArt("red", null);
         const door = state.homeDoor ? `<span class="scene-door" data-color="${state.homeDoor}" aria-hidden="true"></span>` : "";
         props = `<button type="button" class="scene-mugi" data-talk-mugi aria-label="むぎと話す">

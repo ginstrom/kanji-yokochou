@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { openingGarden } from "./test-support/fixtures/gardens";
 import { beginTrial, hintTiles, retryChoice, pipStates, resultRows, taskStamp, trialScreenFor, uncertainChoices, usedTiles } from "./trial-view";
 import { answerItem, currentItem, deferItem, emptyPending, finishRun, giveUpUnclear, retryWriting, startErrand, startRun } from "./trial";
 import type { TrialRun } from "./trial";
@@ -8,7 +9,7 @@ import type { Progress } from "./progress";
 const day = 200;
 const planted = (): Progress => {
   const p = newProgress();
-  p.garden = { stage: "planted", seed: "flower", plantedOn: 100 };
+  p.garden = openingGarden("planted", "flower", 100);
   return p;
 };
 const started = (): Progress => {

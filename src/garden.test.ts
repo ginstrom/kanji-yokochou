@@ -1,0 +1,248 @@
+import { describe, expect, it } from "vitest";
+import {
+  cover, dig, doorstepCells, fill, gridCells, growPlots, harvest, newGarden, openingPlot, plotAt, sow, validGarden, water,
+} from "./garden";
+import type { Garden, Growth, Plot } from "./garden";
+import { newProgress } from "./progress";
+import type { Progress } from "./progress";
+import { seedCount } from "./rewards";
+
+const P = 40;
+const growing = (cell: number, over: Partial<Plot> = {}): Plot => ({
+  cell, stage: "growing", seed: "flower", plantedOn: P, wateredOn: P, grewOn: P, growth: 0, ...over,
+});
+const withPlots = (...plots: Plot[]): Garden => ({ ...newGarden(), plots });
+const withSeeds = (seeds: Progress["inventory"]["seeds"]): Progress => {
+  const p = newProgress(P);
+  p.inventory.seeds = { ...seeds };
+  return p;
+};
+
+describe("garden model (C14)", () => {
+  it("has a 4×3 grid with the bottom row as the doorstep", () => {
+    expect(gridCells).toBe(12);
+    expect(doorstepCells).toEqual([8, 9, 10, 11]);
+  });
+
+  it("starts empty at the seed choice", () => {
+    expect(newGarden()).toEqual({
+      opening: "choose", openingSeed: null, openingCell: null, plantedOn: null, plots: [], sown: 0, harvested: 0,
+    });
+    expect(validGarden(newGarden())).toBe(true);
+  });
+
+  it("finds plots by cell and the opening plot by openingCell", () => {
+    const g: Garden = { ...withPlots(growing(3), growing(8)), opening: "planted", openingSeed: "flower", openingCell: 8, plantedOn: P };
+    expect(plotAt(g, 3)?.cell).toBe(3);
+    expect(plotAt(g, 4)).toBeUndefined();
+    expect(openingPlot(g)?.cell).toBe(8);
+    expect(openingPlot(newGarden())).toBeUndefined();
+  });
+});
+
+describe("dig and fill", () => {
+  it("digs an empty cell into a hole without touching the input", () => {
+    const g = newGarden();
+    const dug = dig(g, 5, false);
+    expect(dug).not.toBe(g);
+    expect(g.plots).toEqual([]);
+    expect(plotAt(dug, 5)).toEqual({
+      cell: 5, stage: "hole", seed: null, plantedOn: null, wateredOn: null, grewOn: null, growth: 0,
+    });
+  });
+
+  it("refuses an occupied, blocked or out-of-grid cell (same object)", () => {
+    const g = dig(newGarden(), 5, false);
+    expect(dig(g, 5, false)).toBe(g);
+    expect(dig(g, 6, true)).toBe(g);
+    for (const cell of [-1, 12, 1.5]) expect(dig(g, cell, false)).toBe(g);
+  });
+
+  it("allows one plot per cell and at most 12 plots", () => {
+    let g = newGarden();
+    for (let cell = 0; cell < gridCells; cell++) g = dig(g, cell, false);
+    expect(g.plots).toHaveLength(12);
+    expect(new Set(g.plots.map((plot) => plot.cell)).size).toBe(12);
+    expect(validGarden(g)).toBe(true);
+  });
+
+  it("fills a hole back to empty and refuses any other stage", () => {
+    const g = dig(newGarden(), 2, false);
+    expect(plotAt(fill(g, 2), 2)).toBeUndefined();
+    const planted = withPlots(growing(2));
+    expect(fill(planted, 2)).toBe(planted);
+    expect(fill(g, 3)).toBe(g);
+  });
+});
+
+describe("sow", () => {
+  it("sows a hole with a seed from the inventory: seed −1, sown +1", () => {
+    const p = withSeeds({ flower: 2 });
+    p.garden = dig(p.garden, 4, false);
+    const before = p.garden;
+    expect(sow(p, 4, "flower")).toBe(true);
+    expect(plotAt(p.garden, 4)).toMatchObject({ stage: "seeded", seed: "flower", growth: 0 });
+    expect(seedCount(p, "flower")).toBe(1);
+    expect(p.garden.sown).toBe(1);
+    expect(plotAt(before, 4)?.stage).toBe("hole");
+  });
+
+  it("returns false and changes nothing without a seed or a hole", () => {
+    const p = withSeeds({ komatsuna: 1 });
+    p.garden = dig(p.garden, 4, false);
+    let before = structuredClone(p);
+    expect(sow(p, 4, "flower")).toBe(false);
+    expect(p).toEqual(before);
+    expect(sow(p, 5, "komatsuna")).toBe(false);
+    expect(p).toEqual(before);
+    expect(sow(p, 4, "komatsuna")).toBe(true);
+    before = structuredClone(p);
+    p.inventory.seeds.komatsuna = 1;
+    before.inventory.seeds.komatsuna = 1;
+    expect(sow(p, 4, "komatsuna")).toBe(false);
+    expect(p).toEqual(before);
+  });
+});
+
+describe("cover and water", () => {
+  const seeded = (): Garden => withPlots({ ...growing(8), stage: "seeded", plantedOn: null, wateredOn: null, grewOn: null });
+
+  it("covers a seeded plot and refuses others", () => {
+    const g = seeded();
+    expect(plotAt(cover(g, 8), 8)?.stage).toBe("covered");
+    const covered = cover(g, 8);
+    expect(cover(covered, 8)).toBe(covered);
+    expect(cover(g, 3)).toBe(g);
+  });
+
+  it("floats the seeds when a seeded plot is watered (unchanged)", () => {
+    const g = seeded();
+    expect(water(g, 8, P)).toEqual({ garden: g, result: "float" });
+    expect(water(g, 8, P).garden).toBe(g);
+  });
+
+  it("plants a covered plot: plantedOn = wateredOn = grewOn = day, growth 0", () => {
+    const g = cover(seeded(), 8);
+    const { garden, result } = water(g, 8, P);
+    expect(result).toBe("planted");
+    expect(plotAt(garden, 8)).toEqual({
+      cell: 8, stage: "growing", seed: "flower", plantedOn: P, wateredOn: P, grewOn: P, growth: 0,
+    });
+    expect(plotAt(g, 8)?.stage).toBe("covered");
+  });
+
+  it("waters a growing plot once a day", () => {
+    const g = withPlots(growing(1, { wateredOn: P - 2, grewOn: P - 1, growth: 1 }));
+    const once = water(g, 1, P);
+    expect(once.result).toBe("watered");
+    expect(plotAt(once.garden, 1)?.wateredOn).toBe(P);
+    expect(water(once.garden, 1, P)).toEqual({ garden: once.garden, result: "none" });
+    expect(water(once.garden, 1, P).garden).toBe(once.garden);
+  });
+
+  it("does nothing for a hole or an empty cell", () => {
+    const g = dig(newGarden(), 0, false);
+    expect(water(g, 0, P)).toEqual({ garden: g, result: "none" });
+    expect(water(g, 1, P).garden).toBe(g);
+  });
+});
+
+describe("growPlots (AC8)", () => {
+  const stage = (g: Garden): Growth => plotAt(g, 0)!.growth;
+
+  it("grows one stage on a visit day after watering, and waits when unwatered", () => {
+    let g = water(cover(withPlots({ ...growing(0), stage: "seeded", plantedOn: null, wateredOn: null, grewOn: null }), 0), 0, P).garden;
+    g = water(g, 0, P).garden;
+    g = growPlots(g, P + 1).garden;
+    expect(stage(g)).toBe(1);
+    g = growPlots(g, P + 2).garden; // not watered on P+1
+    expect(stage(g)).toBe(1);
+    g = water(g, 0, P + 2).garden;
+    g = growPlots(g, P + 3).garden;
+    expect(stage(g)).toBe(2);
+  });
+
+  it("grows at most once per day and reports how many grew", () => {
+    const g = withPlots(growing(0), growing(1, { wateredOn: null }));
+    const first = growPlots(g, P + 1);
+    expect(first.grew).toBe(1);
+    expect(growPlots(first.garden, P + 1)).toEqual({ garden: first.garden, grew: 0 });
+    expect(growPlots(first.garden, P + 1).garden).toBe(first.garden);
+    expect(plotAt(g, 0)!.growth).toBe(0);
+  });
+
+  it("does not grow on the day it was watered", () => {
+    const g = withPlots(growing(0));
+    expect(growPlots(g, P).garden).toBe(g);
+  });
+
+  it("keeps its stage when left 30 days (never withers)", () => {
+    let g = withPlots(growing(0, { growth: 2, wateredOn: P - 5, grewOn: P }));
+    for (let day = P + 1; day <= P + 30; day++) g = growPlots(g, day).garden;
+    expect(plotAt(g, 0)).toMatchObject({ stage: "growing", growth: 2, grewOn: P });
+  });
+
+  it("stops at とれごろ (4)", () => {
+    let g = withPlots(growing(0, { growth: 3 }));
+    for (let day = P + 1; day < P + 6; day++) g = growPlots(water(g, 0, day - 1).garden, day).garden;
+    expect(stage(g)).toBe(4);
+  });
+});
+
+describe("harvest", () => {
+  it("harvests a ripe plant to an empty plot and +1 seed of its kind", () => {
+    const p = withSeeds({ komatsuna: 2 });
+    p.garden = withPlots(growing(3, { seed: "komatsuna", growth: 4 }), growing(4));
+    expect(harvest(p, 3, P + 9)).toBe("komatsuna");
+    expect(plotAt(p.garden, 3)).toBeUndefined();
+    expect(p.garden.harvested).toBe(1);
+    expect(seedCount(p, "komatsuna")).toBe(3);
+  });
+
+  it("returns null and changes nothing before とれごろ or on an empty cell", () => {
+    const p = withSeeds({});
+    p.garden = withPlots(growing(3, { growth: 3 }));
+    const before = structuredClone(p);
+    expect(harvest(p, 3, P)).toBeNull();
+    expect(harvest(p, 5, P)).toBeNull();
+    expect(p).toEqual(before);
+  });
+});
+
+describe("validGarden", () => {
+  const opening: Garden = {
+    opening: "planting", openingSeed: "flower", openingCell: 8, plantedOn: null, sown: 1, harvested: 0,
+    plots: [{ cell: 8, stage: "seeded", seed: "flower", plantedOn: null, wateredOn: null, grewOn: null, growth: 0 }],
+  };
+  const bad: [string, unknown][] = [
+    ["not an object", null],
+    ["unknown opening", { ...opening, opening: "sown" }],
+    ["openingSeed without an opening", { ...newGarden(), openingSeed: "flower" }],
+    ["opening without openingSeed", { ...opening, openingSeed: null }],
+    ["unknown openingSeed", { ...opening, openingSeed: "rose" }],
+    ["openingCell while choosing", { ...newGarden(), openingCell: 8 }],
+    ["openingCell 12", { ...opening, openingCell: 12 }],
+    ["planted without plantedOn", { ...opening, opening: "planted" }],
+    ["duplicate cell", { ...opening, plots: [opening.plots[0], opening.plots[0]] }],
+    ["cell 12", { ...opening, plots: [{ ...opening.plots[0], cell: 12 }] }],
+    ["growth 5", { ...opening, plots: [growing(8, { growth: 5 as Growth })] }],
+    ["growth on a seeded plot", { ...opening, plots: [{ ...opening.plots[0], growth: 1 }] }],
+    ["growing with null plantedOn", { ...opening, plots: [growing(8, { plantedOn: null })] }],
+    ["seeded with null seed", { ...opening, plots: [{ ...opening.plots[0], seed: null }] }],
+    ["hole with a seed", { ...opening, plots: [{ ...opening.plots[0], stage: "hole" }] }],
+    ["unknown stage", { ...opening, plots: [{ ...opening.plots[0], stage: "ripe" }] }],
+    ["fractional wateredOn", { ...opening, plots: [growing(8, { wateredOn: 1.5 })] }],
+    ["negative sown", { ...opening, sown: -1 }],
+    ["fractional harvested", { ...opening, harvested: 0.5 }],
+    ["13 plots", { ...opening, plots: Array.from({ length: 13 }, (_, cell) => ({ ...opening.plots[0], cell })) }],
+  ];
+  it("accepts a mid-planting opening and a growing plot with no watering yet", () => {
+    expect(validGarden(opening)).toBe(true);
+    expect(validGarden({ ...opening, opening: "sprout", plots: [growing(8, { wateredOn: null, growth: 1 })] })).toBe(true);
+  });
+  for (const [name, value] of bad) {
+    it(`rejects ${name}`, () => {
+      expect(validGarden(value)).toBe(false);
+    });
+  }
+});
