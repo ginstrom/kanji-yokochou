@@ -32,7 +32,7 @@
 | 03 | [03-pup-name.md](03-pup-name.md) | Pure `src/pup-name.ts`: `validateName` (the §5.2 table), `pupName`, `pupNamePlain`, escaping, suggestions, fallbacks | — | no | done (`58c8928`) |
 | 04 | [04-grades-save-v7.md](04-grades-save-v7.md) | `src/chapters.ts` (grades, `GradeId`, registry, `startableGrades`, `gradeLabel`, startable-content check); save v7 (`pup`, `start`, string `chapter` and `studyGrade`); `Chapter` → `GradeId` in street, trial, quests, neighborhood and main; `isBehind` by `gradeIndex` | 02, 03 | **yes** (save shape, two-tab rules) | done (`7c25c26`) |
 | 05 | [05-name-sheet.md](05-name-sheet.md) | Pure `src/onboarding.ts` (`onboardingStep`, `commitName`, `commitStart`); `src/onboarding-view.ts` name sheet (new mode, IME-safe validation, focus); `#onboarding` section; `main.ts` shows it before the move-in; slots N1 and N2 | 04 | **yes** (onboarding state machine, IME input) | done (`7d6e483`) |
-| 06 | [06-name-slots-rename.md](06-name-slots-rename.md) | Slots N3 (nameplate) and N4 (手帳 heading); 名前を 変える in 思い出 opens the sheet in rename mode as a `<dialog>` with やめる; renamed status line; masking of a kanji name during a write card | 05 | no | done (`HASH`) |
+| 06 | [06-name-slots-rename.md](06-name-slots-rename.md) | Slots N3 (nameplate) and N4 (手帳 heading); 名前を 変える in 思い出 opens the sheet in rename mode as a `<dialog>` with やめる; renamed status line; masking of a kanji name during a write card | 05 | no | done (`8f4c670`) |
 | **Slice 3** | | **starting 級** | | | |
 | 07 | [07-start-grade-picker.md](07-start-grade-picker.md) | 級 picker view (`pickerHtml`), wired for the `"grade"` step; `?playtest&picker` layout preview with a fixture registry that saves nothing | 06 | no | pending |
 | **Slice 4** | | **copy pass** | | | |
