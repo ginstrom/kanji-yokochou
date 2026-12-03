@@ -72,7 +72,7 @@ export interface CommitResult { grade: Grade; due: number; points: number; skill
 export interface Session {
   current(): Visit | null;
   next(): Visit | null;                               // opens the next card (or null = empty state); commits nothing
-  focus(kanji: Kanji10, task?: Task): Visit;           // from the wall or a quest; introduces the kanji when it has no card
+  focus(kanji: Kanji10, task?: Task): Visit;           // from the wall or a quest; uses a new slot only once a visit is graded
   attempt(input: AttemptInput): AttemptResult;
   commit(): CommitResult | null;
   remaining(): { due: number; fresh: number };

@@ -136,7 +136,8 @@ function newKanji(state: QueueState, day: number, filter: QueueFilter): Kanji10[
   const today = introducedToday(srs, day);
   const candidates = kanji10.filter((k) =>
     playable(filter, k, "order") && !today.includes(k) && !filter.tasks.some((t) => srs.cards[`${k}:${t}`]));
-  const neverStudied = Object.keys(srs.cards).length === 0 && srs.intro.kanji.length === 0;
+  // Cards only: a kanji counts as studied once a visit for it is graded (introduction happens at commit).
+  const neverStudied = Object.keys(srs.cards).length === 0;
   const firstSeen = (k: Kanji10): number | null => learning.skills[`${k}:read`]?.firstSeen ?? null;
   const rank = (k: Kanji10): [number, number, number] => {
     if (neverStudied && k === "雨") return [0, 0, 0];

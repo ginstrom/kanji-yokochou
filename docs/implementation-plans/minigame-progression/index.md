@@ -6,6 +6,8 @@
 
 **User decision that overrides the design (feature record Q1, 2026-12-03).** Ranks earned while tracing (なぞり) are capped at **C**, on the wall and in rank records; B, A and S need writing without tracing (おてほん mode or a `write` card). The design's §6 "Ranks earned in なぞり are kept as today" and §8 Q1 recommendation are superseded. Contract C2 implements the cap; steps 02, 05, 07 and 09 test it. Harvest stays in (Q2). Points are **どんぐり** (Q3).
 
+**Coordinator decision that departs from the design (step 04 review B1, 2026-12-03; for the user to review).** A kanji counts as introduced (uses one of today's 5 new slots) only when a visit for it is **graded**, not when its card is opened. This covers queue cards and kanji opened from the wall, a quest or the errand (focus). Opening, browsing or skipping uses no slot and leaves scheduler state byte-identical, and 雨 stays the first card while the save has no cards. `play.ts` `commit` calls `introduce` (C1, C5). Design §4.2 "A kanji opened from the wall that has no card yet is introduced now" and R6 "introduced now" are superseded.
+
 **Progress log.** [log.md](log.md) holds run histories, measurements and review summaries.
 
 ## Shared constraints (every step)
@@ -28,7 +30,7 @@
 | 01 | [01-scheduler.md](01-scheduler.md) | Pure `scheduler.ts`: cards, SM-2-lite grading, same-day guard, queue, daily new limit | — | opus | done (`f69dd6f`, follow-ups `Step 01: review follow-ups`) |
 | 02 | [02-save-v4-ranks.md](02-save-v4-ranks.md) | Save v4 (`srs`, `ranks`, `grants`, `wallet`, `inventory`, `brush.study`), `ranks.ts` with the なぞり cap, `visit.ts`, `catalog.ts` IDs, `isBehind` rules; desk ranks read/write `ranks.shuji` | 01 | opus | done (`3937e3e`, follow-ups `Step 02: review follow-ups`) |
 | 03 | [03-items-grade-cards.md](03-items-grade-cards.md) | Trial and errand items grade cards instead of writing `review`; trial-isolation test | 02 | sonnet | done (`0df124b`) |
-| 04 | [04-play-session.md](04-play-session.md) | Pure `play.ts`: visit grade, `attempt`, `commit`, `createSession` (queue, relearn, focus) | 02, 03 | opus | done (`Step 04: play.ts visits and the minigame session`) |
+| 04 | [04-play-session.md](04-play-session.md) | Pure `play.ts`: visit grade, `attempt`, `commit`, `createSession` (queue, relearn, focus) | 02, 03 | opus | done (`149ea19`, follow-up `Step 04: introduce on commit, not open`) |
 | 05 | [05-okeiko-order.md](05-okeiko-order.md) | 習字 adapter `minigames/shuji.ts`; おけいこ desk for `order` cards (queue line, つぎへ, toasts, rest, empty, resume); picker removed; 習字 wiring leaves `main.ts` | 04 | opus | pending |
 | 06 | [06-write-cards.md](06-write-cards.md) | `write` cards: kana prompt, no target in DOM, peek, reveal, correct view | 05 | opus | pending |
 | 07 | [07-kanji-wall.md](07-kanji-wall.md) | 字の かべ tab, `wallCells`, えらんだ 字 with toggle and return buttons, playtest line | 06 | sonnet | pending |
@@ -96,7 +98,7 @@ export function remainingToday(state: { srs: SrsState; learning: LearningState }
 export function validSrs(value: unknown): boolean;
 ```
 
-Grading table, queue order, first card 雨 and `write` eligibility are design §5.2 (restated in 01). `nextCard` does not mutate; callers `introduce` when they open a `"new"` card.
+Grading table, queue order, first card 雨 and `write` eligibility are design §5.2 (restated in 01). `nextCard` does not mutate; `play.ts` `commit` calls `introduce` when it grades the first visit of a kanji with no 習字 card; opening or skipping a card introduces nothing, and 雨 stays first while `srs.cards` is empty (step 04 review, coordinator decision).
 
 ### C2. Ranks with the なぞり cap (step 02) — `src/ranks.ts`
 
@@ -169,14 +171,14 @@ export interface AttemptInput { score: number | null; correct?: boolean; mode: B
 export interface AttemptResult { cleared: PracticeRank | null; capped: boolean }
 export interface CommitResult { grade: Grade; due: number; points: number; skill: KanjiSkill }   // points 0 until step 19
 export function visitGrade(visit: Visit): Grade | null;   // design §4.1 grade table; null = skip
-export function openVisit(p: Progress, skill: KanjiSkill, source: CardSource, day: number): Visit;   // sets brush.study; introduces a new kanji
+export function openVisit(p: Progress, skill: KanjiSkill, source: CardSource, day: number): Visit;   // sets brush.study; introduces nothing (commit introduces a kanji with no 習字 card)
 export function attempt(p: Progress, input: AttemptInput, day: number): AttemptResult;
 export function commit(p: Progress, day: number, session: QueueSession): CommitResult | null;   // null for a skip (card byte-identical)
 export function reveal(p: Progress): void;   // 「こたえを 見る」 on a write card: sets brush.study.revealed (the visit grades `again`); step 04 adds it
 export interface Session {
   current(): Visit | null;
   next(): Visit | null;                               // opens the next card (or null = empty state); commits nothing
-  focus(kanji: Kanji10, task?: Task): Visit;           // from the wall or a quest; introduces the kanji when it has no card
+  focus(kanji: Kanji10, task?: Task): Visit;           // from the wall or a quest; uses a new slot only once a visit is graded
   attempt(input: AttemptInput): AttemptResult;
   commit(): CommitResult | null;
   remaining(): { due: number; fresh: number };
@@ -190,7 +192,7 @@ export function createSession(deps: { current: () => Progress; day: () => number
 // src/curriculum.ts (step 04): export function kanjiReading(kanji: Kanji10): string;   // moved from trial.ts readingOf (first kun, else on, okurigana removed)
 ```
 
-The session never persists; the caller persists once after each mutating call. `attempt` on an `order` card records `recordBrushScored` (hinted `order`) for a non-null score and calls `recordRankScore` with `traced: mode === "trace"`, where the desk passes `mode: "trace"` for any sheet with a stroke drawn while the なぞり guide was showing, whatever the selected mode at check time (PD3). `commit` grades the card once (`gradeCard(…, { inSession: true })`), records a `write` visit through `recordAnswer(p.learning, practiceWriteItem(k), { outcome: correct ? "correct" : "incorrect", hinted: peeked || revealed, retried: !firstCorrect }, day, null)` (evidence only, so the card is graded once), increments `srs.done`, calls `noteShown`, and sets `brush.study = null`.
+The session never persists; the caller persists once after each mutating call. `attempt` on an `order` card records `recordBrushScored` (hinted `order`) for a non-null score and calls `recordRankScore` with `traced: mode === "trace"`, where the desk passes `mode: "trace"` for any sheet with a stroke drawn while the なぞり guide was showing, whatever the selected mode at check time (PD3). `commit` grades the card once (`gradeCard(…, { inSession: true })`), introduces the kanji when it had no 習字 card before this grade, records a `write` visit through `recordAnswer(p.learning, practiceWriteItem(k), result, day, null)` (evidence only, so the card is graded once), where `result` is `{ outcome: "correct", hinted: peeked || revealed, retried: !firstCorrect }` after a correct check and `{ outcome: "incorrect", hinted: false, retried: false }` otherwise (design §4.1: a visit with no correct check is missed only), increments `srs.done`, calls `noteShown`, and sets `brush.study = null`.
 
 ### C6. Minigame adapter (step 05) — `src/minigames/types.ts`, `src/minigames/shuji.ts`
 
@@ -399,7 +401,7 @@ None blocks. Each step proceeds on the stated default unless the coordinator dec
 | PD7 | v4 inventory seed IDs before the slice 3 catalog exists. | Step 02 defines all catalog IDs (C3); step 15 adds entries; `Seed` in `garden.ts` becomes `SeedId` in step 16. | 02, 15, 16 |
 | PD8 | Before step 07, the trial errand's 「習字で なぞる」 needs a focused visit. | Step 05 routes it to `session.focus(k)` in なぞり with つぎへ; step 08 switches it to `{ brush: { focus, mode: "trace" } }` with the wall's return buttons. | 05, 08 |
 | PD9 | 「きょう あがった ランク」 in the empty state has no saved source. | In-memory `Session.today()` for this page load; a reload shows only the card count from this load. | 04, 05 |
-| PD10 | Chip for a `write` card's first appearance (it is not a new kanji, A1). | 「ふくしゅう」; 「あたらしい 字」 only when the visit introduced the kanji. | 05, 06 |
+| PD10 | Chip for a `write` card's first appearance (it is not a new kanji, A1). | 「ふくしゅう」; 「あたらしい 字」 only for a `"new"` visit (a kanji with no card offered by the queue; it is introduced when graded). | 05, 06 |
 | PD11 | 「{n}つ そだったよ！」 "on the first garden render of a day" has no saved flag. | In-memory per page load and day: shown on the first garden render after `growPlots` reports growth. | 18 |
 | PD12 | When the collar lantern grant (`badge:collar-10`) fires, given `trial.ts` must not import rewards. | `backPay` runs on load, on day change and when leaving the trial view; a new pass is granted there and shown with the teacher's line on the next map or garden render. | 20 |
 | PD13 | Step 02 (v4) to step 16 (v5): the old garden union lives in v4. | v4 keeps the v3 garden shape unchanged; only v5 maps it. | 02, 16 |

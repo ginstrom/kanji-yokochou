@@ -4,6 +4,7 @@ import type { Kanji10, KanjiSkill } from "./curriculum";
 import { practiceWriteItem } from "./curriculum-items";
 import { attempt, commit, createSession, openVisit, reveal, visitGrade } from "./play";
 import type { AttemptInput } from "./play";
+import { recordSceneExposure } from "./learning";
 import { newProgress } from "./progress";
 import type { Progress } from "./progress";
 import { emptySession, newAllowance } from "./scheduler";
@@ -67,7 +68,7 @@ describe("visitGrade (design §4.1 grade table)", () => {
 });
 
 describe("openVisit", () => {
-  it("stores an empty visit in brush.study and introduces a new kanji without creating a card", () => {
+  it("stores an empty visit in brush.study without introducing the kanji or creating a card", () => {
     const p = newProgress(day);
     const v = openVisit(p, "雨:order", "new", day);
     expect(v).toEqual({
@@ -75,14 +76,8 @@ describe("openVisit", () => {
       peeked: false, traced: false, revealed: false,
     });
     expect(p.brush.study).toEqual(v);
-    expect(p.srs.intro).toEqual({ day, kanji: ["雨"] });
+    expect(p.srs.intro).toEqual({ day, kanji: [] });
     expect(p.srs.cards).toEqual({});
-  });
-
-  it("does not introduce a queued card", () => {
-    const p = newProgress(day);
-    openVisit(p, "雨:order", "queue", day);
-    expect(p.srs.intro.kanji).toEqual([]);
   });
 
   it("selects the kanji's desk draft for a guided kanji", () => {
@@ -197,6 +192,34 @@ describe("commit", () => {
     expect(session).toEqual({ shown: ["雨:order"], relearn: [], count: 1 });
   });
 
+  it("introduces a kanji when its first visit is graded, counting toward today's 5", () => {
+    const p = newProgress(day);
+    openVisit(p, "雨:order", "new", day);
+    attempt(p, model(60), day);
+    commit(p, day, emptySession());
+    expect(p.srs.intro).toEqual({ day, kanji: ["雨"] });
+    expect(newAllowance(p.srs, day)).toBe(4);
+  });
+
+  it("does not introduce a kanji that already had a 習字 card", () => {
+    const p = newProgress(day - 1);
+    p.srs.cards["土:order"] = { due: day, interval: 1, ease: 2.5, reps: 1, lapses: 0, lastDay: day - 1 };
+    openVisit(p, "土:write", "queue", day);
+    attempt(p, written(true), day);
+    commit(p, day, emptySession());
+    expect(newAllowance(p.srs, day)).toBe(5);
+  });
+
+  it("counts a graded kanji against the commit day even with a stale intro list", () => {
+    const p = newProgress(day - 1);
+    p.srs.intro = { day: day - 1, kanji: ["土"] };
+    openVisit(p, "土:order", "focus", day);
+    attempt(p, model(60), day);
+    commit(p, day, emptySession());
+    expect(p.srs.intro).toEqual({ day, kanji: ["土"] });
+    expect(newAllowance(p.srs, day)).toBe(4);
+  });
+
   it("grades an おてほん order visit good so it comes back tomorrow, and counts it in srs.done", () => {
     const p = newProgress(day);
     openVisit(p, "雨:order", "new", day);
@@ -281,12 +304,12 @@ describe("commit", () => {
 });
 
 describe("createSession", () => {
-  it("opens 雨 order as new on a fresh save and introduces it", () => {
+  it("opens 雨 order as new on a fresh save without introducing it yet", () => {
     const p = newProgress(day);
     const s = sessionOver(p);
     const v = s.next();
     expect(v).toMatchObject({ card: "雨:order", source: "new", checks: 0 });
-    expect(p.srs.intro.kanji).toEqual(["雨"]);
+    expect(p.srs.intro.kanji).toEqual([]);
     expect(s.current()).toEqual(v);
   });
 
@@ -298,7 +321,6 @@ describe("createSession", () => {
     const reloaded = sessionOver(p);
     expect(reloaded.current()).toEqual(saved);
     expect(reloaded.next()).toEqual(saved);
-    expect(p.srs.intro.kanji).toEqual(["雨"]);
   });
 
   it("returns null when nothing is left to study", () => {
@@ -339,14 +361,40 @@ describe("createSession", () => {
     expect(s.next()?.card).toBe("雨:order");
   });
 
-  it("focus introduces a kanji with no card, counting toward today's 5", () => {
+  it("skipping a new card leaves the scheduler untouched; 雨 is offered again on reload and stays first tomorrow", () => {
+    const p = newProgress(day);
+    recordSceneExposure(p.learning, "plant", day);   // 土 and 水 seen: without 雨-first they would come first
+    const srs = JSON.stringify(p.srs);
+    const s = sessionOver(p);
+    expect(s.next()).toMatchObject({ card: "雨:order", source: "new" });
+    expect(s.commit()).toBeNull();
+    expect(JSON.stringify(p.srs)).toBe(srs);
+    expect(newAllowance(p.srs, day)).toBe(5);
+    for (let i = 0; i < 2; i++) {                          // skip the other two new cards too
+      expect(s.next()?.source).toBe("new");
+      s.commit();
+    }
+    expect(s.next()).toBeNull();                            // this page load has shown everything
+
+    expect(sessionOver(p).next()).toMatchObject({ card: "雨:order", source: "new" });
+    p.brush.study = null;
+    expect(sessionOver(p, filter, () => day + 1).next()).toMatchObject({ card: "雨:order", source: "new" });
+  });
+
+  it("focus opens a kanji with no card without using a new slot until a visit is graded", () => {
     const p = newProgress(day);
     const s = sessionOver(p);
     const v = s.focus("土");
     expect(v).toMatchObject({ card: "土:order", source: "focus" });
-    expect(p.srs.intro.kanji).toContain("土");
-    expect(newAllowance(p.srs, day)).toBe(4);
     expect(s.focus("土")).toBe(p.brush.study);
+    expect(newAllowance(p.srs, day)).toBe(5);
+    s.focus("水");                                         // leave 土 without a check
+    expect(p.srs.intro.kanji).toEqual([]);
+    expect(newAllowance(p.srs, day)).toBe(5);
+    s.attempt(model(60));
+    s.commit();
+    expect(p.srs.intro.kanji).toEqual(["水"]);
+    expect(newAllowance(p.srs, day)).toBe(4);
   });
 
   it("focus does not re-introduce a kanji that already has a card", () => {

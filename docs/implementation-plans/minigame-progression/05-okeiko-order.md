@@ -94,10 +94,11 @@ In this step 「字の かべを 見る」 is hidden (step 07 adds it); 「地�
 
 ### Planner defaults that apply
 
-- **PD3.** "Without tracing" means おてほん mode and `write` cards. A visit that used なぞり at any check is graded at most `hard`. An attempt counts as traced when any stroke on the sheet being checked was drawn while the なぞり guide was showing, whatever the mode is at check time: switching to おてほん after drawing does not lift the cap. Only a sheet written entirely without the guide (for example after あたらしい かみ) can clear B and above (coordinator decision after the step 02 review, note 1). The desk keeps a per-sheet "traced" flag (set when a stroke is drawn with the guide showing, cleared only with the sheet) and passes `mode: "trace"` to `attempt` for such a sheet.
+- **PD3.** "Without tracing" means おてほん mode and `write` cards. A visit that used なぞり at any check is graded at most `hard`. An attempt counts as traced when any stroke on the sheet being checked was drawn while the なぞり guide was showing, whatever the mode is at check time: switching to おてほん after drawing does not lift the cap. Only a sheet written entirely without the guide (for example after あたらしい かみ) can clear B and above (coordinator decision after the step 02 review, note 1). The desk keeps a per-sheet "traced" flag (set when a stroke is drawn with the guide showing, cleared only with the sheet) and passes `mode: "trace"` to `attempt` for such a sheet, including after a switch to おてほん before the check (step 04 review N5: `play.ts` cannot enforce this; it trusts the desk's `mode`). The step 05 review must check this path explicitly.
+- **Cap hint copy (step 04 review N6).** `AttemptResult.capped` is true for any traced check at `cleared >= 2`, whether or not the score reached the next goal. The cap hint (C15) must not imply the score was good enough for the next rank; show only the C15 line, no 「とどいた」-style praise tied to `capped`.
 - **PD8.** Before step 07, the trial errand's 「習字で なぞる」 opens `session.focus(k)` in なぞり with the normal つぎへ (commit, then the next queue card). Step 08 switches it to `{ brush: { focus, mode: "trace" } }` with the wall's return buttons.
 - **PD9.** 「きょう あがった ランク」 and 「{n}まい」 come from the in-memory `Session.today()` for this page load; after a reload they count only from the reload.
-- **PD10.** Chip 「あたらしい 字」 only when the visit introduced the kanji (`source === "new"`); due cards show 「ふくしゅう」; focused visits show 「えらんだ 字」.
+- **PD10.** Chip 「あたらしい 字」 only for a new kanji offered by the queue (`source === "new"`; it is introduced when the visit is graded, so a skipped one is offered again later); due cards show 「ふくしゅう」; focused visits show 「えらんだ 字」.
 - **PD18.** 習字 orchestration leaves `main.ts` in this step.
 
 ## 3. Dependencies and prerequisites
@@ -182,13 +183,13 @@ export interface AttemptInput { score: number | null; correct?: boolean; mode: B
 export interface AttemptResult { cleared: PracticeRank | null; capped: boolean }
 export interface CommitResult { grade: Grade; due: number; points: number; skill: KanjiSkill }   // points 0 until step 19
 export function visitGrade(visit: Visit): Grade | null;   // design §4.1 grade table; null = skip
-export function openVisit(p: Progress, skill: KanjiSkill, source: CardSource, day: number): Visit;   // sets brush.study; introduces a new kanji
+export function openVisit(p: Progress, skill: KanjiSkill, source: CardSource, day: number): Visit;   // sets brush.study; introduces nothing (commit introduces a kanji with no 習字 card)
 export function attempt(p: Progress, input: AttemptInput, day: number): AttemptResult;
 export function commit(p: Progress, day: number, session: QueueSession): CommitResult | null;   // null for a skip (card byte-identical)
 export interface Session {
   current(): Visit | null;
   next(): Visit | null;                               // opens the next card (or null = empty state); commits nothing
-  focus(kanji: Kanji10, task?: Task): Visit;           // from the wall or a quest; introduces the kanji when it has no card
+  focus(kanji: Kanji10, task?: Task): Visit;           // from the wall or a quest; uses a new slot only once a visit is graded
   attempt(input: AttemptInput): AttemptResult;
   commit(): CommitResult | null;
   remaining(): { due: number; fresh: number };
@@ -202,7 +203,7 @@ export function createSession(deps: { current: () => Progress; day: () => number
 // src/curriculum.ts (step 04): export function kanjiReading(kanji: Kanji10): string;   // moved from trial.ts readingOf (first kun, else on, okurigana removed)
 ```
 
-The session never persists; the caller persists once after each mutating call. `attempt` on an `order` card records `recordBrushScored` (hinted `order`) for a non-null score and calls `recordRankScore` with `traced: mode === "trace"`, where the desk passes `mode: "trace"` for any sheet with a stroke drawn while the なぞり guide was showing, whatever the selected mode at check time (PD3). `commit` grades the card once (`gradeCard(…, { inSession: true })`), records a `write` visit through `recordAnswer(p.learning, practiceWriteItem(k), { outcome: correct ? "correct" : "incorrect", hinted: peeked || revealed, retried: !firstCorrect }, day, null)` (evidence only, so the card is graded once), increments `srs.done`, calls `noteShown`, and sets `brush.study = null`.
+The session never persists; the caller persists once after each mutating call. `attempt` on an `order` card records `recordBrushScored` (hinted `order`) for a non-null score and calls `recordRankScore` with `traced: mode === "trace"`, where the desk passes `mode: "trace"` for any sheet with a stroke drawn while the なぞり guide was showing, whatever the selected mode at check time (PD3). `commit` grades the card once (`gradeCard(…, { inSession: true })`), introduces the kanji when it had no 習字 card before this grade, records a `write` visit through `recordAnswer(p.learning, practiceWriteItem(k), result, day, null)` (evidence only, so the card is graded once), where `result` is `{ outcome: "correct", hinted: peeked || revealed, retried: !firstCorrect }` after a correct check and `{ outcome: "incorrect", hinted: false, retried: false }` otherwise (design §4.1: a visit with no correct check is missed only), increments `srs.done`, calls `noteShown`, and sets `brush.study = null`.
 
 **Existing code (inspected at `e01fb12`; steps 02–04 will have changed parts of it).** `src/brush-desk.ts` `mountBrush` renders a three-tab lesson picker (雨・土・水), a D→S ladder with meters, three modes (おてほん / じぶんで / なぞり), a 160 px model canvas and an 800 px sheet canvas, coaching, controls (ひとつ もどす, せんせいに みせる, あたらしい かみ, これで よし), a sheet gallery, and 「今日はここまで」 after a tier clears; it calls `onScored` when 「せんせいに みせる」 yields a non-null `brushScore`, and draws the guide over the sheet on low confidence or in なぞり. Ink input is `attachInkInput` / `drawInk` in `src/ink-pad.ts`. `src/main.ts` mounts it as `mountBrush(desk, () => progress.brush, persist, showMap, (character) => { recordBrushScored(progress.learning, character); persist(); })` (lines ~108–111); the trial view's `brush: (character, mode) => { chooseBrushCharacter(progress.brush, character); progress.brush.mode = mode; goTo("brush"); }` (lines ~127–131); `follow({ brush: c })` calls `chooseBrushCharacter` then `goTo("brush")` (lines ~471–473); `goTo` focuses `#brush-title` for place `brush`. `src/quests.ts` `QuestTarget` still has `{ brush: BrushCharacter }` (replaced in step 08). Ruby helper: `ruby()` in `src/scenes.ts`.
 
@@ -289,6 +290,7 @@ $R run --label "05 engineer" -- npm run content:check
 - [ ] Lesson picker and 「今日はここまで」 removed; おけいこ layout, queue line, chips, つぎへ, toasts, rest card, empty state and cap hint per §4.1 and §A.1.
 - [ ] Unit tests above pass; `npm test`, `npm run check`, `npm run build`, `npm run content:check` pass (runlog IDs recorded).
 - [ ] Browser check passes on Chromium and WebKit at both sizes, reduced motion on and off.
+- [ ] Review confirms the desk sends `mode: "trace"` for a sheet with any stroke drawn under the なぞり guide, even after switching to おてほん (N5), and that the cap hint never implies the next rank was reached (N6).
 - [ ] Index row 05 set to `done` with the commit hash; commit `Step 05: 習字 adapter and おけいこ for order cards`.
 
 ## 7. Execution record

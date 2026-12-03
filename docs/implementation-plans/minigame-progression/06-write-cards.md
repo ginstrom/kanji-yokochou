@@ -117,13 +117,13 @@ export interface AttemptInput { score: number | null; correct?: boolean; mode: B
 export interface AttemptResult { cleared: PracticeRank | null; capped: boolean }
 export interface CommitResult { grade: Grade; due: number; points: number; skill: KanjiSkill }   // points 0 until step 19
 export function visitGrade(visit: Visit): Grade | null;   // design §4.1 grade table; null = skip
-export function openVisit(p: Progress, skill: KanjiSkill, source: CardSource, day: number): Visit;   // sets brush.study; introduces a new kanji
+export function openVisit(p: Progress, skill: KanjiSkill, source: CardSource, day: number): Visit;   // sets brush.study; introduces nothing (commit introduces a kanji with no 習字 card)
 export function attempt(p: Progress, input: AttemptInput, day: number): AttemptResult;
 export function commit(p: Progress, day: number, session: QueueSession): CommitResult | null;   // null for a skip (card byte-identical)
 export interface Session {
   current(): Visit | null;
   next(): Visit | null;                               // opens the next card (or null = empty state); commits nothing
-  focus(kanji: Kanji10, task?: Task): Visit;           // from the wall or a quest; introduces the kanji when it has no card
+  focus(kanji: Kanji10, task?: Task): Visit;           // from the wall or a quest; uses a new slot only once a visit is graded
   attempt(input: AttemptInput): AttemptResult;
   commit(): CommitResult | null;
   remaining(): { due: number; fresh: number };
@@ -137,7 +137,7 @@ export function createSession(deps: { current: () => Progress; day: () => number
 // src/curriculum.ts (step 04): export function kanjiReading(kanji: Kanji10): string;   // moved from trial.ts readingOf (first kun, else on, okurigana removed)
 ```
 
-The session never persists; the caller persists once after each mutating call. `attempt` on an `order` card records `recordBrushScored` (hinted `order`) for a non-null score and calls `recordRankScore` with `traced: mode === "trace"`, where the desk passes `mode: "trace"` for any sheet with a stroke drawn while the なぞり guide was showing, whatever the selected mode at check time (PD3). `commit` grades the card once (`gradeCard(…, { inSession: true })`), records a `write` visit through `recordAnswer(p.learning, practiceWriteItem(k), { outcome: correct ? "correct" : "incorrect", hinted: peeked || revealed, retried: !firstCorrect }, day, null)` (evidence only, so the card is graded once), increments `srs.done`, calls `noteShown`, and sets `brush.study = null`.
+The session never persists; the caller persists once after each mutating call. `attempt` on an `order` card records `recordBrushScored` (hinted `order`) for a non-null score and calls `recordRankScore` with `traced: mode === "trace"`, where the desk passes `mode: "trace"` for any sheet with a stroke drawn while the なぞり guide was showing, whatever the selected mode at check time (PD3). `commit` grades the card once (`gradeCard(…, { inSession: true })`), introduces the kanji when it had no 習字 card before this grade, records a `write` visit through `recordAnswer(p.learning, practiceWriteItem(k), result, day, null)` (evidence only, so the card is graded once), where `result` is `{ outcome: "correct", hinted: peeked || revealed, retried: !firstCorrect }` after a correct check and `{ outcome: "incorrect", hinted: false, retried: false }` otherwise (design §4.1: a visit with no correct check is missed only), increments `srs.done`, calls `noteShown`, and sets `brush.study = null`.
 
 C6 (step 05) — `src/minigames/types.ts`, `src/minigames/shuji.ts`:
 

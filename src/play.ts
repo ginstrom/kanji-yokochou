@@ -38,16 +38,15 @@ export function visitGrade(visit: Visit): Grade | null {
   return visit.best >= 84 ? "easy" : "good";
 }
 
-/** Opens a visit in `brush.study`. A new kanji (or a focused one with no 習字 card) is introduced now. */
+/** Opens a visit in `brush.study`. Opening introduces nothing: a kanji is introduced when a visit is graded. */
 export function openVisit(p: Progress, skill: KanjiSkill, source: CardSource, day: number): Visit {
   const [kanji] = splitSkill(skill);
   const visit: Visit = {
     card: skill, source, checks: 0, best: null, correct: false, firstCorrect: false,
     peeked: false, traced: false, revealed: false,
   };
+  void day;   // part of the contract; introduction happens at commit
   p.brush.study = visit;
-  const hasCard = shujiTasks.some((task) => p.srs.cards[`${kanji}:${task}`] !== undefined);
-  if (source === "new" || (source === "focus" && !hasCard)) introduce(p.srs, kanji, day);
   if (isBrushCharacter(kanji)) chooseBrushCharacter(p.brush, kanji);
   return visit;
 }
@@ -80,7 +79,10 @@ export function reveal(p: Progress): void {
   if (p.brush.study) p.brush.study.revealed = true;
 }
 
-/** Commits one grade for the open visit against `day` and closes it. A skip changes no card and returns null. */
+/**
+ * Commits one grade for the open visit against `day` and closes it. A kanji with no 習字 card before this grade is
+ * introduced now (counts toward today's 5). A skip leaves `srs` byte-identical and returns null.
+ */
 export function commit(p: Progress, day: number, session: QueueSession): CommitResult | null {
   const visit = p.brush.study;
   if (!visit) return null;
@@ -89,9 +91,10 @@ export function commit(p: Progress, day: number, session: QueueSession): CommitR
   p.brush.study = null;
   noteShown(session, skill, grade);
   if (grade === null) return null;
+  const [kanji, task] = splitSkill(skill);
+  if (!shujiTasks.some((t) => p.srs.cards[`${kanji}:${t}`] !== undefined)) introduce(p.srs, kanji, day);
   const card = gradeCard(p.srs.cards[skill], grade, day, { inSession: true });
   p.srs.cards[skill] = card;
-  const [kanji, task] = splitSkill(skill);
   const item = task === "write" ? practiceWriteItem(kanji) : undefined;
   if (item) {
     // Evidence only (srs null): the card was graded once above. No correct check is a plain miss.

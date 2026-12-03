@@ -58,13 +58,13 @@ export interface AttemptInput { score: number | null; correct?: boolean; mode: B
 export interface AttemptResult { cleared: PracticeRank | null; capped: boolean }
 export interface CommitResult { grade: Grade; due: number; points: number; skill: KanjiSkill }   // points 0 until step 19
 export function visitGrade(visit: Visit): Grade | null;   // design §4.1 grade table; null = skip
-export function openVisit(p: Progress, skill: KanjiSkill, source: CardSource, day: number): Visit;   // sets brush.study; introduces a new kanji
+export function openVisit(p: Progress, skill: KanjiSkill, source: CardSource, day: number): Visit;   // sets brush.study; introduces nothing (commit introduces a kanji with no 習字 card)
 export function attempt(p: Progress, input: AttemptInput, day: number): AttemptResult;
 export function commit(p: Progress, day: number, session: QueueSession): CommitResult | null;   // null for a skip (card byte-identical)
 export interface Session {
   current(): Visit | null;
   next(): Visit | null;                               // opens the next card (or null = empty state); commits nothing
-  focus(kanji: Kanji10, task?: Task): Visit;           // from the wall or a quest; introduces the kanji when it has no card
+  focus(kanji: Kanji10, task?: Task): Visit;           // from the wall or a quest; uses a new slot only once a visit is graded
   attempt(input: AttemptInput): AttemptResult;
   commit(): CommitResult | null;
   remaining(): { due: number; fresh: number };

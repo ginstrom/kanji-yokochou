@@ -45,7 +45,7 @@
 4. **Write eligibility.** A `${k}:write` skill with no card becomes eligible (source `"queue"`, not counted toward the 5) when `"write"` is in `filter.tasks`, `filter.playable(k, "write")`, and the `${k}:order` card has `reps ≥ 1` and `lastDay < day`.
 5. Otherwise `null` (empty state).
 
-- `introduce(srs, kanji, day)`: if `srs.intro.day !== day`, reset to `{ day, kanji: [] }`; add `kanji` once. Callers (step 04 `openVisit`, and `focus` from the wall) call it when they open a `"new"` card or focus a kanji with no card, so focus introductions count toward today's 5.
+- `introduce(srs, kanji, day)`: if `srs.intro.day !== day`, reset to `{ day, kanji: [] }`; add `kanji` once. Step 04's `commit` calls it when it grades the first visit of a kanji with no 習字 card (queue or focus), so focus introductions count toward today's 5; opening or skipping introduces nothing (coordinator decision, step 04 review B1). Since step 04, "never studied" (雨 first) means `srs.cards` is empty, whatever `intro` holds.
 - `newAllowance(srs, day)`: `newPerDay − (intro.day === day ? intro.kanji.length : 0)`, never below 0.
 - `remainingToday(state, day, filter)`: `due` = due playable cards + eligible `write` cards; `fresh` = min(`newAllowance`, number of introducible playable kanji). Used for 「きょう あと {n}まい ・ あたらしい {m}」 (n = due + fresh, m = fresh) and the 手帳 quest (step 08).
 - `noteShown(session, skill, grade)`: `count++`, `shown.push(skill)`; decrement every relearn entry's `after` (floor 0); remove the entry for `skill` if present; on `again`, push `{ skill, after: relearnAfter }` (3). A skip (`grade: null`) counts as shown.
@@ -93,7 +93,7 @@ export function remainingToday(state: { srs: SrsState; learning: LearningState }
 export function validSrs(value: unknown): boolean;
 ```
 
-`nextCard` does not mutate; callers `introduce` when they open a `"new"` card.
+`nextCard` does not mutate; `play.ts` `commit` calls `introduce` when it grades the first visit of a kanji with no 習字 card; opening or skipping a card introduces nothing, and 雨 stays first while `srs.cards` is empty (step 04 review, coordinator decision).
 
 ### Files
 

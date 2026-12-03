@@ -50,7 +50,7 @@
   - Tapping a playable cell opens it on the desk through `session.focus(kanji)`: the visit opens on the kanji's `order` card with the chip 「えらんだ 字」.
   - When the kanji also has a playable `write` card (`shuji.content(k, "write")`), a small toggle 「おてほんで / じぶんで」 (shown only in えらんだ 字) switches between its `order` and `write` cards. Switching before any check is free (no grade, card JSON unchanged); after a check, switching first commits the current visit, then opens the other card with `focus(kanji, task)`.
   - In えらんだ 字, つぎへ is replaced by 「‹ かべに もどる」 and 「おけいこに もどる ›」. Both commit the visit's grade (skip if no check), show the usual つぎへ toast (「また すぐ でるよ」 / 「あした また」 / 「{n}日ご に また」), then show the wall or the next queue card respectively.
-  - A kanji opened from the wall that has no card yet is introduced now (`focus` calls `introduce`) and counts toward today's 5 new kanji, so the queue introduces fewer automatically.
+  - A kanji opened from the wall that has no card yet is introduced when a visit for it is graded (`commit` calls `introduce`) and then counts toward today's 5 new kanji, so the queue introduces fewer automatically. Opening a cell and returning without a check uses no slot (coordinator decision, step 04 review B1; supersedes design §4.2 "introduced now").
   - Focused practice obeys the same-day guard of `gradeCard`: a second non-`again` visit on the same day does not lengthen the interval again (it can only shorten). The guard applies only while the card's `due > day`; a card failed (`again`) earlier today is graded normally on its next visit ([step 01 execution record](01-scheduler.md#7-execution-record)).
   - Leaving with 「‹ 地図へ」 keeps the open focus visit in `brush.study` (source `"focus"`), as for queue visits; on return the desk resumes it in えらんだ 字 with the return buttons.
 - **Playtest line.** In `?playtest`, a line under the wall header shows 「due {d} ・ new {n}/5 ・ cards {c}」: d = `remaining.due`, n = kanji introduced today (`srs.intro.kanji.length` when `srs.intro.day === day`, else 0), c = number of cards in `srs.cards`.
@@ -135,13 +135,13 @@ export interface AttemptInput { score: number | null; correct?: boolean; mode: B
 export interface AttemptResult { cleared: PracticeRank | null; capped: boolean }
 export interface CommitResult { grade: Grade; due: number; points: number; skill: KanjiSkill }   // points 0 until step 19
 export function visitGrade(visit: Visit): Grade | null;   // design §4.1 grade table; null = skip
-export function openVisit(p: Progress, skill: KanjiSkill, source: CardSource, day: number): Visit;   // sets brush.study; introduces a new kanji
+export function openVisit(p: Progress, skill: KanjiSkill, source: CardSource, day: number): Visit;   // sets brush.study; introduces nothing (commit introduces a kanji with no 習字 card)
 export function attempt(p: Progress, input: AttemptInput, day: number): AttemptResult;
 export function commit(p: Progress, day: number, session: QueueSession): CommitResult | null;   // null for a skip (card byte-identical)
 export interface Session {
   current(): Visit | null;
   next(): Visit | null;                               // opens the next card (or null = empty state); commits nothing
-  focus(kanji: Kanji10, task?: Task): Visit;           // from the wall or a quest; introduces the kanji when it has no card
+  focus(kanji: Kanji10, task?: Task): Visit;           // from the wall or a quest; uses a new slot only once a visit is graded
   attempt(input: AttemptInput): AttemptResult;
   commit(): CommitResult | null;
   remaining(): { due: number; fresh: number };
@@ -207,7 +207,7 @@ export function mountWall(host: HTMLElement, deps: { current: () => Progress; da
 - Tapping a playable cell while a queue visit with checks is open: commit that visit first (one `persist()` for commit + focus), then focus. A queue visit with no checks is simply replaced (skip, card unchanged). Tapping the kanji that is already the open focus visit just shows the desk.
 - Toggle: before any check, switching calls `focus(kanji, otherTask)` only (no commit, the left card's JSON is identical). After a check, commit first, then focus. Hide the toggle when the kanji has no playable `write` card.
 - Return buttons: `commit()` (null for a skip; no toast then), then `open("wall")` or `next()` respectively; one `persist()`. Focus visits never show つぎへ.
-- Day-new interplay: do not reimplement the counter; `focus` introduces through `introduce`, so `remaining().fresh` and the queue line drop accordingly. Verify with a test, not new logic.
+- Day-new interplay: do not reimplement the counter; a graded focus visit introduces through `commit` → `introduce`, so `remaining().fresh` and the queue line drop accordingly. Verify with a test, not new logic.
 - Focus order is row by row (DOM order = ledger order). After returning to the wall, move focus to the cell just practised.
 - The S sparkle plays once per page load per S cell; with reduced motion, nothing animates.
 - Exclusions: no credits footer or panel (step 12), no quest changes (step 08), no minigame switch on the wall (later slice), no new save fields.
@@ -220,7 +220,7 @@ Write the tests first (Vitest, `memoryStorage()` where storage is used, explicit
 - `wallCells` on a fixture save returns 80 cells in `kanji10` order, with: a locked cell (王, no guide), untried (a guided kanji with no card and no rank), tried (土 with an `order` card graded once, `lastDay` set, no rank), tried via rank entry `{ cleared: 0, best: 40 }`, D, and S (水 with `cleared: 5`), and 雨 at B from a migrated v3 fixture (AC4/AC3 tie-in).
 - A skipped card (つぎへ with no check, card absent or `lastDay` null) stays `untried`.
 - なぞり cap seen on the wall: a fixture where only traced attempts scoring ≥ 92 were recorded through `recordRankScore(…, { traced: true })` ends at `C` on the wall; one untraced attempt scoring ≥ 73 then shows `B`.
-- Focus from the wall introduces a kanji: with 4 kanji introduced today, focusing a fifth new kanji makes `newAllowance` 0 and `remaining().fresh` 0.
+- Focus from the wall introduces a kanji once graded: with 4 kanji introduced today, focusing a fifth new kanji leaves `newAllowance` at 1; after a check and a return button it is 0 and `remaining().fresh` 0. Returning without a check leaves it at 1.
 - Same-day guard: two good focus visits on 土 on the same day leave `interval` and `due` as after the first.
 - Toggle before a check leaves the `order` card byte-identical; toggle after a check commits it (`srs.done` +1).
 - Header counts: `ためした` and `S` match the fixture.
@@ -250,7 +250,7 @@ $R run --label "07 engineer" -- npm run sprites:check
 
 - [ ] Contract C7 exported exactly as written; `wallCells` pure.
 - [ ] Tab switch, wall grid, header, legend, status line, playtest line; footer hidden.
-- [ ] えらんだ 字 with toggle and both return buttons; focus introduces new kanji and counts toward 5/day; same-day guard holds.
+- [ ] えらんだ 字 with toggle and both return buttons; a graded focus visit introduces a new kanji and counts toward 5/day (opening alone does not); same-day guard holds.
 - [ ] The wall shows stored ranks; なぞり-only progress shows at most C.
 - [ ] Rank frames with letters, S corner sprite built, sparkle only with motion allowed.
 - [ ] All tests pass; `npm test`, `npm run check`, `npm run build`, `npm run sprites:check` pass (runlog IDs recorded); browser check passes on Chromium and WebKit at both sizes.
