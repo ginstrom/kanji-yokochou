@@ -73,7 +73,7 @@
 | 18 | [18-growth-harvest-inventory.md](18-growth-harvest-inventory.md) | Growth on visit days, harvest, もちもの dialog and 手帳 row, `garden` quest, review scenes water plots, growth sprites | 17 | sonnet | done (`3396cad, scene-crop redraw and records in the next commit`) |
 | **Slice 4** | | **どんぐり, shop and rewards** | | | |
 | 19 | [19-donguri.md](19-donguri.md) | `earn`/`balance`, visit points, daily bonus, rank grants, harvest points, balance display and pop | 18 | sonnet | done (`462506a`, `6157361`, records in the next commit) |
-| 20 | [20-direct-grants.md](20-direct-grants.md) | Quest and badge grants (seeds, こて, はなまるの ちょうちん), back pay and Mugi's letter note | 19 | sonnet | done |
+| 20 | [20-direct-grants.md](20-direct-grants.md) | Quest and badge grants (seeds, こて, はなまるの ちょうちん), back pay and Mugi's letter note | 19 | sonnet | done (`fb1f2d1`) |
 | 21 | [21-shop.md](21-shop.md) | むぎの なや: `buy`, offers, confirm card, double-tap and two-tab safety, `shop` quest | 20 | opus | pending |
 | 22 | [22-tools.md](22-tools.md) | スプリンクラー `waterAll`, こて move mode | 21 | sonnet | pending |
 | 23 | [23-decorations.md](23-decorations.md) | Decorations: かざる/うごかす/しまう on grid and three house-front spots, scene art, sprites | 22 | sonnet | pending |
