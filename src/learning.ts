@@ -1,13 +1,9 @@
-import type { LegacyBrush } from "./brush";
-import { handCharacters } from "./brush";
 import { kanji10, sceneKanji, tasks } from "./curriculum";
 import type { Kanji10, KanjiSkill } from "./curriculum";
 import type { SceneId } from "./scenes";
 import type { Item, ItemId } from "./curriculum-items";
-import type { Progress } from "./progress";
 import { gradeCard, practiceGrade } from "./scheduler";
 import type { SrsState } from "./scheduler";
-import type { Review } from "./reading";
 
 export type Outcome = "correct" | "incorrect" | "unclear";
 export interface SkillRecord {
@@ -17,12 +13,6 @@ export interface SkillRecord {
   hinted: number;
   unaided: number;
   missed: number;
-}
-/** A v1–v4 record: `review` was the pre-scheduler schedule, read only by `upgradeToV4`; v5 drops it. */
-export type LegacySkillRecord = SkillRecord & { review?: Review | null };
-export interface LegacyLearningState {
-  skills: Partial<Record<KanjiSkill, LegacySkillRecord>>;
-  items: LearningState["items"];
 }
 export interface LearningState {
   skills: Partial<Record<KanjiSkill, SkillRecord>>;
@@ -90,18 +80,6 @@ export function recordAnswer(
   if (outcome !== "unclear" || !seen) learning.items[item.id] = { day, outcome, hinted: result.hinted };
 }
 
-export function migrateLearning(p: { evidence: Progress["evidence"]; brush: LegacyBrush }): LearningState {
-  const learning = emptyLearning();
-  for (const [scene, entry] of Object.entries(p.evidence) as [keyof typeof sceneKanji, { day: number }][]) {
-    for (const kanji of sceneKanji[scene] ?? []) recordExposure(learning, `${kanji}:read`, entry.day);
-  }
-  for (const c of handCharacters) {
-    const cleared = p.brush.practice?.[c]?.cleared ?? 0;
-    if (cleared > 0) skillOf(learning, `${c}:order`).hinted = cleared;
-  }
-  return learning;
-}
-
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const int = (v: unknown): v is number => Number.isSafeInteger(v);
 const count = (v: unknown): boolean => int(v) && v >= 0;
@@ -113,15 +91,12 @@ const skillKey = (key: string): boolean => {
 const knownKanji = (k: string): boolean => (kanji10 as readonly string[]).includes(k);
 const itemKey = /^[ptm]10-(read|write|order|count)-.+$/;
 
-const validReview = (r: unknown): boolean => r === undefined || r === null ||
-  (isRecord(r) && int(r.due) && int(r.lastDay) && int(r.streak) && r.streak >= 0 && r.streak <= 3);
-
-/** `legacy` (v1–v4) checks the old `SkillRecord.review`; a v5 record ignores a stray `review` (readSave strips it). */
-export function validLearning(value: unknown, legacy = false): boolean {
+/** Keys a skill record does not declare (an old `review`, say) are ignored and kept, as for the save (PD6). */
+export function validLearning(value: unknown): boolean {
   if (!isRecord(value) || !isRecord(value.skills) || !isRecord(value.items)) return false;
   const skillsOk = Object.entries(value.skills).every(([key, r]) =>
     skillKey(key) && isRecord(r) && count(r.exposures) && count(r.hinted) && count(r.unaided) && count(r.missed) &&
-    dayOrNull(r.firstSeen) && dayOrNull(r.lastSeen) && (!legacy || validReview(r.review)));
+    dayOrNull(r.firstSeen) && dayOrNull(r.lastSeen));
   const itemsOk = Object.entries(value.items).every(([key, r]) =>
     itemKey.test(key) && isRecord(r) && int(r.day) && (r.outcome === "correct" || r.outcome === "incorrect" || r.outcome === "unclear") &&
     typeof r.hinted === "boolean");

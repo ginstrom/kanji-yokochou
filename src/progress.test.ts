@@ -18,7 +18,7 @@ import { memoryStorage } from "./test-support/memory-storage";
 import { answerItem, currentItem, startErrand, startRun } from "./trial";
 import type { AnswerValue } from "./trial";
 import type { Item, ItemId } from "./curriculum-items";
-import { currentSaves, fixtureDay, maxInk, openings } from "./test-support/fixtures/saves";
+import { currentSaves, fixtureDay, maxInk, openings, smallInk } from "./test-support/fixtures/saves";
 
 const load = (save: unknown, key = saveKey, day = fixtureDay) =>
   readSave(memoryStorage({ [key]: JSON.stringify(save) }), key, day);
@@ -229,6 +229,21 @@ describe("readSave (design §5.0)", () => {
     expect(load({ ...currentSaves.rich(), later: 1 }).progress).toMatchObject({ later: 1 });
   });
 
+  it("keeps a stray brush.practice or skill review key, unread (PD6, step 02)", () => {
+    const rich = currentSaves.rich();
+    const [skill, record] = Object.entries(rich.learning.skills)[0];
+    const practice = { 雨: { cleared: 2, best: 30 } };
+    const review = { due: 2, lastDay: 1, streak: 9 };
+    const save = {
+      ...rich, brush: { ...rich.brush, practice },
+      learning: { ...rich.learning, skills: { ...rich.learning.skills, [skill]: { ...record, review } } },
+    };
+    const { progress, reset } = load(save);
+    expect(reset).toBe(false);
+    expect(progress.brush).toMatchObject({ practice });
+    expect(progress.learning.skills[skill as keyof typeof rich.learning.skills]).toMatchObject({ review });
+  });
+
   describe("resets a current-version save with an invalid field", () => {
     const rich = currentSaves.rich();
     const active = currentSaves.activeTrial();
@@ -267,6 +282,19 @@ describe("readSave (design §5.0)", () => {
       ["spent above earned", { ...rich, wallet: { ...rich.wallet, spent: rich.wallet.earned + 1 } }],
       ["negative seed count", { ...rich, inventory: { ...rich.inventory, seeds: { flower: -1 } } }],
       ["invalid brush.study", { ...rich, brush: { ...rich.brush, study: { card: "雨:order", source: "queue", checks: -1, best: null } } }],
+      // Step 02: values no current writer makes, once filled in or converted for old saves.
+      ["brush mode recall (じぶんで is never saved)", { ...rich, brush: { ...rich.brush, mode: "recall" } }],
+      ["missing brush.character", { ...rich, brush: (({ character: _c, ...brush }) => brush)(rich.brush) }],
+      ["missing brush.drafts", { ...rich, brush: (({ drafts: _d, ...brush }) => brush)(rich.brush) }],
+      ["a brush sheet without character", { ...rich, brush: { ...rich.brush, sheets: [{ id: 1, ink: smallInk() }], hanging: null } }],
+      ...(["planted", "sprout", "delivered"] as const).map((opening): [string, unknown] => {
+        const save = currentSaves.garden(opening);
+        return [`${opening} opening with null plantedOn`, { ...save, garden: { ...save.garden, plantedOn: null } }];
+      }),
+      ...(["choose", "planting"] as const).map((opening): [string, unknown] => {
+        const save = currentSaves.garden(opening);
+        return [`${opening} opening with a plantedOn day`, { ...save, garden: { ...save.garden, plantedOn: 190 } }];
+      }),
       ["duplicate plot cell", withPlot({ cell: plot.cell })],
       ["cell 12", withPlot({ cell: 12 })],
       ["growth 5", withPlot({ growth: 5 })],
@@ -829,7 +857,7 @@ describe("growOnVisit (step 18)", () => {
     ({ cell, stage: "growing", seed: "komatsuna", plantedOn: D - 9, wateredOn, grewOn, growth }) as const;
   const delivered = (...plots: ReturnType<typeof plot>[]): Progress => {
     const p = newProgress(D);
-    p.garden = { opening: "delivered", openingSeed: "flower", openingCell: 8, plantedOn: null, plots, sown: 1, harvested: 0 };
+    p.garden = { opening: "delivered", openingSeed: "flower", openingCell: 8, plantedOn: D - 5, plots, sown: 1, harvested: 0 };
     return p;
   };
 

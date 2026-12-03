@@ -6,6 +6,7 @@ import {
 import { shopAvailable } from "./garden";
 import type { Garden, Growth, Plot } from "./garden";
 import { newProgress } from "./progress";
+import { currentSaves, fixtureDay } from "./test-support/fixtures/saves";
 import type { Progress } from "./progress";
 import { seedCount } from "./rewards";
 
@@ -233,6 +234,10 @@ describe("validGarden", () => {
     ["openingCell while choosing", { ...newGarden(), openingCell: 8 }],
     ["openingCell 12", { ...opening, openingCell: 12 }],
     ["planted without plantedOn", { ...opening, opening: "planted" }],
+    // Step 02: the opening keeps `plantedOn` from planted on, and has none before it.
+    ["sprout without plantedOn", { ...opening, opening: "sprout" }],
+    ["delivered without plantedOn", { ...opening, opening: "delivered" }],
+    ["plantedOn while planting", { ...opening, plantedOn: 1 }],
     ["no openingCell once planted", { ...opening, opening: "planted", plantedOn: 1, openingCell: null }],
     ["duplicate cell", { ...opening, plots: [opening.plots[0], opening.plots[0]] }],
     ["cell 12", { ...opening, plots: [{ ...opening.plots[0], cell: 12 }] }],
@@ -251,7 +256,7 @@ describe("validGarden", () => {
     expect(validGarden(opening)).toBe(true);
     // Step 17: between choosing a packet and the first dig, the opening has no cell yet.
     expect(validGarden({ ...opening, openingCell: null, plots: [], sown: 0 })).toBe(true);
-    expect(validGarden({ ...opening, opening: "sprout", plots: [growing(8, { wateredOn: null, growth: 1 })] })).toBe(true);
+    expect(validGarden({ ...opening, opening: "sprout", plantedOn: 1, plots: [growing(8, { wateredOn: null, growth: 1 })] })).toBe(true);
   });
   for (const [name, value] of bad) {
     it(`rejects ${name}`, () => {
@@ -285,6 +290,20 @@ describe("rain waters every growing plot", () => {
     expect(lastRainBefore(p, D)).toBe(P + 1);
     expect(lastRainBefore(p, D + 1)).toBe(D);
     expect(lastRainBefore(p, P)).toBeNull();
+  });
+
+  it("played openings rain from plantedOn, which the board sets on planting; the plant scene's day is not read (step 02)", () => {
+    for (const opening of ["planted", "sprout", "delivered"] as const) {
+      const p = currentSaves.garden(opening);
+      const planted = p.garden.plantedOn!;
+      expect(planted, opening).toBe(fixtureDay - 10);
+      p.evidence.plant = { ...p.evidence.plant!, day: planted + 3 };
+      expect(gardenRain(p, planted), opening).toBe(true);
+      expect(lastRainBefore(p, planted + 1), opening).toBe(planted);
+    }
+    const before = currentSaves.garden("planting");
+    expect(before.garden.plantedOn).toBeNull();
+    expect(gardenRain(before, fixtureDay - 10)).toBe(false);
   });
 
   it("while the sprout scene waits, every day since planting is rain", () => {

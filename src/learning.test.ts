@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { emptyLearning, migrateLearning, recordAnswer, recordBrushScored, recordExposure, validLearning } from "./learning";
-import type { LearningState, LegacySkillRecord, SkillRecord } from "./learning";
+import { emptyLearning, recordAnswer, recordBrushScored, recordExposure, validLearning } from "./learning";
+import type { LearningState, SkillRecord } from "./learning";
 import type { Item, Pool } from "./curriculum-items";
 import type { Kanji10, Task } from "./curriculum";
-import { emptyBrush } from "./brush";
+import { currentSaves } from "./test-support/fixtures/saves";
 import { emptySrs, gradeCard } from "./scheduler";
 import type { Grade, SrsState } from "./scheduler";
 
@@ -211,14 +211,14 @@ describe("card grading (step 03)", () => {
       }
     }
   });
-  it("never writes SkillRecord.review and leaves a legacy value alone", () => {
+  it("never writes SkillRecord.review and leaves a stray one alone (PD6)", () => {
     const l = emptyLearning();
     const review = { due: 150, lastDay: 140, streak: 2 };
     l.skills[key] = { exposures: 0, firstSeen: null, lastSeen: null, hinted: 0, unaided: 0, missed: 0, review: { ...review } } as SkillRecord;
     const srs = emptySrs(10);
     recordAnswer(l, trial("a"), first, 10, srs);
     recordAnswer(l, practice("b"), { outcome: "incorrect", hinted: false, retried: true }, 11, srs);
-    expect((l.skills[key] as LegacySkillRecord).review).toEqual(review);
+    expect((l.skills[key] as SkillRecord & { review?: unknown }).review).toEqual(review);
     const fresh = answer(srs, trial("c", "土"), "correct");
     expect(fresh.skills["土:read"]).not.toHaveProperty("review");
   });
@@ -244,15 +244,6 @@ describe("card grading (step 03)", () => {
   });
 });
 
-const fixture = (): Parameters<typeof migrateLearning>[0] => ({
-  evidence: {
-    plant: { variant: "x", day: 100, hinted: false, retried: false },
-    sprout: { variant: "x", day: 101, hinted: false, retried: false },
-    paint: { variant: "x", day: 102, hinted: false, retried: false },
-  },
-  brush: { ...emptyBrush(), practice: { 雨: { cleared: 2, best: 0 }, 土: { cleared: 0, best: 40 } } },
-});
-
 describe("mock answers", () => {
   it("follow the trial rules: correct is unaided and ignores hints", () => {
     const l = emptyLearning();
@@ -266,47 +257,18 @@ describe("mock answers", () => {
   });
 });
 
-describe("migrateLearning", () => {
-  it("rebuilds exposures and hinted brush evidence", () => {
-    const l = migrateLearning(fixture());
-    const s = l.skills;
-    expect(s["土:read"]).toMatchObject({ exposures: 1, firstSeen: 100, lastSeen: 100 });
-    expect(s["水:read"]).toMatchObject({ exposures: 2, firstSeen: 100, lastSeen: 101 });
-    expect(s["雨:read"]).toMatchObject({ exposures: 1, firstSeen: 101, lastSeen: 101 });
-    expect(s["休:read"]?.exposures).toBe(1);
-    for (const k of ["白", "赤", "花", "一"] as const) expect(s[`${k}:read`]).toMatchObject({ exposures: 1, firstSeen: 102 });
-    expect(s["雨:order"]?.hinted).toBe(2);
-    expect(s["土:order"]).toBeUndefined();
-    expect(Object.values(s).every((r) => r?.unaided === 0 && !("review" in r!))).toBe(true);
-  });
-  it("returns an empty state for an empty save", () => {
-    expect(migrateLearning({ evidence: {}, brush: emptyBrush() })).toEqual(emptyLearning());
-  });
-  it("does not mutate its input", () => {
-    const input = fixture();
-    const copy = structuredClone(input);
-    migrateLearning(input);
-    expect(input).toEqual(copy);
-  });
-});
-
 describe("validLearning", () => {
   const record = { exposures: 0, firstSeen: null, lastSeen: null, hinted: 0, unaided: 0, missed: 0 };
   const withSkill = (key: string, patch: object = {}): unknown => ({ skills: { [key]: { ...record, ...patch } }, items: {} });
-  it("accepts empty and migrated states", () => {
+  it("accepts empty and played states", () => {
     expect(validLearning(emptyLearning())).toBe(true);
-    expect(validLearning(migrateLearning(fixture()))).toBe(true);
+    expect(validLearning(currentSaves.rich().learning)).toBe(true);
     const l: LearningState = emptyLearning();
     recordAnswer(l, trial("a"), first, 100, null);
     expect(validLearning(l)).toBe(true);
   });
-  it("checks the legacy review for v1–v4 saves and ignores a stray one in v5 (step 16 review N3)", () => {
-    const legacy = withSkill("雨:read", { review: { due: 2, lastDay: 1, streak: 3 } });
-    expect(validLearning(legacy, true)).toBe(true);
-    expect(validLearning(withSkill("雨:read", { review: null }), true)).toBe(true);
-    expect(validLearning(withSkill("雨:read"), true)).toBe(true);
-    expect(validLearning(withSkill("雨:read", { review: { due: 2, lastDay: 1, streak: 9 } }), true)).toBe(false);
-    expect(validLearning(legacy)).toBe(true);
+  it("ignores a stray review key on a skill record (PD6: undeclared keys are tolerated and kept)", () => {
+    expect(validLearning(withSkill("雨:read", { review: { due: 2, lastDay: 1, streak: 9 } }))).toBe(true);
     expect(validLearning(withSkill("雨:read", { review: "junk" }))).toBe(true);
   });
   it("rejects malformed values", () => {
@@ -314,7 +276,6 @@ describe("validLearning", () => {
     expect(validLearning(withSkill("雨:draw"))).toBe(false);
     expect(validLearning(withSkill("雨:read", { missed: -1 }))).toBe(false);
     expect(validLearning(withSkill("雨:read", { firstSeen: 1.5 }))).toBe(false);
-    expect(validLearning(withSkill("雨:read", { review: { due: 2, lastDay: 1, streak: 4 } }), true)).toBe(false);
     expect(validLearning({ skills: {}, items: { "t10-read-a": { day: 1, outcome: "maybe", hinted: false } } })).toBe(false);
     expect(validLearning({ skills: {}, items: { "t10-read-a": { day: 1.5, outcome: "correct", hinted: false } } })).toBe(false);
     expect(validLearning({ skills: {}, items: { nonsense: { day: 1, outcome: "correct", hinted: false } } })).toBe(false);

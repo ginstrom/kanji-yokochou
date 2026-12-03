@@ -14,7 +14,9 @@ import type { Visit } from "./visit";
 // Minigame visits and sessions (design §4.1–§4.2, contract C5): the only writer of evidence, cards and ranks
 // for minigame results. Pure: no DOM, no saves; callers persist once after each mutating call.
 
-export interface AttemptInput { score: number | null; correct?: boolean; mode: BrushMode; peeked: boolean }
+/** How an attempt was drawn: the desk's saved おてほん or なぞり mode, or "recall" for a write card (じぶんで; never saved). */
+export type AttemptMode = BrushMode | "recall";
+export interface AttemptInput { score: number | null; correct?: boolean; mode: AttemptMode; peeked: boolean }
 export interface AttemptResult { cleared: PracticeRank | null; capped: boolean; acorns: number }   // acorns: どんぐり the clear paid (0 when none)
 export interface CommitResult { grade: Grade; due: number; points: number; skill: KanjiSkill }   // points: どんぐり this commit paid
 

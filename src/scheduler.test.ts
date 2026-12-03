@@ -3,7 +3,7 @@ import type { Kanji10, KanjiSkill, Task } from "./curriculum";
 import type { LearningState } from "./learning";
 import { emptyLearning } from "./learning";
 import {
-  cardFromReview, emptySession, emptySrs, gradeCard, introduce, maxEase, maxInterval, minEase, newAllowance, newPerDay,
+  emptySession, emptySrs, gradeCard, introduce, maxEase, maxInterval, minEase, newAllowance, newPerDay,
   nextCard, noteShown, practiceGrade, relearnAfter, remainingToday, startEase, validSrs,
 } from "./scheduler";
 import type { Card, Grade, QueueFilter, QueueSession, SrsState } from "./scheduler";
@@ -181,17 +181,6 @@ describe("practiceGrade", () => {
         expect(practiceGrade({ outcome: "unclear", hinted, retried })).toBeNull();
       }
     }
-  });
-});
-
-describe("cardFromReview", () => {
-  it("maps streak 0–3 to intervals 1, 1, 3, 7 and keeps due and lastDay", () => {
-    expect([0, 1, 2, 3].map((streak) => cardFromReview({ due: 20, lastDay: 12, streak }))).toEqual([
-      { due: 20, interval: 1, ease: 2.5, reps: 0, lapses: 0, lastDay: 12 },
-      { due: 20, interval: 1, ease: 2.5, reps: 1, lapses: 0, lastDay: 12 },
-      { due: 20, interval: 3, ease: 2.5, reps: 2, lapses: 0, lastDay: 12 },
-      { due: 20, interval: 7, ease: 2.5, reps: 3, lapses: 0, lastDay: 12 },
-    ]);
   });
 });
 

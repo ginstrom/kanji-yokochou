@@ -60,9 +60,9 @@ const visible = (spec: GrantSpec | null): boolean => spec !== null && (spec.item
  * Pays, once, what an existing save already earned (design 5.7): every held rank tier, the finished seedling and
  * painter's order, the raincoat, the first harvest and the badge. Safe on every load: it grants only what is owed and
  * writes nothing when nothing is. Returns the IDs newly granted; when any of them gave something, the letter note is
- * queued for `day` (an unseen earlier day is kept, so a second back pay never hides the first). The v4 migration records
- * `badge:collar-10` without the lantern, so a held badge whose lantern is missing is completed here, once, and restamped
- * to `day` so the note lists it. Reads only `Progress` fields; the trial is never touched.
+ * queued for `day` (an unseen earlier day is kept, so a second back pay never hides the first). A trial pass records the
+ * collar badge only (trial.ts does not import this module), so the lantern is paid here, by `badge:collar-10`, once.
+ * Reads only `Progress` fields; the trial is never touched.
  */
 export function backPay(p: Progress, day: number): GrantId[] {
   const owed: GrantId[] = [];
@@ -82,11 +82,6 @@ export function backPay(p: Progress, day: number): GrantId[] {
     if (spec) {
       paid.push(id);
       if (visible(spec)) listed.push(id);
-    } else if (id === "badge:collar-10" && !owns(p, "lantern-hanamaru")) {
-      give(p, grantSpec(id, p)!);
-      p.grants[id] = day;
-      paid.push(id);
-      listed.push(id);
     }
   }
   if (listed.length > 0) {

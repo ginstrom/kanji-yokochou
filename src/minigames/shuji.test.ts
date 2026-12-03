@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openingGarden } from "../test-support/fixtures/gardens";
 import { guideFor, registerGuidesForTest } from "../strokes";
-import { appendStroke, clearDraft, hasGuide } from "../brush";
-import type { BrushCharacter, Ink, LegacyBrush } from "../brush";
+import { appendStroke, clearDraft, hasGuide, validBrush } from "../brush";
+import type { BrushCharacter, Ink } from "../brush";
 import { kanji10 } from "../curriculum";
 import type { Kanji10 } from "../curriculum";
 import { practiceWriteItem } from "../curriculum-items";
@@ -311,12 +311,20 @@ describe("おけいこ flow (AC1, AC2)", () => {
     expect(state.p.brush.study?.card).toBe("雨:order");
   });
 
-  it("treats the legacy じぶんで mode as おてほん on an order card", () => {
+  it("saves only the desk modes: a write card's じぶんで check never becomes the saved mode", () => {
     const p = planted();
-    p.brush.mode = "recall";
+    p.srs.cards["雨:order"] = { due: day + 3, interval: 4, ease: 2.5, reps: 1, lapses: 0, lastDay: day - 1 };
+    p.srs.intro = { day: day - 1, kanji: ["雨"] };
     const { state, deps } = harness(p);
-    createOkeiko(deps).open("study");
-    expect(state.p.brush.mode).toBe("model");
+    const desk = createOkeiko(deps, { score: () => 55 });
+    desk.open("study");
+    expect(state.p.brush.study?.card).toBe("雨:write");
+    draw(state.p, guide("雨"));
+    desk.check();
+    desk.next();
+    desk.setMode("trace");
+    expect(state.p.brush.mode).toBe("trace");
+    expect(validBrush(state.p.brush)).toBe(true);
   });
 
   it("keeps the open visit across a day change and grades it against the new day", () => {
@@ -609,15 +617,17 @@ describe("step 05 review round 1", () => {
     desk.next();
     expect(state.p.brush).not.toHaveProperty("practice");
 
-    const legacy = planted();
-    (legacy.brush as LegacyBrush).practice = { 雨: { cleared: 2, best: 30 } };
-    const old = harness(legacy);
+    // A stray key on a current save is tolerated and kept (PD6), never read.
+    type Stray = Progress["brush"] & { practice?: unknown };
+    const stray = planted();
+    (stray.brush as Stray).practice = { 雨: { cleared: 2, best: 30 } };
+    const old = harness(stray);
     const oldDesk = createOkeiko(old.deps, { score: () => 95 });
     oldDesk.open("study");
     draw(old.state.p, guide("雨"));
     oldDesk.check();
     oldDesk.next();
-    expect((old.state.p.brush as LegacyBrush).practice).toEqual({ 雨: { cleared: 2, best: 30 } });
+    expect((old.state.p.brush as Stray).practice).toEqual({ 雨: { cleared: 2, best: 30 } });
   });
 });
 

@@ -31,7 +31,7 @@ describe("studioIsNew", () => {
     expect(studioIsNew(p)).toBe(false);
   });
 
-  it("is false for a chapter 9 save with no badge (migrated v2)", () => {
+  it("is false for a chapter 9 save with no badge", () => {
     const p = newProgress();
     p.chapter = 9;
     expect(studioIsNew(p)).toBe(false);

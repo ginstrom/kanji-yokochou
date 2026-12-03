@@ -3,7 +3,7 @@ import { guideFor, registerGuidesForTest } from "./strokes";
 import type { StrokeGuide } from "./strokes";
 import {
   appendStroke, handCharacters, coachBrush, brushScore, chooseBrushCharacter, clearDraft, emptyBrush, hasGuide, plane,
-  practicePercent, practiceRanks, rainGuide, readBrush, saveSheet, shapeScore, strokeCountMismatch, validBrush,
+  practicePercent, practiceRanks, rainGuide, saveSheet, shapeScore, strokeCountMismatch, validBrush,
 } from "./brush";
 import type { Ink, Stroke } from "./brush";
 import { kanji10 } from "./curriculum";
@@ -159,24 +159,33 @@ describe("desk state (step 02; ranks moved to play.ts in step 05)", () => {
     expect(practicePercent).toBe(ranksModule.practicePercent);
   });
 
-  it("validBrush checks a legacy practice record for v1–v4 saves, ignores a stray one in v5, accepts a study visit, and rejects a bad study", () => {
+  it("validBrush accepts a study visit, rejects a bad study, and ignores a stray practice key (PD6)", () => {
     const study = {
       card: "雨:order", source: "queue", checks: 1, best: 60, correct: false, firstCorrect: false,
       peeked: false, traced: false, revealed: false,
     };
-    expect(validBrush({ ...emptyBrush(), practice: { 雨: { cleared: 1, best: 0 } } }, true)).toBe(true);
-    expect(validBrush({ ...emptyBrush(), practice: { 雨: { cleared: 9, best: 0 } } }, true)).toBe(false);
-    // Step 16 review N3: v5 ignores a stray `practice` (readSave strips it) instead of making the save unreadable.
+    // Player-onboarding step 02: an undeclared key is tolerated and kept, as PD6 does for the save.
     expect(validBrush({ ...emptyBrush(), practice: { 雨: { cleared: 9, best: 0 } } })).toBe(true);
     expect(validBrush({ ...emptyBrush(), practice: "junk" })).toBe(true);
-    expect(validBrush({ ...emptyBrush(), practice: "junk" }, true)).toBe(false);
     expect(validBrush({ ...emptyBrush(), study })).toBe(true);
     expect(validBrush({ ...emptyBrush(), study: { ...study, checks: -1 } })).toBe(false);
   });
 
-  it("readBrush defaults study to null", () => {
-    const { study, ...old } = emptyBrush();
-    expect(readBrush(old as never).study).toBeNull();
+  it("validBrush saves only the desk modes: じぶんで (recall) is never written, so it is rejected", () => {
+    expect(validBrush({ ...emptyBrush(), mode: "model" })).toBe(true);
+    expect(validBrush({ ...emptyBrush(), mode: "trace" })).toBe(true);
+    expect(validBrush({ ...emptyBrush(), mode: "recall" })).toBe(false);
+  });
+
+  it("validBrush requires every field the type declares (PD6): no default is filled in for an old brush", () => {
+    const sheet = { id: 1, ink: [[{ x: 10, y: 20 }, { x: 200, y: 200 }]], character: "雨" };
+    expect(validBrush({ ...emptyBrush(), sheets: [sheet], hanging: 1 })).toBe(true);
+    const { character: _c, ...noCharacterSheet } = sheet;
+    expect(validBrush({ ...emptyBrush(), sheets: [noCharacterSheet] })).toBe(false);
+    for (const key of ["character", "study", "drafts", "sheets", "hanging"] as const) {
+      const { [key]: _, ...without } = emptyBrush();
+      expect(validBrush(without), key).toBe(false);
+    }
   });
 });
 

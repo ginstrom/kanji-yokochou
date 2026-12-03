@@ -5,7 +5,7 @@ import { addSeeds, backPay, balance, buy, earn, grant, owns, place, placedAt, se
 import type { CatalogId } from "./catalog";
 import trialSource from "./trial.ts?raw";
 import { memoryStorage } from "./test-support/memory-storage";
-import { currentSaves, fixtureDay } from "./test-support/fixtures/saves";
+import { currentSaves, fixtureDay, passTrial } from "./test-support/fixtures/saves";
 
 const p = () => newProgress(10);
 
@@ -217,13 +217,8 @@ const owedSave = (): Progress => {
   grant(a, "quest:park", 292);
   return a;
 };
-/** A held badge whose `badge:collar-10` grant is recorded without the lantern it gives. */
-const badgedWithoutLantern = (): Progress => {
-  const a = currentSaves.openErrand();
-  a.badges = { ...badge };
-  a.grants["badge:collar-10"] = 299;
-  return a;
-};
+/** A trial just passed in this tab: the collar badge is held, and back pay has not yet granted `badge:collar-10`. */
+const passedTrial = (): Progress => passTrial(currentSaves.garden("planted"), fixtureDay);
 
 describe("backPay (step 20)", () => {
   it("AC9: 雨 at B pays D, C and B once, with the note flagged for that day", () => {
@@ -302,15 +297,16 @@ describe("backPay (step 20)", () => {
     expect(park.notes.backPay).toBeNull();
   });
 
-  it("completes a badge:collar-10 grant recorded without the lantern, once", () => {
-    const a = badgedWithoutLantern();
-    expect(a.grants["badge:collar-10"]).toBeDefined();
+  it("pays badge:collar-10 and the lantern once after a trial pass in the same tab (design §5.0)", () => {
+    const a = passedTrial();
+    expect(a.grants["badge:collar-10"]).toBeUndefined();
     expect(owns(a, "lantern-hanamaru")).toBe(false);
-    expect(backPay(a, 301)).toContain("badge:collar-10");
+    expect(backPay(a, fixtureDay)).toContain("badge:collar-10");
     expect(a.inventory.decorations.filter((d) => d === "lantern-hanamaru")).toHaveLength(1);
-    expect(a.grants["badge:collar-10"]).toBe(301);
+    expect(a.grants["badge:collar-10"]).toBe(fixtureDay);
+    expect(takeBackPayNote(a)).toContain("badge:collar-10");
     const before = JSON.stringify(a);
-    expect(backPay(a, 302)).toEqual([]);
+    expect(backPay(a, fixtureDay + 1)).toEqual([]);
     expect(JSON.stringify(a)).toBe(before);
   });
 
@@ -323,7 +319,7 @@ describe("backPay (step 20)", () => {
   });
 
   it("does not touch evidence, the trial, badges or chapter", () => {
-    const a = badgedWithoutLantern();
+    const a = passedTrial();
     const keep = (q: typeof a) => JSON.stringify([q.evidence, q.trial, q.trials, q.badges, q.chapter, q.errand, q.srs, q.learning]);
     const before = keep(a);
     backPay(a, 300);
@@ -465,14 +461,15 @@ describe("back pay and two tabs (step 20)", () => {
     expect(isBehind(next, stored)).toBe(false);
   });
 
-  it("a restamped lantern is not stale, and a stale tab without the lantern is behind", () => {
+  it("the lantern back pay paid after a trial pass is not stale, and a stale tab without it is behind", () => {
     const storage = memoryStorage();
-    storage.setItem("k", JSON.stringify(badgedWithoutLantern()));
+    storage.setItem("k", JSON.stringify(passedTrial()));
     const a = readSave(storage, "k", 300).progress;
     const b = readSave(storage, "k", 300).progress;
     backPay(a, 301);
     saveUnlessBehind(storage, "k", a, 301);
     const stored = readSave(storage, "k", 301).progress;
+    expect(stored.inventory.decorations).toContain("lantern-hanamaru");
     expect(isBehind(b, stored)).toBe(true);
     expect(isBehind(a, stored)).toBe(false);
   });

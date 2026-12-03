@@ -89,14 +89,13 @@ export function validWallet(value: unknown): boolean {
 
 /**
  * Counts must be ≥ 0 and IDs strings. Unknown seed, tool, decoration and toy IDs pass here: `sanitize` drops them.
- * `toys` is optional here (v4 and v5 saves have none); `validToys` requires it in a v6 save.
  */
 export function validInventory(value: unknown): boolean {
   return isRecord(value) && isRecord(value.seeds) && Object.values(value.seeds).every(count) &&
-    strings(value.tools) && strings(value.decorations) && (value.toys === undefined || validToys(value.toys));
+    strings(value.tools) && strings(value.decorations) && validToys(value.toys);
 }
 
-/** Toy counts (v6): a record of counts ≥ 0. */
+/** Toy counts: a record of counts ≥ 0. */
 export const validToys = (value: unknown): boolean => isRecord(value) && Object.values(value).every(count);
 
 /** Memories (v6): a list of `{ toy, day }` with a string toy and a safe-integer day. Unknown toys are dropped by `sanitize`. */

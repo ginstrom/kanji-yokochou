@@ -80,13 +80,21 @@ function garden(opening: Opening): Progress {
   return p;
 }
 
-/** A passed trial: every item answered correctly, the collar, chapter 9 and the lantern main.ts pays on load. */
-function collared(): Progress {
-  const p = garden("planted");
-  const day = startDay + 2;
+/**
+ * Passes the trial on `day` (every item answered correctly): the collar badge and chapter 9, as trial.ts leaves them,
+ * before main.ts's back pay grants `badge:collar-10` and its lantern.
+ */
+export function passTrial(p: Progress, day: number): Progress {
   must(startRun(p, day), "startRun");
   while (p.trial) answer(p, day);
   must(!!p.badges["collar-10"] && p.chapter === 9, "passing the trial");
+  return p;
+}
+
+/** A passed trial: every item answered correctly, the collar, chapter 9 and the lantern main.ts pays on load. */
+function collared(): Progress {
+  const day = startDay + 2;
+  const p = passTrial(garden("planted"), day);
   must(backPay(p, day).includes("badge:collar-10"), "the collar's lantern");
   p.notes = { backPay: null };
   return p;

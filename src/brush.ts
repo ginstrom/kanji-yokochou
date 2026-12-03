@@ -1,6 +1,6 @@
 import { kanji10 } from "./curriculum";
 import type { Kanji10 } from "./curriculum";
-import { practicePercent, practiceRanks, validRankProgress } from "./ranks";
+import { practicePercent, practiceRanks } from "./ranks";
 import type { PracticeRank, RankProgress } from "./ranks";
 import { ruby } from "./scenes";
 import { guideFor } from "./strokes";
@@ -15,7 +15,8 @@ export { practicePercent, practiceRanks };
 export type { PracticeRank, RankProgress };
 
 export type { Ink, Point, Stroke };
-export type BrushMode = "recall" | "model" | "trace";
+/** The desk's saved mode: おてほん or なぞり. A write card's attempt is "recall" (`AttemptMode` in play.ts), never saved. */
+export type BrushMode = "model" | "trace";
 export const handCharacters = ["雨", "土", "水"] as const;
 export type BrushCharacter = Kanji10;
 
@@ -47,9 +48,6 @@ export interface BrushProgress extends BrushDraft {
   hanging: number | null;
 }
 
-/** A v1–v4 brush: `practice` holds the old desk ranks, read only by the v3 and v4 migrations; v5 drops it. */
-export type LegacyBrush = BrushProgress & { practice?: Partial<Record<BrushCharacter, RankProgress>> };
-
 export const plane = 400;
 const minExtent = plane * 0.28;
 const maxStrokes = 32;
@@ -73,13 +71,6 @@ export function emptyBrush(): BrushProgress {
   return {
     mode: "model", character: "雨", draft: [], checked: false, passedRank: null,
     drafts: {}, sheets: [], hanging: null, study: null,
-  };
-}
-
-export function readBrush(saved: LegacyBrush): LegacyBrush {
-  return {
-    ...emptyBrush(), ...saved,
-    sheets: saved.sheets.map((sheet) => ({ ...sheet, character: sheet.character ?? "雨" })),
   };
 }
 
@@ -136,7 +127,7 @@ const aspect = ({ width, height }: { width: number; height: number }): number =>
 const uniformAspect = 3;
 
 /** Per-axis normalisation (every guide up to 3:1, so 雨・土・水 score as before), or one scale by the larger side. */
-function normalize(ink: Ink, uniform = false): Ink {
+function normalizeInk(ink: Ink, uniform = false): Ink {
   const { left, top, width, height } = bounds(ink);
   if (uniform) {
     const scale = Math.max(width, height, 1);
@@ -160,7 +151,7 @@ function modelOf(kanji: Kanji10): Model | undefined {
   if (!model) {
     const box = bounds(guide.strokes);
     const uniform = aspect(box) > uniformAspect;
-    model = { guide, ink: normalize(guide.strokes, uniform), uniform, bounds: box };
+    model = { guide, ink: normalizeInk(guide.strokes, uniform), uniform, bounds: box };
     models.set(guide, model);
   }
   return model;
@@ -180,7 +171,7 @@ function toInk(model: Model, point: Point, ink: Ink): Point {
   return { x: left + point.x * scale - (scale - width) / 2, y: top + point.y * scale - (scale - height) / 2 };
 }
 
-const sample = normalize(rainGuide);
+const sample = normalizeInk(rainGuide);
 /** The hand-authored 雨 as shipped: `confidentRain` and `coachRain` stay specific to it, whatever the registry holds. */
 const rainModel: Model = { guide: handGuides.雨, ink: sample, uniform: false, bounds: bounds(rainGuide) };
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -204,7 +195,7 @@ function distanceFromStroke(point: Point, stroke: Stroke): number {
 }
 
 function shapeErrors(ink: Ink, model: Model): number[] {
-  const normalized = normalize(ink, model.uniform);
+  const normalized = normalizeInk(ink, model.uniform);
   const { turns } = model.guide;
   return normalized.slice(0, model.ink.length).map((stroke, i) => {
     const modelStroke = model.ink[i];
@@ -235,7 +226,7 @@ export function confidentRain(ink: Ink): boolean {
 }
 
 export function coachRain(ink: Ink): { stroke: Stroke; guide: Stroke; message: string } {
-  const normalized = normalize(ink);
+  const normalized = normalizeInk(ink);
   const errors = shapeErrors(ink, rainModel);
   let index = 0;
   for (let i = 1; i < errors.length; i++) {
@@ -331,7 +322,7 @@ function strokeError(stroke: Stroke, guide: Model, index: number): number {
  * once) with the least total error. Order and direction do not matter; only the shape does.
  */
 function matchedErrors(ink: Ink, guide: Model): number[] {
-  const normalized = normalize(ink, guide.uniform);
+  const normalized = normalizeInk(ink, guide.uniform);
   const n = normalized.length;
   const cost = normalized.map((stroke) => guide.ink.map((_, model) => strokeError(stroke, guide, model)));
   // best[mask]: least total error matching model strokes 0..popcount(mask)-1 to the written strokes in mask.
@@ -410,23 +401,21 @@ function validDraft({ draft, checked, passedRank, traced }: BrushDraft): boolean
     (passedRank == null || (draft.length > 0 && practiceRanks.includes(passedRank)));
 }
 
-function validCharacters<T>(entries: Partial<Record<BrushCharacter, T>> | undefined, check: (value: T) => boolean): boolean {
-  return entries === undefined || (!!entries && typeof entries === "object" && !Array.isArray(entries) &&
-    Object.entries(entries).every(([key, value]) => isKanji10(key) && check(value as T)));
+function validCharacters<T>(entries: Partial<Record<BrushCharacter, T>>, check: (value: T) => boolean): boolean {
+  return !!entries && typeof entries === "object" && !Array.isArray(entries) &&
+    Object.entries(entries).every(([key, value]) => isKanji10(key) && check(value as T));
 }
 
-/** `legacy` (v1–v4) checks the old `practice` ranks; a v5 brush ignores a stray `practice` (readSave strips it). */
-export function validBrush(value: unknown, legacy = false): boolean {
+/** The saved brush. Keys the type does not declare (an old `practice`, say) are ignored and kept, as for the save (PD6). */
+export function validBrush(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
-  const brush = value as LegacyBrush;
-  const { mode, character, practice, drafts, sheets, hanging, study } = brush;
-  return (mode === "model" || mode === "recall" || mode === "trace") &&
-    validDraft(brush) && (character === undefined || isKanji10(character)) &&
-    (!legacy || validCharacters(practice, validRankProgress)) &&
-    (study === undefined || validVisit(study)) &&
+  const brush = value as BrushProgress;
+  const { mode, character, drafts, sheets, hanging, study } = brush;
+  return (mode === "model" || mode === "trace") &&
+    validDraft(brush) && isKanji10(character) && validVisit(study) &&
     validCharacters(drafts, (item) => !!item && validDraft(item)) &&
     Array.isArray(sheets) && sheets.every((sheet, index) =>
       sheet?.id === index + 1 && validInk(sheet.ink) && sheet.ink.length > 0 &&
-      (sheet.character === undefined || isKanji10(sheet.character))) &&
+      isKanji10(sheet.character)) &&
     (hanging === null || sheets.some(({ id }) => id === hanging));
 }

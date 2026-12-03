@@ -1,9 +1,9 @@
-// v5 gardens for the compatibility opening (step 16), built directly so reader tests do not depend on the migration.
+// Opening gardens built directly at a given stage, for view and rule tests that need one without playing the board.
 import type { Garden, Plot } from "../../garden";
 
 type OpeningStage = "seeds" | "covered" | "planted" | "sprout" | "delivered";
 
-/** The opening at an old one-plot stage: plot in cell 8; `plantedOn` dates `planted` (and the plant for later stages). */
+/** The opening at a one-plot stage: plot in cell 8; `plantedOn` dates `planted` (and the plant for later stages). */
 export function openingGarden(stage: OpeningStage, seed: "flower" | "komatsuna" = "flower", plantedOn = 0): Garden {
   const growing = stage !== "seeds" && stage !== "covered";
   const plot: Plot = growing

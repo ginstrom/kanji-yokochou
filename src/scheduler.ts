@@ -1,7 +1,6 @@
 import { kanji10, tasks } from "./curriculum";
 import type { Kanji10, KanjiSkill, Task } from "./curriculum";
 import type { LearningState, Outcome } from "./learning";
-import type { Review } from "./reading";
 
 // Shared spaced-repetition scheduler (design §5.2): one card per `kanji:task`, SM-2-lite on day granularity.
 // Pure: no DOM, no saves, no wall clock. Callers persist the state they pass in.
@@ -69,19 +68,6 @@ export function practiceGrade(result: { outcome: Outcome; hinted: boolean; retri
   if (result.outcome === "unclear") return null;
   if (result.outcome === "incorrect") return "again";
   return !result.hinted && !result.retried ? "good" : "hard";
-}
-
-const streakIntervals = [1, 1, 3, 7];
-
-export function cardFromReview(review: Review): Card {
-  return {
-    due: review.due,
-    interval: streakIntervals[review.streak] ?? 7,
-    ease: startEase,
-    reps: review.streak,
-    lapses: 0,
-    lastDay: review.lastDay,
-  };
 }
 
 export interface QueueFilter { tasks: readonly Task[]; playable: (kanji: Kanji10, task: Task) => boolean }

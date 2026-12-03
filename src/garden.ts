@@ -3,7 +3,7 @@ import type { SeedId } from "./catalog";
 import type { Progress } from "./progress";
 import { addSeeds, earn, owns, takeSeed } from "./rewards";
 
-// The v5 garden (contract C14, design §5.6): an opening story beat plus up to 12 plots on a fixed 4×3 grid.
+// The garden (contract C14, design §5.6): an opening story beat plus up to 12 plots on a fixed 4×3 grid.
 // Actions are pure: they return a new Garden, or the same object when the move is not allowed. `sow` and `harvest`
 // touch the inventory through rewards.ts, so they take and mutate the Progress (like trial.ts rules).
 
@@ -132,11 +132,13 @@ export function harvest(p: Progress, cell: number, day: number): Seed | null {
 // Rain (step 17, coordinator decision): the garden's rain days are derived from the opening and scene evidence already
 // saved, so rain is applied lazily when growth is computed and nothing is written just because a page was opened.
 
-/** The opening plant's day: `plantedOn`, or the plant scene's day for migrated saves (which have no `plantedOn`). */
+/** The opening stages after the opening plant went in: each holds its `plantedOn` day. */
+const grown = (opening: unknown): boolean => opening === "planted" || opening === "sprout" || opening === "delivered";
+
+/** The opening plant's day: `plantedOn`, which the opening sets on reaching `planted` and keeps from then on. */
 function plantingDay(p: Progress): number | null {
   const { opening, plantedOn } = p.garden;
-  if (opening !== "planted" && opening !== "sprout" && opening !== "delivered") return null;
-  return plantedOn ?? p.evidence.plant?.day ?? null;
+  return grown(opening) ? plantedOn : null;
 }
 
 /**
@@ -248,7 +250,7 @@ export function validGarden(v: unknown): v is Garden {
   return (choosing ? openingSeed === null && openingCell === null
     : typeof openingSeed === "string" && knownSeed(openingSeed) &&
       (inGrid(openingCell) || (opening === "planting" && openingCell === null))) &&
-    (opening === "planted" ? day(plantedOn) : dayOrNull(plantedOn)) &&
+    (grown(opening) ? day(plantedOn) : plantedOn === null) &&
     Array.isArray(plots) && plots.length <= gridCells && plots.every(validPlot) &&
     new Set(plots.map((plot: Plot) => plot.cell)).size === plots.length &&
     count(sown) && count(harvested);

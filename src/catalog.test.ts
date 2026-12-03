@@ -63,13 +63,19 @@ describe("validInventory", () => {
   it("accepts the empty inventory and known or unknown well-formed IDs (sanitize drops unknown ones)", () => {
     expect(emptyInventory()).toEqual({ seeds: {}, tools: [], decorations: [], toys: {} });
     expect(validInventory(emptyInventory())).toBe(true);
-    expect(validInventory({ seeds: { flower: 2, mystery: 1 }, tools: ["trowel", "hoe"], decorations: ["tanuki"] })).toBe(true);
+    expect(validInventory({ seeds: { flower: 2, mystery: 1 }, tools: ["trowel", "hoe"], decorations: ["tanuki"], toys: { bubbles: 1 } })).toBe(true);
+  });
+
+  it("requires toys: every save the game writes has them (player-onboarding step 02)", () => {
+    expect(validInventory({ seeds: {}, tools: [], decorations: [] })).toBe(false);
+    expect(validInventory({ seeds: {}, tools: [], decorations: [], toys: { bubbles: -1 } })).toBe(false);
   });
 
   it("rejects negative or fractional seed counts and non-string IDs", () => {
     for (const bad of [
-      { seeds: { flower: -1 }, tools: [], decorations: [] }, { seeds: { flower: 0.5 }, tools: [], decorations: [] },
-      { seeds: {}, tools: [1], decorations: [] }, { seeds: {}, tools: [], decorations: {} }, { seeds: [], tools: [], decorations: [] },
+      { seeds: { flower: -1 }, tools: [], decorations: [], toys: {} }, { seeds: { flower: 0.5 }, tools: [], decorations: [], toys: {} },
+      { seeds: {}, tools: [1], decorations: [], toys: {} }, { seeds: {}, tools: [], decorations: {}, toys: {} },
+      { seeds: [], tools: [], decorations: [], toys: {} },
     ]) expect(validInventory(bad), JSON.stringify(bad)).toBe(false);
   });
 });

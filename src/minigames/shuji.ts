@@ -168,11 +168,6 @@ export function createOkeiko(deps: MinigameDeps,
     return live;
   };
   const brush = () => deps.current().brush;
-  /**
-   * Order cards offer おてほん and なぞり only: the legacy じぶんで mode reads as おてほん. A write card has no modes
-   * and leaves the saved one alone for the next order card.
-   */
-  const orderMode = () => { if (!isWrite(session().current()) && brush().mode === "recall") brush().mode = "model"; };
   const hidden = (visit: Visit | null): visit is Visit => isWrite(visit) && !visit.correct && !visit.revealed;
   /** A new visit starts on a blank, unchecked sheet (review B1): a parked sheet from an earlier visit is dropped. */
   const freshCard = () => {
@@ -185,7 +180,6 @@ export function createOkeiko(deps: MinigameDeps,
   function openNext(): void {
     if (session().next()) {
       freshCard();
-      orderMode();
     } else {
       quiet();
       clearLine = null;
@@ -212,20 +206,14 @@ export function createOkeiko(deps: MinigameDeps,
         const visit = session().focus(target.focus, target.task ?? "order");
         if (visit !== before) freshCard();
         if (target.mode) brush().mode = target.mode;
-        orderMode();
       } else if (!session().current()) {
         openNext();
-      } else {
-        orderMode();
       }
       deps.persist();
     },
     show() {
       if (resting) return;
-      if (session().current()) {
-        orderMode();
-        return;
-      }
+      if (session().current()) return;
       openNext();
       if (session().current()) deps.persist();
     },
@@ -273,7 +261,6 @@ export function createOkeiko(deps: MinigameDeps,
     },
     setMode(mode) {
       brush().mode = mode;
-      orderMode();
       deps.persist();
     },
     next() {
