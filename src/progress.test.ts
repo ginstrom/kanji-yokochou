@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   backupUnreadableSave, isBehind, newProgress, places, playtestSaveKey, promoteGarden, readProgress, readSave, saveKey,
-  unreadableSuffix, upgradeToV3, upgradeToV4, upgradeToV5, saveUnlessBehind, writeProgress,
+  unreadableSuffix, upgradeToV3, upgradeToV4, upgradeToV5, saveUnlessBehind, writeProgress, NewerSaveError, refuseNewerSave,
+  saveVersion, unreadableSlots,
 } from "./progress";
 import type { LegacyGarden, Progress, ProgressV3, ProgressV4 } from "./progress";
+import { growPlots, harvest, plotAt, water } from "./garden";
 import type { Garden } from "./garden";
 import { cardFromReview, emptySrs } from "./scheduler";
 import { emptyLearning, migrateLearning } from "./learning";
@@ -61,12 +63,15 @@ describe("backupUnreadableSave", () => {
     expect(storage.getItem(saveKey)).toBe("{oops");
   });
 
-  it("does not overwrite an existing backup", () => {
+  it("does not overwrite an existing backup; a different second save goes to the next slot", () => {
     const storage = memoryStorage({ [saveKey]: "first" });
-    backupUnreadableSave(storage, saveKey);
+    expect(backupUnreadableSave(storage, saveKey)).toBe(true);
     storage.setItem(saveKey, "second");
-    backupUnreadableSave(storage, saveKey);
+    expect(backupUnreadableSave(storage, saveKey)).toBe(true);
+    expect(backupUnreadableSave(storage, saveKey)).toBe(true);
     expect(storage.getItem(saveKey + unreadableSuffix)).toBe("first");
+    expect(storage.getItem(saveKey + unreadableSuffix + ":2")).toBe("second");
+    expect(storage.getItem(saveKey + unreadableSuffix + ":3")).toBeNull();
   });
 
   it("does nothing when the key is absent", () => {
@@ -381,10 +386,75 @@ describe("saveUnlessBehind", () => {
     expect(adopted!.badges["collar-10"]).toEqual({ day: 153, run: 1 });
   });
 
-  it("writes over an unreadable save (it was backed up at load)", () => {
+  it("writes over an unreadable save only after backing it up", () => {
     const storage = memoryStorage({ [saveKey]: "{broken" });
     expect(saveUnlessBehind(storage, saveKey, fresh(), fixtureDay)).toBeNull();
     expect(readProgress(storage, saveKey, fixtureDay).version).toBe(5);
+    expect(storage.getItem(saveKey + unreadableSuffix)).toBe("{broken");
+  });
+
+  // Step 16 review N1: a save written by newer code is never overwritten by this tab.
+  describe("a stored save from a newer version", () => {
+    for (const [name, raw] of [
+      ["version 6", JSON.stringify({ ...v5Saves.delivered(), version: 6, garden: { future: true } })],
+      ["version 6 with nothing else", '{"version":6}'],
+      ["version 99", '{"version":99,"x":1}'],
+    ] as const) {
+      it(`refuses to write over ${name} and leaves it in place`, () => {
+        const storage = memoryStorage({ [saveKey]: raw });
+        expect(() => saveUnlessBehind(storage, saveKey, fresh(), fixtureDay)).toThrow(NewerSaveError);
+        expect(storage.getItem(saveKey)).toBe(raw);
+      });
+    }
+
+    it("refuses under the playtest key too", () => {
+      const storage = memoryStorage({ [playtestSaveKey]: '{"version":6}' });
+      expect(() => saveUnlessBehind(storage, playtestSaveKey, fresh(), fixtureDay)).toThrow(NewerSaveError);
+      expect(storage.getItem(playtestSaveKey)).toBe('{"version":6}');
+    });
+
+    it("refuseNewerSave lets this version, older versions, unreadable strings and an empty key through", () => {
+      for (const raw of [null, '{"version":5}', '{"version":4}', "{broken", '"just a string"', '{"version":"6"}']) {
+        const storage = memoryStorage(raw === null ? {} : { [saveKey]: raw });
+        expect(() => refuseNewerSave(storage, saveKey), String(raw)).not.toThrow();
+      }
+      expect(saveVersion).toBe(5);
+    });
+  });
+
+  describe("a second unreadable save", () => {
+    it("is backed up beside the first, which is never overwritten", () => {
+      const storage = memoryStorage({ [saveKey]: "second", [saveKey + unreadableSuffix]: "first" });
+      expect(saveUnlessBehind(storage, saveKey, fresh(), fixtureDay)).toBeNull();
+      expect(storage.getItem(saveKey + unreadableSuffix)).toBe("first");
+      expect(storage.getItem(saveKey + unreadableSuffix + ":2")).toBe("second");
+    });
+
+    it("is not copied again when a backup already holds it", () => {
+      const storage = memoryStorage({ [saveKey]: "same", [saveKey + unreadableSuffix]: "same" });
+      expect(saveUnlessBehind(storage, saveKey, fresh(), fixtureDay)).toBeNull();
+      expect(storage.getItem(saveKey + unreadableSuffix + ":2")).toBeNull();
+    });
+
+    it("is left in place, and the write refused, when every backup slot is taken", () => {
+      const slots = Object.fromEntries(Array.from({ length: unreadableSlots }, (_, i) =>
+        [saveKey + unreadableSuffix + (i === 0 ? "" : `:${i + 1}`), `old ${i}`]));
+      const storage = memoryStorage({ ...slots, [saveKey]: "newest" });
+      expect(() => saveUnlessBehind(storage, saveKey, fresh(), fixtureDay)).toThrow();
+      expect(storage.getItem(saveKey)).toBe("newest");
+      for (const [key, value] of Object.entries(slots)) expect(storage.getItem(key)).toBe(value);
+    });
+
+    it("is left in place, and the write refused, when the backup cannot be written", () => {
+      const storage = memoryStorage({ [saveKey]: "{broken" });
+      const setItem = storage.setItem.bind(storage);
+      storage.setItem = (key, value) => {
+        if (key.includes(unreadableSuffix)) throw new Error("full");
+        setItem(key, value);
+      };
+      expect(() => saveUnlessBehind(storage, saveKey, fresh(), fixtureDay)).toThrow();
+      expect(storage.getItem(saveKey)).toBe("{broken");
+    });
   });
 
   it("throws when the write fails, so the caller can show the save error", () => {
@@ -956,8 +1026,6 @@ describe("save v5 (step 16)", () => {
         ["missing placements", { ...save, placements: undefined }],
         ["bad notes.backPay", { ...save, notes: { backPay: "199" } }],
         ["missing notes", { ...save, notes: undefined }],
-        ["legacy brush.practice", { ...save, brush: { ...save.brush, practice: {} } }],
-        ["legacy SkillRecord.review", { ...save, learning: v3Save().learning }],
         ["a v4 garden under version 5", { ...save, garden: { stage: "delivered", seed: "flower" } }],
         ["bad v4 field", { ...save, wallet: { ...save.wallet, spent: 99 } }],
       ];
@@ -965,6 +1033,21 @@ describe("save v5 (step 16)", () => {
         it(name, () => {
           expect(() => load(value)).toThrow();
         });
+      }
+    });
+
+    // Step 16 review N3: a stray legacy key must not make a v5 save unreadable.
+    it("strips a stray brush.practice or SkillRecord.review and still loads", () => {
+      const save = v5Saves.delivered();
+      const learning = v3Save().learning;
+      expect(Object.values(learning.skills).some((r) => r && "review" in r)).toBe(true);
+      for (const practice of [{}, { 雨: { cleared: 3, best: 40 } }, "junk"]) {
+        const { progress } = load({ ...save, brush: { ...save.brush, practice }, learning });
+        expect(progress.brush).toEqual(save.brush);
+        expect(progress.learning).toEqual(stripReviews(learning));
+        const storage = memoryStorage();
+        writeProgress(storage, saveKey, progress);
+        expect(storage.getItem(saveKey)).not.toMatch(/"practice"|"review"/);
       }
     });
 
@@ -1038,6 +1121,51 @@ describe("save v5 (step 16)", () => {
       const adopted = saveUnlessBehind(storage, saveKey, stale, day);
       expect(adopted).toEqual(stored);
       expect(storage.getItem(saveKey)).toBe(before);
+    });
+  });
+
+  // Step 16 review N2: pins the plantedOn choice for migrated plants (deviation 1) for step 18.
+  describe("migrated plants grow, but never at once", () => {
+    const migrated = (stage: keyof typeof v4Gardens) => load(v4StageSave(stage)).progress;
+
+    for (const stage of ["sprout", "delivered"] as const) {
+      it(`${stage}: at め, no growth without water, one stage after watering, never harvestable at once`, () => {
+        const p = migrated(stage);
+        expect(p.garden.plots[0]).toMatchObject({ stage: "growing", growth: 1, wateredOn: null });
+        expect(harvest(structuredClone(p), 8, day)).toBeNull();
+        expect(growPlots(p.garden, day + 1).grew).toBe(0);
+        expect(growPlots(p.garden, day + 30).grew).toBe(0);
+        const watered = water(p.garden, 8, day);
+        expect(watered.result).toBe("watered");
+        expect(growPlots(watered.garden, day).grew).toBe(0);
+        const next = growPlots(watered.garden, day + 1);
+        expect(next.grew).toBe(1);
+        expect(plotAt(next.garden, 8)!.growth).toBe(2);
+        expect(harvest({ ...structuredClone(p), garden: next.garden }, 8, day + 1)).toBeNull();
+      });
+    }
+
+    it("planted (plantedOn 198, loaded 200): promotes to め once, then waits for water", () => {
+      const p = migrated("planted");
+      expect(p.garden.plots[0]).toMatchObject({ growth: 0, plantedOn: 198, wateredOn: 198, grewOn: 198 });
+      expect(harvest(structuredClone(p), 8, day)).toBeNull();
+      expect(promoteGarden(p, day)).toBe(true);
+      expect(plotAt(p.garden, 8)!.growth).toBe(1);
+      expect(promoteGarden(p, day)).toBe(false);
+      expect(growPlots(p.garden, day + 1).grew).toBe(0);
+      const next = growPlots(water(p.garden, 8, day + 1).garden, day + 2);
+      expect(plotAt(next.garden, 8)!.growth).toBe(2);
+    });
+
+    it("a stored, unmigrated v4 save does not hold back a v5 tab that migrated it a day earlier", () => {
+      for (const stage of Object.keys(v4Gardens) as (keyof typeof v4Gardens)[]) {
+        const raw = JSON.stringify(v4StageSave(stage));
+        const tab = readSave(memoryStorage({ [saveKey]: raw }), saveKey, day - 1).progress;
+        const storage = memoryStorage({ [saveKey]: raw });
+        expect(saveUnlessBehind(storage, saveKey, tab, day), stage).toBeNull();
+        expect(JSON.parse(storage.getItem(saveKey)!).version, stage).toBe(5);
+        expect(readProgress(storage, saveKey, day), stage).toEqual(tab);
+      }
     });
   });
 

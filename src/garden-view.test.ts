@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   chooseOpening, deliverOpening, legacyStage, plotArt, plotMessage, puddleMessage, tendOpening,
 } from "./garden-view";
-import { openingPlot } from "./garden";
+import { growPlots, openingPlot } from "./garden";
 import { finishScene, markAttempt, newProgress, promoteGarden, readSave, saveKey } from "./progress";
 import type { Progress } from "./progress";
 import { seedCount } from "./rewards";
@@ -90,5 +90,15 @@ describe("compatibility opening on the v5 garden (step 16)", () => {
     deliverOpening(p, day + 1);
     expect(legacyStage(p.garden)).toBe("delivered");
     expect(openingPlot(p.garden)).toMatchObject({ growth: 1, wateredOn: day + 1 });
+  });
+
+  // Step 16 review N2: a migrated v4 sprout delivered on its load day is one stage further the next day, no more.
+  it("delivering a migrated sprout on day D gives growth 2 on D+1, not harvestable", () => {
+    const p = readSave(memoryStorage({ [saveKey]: JSON.stringify(v4StageSave("sprout")) }), saveKey, day).progress;
+    deliverOpening(p, day);
+    expect(openingPlot(p.garden)).toMatchObject({ growth: 1, wateredOn: day });
+    const next = growPlots(p.garden, day + 1).garden;
+    expect(openingPlot(next)!.growth).toBe(2);
+    expect(growPlots(next, day + 2).grew).toBe(0);
   });
 });

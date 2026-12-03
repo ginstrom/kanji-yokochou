@@ -384,6 +384,8 @@ Opening rules (design §5.6): `isStreetOpen(garden)` = `opening ∈ {planted, sp
 
 As built (step 16): `harvest` is implemented and tested; `waterAll` and `move` are not exported yet (step 22). `garden.ts` also exports `newGarden()` and `validGarden()`. `FrontSpot`/`frontSpots` live in `catalog.ts` (re-exported as a type from `rewards.ts`). `ProgressV4` and `LegacyGarden` are exported from `progress.ts`; `validBrush` and `validLearning` take `legacy = false` (v1–v4 saves pass `true`). A migrated `sprout`/`delivered` plot has `plantedOn` = load day − 1 (no older date exists) and `garden.plantedOn` null.
 
+Save safety (step 16 review follow-ups): `saveVersion = 5`. `saveUnlessBehind`, and the forced restart in `main.ts`, refuse to write over a stored save whose `version` is a number above `saveVersion` (`refuseNewerSave` throws `NewerSaveError`; `persist()` shows the unreadable message). **A step that bumps the save version must bump `saveVersion`.** Any other unreadable save is overwritten only once `backupUnreadableSave` holds it: slots `key:unreadable`, then `:unreadable:2`…`:5`, never overwritten, same text not copied twice; with every slot taken by other saves, or a failed backup write, the write is refused. A v5 save with a stray `brush.practice` or `SkillRecord.review` loads: `validBrush`/`validLearning` ignore them when `legacy` is false, and `readSave` strips them.
+
 ### C15. Copy added by this plan (provisional)
 
 - なぞり cap hint (02, 05): 「B からは、なぞらずに 書(か)いてみよう。」

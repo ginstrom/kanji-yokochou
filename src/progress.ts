@@ -376,6 +376,18 @@ function validV5(saved: Record<string, unknown>): boolean {
     validNotes(saved.notes);
 }
 
+/**
+ * Removes a stray `brush.practice` or `SkillRecord.review` from a v5 save (step 16 review N3): v5 validation ignores
+ * them, so a writer that reintroduces them never makes the save unreadable. Mutates the freshly parsed save.
+ */
+function stripLegacyKeys(saved: Record<string, unknown>): Record<string, unknown> {
+  delete (saved.brush as Record<string, unknown>).practice;
+  for (const skill of Object.values((saved.learning as { skills: Record<string, Record<string, unknown>> }).skills)) {
+    delete skill.review;
+  }
+  return saved;
+}
+
 const knownItem = (id: string): boolean => itemById(id) !== undefined;
 
 /**
@@ -452,7 +464,7 @@ export function readSave(storage: Storage, key: string, day: number): { progress
       return { progress, trialReset: sanitize(progress) };
     }
     if (saved.version === 5 && validV5(saved)) {
-      const progress = saved as unknown as Progress;
+      const progress = stripLegacyKeys(saved) as unknown as Progress;
       return { progress, trialReset: sanitize(progress) };
     }
   }
@@ -517,17 +529,45 @@ function errandBehind(next: Progress, stored: Progress): boolean {
   });
 }
 
+/** The save version this code writes. A stored save with a higher version came from newer code. */
+export const saveVersion = 5;
+
+/** Thrown instead of overwriting a save written by newer code (step 16 review N1). */
+export class NewerSaveError extends Error {
+  constructor(version: number) {
+    super(`The stored save is version ${version}; this page writes version ${saveVersion}`);
+    this.name = "NewerSaveError";
+  }
+}
+
+/** Throws `NewerSaveError` when the stored save at `key` has a numeric `version` above `saveVersion`. */
+export function refuseNewerSave(storage: Storage, key: string): void {
+  const raw = storage.getItem(key);
+  if (raw === null) return;
+  let version: unknown;
+  try {
+    const saved: unknown = JSON.parse(raw);
+    version = record(saved) ? saved.version : undefined;
+  } catch {
+    return;
+  }
+  if (typeof version === "number" && version > saveVersion) throw new NewerSaveError(version);
+}
+
 /**
  * Re-reads storage before saving (step 06 review N3). Writes `progress` and returns null, unless the stored save is
  * further along (`isBehind`): then nothing is written and the stored progress is returned for the caller to adopt.
- * An unreadable stored save is overwritten (it was backed up when loaded). Throws when the write itself fails.
+ * Never loses a stored save it cannot read (step 16 review N1): a save from newer code throws `NewerSaveError`, and
+ * any other unreadable save is overwritten only once `backupUnreadableSave` holds it (otherwise this throws).
+ * Throws when the write itself fails.
  */
 export function saveUnlessBehind(storage: Storage, key: string, progress: Progress, day: number): Progress | null {
+  refuseNewerSave(storage, key);
   let stored: Progress | null = null;
   try {
     stored = storage.getItem(key) === null ? null : readSave(storage, key, day).progress;
   } catch {
-    stored = null;
+    if (!backupUnreadableSave(storage, key)) throw new Error("Unreadable save could not be backed up");
   }
   if (stored && isBehind(progress, stored)) return stored;
   writeProgress(storage, key, progress);
@@ -535,14 +575,30 @@ export function saveUnlessBehind(storage: Storage, key: string, progress: Progre
 }
 
 export const unreadableSuffix = ":unreadable";
+/** Backup slots: `key:unreadable`, then `key:unreadable:2` … `key:unreadable:5`. */
+export const unreadableSlots = 5;
+const unreadableSlot = (key: string, index: number) => key + unreadableSuffix + (index === 0 ? "" : `:${index + 1}`);
 
-// Keep the first unreadable save so a later persist() cannot destroy the only copy.
-export function backupUnreadableSave(storage: Storage, key: string): void {
+/**
+ * Copies an unreadable save into the first free backup slot. A slot is never overwritten, and a save a slot already
+ * holds is not copied again. Returns true when the stored save (or no save) is now held in a backup; false when every
+ * slot is taken by other saves or storage failed. Never throws: storage errors must not hide the unreadable message.
+ */
+export function backupUnreadableSave(storage: Storage, key: string): boolean {
   try {
     const raw = storage.getItem(key);
-    if (raw === null || storage.getItem(key + unreadableSuffix) !== null) return;
-    storage.setItem(key + unreadableSuffix, raw);
+    if (raw === null) return true;
+    for (let index = 0; index < unreadableSlots; index++) {
+      const slot = unreadableSlot(key, index);
+      const held = storage.getItem(slot);
+      if (held === raw) return true;
+      if (held === null) {
+        storage.setItem(slot, raw);
+        return true;
+      }
+    }
+    return false;
   } catch {
-    // A blocked or full storage must not hide the unreadable-save message.
+    return false;
   }
 }

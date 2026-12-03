@@ -159,15 +159,17 @@ describe("desk state (step 02; ranks moved to play.ts in step 05)", () => {
     expect(practicePercent).toBe(ranksModule.practicePercent);
   });
 
-  it("validBrush accepts a legacy practice record only for v1–v4 saves, a study visit, and rejects a bad study", () => {
+  it("validBrush checks a legacy practice record for v1–v4 saves, ignores a stray one in v5, accepts a study visit, and rejects a bad study", () => {
     const study = {
       card: "雨:order", source: "queue", checks: 1, best: 60, correct: false, firstCorrect: false,
       peeked: false, traced: false, revealed: false,
     };
     expect(validBrush({ ...emptyBrush(), practice: { 雨: { cleared: 1, best: 0 } } }, true)).toBe(true);
     expect(validBrush({ ...emptyBrush(), practice: { 雨: { cleared: 9, best: 0 } } }, true)).toBe(false);
-    expect(validBrush({ ...emptyBrush(), practice: { 雨: { cleared: 1, best: 0 } } })).toBe(false);
-    expect(validBrush({ ...emptyBrush(), practice: undefined })).toBe(false);
+    // Step 16 review N3: v5 ignores a stray `practice` (readSave strips it) instead of making the save unreadable.
+    expect(validBrush({ ...emptyBrush(), practice: { 雨: { cleared: 9, best: 0 } } })).toBe(true);
+    expect(validBrush({ ...emptyBrush(), practice: "junk" })).toBe(true);
+    expect(validBrush({ ...emptyBrush(), practice: "junk" }, true)).toBe(false);
     expect(validBrush({ ...emptyBrush(), study })).toBe(true);
     expect(validBrush({ ...emptyBrush(), study: { ...study, checks: -1 } })).toBe(false);
   });

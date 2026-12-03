@@ -415,14 +415,14 @@ function validCharacters<T>(entries: Partial<Record<BrushCharacter, T>> | undefi
     Object.entries(entries).every(([key, value]) => isKanji10(key) && check(value as T)));
 }
 
-/** `legacy` (v1–v4) accepts the old `practice` ranks; a v5 brush must not have them. */
+/** `legacy` (v1–v4) checks the old `practice` ranks; a v5 brush ignores a stray `practice` (readSave strips it). */
 export function validBrush(value: unknown, legacy = false): boolean {
   if (!value || typeof value !== "object") return false;
   const brush = value as LegacyBrush;
   const { mode, character, practice, drafts, sheets, hanging, study } = brush;
   return (mode === "model" || mode === "recall" || mode === "trace") &&
     validDraft(brush) && (character === undefined || isKanji10(character)) &&
-    (legacy ? validCharacters(practice, validRankProgress) : !("practice" in brush)) &&
+    (!legacy || validCharacters(practice, validRankProgress)) &&
     (study === undefined || validVisit(study)) &&
     validCharacters(drafts, (item) => !!item && validDraft(item)) &&
     Array.isArray(sheets) && sheets.every((sheet, index) =>

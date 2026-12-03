@@ -116,12 +116,12 @@ const itemKey = /^[ptm]10-(read|write|order|count)-.+$/;
 const validReview = (r: unknown): boolean => r === undefined || r === null ||
   (isRecord(r) && int(r.due) && int(r.lastDay) && int(r.streak) && r.streak >= 0 && r.streak <= 3);
 
-/** `legacy` (v1–v4) accepts the old `SkillRecord.review`; a v5 record must not have it. */
+/** `legacy` (v1–v4) checks the old `SkillRecord.review`; a v5 record ignores a stray `review` (readSave strips it). */
 export function validLearning(value: unknown, legacy = false): boolean {
   if (!isRecord(value) || !isRecord(value.skills) || !isRecord(value.items)) return false;
   const skillsOk = Object.entries(value.skills).every(([key, r]) =>
     skillKey(key) && isRecord(r) && count(r.exposures) && count(r.hinted) && count(r.unaided) && count(r.missed) &&
-    dayOrNull(r.firstSeen) && dayOrNull(r.lastSeen) && (legacy ? validReview(r.review) : !("review" in r)));
+    dayOrNull(r.firstSeen) && dayOrNull(r.lastSeen) && (!legacy || validReview(r.review)));
   const itemsOk = Object.entries(value.items).every(([key, r]) =>
     itemKey.test(key) && isRecord(r) && int(r.day) && (r.outcome === "correct" || r.outcome === "incorrect" || r.outcome === "unclear") &&
     typeof r.hinted === "boolean");

@@ -16,7 +16,7 @@ import { mountNeighborhood, rankLabel } from "./neighborhood";
 import { renderMailbox, renderOrder, renderStudioDoor } from "./paint";
 import {
   backupUnreadableSave, finishScene, markAttempt, newProgress, nextReview, playtestSaveKey, promoteGarden, readProgress, readSave, saveKey,
-  saveUnlessBehind, writeProgress,
+  saveUnlessBehind, writeProgress, NewerSaveError, refuseNewerSave,
 } from "./progress";
 import type { Place, Progress } from "./progress";
 import { hints } from "./reading";
@@ -172,12 +172,15 @@ function persistTrialReset(): void {
 /**
  * Saves progress and shows the save status. Returns false when the save failed. Storage is re-read first: when another
  * tab already saved further progress (a badge, a finished run, more answers), this tab adopts that save instead of
- * overwriting it. `force` skips that check for a deliberate restart.
+ * overwriting it. `force` skips that check for a deliberate restart. A save written by newer code is never
+ * overwritten, even by a restart: the unreadable message stays instead (step 16 review N1).
  */
 function persist(force = false): boolean {
   try {
-    if (force) writeProgress(localStorage, progressKey, progress);
-    else {
+    if (force) {
+      refuseNewerSave(localStorage, progressKey);
+      writeProgress(localStorage, progressKey, progress);
+    } else {
       const newer = saveUnlessBehind(localStorage, progressKey, progress, day);
       if (newer) {
         adopt(newer);
@@ -189,8 +192,8 @@ function persist(force = false): boolean {
     neighborhood.refreshNotebook();
     maskChrome();
     return true;
-  } catch {
-    saveStatus.textContent = "きろく できなかったよ。";
+  } catch (error) {
+    saveStatus.textContent = error instanceof NewerSaveError ? unreadableMessage : "きろく できなかったよ。";
     return false;
   }
 }

@@ -300,13 +300,14 @@ describe("validLearning", () => {
     recordAnswer(l, trial("a"), first, 100, null);
     expect(validLearning(l)).toBe(true);
   });
-  it("accepts the legacy review only for v1–v4 saves (step 16 drops it)", () => {
+  it("checks the legacy review for v1–v4 saves and ignores a stray one in v5 (step 16 review N3)", () => {
     const legacy = withSkill("雨:read", { review: { due: 2, lastDay: 1, streak: 3 } });
     expect(validLearning(legacy, true)).toBe(true);
     expect(validLearning(withSkill("雨:read", { review: null }), true)).toBe(true);
     expect(validLearning(withSkill("雨:read"), true)).toBe(true);
-    expect(validLearning(legacy)).toBe(false);
-    expect(validLearning(withSkill("雨:read", { review: null }))).toBe(false);
+    expect(validLearning(withSkill("雨:read", { review: { due: 2, lastDay: 1, streak: 9 } }), true)).toBe(false);
+    expect(validLearning(legacy)).toBe(true);
+    expect(validLearning(withSkill("雨:read", { review: "junk" }))).toBe(true);
   });
   it("rejects malformed values", () => {
     expect(validLearning(withSkill("猫:read"))).toBe(false);
