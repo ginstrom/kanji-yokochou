@@ -308,12 +308,13 @@ export function unapprovedGuides(): Kanji10[];  // every registered guide not ap
 ```ts
 export interface GardenViewDeps { current: () => Progress; persist: () => boolean; day: () => number;
   setTitle: (html: string) => void; feedback: (text: string) => void;
-  complete: (id: SceneId, message: string) => void; retry: (id: SceneId, message: string) => void }
+  complete: (id: SceneId, message: string) => void; retry: (id: SceneId, message: string) => void;
+  render: () => void; focusTitle: () => void; renderNote: (id: SceneId) => void }   // last three added in step 14
 export interface GardenView { render(): string; handle(action: string, button: HTMLButtonElement): boolean; refresh(): void }
 export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenView;
 ```
 
-`main.ts` keeps scene notes, `complete`, `retry` and routing, and delegates garden rendering, the soil swipe, `waterSprout` and garden button handling to the view. Later steps add deps (balance, shop, credits) additively.
+`main.ts` keeps scene notes, `complete`, `retry` and routing, and delegates garden rendering, the soil swipe, `waterSprout` and garden button handling to the view. Later steps add deps (balance, shop, credits) additively. Step 14 also moved `actionLabels`/`choiceButtons` to `src/choice-buttons.ts`; `refresh()` is unused until step 16 and does not call `setTitle`, so step 16 should make it a true render-in-place (reviewer note, `.git/orchestrator/reports/14-step14-reviewer-1.md`).
 
 ### C13. Catalog and rewards (step 15; 19–23 add) — `src/catalog.ts`, `src/rewards.ts`
 
