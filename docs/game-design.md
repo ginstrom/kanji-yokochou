@@ -2,7 +2,7 @@
 
 # Opening story
 
-Before the pup unrolls the futon, they unpack a battered notebook. On the first page, in their best handwriting, is a promise: 「いつか、いちばん 上の 級に 合格する。」 Below it are two attempts at the same character and a hole where the eraser went through the paper. The pup has moved here for 修行. There is a 習字教室 across the lane, and the teacher’s letter said to bring a brush and come by once they had met the neighbors.
+Before the pup unrolls the futon, they unpack a battered notebook. On the first page, in their best handwriting, is a promise: 「いつか、漢検１級に合格する。」 Below it are two attempts at the same character and a hole where the eraser went through the paper. The pup has moved here for 修行. There is a 習字教室 across the lane, and the teacher’s letter said to bring a brush and come by once they had met the neighbors.
 
 A radish pokes through a hole in the fence. A grey-muzzled dog peers after it. 「引っこしてきた子？　何しに来たの？」 The pup stands a little straighter. 「修行です！」 Mugi considers this. 「そう。じゃ、この袋、何のたねかわかる？」 She fishes two seed packets out of her apron. The pup had pictured a rather more impressive first day of training.
 
@@ -30,7 +30,9 @@ These errands sketch the opening of the 80-character chapter. Other walks bring 
 
 # The street across twelve ranks
 
-Chapter names below indicate the rank being studied. Completing the 10級 town trial earns the 10級 collar badge and opens the painter’s 9級 chapter. Later chapters follow the same rule. All badges are in-game achievements. The test’s published grade sequence, contents and past questions guide coverage, but all material in the game is original. The product never uses the test’s name or the term 漢字検定. [Published grade overview](https://www.kanken.or.jp/kanken/grades/overview/)
+Chapter names below indicate the rank being studied. Completing the 10級 town trial earns the 10級 collar badge and opens the painter’s 9級 chapter. Later chapters follow the same rule. All badges are in-game achievements. The test’s published grade sequence, contents and past questions guide coverage, but all material in the game is original. [Published grade overview](https://www.kanken.or.jp/kanken/grades/overview/)
+
+**Trademark usage.** Plain-text factual references to 漢検 are fine in ordinary sentences that say which exam the player is studying for, such as the pup's promise to pass 漢検１級 or a store description like 「漢検10級の対象漢字を、横丁の住人たちとミニゲームで練習できます。」 Say 対象漢字 and promise only what the game delivers; do not claim 「全出題分野に対応」 until every tested area is covered. The game title, icon and store artwork stay focused on 漢字横丁 / Kanji Yokochou, with no 漢検 badge or logo and nothing implying the association publishes or endorses the game. A prominent 「漢検対策」 in a store subtitle or screenshot headline needs the association's written confirmation first. 漢字検定 is no safer than 漢検, since both are registered trademarks. Course pickers say 「10級の漢字」 and so on. The About screen and the store listing carry this notice: 「漢検」「漢字検定」は、公益財団法人 日本漢字能力検定協会の登録商標です。『漢字横丁』は独自に開発した漢字学習ゲームで、同協会の公認・監修を受けたものではありません。
 
 Players can start at any available 級, and onboarding asks where to start. A stretch goal is 飛び級, or suggesting a lower level when the content is clearly mismatched. At first, 10級 and 9級 are free on iPhone and Android. Paid or additional free chapters may follow later, and players add a chapter and continue. At the start the player names the pup instead of keeping the fixed こいぬ (planned, not built).
 
