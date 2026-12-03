@@ -6,7 +6,8 @@ import { greetingCard, mugiGreeting } from "./dialogue";
 import type { Speaker } from "./dialogue";
 import { cueIfSound, makeDialogueSound } from "./dialogue-sound";
 import { gardenTitle, mountGarden } from "./garden-view";
-import { gardenRain, openingPlot } from "./garden";
+import { mountInventory } from "./inventory-view";
+import { gardenRain, openingPlot, waterGrowing } from "./garden";
 import { choiceButtons } from "./choice-buttons";
 import { recordSceneExposure } from "./learning";
 import { shuji } from "./minigames/shuji";
@@ -15,7 +16,7 @@ import type { Kanji10 } from "./curriculum";
 import { mountNeighborhood, rankLabel } from "./neighborhood";
 import { renderMailbox, renderOrder, renderStudioDoor } from "./paint";
 import {
-  backupUnreadableSave, finishScene, markAttempt, newProgress, nextReview, playtestSaveKey, promoteGarden, readProgress, readSave, saveKey,
+  backupUnreadableSave, finishScene, markAttempt, newProgress, nextReview, playtestSaveKey, growOnVisit, readProgress, readSave, saveKey,
   saveUnlessBehind, writeProgress, NewerSaveError, refuseNewerSave,
 } from "./progress";
 import type { Place, Progress } from "./progress";
@@ -104,7 +105,9 @@ try {
 
 const chapter = () => previewRank ? 9 : progress.chapter;
 // Step 06 (PD25): while a write answer is hidden, the masthead and toolbar show its kanji as kana (e.g. 「おと あり」).
-const chromeMask = createChromeMask(() => [document.querySelector(".masthead")!, toolbar, notebook, document.querySelector("#credits")!]);
+const chromeMask = createChromeMask(() => [
+  document.querySelector(".masthead")!, toolbar, notebook, document.querySelector("#credits")!, document.querySelector("#inventory")!,
+]);
 let chromeTarget: Kanji10 | null = null;
 /** Masks the chrome only while the desk is on screen, so leaving the desk restores it. */
 const maskChrome = () => chromeMask(desk.hidden ? null : chromeTarget);
@@ -137,6 +140,11 @@ const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, f
 // (PD25). These listeners run after the neighborhood's own, which were added first.
 for (const opener of document.querySelectorAll("[data-open-notebook]")) opener.addEventListener("click", () => maskChrome());
 notebook.addEventListener("click", () => maskChrome());
+const inventory = mountInventory(document.querySelector<HTMLDialogElement>("#inventory")!, () => progress);
+document.querySelector("#open-inventory")!.addEventListener("click", (event) => {
+  inventory.open(event.currentTarget as HTMLElement);
+  maskChrome();
+});
 const speechSound = makeDialogueSound();
 const gardenView = mountGarden(actions, {
   current: () => progress, persist: () => persist(), day: () => day,
@@ -144,6 +152,7 @@ const gardenView = mountGarden(actions, {
   feedback: (text) => { feedback.textContent = text; },
   complete: (id, message) => complete(id, message), retry: (id, message) => retry(id, message),
   render: () => render(), focusTitle: () => title.focus({ preventScroll: true }), renderNote: (id) => renderNote(id),
+  openInventory: (opener) => { inventory.open(opener); maskChrome(); },
 });
 let shownScene: SceneId | null = null;
 
@@ -569,6 +578,8 @@ function handleSceneAction(action: string, id: SceneId): void {
       hall: "みんなに あえたよ。",
       home: "かごを いえに はこんだよ。",
     };
+    // The dry memo's 「水を やる」 waters the garden too; the wet memo's 「おいておく」 is rain, derived lazily from its evidence.
+    if (id === "reviewDry" && action === "water") progress.garden = waterGrowing(progress.garden, day);
     if (action === "water" || action === "leave" || action === "hall" || action === "home") complete(id, replies[action]);
   }
 }
@@ -642,12 +653,15 @@ actions.addEventListener("click", (event) => {
   }
 });
 
+/** The visit's garden growth (opening promotion, then one stage for each plant watered or rained on): one save for all of it. */
 function resumeVisit(): boolean {
-  if (promoteGarden(progress, day)) return true;
-  if (progress.place !== "review" || progress.activeReview) return false;
+  const visit = growOnVisit(progress, day);
+  gardenView.noteGrowth(day, visit.cells);
+  if (visit.promoted) return true;
+  if (progress.place !== "review" || progress.activeReview) return visit.changed;
 
   progress.activeReview = nextReview(progress, day);
-  return progress.activeReview !== null;
+  return visit.changed || progress.activeReview !== null;
 }
 
 function refreshDay(): void {

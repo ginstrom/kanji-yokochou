@@ -101,10 +101,24 @@ export function growPlots(g: Garden, day: number, lastRain: number | null = null
   return grew === 0 ? { garden: g, grew } : { garden: { ...g, plots }, grew };
 }
 
+/**
+ * Review watering (「水を やる」 on the dry review memo): every growing plot not watered today is watered today. Seeded
+ * and covered plots are not planted by it, and the opening plot is skipped while its sprout scene owns the watering.
+ */
+export function waterGrowing(g: Garden, day: number): Garden {
+  const thirsty = (plot: Plot): boolean =>
+    plot.stage === "growing" && plot.wateredOn !== day && !(g.opening === "sprout" && plot.cell === g.openingCell);
+  return g.plots.some(thirsty)
+    ? { ...g, plots: g.plots.map((plot) => (thirsty(plot) ? { ...plot, wateredOn: day } : plot)) }
+    : g;
+}
+
 /** A ripe plant → empty cell, `harvested++` and +1 seed of its kind. Null (nothing changed) otherwise. */
 export function harvest(p: Progress, cell: number, _day: number): Seed | null {
   const plot = plotAt(p.garden, cell);
   if (plot?.stage !== "growing" || plot.growth !== ripe || plot.seed === null) return null;
+  // The opening plant keeps the story intact: it can be picked only once it was delivered to Mugi.
+  if (cell === p.garden.openingCell && p.garden.opening !== "delivered") return null;
   p.garden = { ...without(p.garden, cell), harvested: p.garden.harvested + 1 };
   addSeeds(p, plot.seed, 1);
   return plot.seed;
@@ -127,8 +141,8 @@ function plantingDay(p: Progress): number | null {
 export function gardenRain(p: Progress, day: number): boolean {
   const { opening } = p.garden;
   const planted = plantingDay(p);
-  const { sprout, parkClosed, parkInside } = p.evidence;
-  if (parkClosed?.day === day || parkInside?.day === day || sprout?.day === day) return true;
+  const { sprout, parkClosed, parkInside, reviewWet } = p.evidence;
+  if (parkClosed?.day === day || parkInside?.day === day || sprout?.day === day || reviewWet?.day === day) return true;
   if (opening === "sprout") return planted === null || day >= planted;
   if (planted === null) return false;
   return day === planted || (opening === "delivered" && sprout !== undefined && day > planted && day <= sprout.day);
@@ -138,8 +152,8 @@ export function gardenRain(p: Progress, day: number): boolean {
 export function lastRainBefore(p: Progress, day: number): number | null {
   const { opening } = p.garden;
   const planted = plantingDay(p);
-  const { sprout, parkClosed, parkInside } = p.evidence;
-  const days = [parkClosed?.day, parkInside?.day, sprout?.day, planted ?? undefined];
+  const { sprout, parkClosed, parkInside, reviewWet } = p.evidence;
+  const days = [parkClosed?.day, parkInside?.day, sprout?.day, reviewWet?.day, planted ?? undefined];
   if (opening === "sprout" && planted !== null) days.push(day - 1);
   const before = days.filter((d): d is number => d !== undefined && d < day && gardenRain(p, d));
   return before.length === 0 ? null : Math.max(...before);

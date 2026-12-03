@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cover, dig, doorstepCells, fill, gardenRain, gridCells, growGarden, growPlots, harvest, lastRainBefore, newGarden, openingPlot,
-  plotAt, sow, validGarden, water,
+  plotAt, sow, validGarden, water, waterGrowing,
 } from "./garden";
 import type { Garden, Growth, Plot } from "./garden";
 import { newProgress } from "./progress";
@@ -321,5 +321,102 @@ describe("rain waters every growing plot", () => {
     expect(plotAt(growGarden(p, D + 1).garden, 2)!.growth).toBe(1); // watered on its planting day
     p.garden = growGarden(p, D + 1).garden;
     expect(plotAt(growGarden(p, D + 2).garden, 2)!.growth).toBe(1);
+  });
+});
+
+describe("harvest and the opening plant", () => {
+  const ripeOpening = (opening: Garden["opening"]): Progress => {
+    const p = withSeeds({});
+    p.garden = { ...withPlots(growing(8, { growth: 4 }), growing(3, { growth: 4 })), opening, openingSeed: "flower", openingCell: 8, plantedOn: P };
+    return p;
+  };
+
+  it("refuses the opening cell until the opening is delivered, other cells are free", () => {
+    for (const opening of ["planted", "sprout"] as const) {
+      const p = ripeOpening(opening);
+      const before = structuredClone(p);
+      expect(harvest(p, 8, P + 9)).toBeNull();
+      expect(p).toEqual(before);
+      expect(harvest(p, 3, P + 9)).toBe("flower");
+    }
+  });
+
+  it("harvests the opening plant once delivered; openingPlot is then gone", () => {
+    const p = ripeOpening("delivered");
+    expect(harvest(p, 8, P + 9)).toBe("flower");
+    expect(openingPlot(p.garden)).toBeUndefined();
+    expect(p.garden.harvested).toBe(1);
+    expect(seedCount(p, "flower")).toBe(1);
+  });
+});
+
+describe("AC8 growth over several days", () => {
+  const plant = (): Garden => water(withPlots({ cell: 3, stage: "covered", seed: "flower", plantedOn: null, wateredOn: null, grewOn: null, growth: 0 }), 3, P).garden;
+  const growthOf = (g: Garden): number => plotAt(g, 3)!.growth;
+
+  it("watered on P: め on P+1; unwatered on P+1: still め on P+2; watered on P+2: はっぱ on P+3", () => {
+    let g = plant();
+    expect(growthOf(g)).toBe(0);
+    g = growPlots(g, P + 1).garden;
+    expect(growthOf(g)).toBe(1);
+    g = growPlots(g, P + 2).garden;
+    expect(growthOf(g)).toBe(1);
+    g = water(g, 3, P + 2).garden;
+    expect(growthOf(growPlots(g, P + 2).garden)).toBe(1); // not on the day it was watered
+    expect(growthOf(growPlots(g, P + 3).garden)).toBe(2);
+  });
+
+  it("watered daily, ripe on P+4 and not earlier; 30 days away gives one stage", () => {
+    let g = plant();
+    const stages: number[] = [];
+    for (let d = P + 1; d <= P + 5; d++) {
+      g = growPlots(g, d).garden;
+      stages.push(growthOf(g));
+      g = water(g, 3, d).garden;
+    }
+    expect(stages).toEqual([1, 2, 3, 4, 4]);
+    const away = growPlots(plant(), P + 30).garden;
+    expect(growthOf(away)).toBe(1);
+    expect(growthOf(growPlots(away, P + 31).garden)).toBe(1);
+  });
+});
+
+describe("waterGrowing (review watering)", () => {
+  it("waters every growing plot not watered today and nothing else", () => {
+    const covered: Plot = { cell: 4, stage: "covered", seed: "flower", plantedOn: null, wateredOn: null, grewOn: null, growth: 0 };
+    const hole: Plot = { cell: 5, stage: "hole", seed: null, plantedOn: null, wateredOn: null, grewOn: null, growth: 0 };
+    const seeded: Plot = { ...covered, cell: 6, stage: "seeded" };
+    const g = withPlots(growing(1, { wateredOn: P - 3 }), growing(2, { wateredOn: P + 5 }), growing(3, { wateredOn: null }), covered, hole, seeded);
+    const out = waterGrowing(g, P + 5);
+    expect(out.plots.map((plot) => plot.wateredOn)).toEqual([P + 5, P + 5, P + 5, null, null, null]);
+    expect(out.plots.slice(3)).toEqual(g.plots.slice(3));
+    expect(g.plots[0].wateredOn).toBe(P - 3); // input untouched
+  });
+
+  it("skips the opening plot while the sprout scene is active", () => {
+    const g: Garden = { ...withPlots(growing(8, { wateredOn: null }), growing(2, { wateredOn: null })), opening: "sprout", openingSeed: "flower", openingCell: 8 };
+    expect(waterGrowing(g, P + 1).plots.map((plot) => plot.wateredOn)).toEqual([null, P + 1]);
+  });
+
+  it("returns the same object when nothing needed water", () => {
+    const g = withPlots(growing(1, { wateredOn: P + 2 }));
+    expect(waterGrowing(g, P + 2)).toBe(g);
+  });
+});
+
+describe("a wet review counts as rain, lazily", () => {
+  const wet = (day: number) => ({ variant: "mugi-wet-review-01", day, hinted: false, retried: false });
+
+  it("makes its day a rain day and the next visit grows an unwatered plant, writing no watered date", () => {
+    const p = newProgress(P);
+    const D = P + 6;
+    p.garden = withPlots(growing(2, { growth: 1, wateredOn: D - 3, grewOn: D - 2 }));
+    expect(gardenRain(p, D)).toBe(false);
+    p.evidence.reviewWet = wet(D);
+    expect(gardenRain(p, D)).toBe(true);
+    expect(lastRainBefore(p, D + 1)).toBe(D);
+    const next = growGarden(p, D + 1);
+    expect(plotAt(next.garden, 2)).toMatchObject({ growth: 2, grewOn: D + 1, wateredOn: D - 3 });
+    expect(growGarden(p, D).grew).toBe(0); // the day itself never grows
   });
 });

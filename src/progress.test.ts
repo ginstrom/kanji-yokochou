@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   backupUnreadableSave, isBehind, newProgress, places, playtestSaveKey, promoteGarden, readProgress, readSave, saveKey,
   unreadableSuffix, upgradeToV3, upgradeToV4, upgradeToV5, saveUnlessBehind, writeProgress, NewerSaveError, refuseNewerSave,
-  saveVersion, unreadableSlots,
+  saveVersion, unreadableSlots, growOnVisit,
 } from "./progress";
+import { openingGarden } from "./test-support/fixtures/gardens";
 import type { LegacyGarden, Progress, ProgressV3, ProgressV4 } from "./progress";
 import { growPlots, harvest, plotAt, water } from "./garden";
 import type { Garden } from "./garden";
@@ -1218,5 +1219,62 @@ describe("reloading on a rain day (step 17 rain rule)", () => {
     const loaded = read(memory({ [key]: stored }), key, 72).progress;
     expect(promote(loaded, 72)).toBe(false);
     expect(JSON.stringify(loaded)).toBe(stored);
+  });
+});
+
+describe("growOnVisit (step 18)", () => {
+  const D = 300;
+  const plot = (cell: number, growth: 0 | 1 | 2 | 3 | 4, wateredOn: number | null, grewOn: number) =>
+    ({ cell, stage: "growing", seed: "komatsuna", plantedOn: D - 9, wateredOn, grewOn, growth }) as const;
+  const delivered = (...plots: ReturnType<typeof plot>[]): Progress => {
+    const p = newProgress(D);
+    p.garden = { opening: "delivered", openingSeed: "flower", openingCell: 8, plantedOn: null, plots, sown: 1, harvested: 0 };
+    return p;
+  };
+
+  it("grows a plot watered yesterday and reports which cells grew", () => {
+    const p = delivered(plot(2, 1, D - 1, D - 1), plot(5, 2, D - 3, D - 2), plot(6, 4, D - 1, D - 3));
+    expect(growOnVisit(p, D)).toEqual({ changed: true, promoted: false, cells: [2] });
+    expect(p.garden.plots.map((x) => x.growth)).toEqual([2, 2, 4]);
+  });
+
+  it("changes nothing the second time on the same day", () => {
+    const p = delivered(plot(2, 1, D - 1, D - 1));
+    growOnVisit(p, D);
+    const after = structuredClone(p);
+    expect(growOnVisit(p, D)).toEqual({ changed: false, promoted: false, cells: [] });
+    expect(p).toEqual(after);
+  });
+
+  it("lets a plot left for 30 days grow one stage only", () => {
+    const p = delivered(plot(2, 1, D - 30, D - 31));
+    expect(growOnVisit(p, D).cells).toEqual([2]);
+    expect(p.garden.plots[0].growth).toBe(2);
+    expect(growOnVisit(p, D + 1).cells).toEqual([]);
+  });
+
+  it("promotes the opening to sprout and counts its め as growth", () => {
+    const p = newProgress(D);
+    p.garden = openingGarden("planted", "flower", D - 1);
+    expect(growOnVisit(p, D)).toEqual({ changed: true, promoted: true, cells: [8] });
+    expect(p.garden.opening).toBe("sprout");
+    expect(p.garden.plots[0].growth).toBe(1);
+  });
+
+  it("saves once and a reload keeps the stage and grows nothing more", () => {
+    const p = delivered(plot(2, 1, D - 1, D - 1));
+    const storage = memoryStorage();
+    expect(growOnVisit(p, D).changed).toBe(true);
+    expect(saveUnlessBehind(storage, saveKey, p, D)).toBeNull();
+    const reloaded = readSave(storage, saveKey, D).progress;
+    expect(reloaded.garden.plots[0].growth).toBe(2);
+    expect(growOnVisit(reloaded, D)).toEqual({ changed: false, promoted: false, cells: [] });
+  });
+
+  it("a stale tab that has not harvested adopts a stored save with more harvests", () => {
+    const stored = delivered();
+    stored.garden = { ...stored.garden, harvested: 1 };
+    const stale = delivered();
+    expect(isBehind(stale, stored)).toBe(true);
   });
 });

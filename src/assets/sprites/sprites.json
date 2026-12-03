@@ -61,6 +61,161 @@
       24
     ]
   },
+  "bud_blue_flower": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      1,
+      14,
+      13
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "bud_blue_flower.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          1,
+          14,
+          13
+        ],
+        "file": "bud_blue_flower.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "bud_daikon": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      0,
+      14,
+      13
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "bud_daikon.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          0,
+          14,
+          13
+        ],
+        "file": "bud_daikon.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "bud_flower": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      1,
+      14,
+      13
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "bud_flower.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          1,
+          14,
+          13
+        ],
+        "file": "bud_flower.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "bud_komatsuna": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      0,
+      14,
+      14
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "bud_komatsuna.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          0,
+          14,
+          14
+        ],
+        "file": "bud_komatsuna.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "bud_red_flower": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      1,
+      14,
+      13
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "bud_red_flower.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          1,
+          14,
+          13
+        ],
+        "file": "bud_red_flower.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
   "collar_10": {
     "anchor": [
       12,
@@ -254,6 +409,99 @@
     "size": [
       480,
       120
+    ]
+  },
+  "leaf_daikon": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      3,
+      13,
+      11
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "leaf_daikon.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          3,
+          13,
+          11
+        ],
+        "file": "leaf_daikon.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "leaf_flower": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      4,
+      13,
+      10
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "leaf_flower.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          4,
+          13,
+          10
+        ],
+        "file": "leaf_flower.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "leaf_komatsuna": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      1,
+      13,
+      13
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "leaf_komatsuna.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          1,
+          13,
+          13
+        ],
+        "file": "leaf_komatsuna.png"
+      }
+    },
+    "size": [
+      16,
+      16
     ]
   },
   "map_brush": {
@@ -823,6 +1071,99 @@
       16
     ]
   },
+  "ripe_blue_flower": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      1,
+      10,
+      14
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "ripe_blue_flower.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          1,
+          10,
+          14
+        ],
+        "file": "ripe_blue_flower.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "ripe_daikon": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      0,
+      13,
+      16
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "ripe_daikon.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          0,
+          13,
+          16
+        ],
+        "file": "ripe_daikon.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "ripe_red_flower": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      1,
+      10,
+      14
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "ripe_red_flower.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          1,
+          10,
+          14
+        ],
+        "file": "ripe_red_flower.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
   "seed_flower": {
     "anchor": [
       8,
@@ -1131,6 +1472,37 @@
     "size": [
       24,
       24
+    ]
+  },
+  "watering_can": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      2,
+      14,
+      11
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "watering_can.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          2,
+          14,
+          11
+        ],
+        "file": "watering_can.png"
+      }
+    },
+    "size": [
+      16,
+      16
     ]
   },
   "wind_bell": {

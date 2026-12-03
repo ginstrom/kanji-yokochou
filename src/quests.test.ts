@@ -12,6 +12,9 @@ import { fixtureDay, v3BrushedSave } from "./test-support/fixtures/saves";
 import type { Progress } from "./progress";
 import { openingGarden } from "./test-support/fixtures/gardens";
 import { parkScene } from "./street";
+import { gardenRain } from "./garden";
+import type { Growth, Plot } from "./garden";
+import { needsWater } from "./plot-board";
 import { hasNewQuest, practiceQuest, questCopy, questPriority, quests } from "./quests";
 import type { QuestEntry, QuestId, QuestState } from "./quests";
 
@@ -90,6 +93,7 @@ const fixtures: Record<string, { p: () => Progress; day: number; open: string[];
       const p = withBadge(planted());
       ranTrial(p, D);
       p.garden = openingGarden("delivered", "flower", D);
+      p.garden.plots[0].wateredOn = D + 5; // step 18: a plant left dry for days now asks for 畑の 世話; this fixture waters it
       p.raincoat.earned = true;
       p.evidence.paint = { variant: "paint", day: D, hinted: false, retried: false } as never;
       for (const c of handCharacters) p.ranks.shuji[c] = { cleared: 5, best: 95 };
@@ -352,7 +356,7 @@ describe("targets and invariants", () => {
   const expected: Record<QuestId, unknown> = {
     mugi: { place: "garden" }, plant: { place: "garden" }, sprout: { place: "garden" }, park: { place: "park" },
     paint: { place: "paint" }, brush: { brush: "study" }, memo: { place: "review" }, trial: { trial: "run" },
-    homework: { trial: "errand" }, studio: { place: "studio" },
+    homework: { trial: "errand" }, studio: { place: "studio" }, garden: { place: "garden" },
   };
 
   it("every new or doing entry has the table's target; others have none", () => {
@@ -408,7 +412,7 @@ describe("targets and invariants", () => {
 
   it("questPriority is the specified order", () => {
     expect(questPriority).toEqual(
-      ["mugi", "plant", "sprout", "homework", "trial", "studio", "park", "paint", "memo", "brush"],
+      ["mugi", "plant", "sprout", "homework", "trial", "studio", "park", "paint", "memo", "brush", "garden"],
     );
   });
 });
@@ -440,6 +444,7 @@ describe("copy", () => {
     mugi: "むぎに あいさつ", plant: "たねを うえよう", sprout: "畑の ようす", park: "公園の お知らせ",
     paint: "ペンキやさんの おねがい", brush: "習字の おけいこ", memo: "言葉の メモ",
     trial: "まちの おためし（10級）", homework: "せんせいの しゅくだい", studio: "ペンキ工房で 戸を ぬろう",
+    garden: "畑の 世話",
   };
   const states: [QuestId, QuestState, () => Progress, number, string][] = [
     ["mugi", "new", () => newProgress(), D, "畑で むぎが まってるよ"],
@@ -472,6 +477,10 @@ describe("copy", () => {
     mem.evidence.sprout = { variant: "sprout", day: D, hinted: false, retried: false } as never;
     expect(plain(find(quests(mem, D), "memo")!.title)).toBe(titles.memo);
     seen.add("memo");
+    const care = fixtures.F10.p();
+    care.garden = { ...care.garden, plots: [{ cell: 2, stage: "growing", seed: "komatsuna", plantedOn: D - 5, wateredOn: D - 1, grewOn: D - 1, growth: 1 }] };
+    expect(plain(find(quests(care, D + 4), "garden")!.title)).toBe(titles.garden);
+    seen.add("garden");
     expect([...seen].sort()).toEqual([...questPriority].sort());
   });
 
@@ -494,5 +503,74 @@ describe("copy", () => {
     expect(questCopy.chips).toEqual({ new: "あたらしい", doing: "とちゅう", tomorrow: "あしたね", done: "できた" });
     expect(plain(questCopy.dotLabel)).toBe("手帳（あたらしい ことが あるよ）");
     expect(plain(questCopy.empty)).toBe("きょうは ここまで。また あそびに きてね。");
+  });
+});
+
+describe("garden quest (step 18)", () => {
+  const T = 200;
+  const plot = (cell: number, growth: Growth, wateredOn: number | null, over: Partial<Plot> = {}): Plot =>
+    ({ cell, stage: "growing", seed: "komatsuna", plantedOn: T - 9, wateredOn, grewOn: T - 9, growth, ...over });
+  const withPlots = (...plots: Plot[]): Progress => {
+    const p = planted();
+    p.garden = { ...openingGarden("delivered", "flower", T - 20), plots };
+    p.evidence.sprout = { variant: "sprout", day: T - 19, hinted: false, retried: false } as Progress["evidence"]["sprout"];
+    return p;
+  };
+  const garden = (p: Progress, day = T): QuestEntry | undefined => find(quests(p, day), "garden");
+
+  it("is hidden with no plots, before the street opens and when nothing needs water or is ripe", () => {
+    expect(garden(withPlots())).toBeUndefined();
+    expect(garden(withPlots(plot(2, 2, T), plot(3, 1, T)))).toBeUndefined();
+    const early = newProgress();
+    early.street.metMugi = true;
+    expect(garden(early)).toBeUndefined();
+  });
+
+  it("is new with 水が ほしい 畑が {n}つ for the plots that ask for water", () => {
+    const entry = garden(withPlots(plot(2, 1, T - 1), plot(3, 2, T - 3), plot(4, 3, T)))!;
+    expect(entry).toMatchObject({ id: "garden", state: "new", icon: "garden", target: { place: "garden" } });
+    expect(plain(entry.status)).toBe("水が ほしい 畑が 2つ");
+    expect(plain(entry.title)).toBe("畑の 世話");
+    expect(entry.status).toContain("<rt>みず</rt>");
+    expect(entry.status).toContain("<rt>はたけ</rt>");
+  });
+
+  it("says とれごろの 畑が あるよ when only a plot is ripe, and prefers the water status when both", () => {
+    expect(plain(garden(withPlots(plot(2, 4, T - 1), plot(3, 1, T)))!.status)).toBe("とれごろの 畑が あるよ");
+    expect(plain(garden(withPlots(plot(2, 4, T - 1), plot(3, 1, T - 1)))!.status)).toBe("水が ほしい 畑が 1つ");
+  });
+
+  it("counts a covered plot every day, but not a seeded plot, a hole or the rain-watered plants", () => {
+    const covered = plot(5, 0, null, { stage: "covered", plantedOn: null, grewOn: null });
+    const seeded = { ...covered, cell: 6, stage: "seeded" } as Plot;
+    const hole = { ...covered, cell: 7, stage: "hole", seed: null } as Plot;
+    expect(plain(garden(withPlots(covered, seeded, hole))!.status)).toBe("水が ほしい 畑が 1つ");
+    const rainy = withPlots(plot(2, 1, T - 1), covered);
+    rainy.evidence.parkClosed = { variant: "park-closed", day: T, hinted: false, retried: false } as Progress["evidence"]["parkClosed"];
+    expect(plain(garden(rainy)!.status)).toBe("水が ほしい 畑が 1つ"); // rain does not plant the covered plot
+    expect(garden(withPlots(plot(2, 1, T - 1)), T)).toBeDefined();
+    const wet = withPlots(plot(2, 1, T - 1));
+    wet.evidence.reviewWet = { variant: "mugi-wet-review-01", day: T, hinted: false, retried: false };
+    expect(garden(wet)).toBeUndefined(); // 「じょうろを おいておく」 counts as rain
+  });
+
+  it("agrees with the board's needsWater for every plot", () => {
+    const p = withPlots(plot(1, 0, T - 1), plot(2, 3, T), plot(3, 4, T - 1), plot(4, 2, null));
+    const board = p.garden.plots.filter((x) => needsWater(p.garden, x, T, gardenRain(p, T))).length;
+    expect(plain(garden(p)!.status)).toBe(`水が ほしい 畑が ${board}つ`);
+  });
+
+  it("does not count the opening plot while the sprout scene is active", () => {
+    const p = planted();
+    p.garden = { ...openingGarden("sprout", "flower", T - 1), plots: [plot(8, 1, T - 1), plot(2, 1, T - 1)] };
+    expect(garden(p)).toBeUndefined();
+  });
+
+  it("is ordered after brush and lights the 手帳 dot", () => {
+    expect(questPriority.slice(-2)).toEqual(["brush", "garden"]);
+    const p = withPlots(plot(2, 1, T - 1));
+    expect(hasNewQuest(p, T)).toBe(true);
+    const list = summary(open(quests(p, T)));
+    expect(list.indexOf("garden:new")).toBeGreaterThan(list.indexOf("brush:new"));
   });
 });

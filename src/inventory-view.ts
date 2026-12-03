@@ -1,0 +1,88 @@
+import wateringCan from "./assets/sprites/watering_can.png";
+import { catalog, seedIds } from "./catalog";
+import type { DecorationId, ToolId } from "./catalog";
+import type { Progress } from "./progress";
+import { seedCount } from "./rewards";
+import { ruby } from "./scenes";
+
+// もちもの (step 18, design §4.4 and §A.3): a read-only list of the seeds, tools and decorations the player holds. It is
+// built from `Progress` alone; actions happen on the board. The garden and the 手帳 おもいで fold open the same dialog.
+
+/** Design §A.3 (provisional where the appendix has no line). Ruby HTML. */
+export const inventoryCopy = {
+  title: `${ruby("持", "も")}ち${ruby("物", "もの")}`,
+  seeds: ruby("種", "たね"),
+  tools: ruby("道具", "どうぐ"),
+  decorations: `${ruby("飾", "かざ")}り`,
+  placed: `${ruby("飾", "かざ")}っている`,
+  noSeeds: `${ruby("種", "たね")}が ないよ。${ruby("収穫", "しゅうかく")} すると ${ruby("種", "たね")}が とれるよ。`,
+  noDecorations: "まだ ないよ。",
+  wateringCan: "じょうろ",
+  close: `${ruby("閉", "と")}じる`,
+} as const;
+
+const item = (art: string, name: string, note = ""): string =>
+  `<li class="inventory-item"><img src="${art}" width="32" height="32" alt=""><span class="inventory-name">${name}</span>${note}</li>`;
+
+const list = (items: string[], empty: string): string =>
+  items.length === 0 ? `<p class="inventory-empty">${empty}</p>` : `<ul class="inventory-list">${items.join("")}</ul>`;
+
+const section = (id: string, heading: string, body: string): string =>
+  `<section id="${id}" aria-labelledby="${id}-heading"><h3 id="${id}-heading">${heading}</h3>${body}</section>`;
+
+/** Every decoration standing in the garden or in front of the house. */
+const placedDecorations = (p: Progress): Set<string> => {
+  const placed = new Set<string>();
+  for (const id of [...Object.values(p.placements.garden), ...Object.values(p.placements.front)]) if (id) placed.add(id);
+  return placed;
+};
+
+/** The dialog's inner HTML. Seeds with a count of 0 are left out; the watering can is always listed (it is never stored). */
+export function inventoryHtml(p: Progress): string {
+  const seeds = seedIds.filter((id) => seedCount(p, id) > 0)
+    .map((id) => item(catalog[id].art, catalog[id].name, `<span class="inventory-count">×${seedCount(p, id)}</span>`));
+  const tools = [item(wateringCan, inventoryCopy.wateringCan),
+    ...p.inventory.tools.map((id: ToolId) => item(catalog[id].art, catalog[id].name))];
+  const placed = placedDecorations(p);
+  const decorations = p.inventory.decorations.map((id: DecorationId) =>
+    item(catalog[id].art, catalog[id].name, placed.has(id) ? `<span class="inventory-placed">${inventoryCopy.placed}</span>` : ""));
+  return `<header>
+    <h2 id="inventory-title" tabindex="-1">${inventoryCopy.title}</h2>
+    <button type="button" class="quiet-button" data-inventory-close>${inventoryCopy.close}</button>
+  </header>
+  ${section("inventory-seeds", inventoryCopy.seeds, list(seeds, inventoryCopy.noSeeds))}
+  ${section("inventory-tools", inventoryCopy.tools, list(tools, ""))}
+  ${section("inventory-decorations", inventoryCopy.decorations, list(decorations, inventoryCopy.noDecorations))}`;
+}
+
+/**
+ * Wires the `<dialog>`. `open(opener)` fills it from the current save, moves focus to the heading and returns focus to
+ * the opener on close (Escape and the close button both close it). Safari does not focus a clicked button, so the last
+ * clicked button is remembered when nothing else holds focus.
+ */
+export function mountInventory(dialog: HTMLDialogElement, current: () => Progress): { open(opener?: HTMLElement): void } {
+  let opener: HTMLElement | null = null;
+  let clicked: HTMLElement | null = null;
+  document.addEventListener("click", (event) => {
+    clicked = (event.target as Element).closest<HTMLElement>("button");
+  }, true);
+  dialog.addEventListener("click", (event) => {
+    if ((event.target as Element).closest("[data-inventory-close]")) dialog.close();
+  });
+  dialog.addEventListener("close", () => {
+    const back = opener;
+    opener = null;
+    setTimeout(() => { if (back?.isConnected) back.focus({ preventScroll: true }); });
+  });
+  return {
+    open(from) {
+      if (dialog.open) return;
+      const active = document.activeElement;
+      const plain = active instanceof HTMLElement && active !== document.body && !(active instanceof HTMLDialogElement);
+      opener = from ?? (plain ? active : clicked);
+      dialog.innerHTML = inventoryHtml(current());
+      dialog.showModal();
+      dialog.querySelector<HTMLElement>("#inventory-title")!.focus({ preventScroll: true });
+    },
+  };
+}

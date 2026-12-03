@@ -1,7 +1,3 @@
-import flowerSprout from "./assets/sprites/sprout_flower.png";
-import komatsunaSprout from "./assets/sprites/sprout_komatsuna.png";
-import flowerGift from "./assets/sprites/gift_flower.png";
-import komatsunaGift from "./assets/sprites/gift_komatsuna.png";
 import soilTile from "./assets/sprites/plot_soil.png";
 import holeTile from "./assets/sprites/plot_hole.png";
 import seededTile from "./assets/sprites/plot_seeded.png";
@@ -12,9 +8,11 @@ import digFrameB from "./assets/sprites/pup_dig__b.png";
 import { choiceButtons } from "./choice-buttons";
 import { greetingCard } from "./dialogue";
 import { doorstepCells, gardenRain, gridCells, openingPlot, plotAt } from "./garden";
+import { inventoryCopy } from "./inventory-view";
+import { plantSprite } from "./plant-art";
 import type { Garden, Plot, Seed } from "./garden";
 import {
-  act, cellActions, cellLocked, cellName, cellStatus, choosePacket, deliver, needsWater, pickerSeeds, stageLabel,
+  act, cellActions, cellLocked, cellName, cellStatus, choosePacket, deliver, growthLine, harvestLine, needsWater, pickerSeeds, stageLabel,
 } from "./plot-board";
 import type { BoardAction, Outcome } from "./plot-board";
 import type { Progress } from "./progress";
@@ -23,15 +21,22 @@ import { ruby, scenes } from "./scenes";
 import type { SceneId } from "./scenes";
 import { createTapGuard } from "./tap-guard";
 
-/** C12. `render` and `focusTitle` and `renderNote` are additive deps: the view re-renders and focuses through main's own helpers. */
+/** C12. `render`, `focusTitle`, `renderNote` and `openInventory` are additive deps: the view re-renders, focuses and opens the もちもの dialog through main's own helpers. */
 export interface GardenViewDeps {
   current: () => Progress; persist: () => boolean; day: () => number;
   setTitle: (html: string) => void; feedback: (text: string) => void;
   complete: (id: SceneId, message: string) => void; retry: (id: SceneId, message: string) => void;
   render: () => void; focusTitle: () => void; renderNote: (id: SceneId) => void;
+  openInventory: (opener: HTMLElement) => void;
 }
-/** `refresh` renders the garden in place, title included, without re-rendering the rest of the page. */
-export interface GardenView { render(): string; handle(action: string, button: HTMLButtonElement): boolean; refresh(): void }
+/**
+ * `refresh` renders the garden in place, title included, without re-rendering the rest of the page. `noteGrowth` records,
+ * in memory only, the plants that grew on arrival on `day`: the next garden render shows 「{n}つ 育ったよ！」 and bounces them.
+ */
+export interface GardenView {
+  render(): string; handle(action: string, button: HTMLButtonElement): boolean; refresh(): void;
+  noteGrowth(day: number, cells: readonly number[]): void;
+}
 
 export const puddleMessage = "あっ、みずたまり！ メモの おやすみを たしかめよう。";
 export const gardenTitle = `むぎの${ruby("畑", "はたけ")}`;
@@ -45,22 +50,19 @@ export const boardCopy = {
   lock: `まずは ${ruby("一", "ひと")}つ ${ruby("植", "う")}えてみよう`,
   sown: `${ruby("種", "たね")}を まいたよ。`,
   float: `${ruby("種", "たね")}が ${ruby("浮", "う")}いてきた！ むぎが ${ruby("土", "つち")}を ${ruby("寄", "よ")}せてくれたよ。`,
-  noSeeds: `${ruby("種", "たね")}が ないよ。${ruby("収穫", "しゅうかく")} すると ${ruby("種", "たね")}が とれるよ。`,
+  noSeeds: inventoryCopy.noSeeds,
   delivered: `むぎに ${ruby("苗", "なえ")}を ${ruby("一", "ひと")}つ ${ruby("届", "とど")}けたよ。${ruby("残", "のこ")}りは きみの ${ruby("畑", "はたけ")}で ${ruby("育", "そだ")}てようね。`,
   quit: "やめる",
 };
 
 type OpeningPacket = keyof typeof packets;
 const openingPacket = (garden: Garden): OpeningPacket => (garden.openingSeed === "flower" ? "flower" : "komatsuna");
-const flowerLike = (seed: Seed | null): boolean => seed === "flower" || seed === "red-flower" || seed === "blue-flower";
 const tiles = { hole: holeTile, seeded: seededTile, covered: coveredTile, growing: coveredTile };
 
-/** The plant drawn on a growing cell: め–つぼみ reuse the sprout art and とれごろ the gift art until step 18's sprites. */
+/** The plant drawn on a growing cell (plant-art.ts); nothing while the seed is still under the soil. */
 function plantArt(plot: Plot): string {
-  if (plot.stage !== "growing" || plot.growth === 0) return "";
-  const flower = flowerLike(plot.seed);
-  const art = plot.growth === 4 ? (flower ? flowerGift : komatsunaGift) : (flower ? flowerSprout : komatsunaSprout);
-  return `<img class="cell-art" src="${art}" width="40" height="40" alt="">`;
+  const art = plot.stage === "growing" && plot.seed !== null ? plantSprite(plot.seed, plot.growth) : null;
+  return art === null ? "" : `<img class="cell-art" src="${art}" width="40" height="40" alt="">`;
 }
 
 /** The opening's own lines, unchanged from the first route. */
@@ -80,6 +82,8 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
   let selectedDay: number | null = null;
   let line: string | null = null;
   let picking = false;
+  /** Plants that grew on arrival (PD11): shown once, on the first garden render of that day. */
+  let grown: { day: number; cells: readonly number[] } | null = null;
   /** Each action redraws the row under the finger: taps on actions, picks and やめる within 400 ms are ignored. */
   const guard = createTapGuard(() => performance.now());
 
@@ -169,6 +173,12 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     if (selected !== null && cellLocked(garden, selected)) selected = null;
     selectedDay = day;
     deps.setTitle(title(progress));
+    if (grown !== null && grown.day === day) {
+      const { cells } = grown;
+      line = growthLine(cells.length);
+      requestAnimationFrame(() => { for (const index of cells) animate(index, "bounce"); });
+    }
+    if (grown !== null && grown.day <= day) grown = null;
 
     const puddle = progress.attempts.sprout?.retried === true;
     const rain = gardenRain(progress, day);
@@ -178,7 +188,9 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     <div class="board${hint}" role="group" aria-label="${garden.opening === "planting" ? "どこに 植える？" : "畑"}">
       ${Array.from({ length: gridCells }, (_, index) => cell(progress, index, day, rain)).join("")}
     </div>`;
-    const bottom = `${actionRow(progress, day)}
+    const inventory = garden.opening === "sprout" || garden.opening === "delivered"
+      ? `<button type="button" class="quiet-button inventory-button" data-inventory>${inventoryCopy.title}</button>` : "";
+    const bottom = `${actionRow(progress, day)}${inventory}
     ${garden.opening === "planted" ? `<div class="teacher-invite">
       <p>せんせい「あら。${ruby("雨", "あめ")}の${ruby("字", "じ")}に、ほんとの${ruby("雨", "あめ")}。」</p>
       <button type="button" class="quiet-button" data-action="visit-teacher">${ruby("習字", "しゅうじ")}をのぞく</button>
@@ -286,6 +298,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       focusNext();
       return;
     }
+    const picked = plotAt(progress.garden, cell)?.seed ?? null;
     const outcome = act(progress, cell, action, day, seed);
     if (outcome === "none") {
       if (action === "sow" && seed === undefined) {
@@ -306,10 +319,11 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       animate(cell, "water");
       return;
     }
-    line = lines[outcome] ?? null;
+    line = outcome === "harvested" && picked !== null ? harvestLine(picked) : lines[outcome] ?? null;
     deps.persist();
     refresh();
-    focusNext();
+    if (outcome === "harvested") cellButton(cell)?.focus({ preventScroll: true });
+    else focusNext();
     if (outcome === "dug") animate(cell, "dig");
     if (outcome === "planted" || outcome === "watered") animate(cell, "water");
   }
@@ -334,6 +348,10 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       return true;
     }
     if (progress.garden.opening === "choose") return false;
+    if (button.hasAttribute("data-inventory")) {
+      deps.openInventory(button);
+      return true;
+    }
     if (cell !== undefined) {
       select(Number(cell));
       return true;
@@ -388,5 +406,5 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
   actions.addEventListener("pointercancel", () => { soilSwipe = undefined; });
   actions.addEventListener("lostpointercapture", () => { soilSwipe = undefined; });
 
-  return { render, handle, refresh };
+  return { render, handle, refresh, noteGrowth(day, cells) { if (cells.length > 0) grown = { day, cells }; } };
 }

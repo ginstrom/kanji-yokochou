@@ -1,7 +1,8 @@
 import type { BrushMode } from "./brush";
 import type { Kanji10 } from "./curriculum";
-import { openingPlot } from "./garden";
+import { gardenRain, openingPlot } from "./garden";
 import { shujiFilter } from "./minigames/shuji-content";
+import { needsWater } from "./plot-board";
 import { nextReview } from "./progress";
 import type { Place, Progress } from "./progress";
 import { remainingToday } from "./scheduler";
@@ -9,7 +10,7 @@ import { reviewGroups, ruby } from "./scenes";
 import { isStreetOpen, parkScene } from "./street";
 import { answeredCount, collarBadge, retryUnlocked, trialId, trialReady } from "./trial";
 
-export type QuestId = "mugi" | "plant" | "sprout" | "park" | "paint" | "brush" | "memo" | "trial" | "homework" | "studio";
+export type QuestId = "mugi" | "plant" | "sprout" | "park" | "paint" | "brush" | "memo" | "trial" | "homework" | "studio" | "garden";
 export type QuestState = "new" | "doing" | "tomorrow" | "done";
 export type QuestTarget = { place: Place } | { brush: "study" } | { brush: { focus: Kanji10; mode?: BrushMode } }
   | { trial: "run" } | { trial: "errand" };
@@ -20,7 +21,7 @@ export interface QuestEntry {
 
 /** Story order, earliest beat first. Open entries sort by it within a state; done entries use it reversed. */
 export const questPriority: readonly QuestId[] =
-  ["mugi", "plant", "sprout", "homework", "trial", "studio", "park", "paint", "memo", "brush"];
+  ["mugi", "plant", "sprout", "homework", "trial", "studio", "park", "paint", "memo", "brush", "garden"];
 
 // Copy from the content appendix (手帳 quest log copy, provisional). Titles and statuses are HTML with ruby.
 const r = {
@@ -52,11 +53,12 @@ const titles: Record<QuestId, string> = {
   trial: `まちの おためし（${r.kyuu}）`,
   homework: "せんせいの しゅくだい",
   studio: `ペンキ${ruby("工房", "こうぼう")}で ${r.to}を ぬろう`,
+  garden: `${r.hatake}の ${ruby("世話", "せわ")}`,
 };
 
 const icons: Record<QuestId, QuestIcon> = {
   mugi: "garden", plant: "garden", sprout: "garden", park: "park", paint: "paint", brush: "brush", memo: "letter",
-  trial: "teacher", homework: "teacher", studio: "studio",
+  trial: "teacher", homework: "teacher", studio: "studio", garden: "garden",
 };
 
 const dash = "";
@@ -79,7 +81,10 @@ const statuses: Record<Exclude<QuestId, "homework">, Record<QuestState, string>>
     done: `${r.kyuu}の しるしを もらった！`,
   },
   studio: { new: "となりに ペンキやさんが きたよ", doing: dash, tomorrow: dash, done: `おうちの ${r.to}を ぬった` },
+  garden: { new: dash, doing: dash, tomorrow: dash, done: dash },
 };
+const gardenWater = (n: number): string => `${ruby("水", "みず")}が ほしい ${r.hatake}が ${n}つ`;
+const gardenRipe = `とれごろの ${r.hatake}が あるよ`;
 const plantDig = `${r.hatake}で ${ruby("種", "たね")}を ${ruby("植", "う")}えよう`;
 const parkSecondNotice = `あたらしい ${r.shirase}が でたよ`;
 const trialRetryNew = "もういちど うけられるよ";
@@ -89,7 +94,7 @@ const homeworkStatuses = { doing: "しゅくだいの つづき", done: "しゅ�
 const targets: Record<QuestId, QuestTarget | null> = {
   mugi: { place: "garden" }, plant: { place: "garden" }, sprout: { place: "garden" }, park: { place: "park" },
   paint: { place: "paint" }, brush: { brush: "study" }, memo: { place: "review" }, trial: { trial: "run" },
-  homework: { trial: "errand" }, studio: { place: "studio" },
+  homework: { trial: "errand" }, studio: { place: "studio" }, garden: { place: "garden" },
 };
 
 function entry(id: QuestId, state: QuestState, status: string): QuestEntry {
@@ -166,6 +171,19 @@ function trial(p: Progress, day: number): Rule {
   return { state: "new", status: ran ? trialRetryNew : undefined };
 }
 
+/**
+ * 「畑の 世話」 (step 18): new while any plot can be watered today (the board's own `needsWater`, rain included) or is
+ * ripe; hidden otherwise. The opening plant's watering belongs to the sprout scene and is never counted here.
+ */
+function gardenCare(p: Progress, day: number): Rule {
+  if (!isStreetOpen(p.garden)) return null;
+  const rain = gardenRain(p, day);
+  const thirsty = p.garden.plots.filter((plot) => needsWater(p.garden, plot, day, rain)).length;
+  if (thirsty > 0) return { state: "new", status: gardenWater(thirsty) };
+  const ripe = p.garden.plots.some((plot) => plot.stage === "growing" && plot.growth === 4);
+  return ripe ? { state: "new", status: gardenRipe } : null;
+}
+
 function studio(p: Progress): Rule {
   if (p.chapter > 9 || !p.badges[collarBadge]) return null;
   return { state: p.homeDoor !== null ? "done" : "new" };
@@ -190,7 +208,8 @@ const priority = (id: QuestId): number => questPriority.indexOf(id);
 export function quests(p: Progress, day: number): QuestEntry[] {
   const rules: [Exclude<QuestId, "homework">, Rule][] = [
     ["mugi", mugi(p)], ["plant", plant(p)], ["sprout", sprout(p, day)], ["park", park(p, day)],
-    ["paint", paint(p)], ["brush", brush(p, day)], ["memo", memo(p, day)], ["trial", trial(p, day)], ["studio", studio(p)],
+    ["paint", paint(p)], ["brush", brush(p, day)], ["garden", gardenCare(p, day)], ["memo", memo(p, day)],
+    ["trial", trial(p, day)], ["studio", studio(p)],
   ];
   const list: QuestEntry[] = [];
   for (const [id, rule] of rules) {

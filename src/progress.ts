@@ -263,6 +263,19 @@ export function promoteGarden(progress: Progress, day: number): boolean {
   return true;
 }
 
+/**
+ * Everything a visit day does to the garden (step 18): the opening promotion, then growth with the rain rule
+ * (`growGarden`). `cells` are the plots that gained a stage; the caller persists once when `changed`.
+ */
+export function growOnVisit(progress: Progress, day: number): { changed: boolean; promoted: boolean; cells: number[] } {
+  const before = new Map(progress.garden.plots.map((plot) => [plot.cell, plot.growth]));
+  const promoted = promoteGarden(progress, day);
+  const grown = growGarden(progress, day);
+  progress.garden = grown.garden;
+  const cells = progress.garden.plots.filter((plot) => plot.growth > (before.get(plot.cell) ?? plot.growth)).map((plot) => plot.cell);
+  return { changed: promoted || cells.length > 0, promoted, cells };
+}
+
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

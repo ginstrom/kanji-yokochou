@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cover, dig, gardenRain, growGarden, growPlots, openingPlot, plotAt, sow, water } from "./garden";
 import type { Garden, Growth, Plot } from "./garden";
-import { act, cellActions, cellLocked, cellName, cellStatus, choosePacket, deliver, needsWater, pickerSeeds, stageLabel } from "./plot-board";
+import { act, cellActions, growthLine, harvestLine, cellLocked, cellName, cellStatus, choosePacket, deliver, needsWater, pickerSeeds, stageLabel } from "./plot-board";
 import { finishScene, newProgress, promoteGarden, readSave, saveKey } from "./progress";
 import type { Progress } from "./progress";
 import { addSeeds, seedCount } from "./rewards";
@@ -48,9 +48,27 @@ describe("cell actions (design §4.4 table)", () => {
     expect(summary(g, 1)).toEqual(["water(off):今日は もう 水を あげたよ"]);
   });
 
-  it("treats a ripe plot like a growing one until harvest arrives (step 18)", () => {
-    expect(summary(board(growing(2, 4, D - 1)), 2)).toEqual(["water:水を やる"]);
+  it("offers only the harvest on a ripe plot, named for the plant (step 18)", () => {
+    expect(summary(board(growing(2, 4, D - 1)), 2)).toEqual(["harvest:収穫 する"]);
+    expect(summary(board(growing(2, 4, D, "daikon")), 2)).toEqual(["harvest:収穫 する"]);
+    for (const seed of ["flower", "red-flower", "blue-flower"] as const) {
+      expect(summary(board(growing(2, 4, D - 1, seed)), 2)).toEqual(["harvest:花を つむ"]);
+    }
+    expect(cellActions(board(growing(2, 4, D - 1)), 2, D)[0].label).toContain("<rt>しゅうかく</rt>");
     expect(plain(stageLabel(growing(2, 4, D - 1)))).toBe("とれごろ");
+  });
+
+  it("never asks a ripe plant for water", () => {
+    const g = board(growing(2, 4, D - 3));
+    expect(needsWater(g, plotAt(g, 2), D)).toBe(false);
+    expect(cellName(g, 2, D)).toBe("3番：小松菜、とれごろ");
+  });
+
+  it("keeps the one daily watering and the badge for plants that are still growing", () => {
+    const g = board(growing(2, 3, D - 1), growing(3, 3, D));
+    expect(needsWater(g, plotAt(g, 2), D)).toBe(true);
+    expect(needsWater(g, plotAt(g, 3), D)).toBe(false);
+    expect(summary(g, 3)).toEqual(["water(off):今日は もう 水を あげたよ"]);
   });
 
   it("labels every stage with ruby", () => {
@@ -314,5 +332,63 @@ describe("rain on the garden (the scene's rain, design §5.6 rainy-scene rule)",
     expect(gardenRain(p, D + 2)).toBe(false);
     p.evidence.parkClosed = { variant: "park-closed-01", day: D + 3, hinted: false, retried: false };
     expect(gardenRain(p, D + 3)).toBe(true);
+  });
+});
+
+describe("harvest (step 18)", () => {
+  const ripe = (seed: Plot["seed"], cell = 2): Progress => {
+    const p = met();
+    p.garden = board(growing(cell, 4, D - 1, seed));
+    return p;
+  };
+
+  it("empties the cell (no hole), counts the harvest and adds one seed of the same kind", () => {
+    const p = ripe("komatsuna");
+    expect(act(p, 2, "harvest", D)).toBe("harvested");
+    expect(plotAt(p.garden, 2)).toBeUndefined();
+    expect(p.garden.harvested).toBe(1);
+    expect(seedCount(p, "komatsuna")).toBe(1);
+    expect(summary(p.garden, 2)).toEqual(["dig:穴を 掘る"]);
+    expect(act(p, 2, "harvest", D)).toBe("none"); // nothing left to pick
+    expect(seedCount(p, "komatsuna")).toBe(1);
+  });
+
+  it("changes nothing before とれごろ, on an empty cell or on the unfinished opening plant", () => {
+    const young = met();
+    young.garden = board(growing(2, 3, D - 1));
+    const sprout = met();
+    sprout.garden = { ...board(growing(8, 4, D - 1, "flower")), opening: "sprout", openingCell: 8 };
+    for (const p of [young, sprout, met()]) {
+      const before = structuredClone(p);
+      expect(act(p, p === sprout ? 8 : 2, "harvest", D)).toBe("none");
+      expect(p).toEqual(before);
+    }
+  });
+
+  it("says what was picked, with the seed's name (§4.4)", () => {
+    expect(plain(harvestLine("komatsuna"))).toBe("小松菜が とれたよ！ 種も 一つ とれた。");
+    expect(plain(harvestLine("daikon"))).toBe("大根が とれたよ！ 種も 一つ とれた。");
+    expect(plain(harvestLine("flower"))).toBe("花を つんだよ！ 種も 一つ とれた。");
+    expect(plain(harvestLine("red-flower"))).toBe("赤い 花を つんだよ！ 種も 一つ とれた。");
+    expect(harvestLine("flower")).toContain("<rt>たね</rt>");
+    expect(harvestLine("komatsuna")).toContain("<rt>ひと</rt>");
+  });
+});
+
+describe("the garden quest counts with the board's rule", () => {
+  it("counts exactly the plots that show the water badge, rain days included", () => {
+    const p = met();
+    p.garden = board(growing(1, 1, D - 1), growing(2, 2, D), growing(3, 4, D - 2), growing(4, 0, D - 1));
+    const asking = (rain: boolean) => p.garden.plots.filter((plot) => needsWater(p.garden, plot, D, rain)).map((plot) => plot.cell);
+    expect(asking(false)).toEqual([1, 4]);
+    expect(asking(true)).toEqual([]);
+  });
+});
+
+describe("growth line (PD11)", () => {
+  it("says how many plants grew, with ruby", () => {
+    expect(plain(growthLine(1))).toBe("1つ 育ったよ！");
+    expect(plain(growthLine(4))).toBe("4つ 育ったよ！");
+    expect(growthLine(2)).toContain("<rt>そだ</rt>");
   });
 });

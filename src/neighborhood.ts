@@ -21,10 +21,6 @@ import painter from "./assets/sprites/painter.png";
 import daikon from "./assets/sprites/daikon.png";
 import frog from "./assets/sprites/pond_frog.png";
 import windBell from "./assets/sprites/wind_bell.png";
-import sproutFlower from "./assets/sprites/sprout_flower.png";
-import sproutKomatsuna from "./assets/sprites/sprout_komatsuna.png";
-import flower from "./assets/sprites/gift_flower.png";
-import komatsuna from "./assets/sprites/gift_komatsuna.png";
 import teacherArt from "./assets/sprites/brush_teacher.png";
 import { coverage, kanji10, ledger, tasks } from "./curriculum";
 import type { Task } from "./curriculum";
@@ -35,6 +31,8 @@ import { hasNewQuest, questCopy, quests } from "./quests";
 import type { QuestEntry, QuestIcon, QuestTarget } from "./quests";
 import type { Speaker } from "./dialogue";
 import { mailboxArt } from "./paint";
+import { openingPlot } from "./garden";
+import { plantSprite } from "./plant-art";
 import type { Place, Progress } from "./progress";
 import { kanjivgHeader } from "./strokes";
 import { ruby } from "./scenes";
@@ -151,9 +149,10 @@ export function mountNeighborhood(
     let props = "";
     switch (place) {
       case "garden": {
-        const crop = garden.opening === "sprout" || garden.opening === "delivered"
-          ? image(garden.openingSeed === "flower" ? (garden.opening === "sprout" ? sproutFlower : flower)
-            : (garden.opening === "sprout" ? sproutKomatsuna : komatsuna), "scene-crop") : "";
+        // The scene's crop is the opening plant itself: its seed and growth pick the sprite (none under the soil or once harvested).
+        const opening = openingPlot(garden);
+        const cropArt = opening?.stage === "growing" && opening.seed !== null ? plantSprite(opening.seed, opening.growth) : null;
+        const crop = cropArt === null ? "" : image(cropArt, "scene-crop");
         const post = state.evidence.paint ? mailboxArt(state.mailbox.body, state.mailbox.flower) : mailboxArt("red", null);
         const door = state.homeDoor ? `<span class="scene-door" data-color="${state.homeDoor}" aria-hidden="true"></span>` : "";
         props = `<button type="button" class="scene-mugi" data-talk-mugi aria-label="むぎと話す">
