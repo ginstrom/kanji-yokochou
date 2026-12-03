@@ -88,6 +88,7 @@ export function mountNeighborhood(
   const map = document.querySelector<HTMLElement>("#map-pins")!;
   const stage = document.querySelector<HTMLElement>("#destination-art")!;
   const say = document.querySelector<HTMLElement>("#street-say")!;
+  const mapSay = document.querySelector<HTMLElement>("#map-say")!;
   const rank = document.querySelector<HTMLElement>("#map-rank")!;
   const notebook = document.querySelector<HTMLDialogElement>("#notebook")!;
   const notebookRank = notebook.querySelector<HTMLElement>("#notebook-rank")!;
@@ -332,5 +333,7 @@ export function mountNeighborhood(
     if (!coverageMap.hidden) coverageMap.scrollIntoView({ block: "nearest" });
   });
 
-  return { renderMap, renderPlace, refreshNotebook, animateSpeaker, openCredits: () => creditsPanel.open(), speak: (line: string) => { say.textContent = line; }, speakHtml: (html: string) => { say.innerHTML = html; } };
+  return { renderMap, renderPlace, refreshNotebook, animateSpeaker, openCredits: () => creditsPanel.open(), speak: (line: string) => { say.textContent = line; mapSay.textContent = ""; },
+    /** A line on the map itself (visible there, unlike `#street-say`); it stays until the child moves on (`speak`). */
+    speakHtml: (html: string) => { mapSay.innerHTML = html; } };
 }

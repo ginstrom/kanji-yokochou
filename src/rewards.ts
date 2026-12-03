@@ -1,4 +1,4 @@
-import { catalog, grantSpec, rates } from "./catalog";
+import { catalog, grantSpec, rates, validGrantId } from "./catalog";
 import type { DecorationId, GrantId, GrantSpec, SeedId, ToolId } from "./catalog";
 import type { Kanji10, KanjiSkill } from "./curriculum";
 import type { Progress } from "./progress";
@@ -73,33 +73,35 @@ export function backPay(p: Progress, day: number): GrantId[] {
   if (p.badges["collar-10"]) owed.push("badge:collar-10");
 
   const paid: GrantId[] = [];
-  let shown = false;
+  const listed: GrantId[] = [];
   for (const id of owed) {
     const spec = grant(p, id, day);
     if (spec) {
       paid.push(id);
-      shown ||= visible(spec);
+      if (visible(spec)) listed.push(id);
     } else if (id === "badge:collar-10" && !owns(p, "lantern-hanamaru")) {
       give(p, grantSpec(id, p)!);
       p.grants[id] = day;
       paid.push(id);
-      shown = true;
+      listed.push(id);
     }
   }
-  if (shown) p.notes.backPay = p.notes.backPay === null ? day : Math.min(p.notes.backPay, day);
+  if (listed.length > 0) {
+    // The letter lists exactly what back pay granted, so rewards earned in play are never counted as back pay.
+    p.notes = { backPay: p.notes.backPay === null ? day : Math.min(p.notes.backPay, day), backPayIds: [...new Set([...(p.notes.backPayIds ?? []), ...listed])] };
+  }
   return paid;
 }
 
 /**
- * Mugi's letter (design 4.5): the grants that arrived since the pending back-pay day, once. Clears `notes.backPay`
- * (the caller persists). The story packets and recorded-only grants are not listed.
+ * Mugi's letter (design 4.5): what back pay granted since the note was queued, once. Clears the note (the caller
+ * persists). The story packets and recorded-only grants are never recorded, so they are never listed.
  */
 export function takeBackPayNote(p: Progress): GrantId[] {
-  const since = p.notes.backPay;
-  if (since === null) return [];
-  p.notes.backPay = null;
-  return (Object.keys(p.grants) as GrantId[]).filter((id) =>
-    p.grants[id]! >= since && !id.startsWith("story:") && visible(grantSpec(id, p)));
+  if (p.notes.backPay === null) return [];
+  const ids = (p.notes.backPayIds ?? []).filter((id) => validGrantId(id) && !id.startsWith("story:") && visible(grantSpec(id, p)));
+  p.notes = { backPay: null };
+  return [...new Set(ids)];
 }
 
 export type EarnReason = { visit: KanjiSkill } | { bonus: true } | { harvest: true };

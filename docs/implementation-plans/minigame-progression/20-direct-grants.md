@@ -209,3 +209,10 @@ Engineer: sonnet. All commands through runlog (label "20 engineer").
 7. Letter lists only the teacher's line (the quest lines show on in-place cards); rank grants appear as one total, so no 習字 kanji can reach the letter (unit-tested).
 8. No new buttons, so no new tap guard; double taps on deliver, submit, harvest and leave are safe through `grant` idempotence (browser-checked).
 
+**Review round 1 (found 2 blocking, 3 non-blocking; all fixed, label "20 engineer r2").**
+- B1: `isBehind` no longer has the shown-elsewhere rule. `saveUnlessBehind` now clears this tab's note when the stored save has no note and already holds every grant it lists (lantern included), then saves normally; a stale tab's grading and sowing are kept (test in `rewards.test.ts`). N2 (midnight) is gone with it: the check uses grant presence, not days (test).
+- B2: the teacher line goes to a new visible `#map-say` status line in `#map-view` (`neighborhood.speakHtml`), kept until the child moves on (`speak`, called by `goTo`). The QA check asserts it is visible, a status region and inside the viewport.
+- N1: `notes.backPayIds` (optional, still v5, validated) records exactly what back pay granted; the letter lists those and nothing earned in play, each item once (tests, incl. the trowel case). No kanji reaches the letter.
+- N3: comment and test pin that rule 5a assumes the inventory only grows; index C14 note added.
+- Runs: tests 984 (#1085), check #1086, build #1089, sprites:check #1087, content:check #1088; step20-qa Chromium #1083 and WebKit #1084 (awake.sh), both ALL PASSED at both sizes.
+

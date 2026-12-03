@@ -315,6 +315,7 @@ describe("backPay (step 20)", () => {
     backPay(a, 22);
     expect(a.notes.backPay).toBe(20);
     expect(takeBackPayNote(a)).toEqual(["rank:shuji:雨:D", "badge:collar-10"]);
+    expect(takeBackPayNote(a)).toEqual([]);
   });
 });
 
@@ -329,12 +330,24 @@ describe("takeBackPayNote (step 20)", () => {
     expect(takeBackPayNote(a)).toEqual([]);
   });
 
-  it("leaves out earlier grants, the story packets and recorded-only grants", () => {
+  it("lists only what back pay granted: not earlier grants, play rewards earned since, story packets or recorded-only grants", () => {
     const a = p();
     a.grants = { "story:first-packets": 300, "quest:park": 300, "quest:sprout": 100 };
     a.ranks.shuji = { 雨: { cleared: 1, best: 0 } };
     backPay(a, 300);
+    grant(a, "rank:shuji:土:D", 300); // cleared in play after the back pay, same day
+    grant(a, "quest:first-harvest", 301); // earned in play, its card already shown
     expect(takeBackPayNote(a)).toEqual(["rank:shuji:雨:D"]);
+    expect(a.notes).toEqual({ backPay: null });
+  });
+
+  it("never lists an item twice: a trowel from the harvest card is not back-paid again", () => {
+    const a = p();
+    a.garden = { ...a.garden, harvested: 1 };
+    grant(a, "quest:first-harvest", 300);
+    expect(backPay(a, 301)).toEqual([]);
+    expect(a.notes.backPay).toBeNull();
+    expect(takeBackPayNote(a)).toEqual([]);
   });
 
   it("is empty with nothing pending", () => {
@@ -377,18 +390,36 @@ describe("back pay and two tabs (step 20)", () => {
     expect(adopted.wallet.earned).toBe(19);
   });
 
-  it("a stale tab still holding a note another tab already showed is behind", () => {
+  it("B1: a stale tab holding a note another tab showed keeps its own progress, and the letter does not come back", () => {
     const { storage, a, b } = stalePair();
     backPay(a, 300);
     backPay(b, 300);
     saveUnlessBehind(storage, "k", a, 300);
     takeBackPayNote(a);
     expect(saveUnlessBehind(storage, "k", a, 300)).toBeNull();
+    // B grades a card and sows a seed while stale.
+    b.srs.done += 1;
+    b.garden = { ...b.garden, sown: b.garden.sown + 1 };
+    expect(b.notes.backPay).toBe(300);
+    expect(saveUnlessBehind(storage, "k", b, 300)).toBeNull();
     const stored = readSave(storage, "k", 300).progress;
+    expect(stored.srs.done).toBe(b.srs.done);
+    expect(stored.garden.sown).toBe(b.garden.sown);
     expect(stored.notes.backPay).toBeNull();
-    expect(isBehind(b, stored)).toBe(true);
-    expect(saveUnlessBehind(storage, "k", b, 300)?.notes.backPay).toBeNull();
-    expect(readSave(storage, "k", 300).progress.notes.backPay).toBeNull();
+    expect(b.notes.backPay).toBeNull();
+    expect(stored.wallet.earned).toBe(19);
+  });
+
+  it("N2: a tab that back-pays on a later day than the tab that showed the letter does not bring it back", () => {
+    const { storage, a, b } = stalePair();
+    backPay(a, 300);
+    saveUnlessBehind(storage, "k", a, 300);
+    takeBackPayNote(a);
+    saveUnlessBehind(storage, "k", a, 300);
+    backPay(b, 301); // B never saw A's save: it pays the same grants a day later
+    expect(b.notes.backPay).toBe(301);
+    expect(saveUnlessBehind(storage, "k", b, 301)).toBeNull();
+    expect(readSave(storage, "k", 301).progress.notes.backPay).toBeNull();
   });
 
   it("a note with new grants the stored save lacks is not stale", () => {
@@ -398,6 +429,17 @@ describe("back pay and two tabs (step 20)", () => {
     a.ranks.shuji = { 雨: { cleared: 1, best: 0 } };
     backPay(a, 300);
     expect(isBehind(a, readSave(storage, "k", 300).progress)).toBe(false);
+    expect(saveUnlessBehind(storage, "k", a, 300)).toBeNull();
+    expect(readSave(storage, "k", 300).progress.notes.backPay).toBe(300);
+  });
+
+  it("N3: a tool or decoration in the stored save that this tab lacks makes it behind (inventory only ever grows; steps 22 and 23 must revisit this rule if a tool is ever consumed or an item sold)", () => {
+    const stored = p();
+    stored.inventory.tools.push("trowel");
+    const next = p();
+    expect(isBehind(next, stored)).toBe(true);
+    next.inventory.tools.push("trowel", "sprinkler");
+    expect(isBehind(next, stored)).toBe(false);
   });
 
   it("a restamped lantern is not stale, and a stale tab without the lantern is behind", () => {

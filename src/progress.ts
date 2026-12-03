@@ -83,7 +83,7 @@ export interface Progress {
   daily?: Partial<Record<MinigameId, DailyCount>>;
   placements: Placements;
   /** `backPay`: the day a back-pay grant was last shown (step 20); null until then. */
-  notes: { backPay: number | null };
+  notes: { backPay: number | null; backPayIds?: GrantId[] };
 }
 
 /** The v1–v4 one-plot garden. v1/v2 readers still build it; only `upgradeToV5` maps it to the v5 Garden. */
@@ -383,7 +383,8 @@ function validPlacements(value: unknown, garden: Garden): boolean {
   return cellsOk && spotsOk && ids.every((id) => typeof id === "string") && new Set(ids).size === ids.length;
 }
 
-const validNotes = (value: unknown): boolean => record(value) && (value.backPay === null || dayNumber(value.backPay));
+const validNotes = (value: unknown): boolean => record(value) && (value.backPay === null || dayNumber(value.backPay)) &&
+  (value.backPayIds === undefined || (Array.isArray(value.backPayIds) && value.backPayIds.every((id) => typeof id === "string")));
 
 function validV5(saved: Record<string, unknown>): boolean {
   return validV4(saved, false) && validGarden(saved.garden) && validPlacements(saved.placements, saved.garden) &&
@@ -494,14 +495,15 @@ export function writeProgress(storage: Storage, key: string, progress: Progress)
 }
 
 /**
- * Mugi's letter (step 20): `next` still holds a note whose grants the stored save already holds on the same days, and
- * the stored save has no note: another tab showed it. Writing `next` would bring the letter back.
+ * Mugi's letter (step 20): `next` still holds a back-pay note, the stored save holds none, and it already holds every
+ * grant the note lists (completed lantern included): another tab showed it. The caller clears this tab's flag and saves
+ * normally. This is not "behind": adopting the stored save would throw away this tab's real progress.
  */
 function shownElsewhere(next: Progress, stored: Progress): boolean {
-  const since = next.notes.backPay;
-  if (since === null || stored.notes.backPay !== null) return false;
-  const arrived = Object.keys(next.grants).filter((id) => next.grants[id as keyof typeof next.grants]! >= since);
-  return arrived.length > 0 && arrived.every((id) => stored.grants[id as keyof typeof next.grants] === next.grants[id as keyof typeof next.grants]);
+  const ids = next.notes.backPayIds ?? [];
+  if (next.notes.backPay === null || stored.notes.backPay !== null || ids.length === 0) return false;
+  return ids.every((id) => stored.grants[id] !== undefined) &&
+    (!ids.includes("badge:collar-10") || stored.inventory.decorations.includes("lantern-hanamaru"));
 }
 
 /**
@@ -512,7 +514,8 @@ function shownElsewhere(next: Progress, stored: Progress): boolean {
  */
 export function isBehind(next: Progress, stored: Progress): boolean {
   if (Object.keys(stored.grants).some((id) => !(id in next.grants))) return true;
-  if (shownElsewhere(next, stored)) return true;
+  // Inventory only ever grows (nothing is sold or consumed through step 23): a stored item this tab lacks is progress it
+  // would lose. Steps 22 and 23 must revisit this rule if a tool can be used up or an item given away.
   if (stored.inventory.tools.some((id) => !next.inventory.tools.includes(id))) return true;
   if (stored.inventory.decorations.some((id) => !next.inventory.decorations.includes(id))) return true;
   if (stored.wallet.earned > next.wallet.earned) return true;
@@ -597,6 +600,7 @@ export function saveUnlessBehind(storage: Storage, key: string, progress: Progre
   } catch {
     if (!backupUnreadableSave(storage, key)) throw new Error("Unreadable save could not be backed up");
   }
+  if (stored && shownElsewhere(progress, stored)) progress.notes = { backPay: null };
   if (stored && isBehind(progress, stored)) return stored;
   writeProgress(storage, key, progress);
   return null;

@@ -389,6 +389,8 @@ Rain (step 17, coordinator decision): rain waters every growing plot on a garden
 
 Save safety (step 16 review follow-ups): `saveVersion = 5`. `saveUnlessBehind`, and the forced restart in `main.ts`, refuse to write over a stored save whose `version` is a number above `saveVersion` (`refuseNewerSave` throws `NewerSaveError`; `persist()` shows the unreadable message). **A step that bumps the save version must bump `saveVersion`.** Any other unreadable save is overwritten only once `backupUnreadableSave` holds it: slots `key:unreadable`, then `:unreadable:2`…`:5`, never overwritten, same text not copied twice; with every slot taken by other saves, or a failed backup write, the write is refused. A v5 save with a stray `brush.practice` or `SkillRecord.review` loads: `validBrush`/`validLearning` ignore them when `legacy` is false, and `readSave` strips them.
 
+Step 20: `notes` may also carry `backPayIds` (the grants back pay queued for Mugi's letter; optional, still v5). `isBehind` treats a stored tool or decoration this tab lacks as behind, which assumes the inventory only ever grows: steps 22 and 23 must revisit that rule if a tool can be consumed or an item given away.
+
 ### C15. Copy added by this plan (provisional)
 
 - なぞり cap hint (02, 05): 「B からは、なぞらずに 書(か)いてみよう。」
