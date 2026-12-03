@@ -151,7 +151,21 @@ describe("states of single entries", () => {
     for (const garden of [openingGarden("seeds"), openingGarden("covered")]) {
       p.garden = garden;
       expect(find(quests(p, D), "plant")!.state).toBe("doing");
-      expect(plain(find(quests(p, D), "plant")!.status)).toBe("むぎの メモを よんでね");
+      expect(plain(find(quests(p, D), "plant")!.status)).toBe("むぎの メモを 読んでね");
+    }
+  });
+
+  it("plant asks for planting until the opening plot is seeded (design §5.12)", () => {
+    const p = newProgress();
+    p.street.metMugi = true;
+    const hole = { cell: 2, stage: "hole" as const, seed: null, plantedOn: null, wateredOn: null, grewOn: null, growth: 0 as const };
+    for (const garden of [
+      { ...openingGarden("seeds"), openingCell: null, plots: [], sown: 0 },
+      { ...openingGarden("seeds"), openingCell: 2, plots: [hole], sown: 0 },
+    ]) {
+      p.garden = garden;
+      expect(find(quests(p, D), "plant")!.state).toBe("doing");
+      expect(plain(find(quests(p, D), "plant")!.status)).toBe("畑で 種を 植えよう");
     }
   });
 

@@ -5,7 +5,7 @@ import { makeClock, playtestClockKey, readClockOffset } from "./clock";
 import { greetingCard, mugiGreeting } from "./dialogue";
 import type { Speaker } from "./dialogue";
 import { cueIfSound, makeDialogueSound } from "./dialogue-sound";
-import { gardenTitle, legacyStage, mountGarden } from "./garden-view";
+import { gardenTitle, mountGarden } from "./garden-view";
 import { openingPlot } from "./garden";
 import { choiceButtons } from "./choice-buttons";
 import { recordSceneExposure } from "./learning";
@@ -368,7 +368,8 @@ function renderView(): void {
   }
 
   neighborhood.renderPlace(progress.place, rainy);
-  renderNote(id);
+  // Mugi's planting note shows from the packet choice until the opening plant is watered (design §4.4 step 2).
+  renderNote(id ?? (progress.place === "garden" && garden.opening === "planting" ? "plant" : null));
   if (id) title.innerHTML = scenes[id].title;
 
   switch (progress.place) {
@@ -497,7 +498,7 @@ function advanceGreeting(skip = false): void {
 }
 
 function talkToMugi(): void {
-  const stage = legacyStage(progress.garden);
+  const stage = progress.garden.opening;
   if (greetingReplay !== null || progress.street.greetingLine !== null) {
     advanceGreeting();
     return;
@@ -508,8 +509,7 @@ function talkToMugi(): void {
     return;
   }
   const replies = {
-    seeds: "「たねの ふくろに メモを かいておいたよ。」",
-    covered: "「たねの ふくろに メモを かいておいたよ。」",
+    planting: "「たねの ふくろに メモを かいておいたよ。」",
     planted: "「つぎの ひに、はたけを のぞいてね。」",
     sprout: "「じょうろに あたらしい メモを むすんでおいたよ。」",
     delivered: "「なえを とどけてくれて、ありがとう。」",
@@ -612,15 +612,15 @@ actions.addEventListener("click", (event) => {
   const button = (event.target as Element).closest<HTMLButtonElement>("button");
   if (!button) return;
 
-  const { seed, action } = button.dataset;
+  const { action } = button.dataset;
   const id = activeScene();
 
   if (action === "dialogue-next" || action === "dialogue-skip") {
     advanceGreeting(action === "dialogue-skip");
   } else if (action === "visit-teacher") {
     goTo("brush");
-  } else if (seed && gardenView.handle("seed", button)) {
-    // handled by the garden view
+  } else if (progress.place === "garden" && greetingReplay === null && gardenView.handle(action ?? "", button)) {
+    // handled by the garden view: packets, cells, board actions, the seed picker and the sprout scene
   } else if (action === "coat" && progress.raincoat.earned) {
     progress.raincoat.wearing = !progress.raincoat.wearing;
     persist();
@@ -632,8 +632,6 @@ actions.addEventListener("click", (event) => {
     persist();
     render();
     title.focus({ preventScroll: true });
-  } else if (action && (id === "plant" || id === "sprout") && gardenView.handle(action, button)) {
-    // handled by the garden view
   } else if (action && id) {
     handleSceneAction(action, id);
   } else if (handlePaintSelection(button, id)) {

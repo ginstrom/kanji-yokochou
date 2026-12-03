@@ -223,6 +223,7 @@ describe("validGarden", () => {
     ["openingCell while choosing", { ...newGarden(), openingCell: 8 }],
     ["openingCell 12", { ...opening, openingCell: 12 }],
     ["planted without plantedOn", { ...opening, opening: "planted" }],
+    ["no openingCell once planted", { ...opening, opening: "planted", plantedOn: 1, openingCell: null }],
     ["duplicate cell", { ...opening, plots: [opening.plots[0], opening.plots[0]] }],
     ["cell 12", { ...opening, plots: [{ ...opening.plots[0], cell: 12 }] }],
     ["growth 5", { ...opening, plots: [growing(8, { growth: 5 as Growth })] }],
@@ -238,6 +239,8 @@ describe("validGarden", () => {
   ];
   it("accepts a mid-planting opening and a growing plot with no watering yet", () => {
     expect(validGarden(opening)).toBe(true);
+    // Step 17: between choosing a packet and the first dig, the opening has no cell yet.
+    expect(validGarden({ ...opening, openingCell: null, plots: [], sown: 0 })).toBe(true);
     expect(validGarden({ ...opening, opening: "sprout", plots: [growing(8, { wateredOn: null, growth: 1 })] })).toBe(true);
   });
   for (const [name, value] of bad) {

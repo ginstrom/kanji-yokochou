@@ -220,9 +220,6 @@ h2 {
   line-height: 1.5;
 }
 
-.choices + .plot { margin-top: 10px; }
-.plot[data-stage="covered"] { background: #ecdfca; }
-.plot[data-stage="planted"] { background: #e9edda; }
 
 .walk-footer {
   display: flex;
@@ -295,32 +292,126 @@ h2 {
   line-height: 1.65;
 }
 
-.plot + .after-action { margin-top: 7px; }
-.plot[data-stage="seeds"] { touch-action: none; }
-.plot[data-stage="sprout"], .plot[data-stage="delivered"] { background: #e9edda; }
-.plot[data-stage="sprout"] { margin-top: 8px; }
-.plot[data-wet] { background: #deebee; }
+/* The plot board (step 17, design §4.4): 4 × 3 square cells, row 3 (cells 8–11) nearest the house. */
+.board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
 
-.plot-sprout {
+.cell {
   position: relative;
   display: grid;
   place-items: center;
-  flex: none;
-  width: 50px;
+  aspect-ratio: 1;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #7a573f;
+  border-radius: 6px;
+  background: #9a684f;
+  color: #3c3428;
 }
 
-.plot-sprout img { position: relative; z-index: 1; }
+/* The button is the target: no image drag or long-press menu cancels a tap or the soil swipe. */
+.cell img { image-rendering: pixelated; pointer-events: none; -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none; }
+.cell-tile { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cell-art { position: relative; width: 40px; height: 40px; margin-bottom: 12px; }
 
-.plot[data-wet] .plot-sprout::after {
+.cell-label {
   position: absolute;
-  inset: auto 0 1px;
-  height: 13px;
+  inset: auto 0 0;
+  padding: 1px 0;
+  background: #fff3d7d9;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.cell-label:empty { display: none; }
+.cell-badge { position: absolute; top: 2px; right: 2px; }
+/* Outlines paint above the tile image, so the selection and the doorstep hint stay visible. */
+.cell[aria-pressed="true"] { border-color: #2c241d; outline: 3px solid #2c241d; outline-offset: -5px; }
+.cell[aria-disabled="true"] { cursor: default; }
+.cell[aria-disabled="true"] .cell-tile { filter: grayscale(0.55) brightness(1.12); opacity: 0.7; }
+.cell[data-watered] .cell-tile { filter: brightness(0.72) saturate(1.15); }
+/* The soil swipe needs horizontal drags; vertical drags still scroll the page. */
+.cell[aria-pressed="true"][data-stage="seeded"] { touch-action: pan-y; }
+
+.cell[data-wet]::after {
+  position: absolute;
+  inset: auto 8px 22px;
+  height: 11px;
   border: 2px solid #50859d;
   border-radius: 45%;
   background: #92bfcd;
   box-shadow: inset 0 2px #cae3e9;
   content: "";
 }
+
+.hint-doorstep .cell[data-doorstep]:not([aria-pressed="true"]) { outline: 3px solid #f1c659; outline-offset: -5px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .hint-doorstep .cell[data-doorstep]:not([aria-pressed="true"]) { animation: doorstep-pulse 1.8s ease-in-out infinite; }
+}
+
+@keyframes doorstep-pulse {
+  50% { outline-color: #f1c65926; }
+}
+
+.cell-dig, .cell-shimmer { position: absolute; inset: 0; pointer-events: none; }
+.cell-dig { display: grid; place-items: center; }
+.cell-dig img { grid-area: 1 / 1; width: 48px; height: 48px; }
+.cell-dig img + img { opacity: 0; }
+
+.cell-shimmer {
+  opacity: 0;
+  background:
+    radial-gradient(circle at 30% 30%, #cae3e9 0 3px, transparent 4px),
+    radial-gradient(circle at 65% 45%, #92bfcd 0 3px, transparent 4px),
+    radial-gradient(circle at 45% 70%, #cae3e9 0 3px, transparent 4px);
+}
+
+.board-status {
+  min-height: 1.65em;
+  margin-top: 8px;
+  color: #3c3428;
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+.board-actions { margin-top: 6px; }
+
+.seed-sheet {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid #c7b9a2;
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 0 3px #57442016;
+}
+
+.seed-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 1px solid #c7b9a2;
+  border-radius: 6px;
+  background: #f6ecda;
+  font-size: 1rem;
+  font-weight: 650;
+  text-align: left;
+}
+
+.seed-pick img { image-rendering: pixelated; }
+.seed-sheet .quiet-button { min-height: 48px; }
+.picker-empty { color: var(--muted); font-size: 0.92rem; line-height: 1.6; }
 
 .reread .word:is([data-word="watering"], [data-word="break"]) {
   background: #d9e8eb;

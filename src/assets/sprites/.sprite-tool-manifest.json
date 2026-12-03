@@ -1,6 +1,7 @@
 {
   "targets": {
     "frames:sprites": [
+      "badge_water.png",
       "brush_teacher.png",
       "collar_10.png",
       "collar_10__glint.png",
@@ -20,7 +21,14 @@
       "mugi.png",
       "mugi_talk.png",
       "painter.png",
+      "plot_covered.png",
+      "plot_hole.png",
+      "plot_seeded.png",
+      "plot_soil.png",
       "pond_frog.png",
+      "pup_dig.png",
+      "pup_dig__a.png",
+      "pup_dig__b.png",
       "pup_raincoat.png",
       "rank_s_corner.png",
       "seed_flower.png",

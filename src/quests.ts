@@ -1,5 +1,6 @@
 import type { BrushMode } from "./brush";
 import type { Kanji10 } from "./curriculum";
+import { openingPlot } from "./garden";
 import { shujiFilter } from "./minigames/shuji-content";
 import { nextReview } from "./progress";
 import type { Place, Progress } from "./progress";
@@ -61,7 +62,7 @@ const icons: Record<QuestId, QuestIcon> = {
 const dash = "";
 const statuses: Record<Exclude<QuestId, "homework">, Record<QuestState, string>> = {
   mugi: { new: `${r.hatake}で むぎが まってるよ`, doing: "むぎと おはなしちゅう", tomorrow: dash, done: "むぎと なかよく なった" },
-  plant: { new: "むぎの たねを えらぼう", doing: "むぎの メモを よんでね", tomorrow: dash, done: "たねを うえた" },
+  plant: { new: "むぎの たねを えらぼう", doing: `むぎの メモを ${ruby("読", "よ")}んでね`, tomorrow: dash, done: "たねを うえた" },
   sprout: {
     new: "じょうろに メモが ついてるよ", doing: "メモを もういちど よんでみよう",
     tomorrow: `あした、${r.hatake}を のぞいてみよう`, done: "なえを むぎに とどけた",
@@ -79,6 +80,7 @@ const statuses: Record<Exclude<QuestId, "homework">, Record<QuestState, string>>
   },
   studio: { new: "となりに ペンキやさんが きたよ", doing: dash, tomorrow: dash, done: `おうちの ${r.to}を ぬった` },
 };
+const plantDig = `${r.hatake}で ${ruby("種", "たね")}を ${ruby("植", "う")}えよう`;
 const parkSecondNotice = `あたらしい ${r.shirase}が でたよ`;
 const trialRetryNew = "もういちど うけられるよ";
 const trialHomeworkFirst = "しゅくだいを すると、すぐ うけられるよ";
@@ -106,7 +108,9 @@ function plant(p: Progress): Rule {
   if (!p.street.metMugi) return null;
   const { opening } = p.garden;
   if (opening === "choose") return { state: "new" };
-  return { state: opening === "planting" ? "doing" : "done" };
+  if (opening !== "planting") return { state: "done" };
+  const stage = openingPlot(p.garden)?.stage;
+  return { state: "doing", status: stage === "seeded" || stage === "covered" ? undefined : plantDig };
 }
 
 function sprout(p: Progress, day: number): Rule {

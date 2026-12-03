@@ -132,7 +132,8 @@ export function validGarden(v: unknown): v is Garden {
   const { opening, openingSeed, openingCell, plantedOn, plots, sown, harvested } = v;
   const choosing = opening === "choose";
   return (choosing ? openingSeed === null && openingCell === null
-    : typeof openingSeed === "string" && knownSeed(openingSeed) && inGrid(openingCell)) &&
+    : typeof openingSeed === "string" && knownSeed(openingSeed) &&
+      (inGrid(openingCell) || (opening === "planting" && openingCell === null))) &&
     (opening === "planted" ? day(plantedOn) : dayOrNull(plantedOn)) &&
     Array.isArray(plots) && plots.length <= gridCells && plots.every(validPlot) &&
     new Set(plots.map((plot: Plot) => plot.cell)).size === plots.length &&

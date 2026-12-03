@@ -1,0 +1,249 @@
+import { describe, expect, it } from "vitest";
+import { cover, dig, growPlots, openingPlot, plotAt, sow, water } from "./garden";
+import type { Garden, Growth, Plot } from "./garden";
+import { act, cellActions, cellLocked, cellName, cellStatus, choosePacket, deliver, pickerSeeds, stageLabel } from "./plot-board";
+import { finishScene, newProgress, promoteGarden, readSave, saveKey } from "./progress";
+import type { Progress } from "./progress";
+import { addSeeds, seedCount } from "./rewards";
+import { isStreetOpen } from "./street";
+import { memoryStorage } from "./test-support/memory-storage";
+import { v4StageSave } from "./test-support/fixtures/saves";
+
+const D = 50;
+const plain = (html: string): string => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+const growing = (cell: number, growth: Growth, wateredOn: number | null, seed: Plot["seed"] = "komatsuna"): Plot =>
+  ({ cell, stage: "growing", seed, plantedOn: D - 5, wateredOn, grewOn: D - 5, growth });
+const board = (...plots: Plot[]): Garden => ({
+  opening: "delivered", openingSeed: "flower", openingCell: 11, plantedOn: null, plots, sown: plots.length, harvested: 0,
+});
+const summary = (g: Garden, cell: number, day = D): string[] =>
+  cellActions(g, cell, day).map(({ action, label, disabled }) => `${action}${disabled ? "(off)" : ""}:${plain(label)}`);
+
+/** A fresh save that has met Mugi. */
+function met(): Progress {
+  const p = newProgress(D);
+  p.street.metMugi = true;
+  return p;
+}
+
+describe("cell actions (design §4.4 table)", () => {
+  const seeded = (g: Garden, cell: number): Garden => {
+    const p = met();
+    p.garden = dig(g, cell, false);
+    addSeeds(p, "flower", 1);
+    expect(sow(p, cell, "flower")).toBe(true);
+    return p.garden;
+  };
+
+  it("offers only what each cell can do", () => {
+    const g = board(growing(0, 2, D - 1), growing(1, 1, D));
+    const withHole = dig(g, 4, false);
+    const withSeeds = seeded(g, 5);
+    const withSoil = cover(seeded(g, 6), 6);
+    expect(summary(g, 3)).toEqual(["dig:穴を 掘る"]);
+    expect(summary(withHole, 4)).toEqual(["sow:種を まく", "fill:埋める"]);
+    expect(summary(withSeeds, 5)).toEqual(["cover:土を かぶせる", "water:水を やる"]);
+    expect(summary(withSoil, 6)).toEqual(["cover(off):土を かぶせる", "water:水を やる"]);
+    expect(summary(g, 0)).toEqual(["water:水を やる"]);
+    expect(summary(g, 1)).toEqual(["water(off):今日は もう 水を あげたよ"]);
+  });
+
+  it("treats a ripe plot like a growing one until harvest arrives (step 18)", () => {
+    expect(summary(board(growing(2, 4, D - 1)), 2)).toEqual(["water:水を やる"]);
+    expect(plain(stageLabel(growing(2, 4, D - 1)))).toBe("とれごろ");
+  });
+
+  it("labels every stage with ruby", () => {
+    expect(stageLabel(undefined)).toBe("");
+    expect(plain(stageLabel(dig(board(), 0, false).plots[0]))).toBe("穴");
+    expect(stageLabel(dig(board(), 0, false).plots[0])).toContain("<rt>あな</rt>");
+    expect([0, 1, 2, 3, 4].map((growth) => plain(stageLabel(growing(0, growth as Growth, D))))).toEqual(
+      ["種", "芽", "葉っぱ", "つぼみ", "とれごろ"],
+    );
+  });
+});
+
+describe("cell names", () => {
+  it("names empty, hole and growing cells, 1-based, with 水が ほしい when not watered today", () => {
+    const g = dig(board(growing(2, 2, D - 1), growing(3, 1, D, "flower")), 1, false);
+    expect(cellName(g, 0, D)).toBe("1番：空いている");
+    expect(cellName(g, 1, D)).toBe("2番：穴");
+    expect(cellName(g, 2, D)).toBe("3番：小松菜、葉っぱ、水が ほしい");
+    expect(cellName(g, 3, D)).toBe("4番：花、芽");
+    expect(cellStatus(g, 2, D)).toContain("<ruby>番<rt>ばん</rt></ruby>");
+    expect(cellStatus(g, 2, D)).toContain("<ruby>小松菜<rt>こまつな</rt></ruby>");
+  });
+
+  it("does not ask for water on the opening plot on its rainy sprout day", () => {
+    const g: Garden = { ...board(growing(8, 1, D - 1, "flower")), opening: "sprout", openingCell: 8 };
+    expect(cellName(g, 8, D)).toBe("9番：花、芽");
+  });
+});
+
+describe("choosing Mugi's packet", () => {
+  it("starts planting with no cell yet and puts both packets in the inventory, once", () => {
+    const p = met();
+    expect(choosePacket(p, "flower", D)).toBe(true);
+    expect(p.garden).toMatchObject({ opening: "planting", openingSeed: "flower", openingCell: null, plots: [] });
+    expect(p.grants["story:first-packets"]).toBe(D);
+    expect([seedCount(p, "flower"), seedCount(p, "komatsuna")]).toEqual([1, 1]);
+    expect(choosePacket(p, "komatsuna", D)).toBe(false);
+    expect(p.garden.openingSeed).toBe("flower");
+    expect([seedCount(p, "flower"), seedCount(p, "komatsuna")]).toEqual([1, 1]);
+  });
+
+  it("is refused before meeting Mugi", () => {
+    const p = newProgress(D);
+    expect(choosePacket(p, "flower", D)).toBe(false);
+    expect(p.garden.opening).toBe("choose");
+  });
+});
+
+describe("the opening on the board (design §4.4 steps 2–8)", () => {
+  const chosen = (): Progress => {
+    const p = met();
+    choosePacket(p, "flower", D);
+    return p;
+  };
+
+  it("lets any cell be dug first; the first dig becomes the opening cell and locks the others", () => {
+    const p = chosen();
+    expect(Array.from({ length: 12 }, (_, cell) => cellLocked(p.garden, cell)).some(Boolean)).toBe(false);
+    expect(act(p, 2, "dig", D)).toBe("dug");
+    expect(p.garden.openingCell).toBe(2);
+    expect(cellLocked(p.garden, 2)).toBe(false);
+    expect(cellLocked(p.garden, 9)).toBe(true);
+    expect(cellActions(p.garden, 9, D)).toEqual([]);
+    const before = structuredClone(p);
+    expect(act(p, 9, "dig", D)).toBe("none");
+    expect(p).toEqual(before);
+  });
+
+  it("filling the opening hole frees the opening cell", () => {
+    const p = chosen();
+    act(p, 2, "dig", D);
+    expect(act(p, 2, "fill", D)).toBe("filled");
+    expect(p.garden).toMatchObject({ openingCell: null, plots: [] });
+    expect(act(p, 10, "dig", D)).toBe("dug");
+    expect(p.garden.openingCell).toBe(10);
+  });
+
+  it("sows the chosen packet directly, floats with a retry, then covers and plants (AC7)", () => {
+    const p = chosen();
+    act(p, 2, "dig", D);
+    expect(act(p, 2, "sow", D)).toBe("sown");
+    expect(plotAt(p.garden, 2)).toMatchObject({ stage: "seeded", seed: "flower" });
+    expect([seedCount(p, "flower"), seedCount(p, "komatsuna"), p.garden.sown]).toEqual([0, 1, 1]);
+
+    expect(act(p, 2, "water", D)).toBe("float");
+    expect(p.attempts.plant).toEqual({ hinted: false, retried: true });
+    expect(plotAt(p.garden, 2)!.stage).toBe("seeded");
+
+    expect(act(p, 2, "cover", D)).toBe("covered");
+    expect(act(p, 2, "water", D)).toBe("plantedOpening");
+    expect(p.garden).toMatchObject({ opening: "planted", plantedOn: D, openingCell: 2 });
+    finishScene(p, "plant", D); // main.ts complete("plant")
+    expect(p.evidence.plant).toMatchObject({ day: D, retried: true });
+    expect(isStreetOpen(p.garden)).toBe(true);
+
+    // The rest of the board unlocks; the second packet goes in the same day.
+    expect(act(p, 9, "dig", D)).toBe("dug");
+    expect(act(p, 9, "sow", D, "komatsuna")).toBe("sown");
+    expect(act(p, 9, "cover", D)).toBe("covered");
+    expect(act(p, 9, "water", D)).toBe("planted");
+    expect(p.garden.sown).toBe(2);
+    expect(p.garden.openingCell).toBe(2);
+  });
+
+  it("does nothing when the opening packet is gone (no seed is taken, no state changes)", () => {
+    const p = chosen();
+    act(p, 2, "dig", D);
+    p.inventory.seeds.flower = 0;
+    const before = structuredClone(p);
+    expect(act(p, 2, "sow", D)).toBe("none");
+    expect(p).toEqual(before);
+  });
+
+  it("next day: sprout; the opening cell's water is the puddle retry; delivering waters it and keeps the plot", () => {
+    const p = chosen();
+    for (const action of ["dig", "sow", "cover", "water"] as const) act(p, 8, action, D);
+    finishScene(p, "plant", D);
+    expect(promoteGarden(p, D + 1)).toBe(true);
+    expect(p.garden.opening).toBe("sprout");
+    expect(openingPlot(p.garden)).toMatchObject({ growth: 1, wateredOn: D });
+
+    const plot = structuredClone(openingPlot(p.garden));
+    expect(act(p, 8, "water", D + 1)).toBe("puddle");
+    expect(openingPlot(p.garden)).toEqual(plot);
+    expect(p.attempts.sprout).toEqual({ hinted: false, retried: true });
+
+    expect(deliver(p, D + 1)).toBe(true);
+    expect(p.garden.opening).toBe("delivered");
+    expect(openingPlot(p.garden)).toMatchObject({ cell: 8, stage: "growing", growth: 1, wateredOn: D + 1 });
+    expect(deliver(p, D + 1)).toBe(false);
+  });
+});
+
+describe("watering outside the opening", () => {
+  it("floats without touching attempts, and waters once a day", () => {
+    const p = met();
+    p.garden = board(growing(0, 1, D - 1));
+    p.garden = dig(p.garden, 4, false);
+    addSeeds(p, "komatsuna", 1);
+    expect(act(p, 4, "sow", D, "komatsuna")).toBe("sown");
+    expect(act(p, 4, "water", D)).toBe("float");
+    expect(p.attempts).toEqual({});
+    expect(act(p, 0, "water", D)).toBe("watered");
+    const before = structuredClone(p);
+    expect(act(p, 0, "water", D)).toBe("none");
+    expect(p).toEqual(before);
+    expect(water(p.garden, 0, D).result).toBe("none");
+  });
+
+  it("will not dig where a decoration stands", () => {
+    const p = met();
+    p.garden = board();
+    p.placements.garden[3] = "scarecrow";
+    expect(act(p, 3, "dig", D)).toBe("none");
+    expect(p.garden.plots).toEqual([]);
+  });
+});
+
+describe("seed picker", () => {
+  it("lists owned seeds in catalog order with their counts", () => {
+    const p = met();
+    expect(pickerSeeds(p)).toEqual([]);
+    addSeeds(p, "komatsuna", 2);
+    addSeeds(p, "flower", 1);
+    addSeeds(p, "daikon", 1);
+    p.inventory.seeds["red-flower"] = 0;
+    expect(pickerSeeds(p).map(({ id, count, name }) => `${plain(name)} ×${count}:${id}`)).toEqual(
+      ["花 ×1:flower", "小松菜 ×2:komatsuna", "大根 ×1:daikon"],
+    );
+  });
+});
+
+describe("migrated v4 saves on the board", () => {
+  const load = (stage: Parameters<typeof v4StageSave>[0]): Progress =>
+    readSave(memoryStorage({ [saveKey]: JSON.stringify(v4StageSave(stage)) }), saveKey, D).progress;
+
+  it("a mid-opening save resumes in cell 8: the others stay locked, cover and water plant it", () => {
+    const p = load("seeds");
+    expect(p.garden).toMatchObject({ opening: "planting", openingCell: 8 });
+    expect(cellLocked(p.garden, 9)).toBe(true);
+    expect(cellActions(p.garden, 8, D).map((b) => b.action)).toEqual(["cover", "water"]);
+    expect(act(p, 8, "cover", D)).toBe("covered");
+    expect(act(p, 8, "water", D)).toBe("plantedOpening");
+    expect(p.garden).toMatchObject({ opening: "planted", plantedOn: D });
+  });
+
+  // Step 16 review N2, moved with deliver(): a migrated sprout delivered on day D is one stage further on D+1, no more.
+  it("delivering a migrated sprout on day D gives growth 2 on D+1", () => {
+    const p = load("sprout");
+    expect(deliver(p, D)).toBe(true);
+    expect(openingPlot(p.garden)).toMatchObject({ growth: 1, wateredOn: D });
+    const next = growPlots(p.garden, D + 1).garden;
+    expect(openingPlot(next)!.growth).toBe(2);
+    expect(growPlots(next, D + 2).grew).toBe(0);
+  });
+});

@@ -1,4 +1,35 @@
 {
+  "badge_water": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      1,
+      10,
+      13
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "badge_water.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          1,
+          10,
+          13
+        ],
+        "file": "badge_water.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
   "brush_teacher": {
     "anchor": [
       12,
@@ -535,6 +566,130 @@
       24
     ]
   },
+  "plot_covered": {
+    "anchor": [
+      0,
+      0
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      0,
+      24,
+      24
+    ],
+    "canvas": "tile",
+    "display_scale": 2,
+    "file": "plot_covered.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          0,
+          24,
+          24
+        ],
+        "file": "plot_covered.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
+  "plot_hole": {
+    "anchor": [
+      0,
+      0
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      0,
+      24,
+      24
+    ],
+    "canvas": "tile",
+    "display_scale": 2,
+    "file": "plot_hole.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          0,
+          24,
+          24
+        ],
+        "file": "plot_hole.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
+  "plot_seeded": {
+    "anchor": [
+      0,
+      0
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      0,
+      24,
+      24
+    ],
+    "canvas": "tile",
+    "display_scale": 2,
+    "file": "plot_seeded.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          0,
+          24,
+          24
+        ],
+        "file": "plot_seeded.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
+  "plot_soil": {
+    "anchor": [
+      0,
+      0
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      0,
+      24,
+      24
+    ],
+    "canvas": "tile",
+    "display_scale": 2,
+    "file": "plot_soil.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          0,
+          24,
+          24
+        ],
+        "file": "plot_soil.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
   "pond_frog": {
     "anchor": [
       8,
@@ -564,6 +719,46 @@
     "size": [
       16,
       16
+    ]
+  },
+  "pup_dig": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      2,
+      24,
+      18
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "pup_dig.png",
+    "frames": {
+      "a": {
+        "bounds": [
+          0,
+          2,
+          21,
+          18
+        ],
+        "file": "pup_dig__a.png"
+      },
+      "b": {
+        "bounds": [
+          3,
+          2,
+          21,
+          18
+        ],
+        "file": "pup_dig__b.png"
+      }
+    },
+    "size": [
+      24,
+      24
     ]
   },
   "pup_raincoat": {

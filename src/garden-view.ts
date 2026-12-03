@@ -2,13 +2,20 @@ import flowerSprout from "./assets/sprites/sprout_flower.png";
 import komatsunaSprout from "./assets/sprites/sprout_komatsuna.png";
 import flowerGift from "./assets/sprites/gift_flower.png";
 import komatsunaGift from "./assets/sprites/gift_komatsuna.png";
+import soilTile from "./assets/sprites/plot_soil.png";
+import holeTile from "./assets/sprites/plot_hole.png";
+import seededTile from "./assets/sprites/plot_seeded.png";
+import coveredTile from "./assets/sprites/plot_covered.png";
+import waterBadge from "./assets/sprites/badge_water.png";
+import digFrameA from "./assets/sprites/pup_dig__a.png";
+import digFrameB from "./assets/sprites/pup_dig__b.png";
 import { choiceButtons } from "./choice-buttons";
 import { greetingCard } from "./dialogue";
-import { cover, dig, openingPlot, sow, water } from "./garden";
-import type { Garden } from "./garden";
-import { markAttempt } from "./progress";
+import { doorstepCells, gridCells, openingPlot, plotAt } from "./garden";
+import type { Garden, Plot, Seed } from "./garden";
+import { act, cellActions, cellLocked, cellName, cellStatus, choosePacket, deliver, needsWater, pickerSeeds, stageLabel } from "./plot-board";
+import type { BoardAction, Outcome } from "./plot-board";
 import type { Progress } from "./progress";
-import { grant } from "./rewards";
 import { packets } from "./seed-packet";
 import { ruby, scenes } from "./scenes";
 import type { SceneId } from "./scenes";
@@ -23,87 +30,106 @@ export interface GardenViewDeps {
 /** `refresh` renders the garden in place, title included, without re-rendering the rest of the page. */
 export interface GardenView { render(): string; handle(action: string, button: HTMLButtonElement): boolean; refresh(): void }
 
-// Until step 17's board, the single-plot opening UI plays on top of the v5 garden. These helpers map between them.
-type OpeningPacket = "flower" | "komatsuna";
-/** The old one-plot stage names, which still key the art, messages and Mugi's replies. */
-export type LegacyStage = "choose" | "seeds" | "covered" | "planted" | "sprout" | "delivered";
-/** New openings plant in the first doorstep cell, as migrated saves do (design A8). */
-const openingCell = 8;
-
-export function legacyStage(garden: Garden): LegacyStage {
-  if (garden.opening !== "planting") return garden.opening;
-  return openingPlot(garden)?.stage === "covered" ? "covered" : "seeds";
-}
-
-const packetOf = (garden: Garden): OpeningPacket => (garden.openingSeed === "flower" ? "flower" : "komatsuna");
-
-/** Choosing Mugi's first packet: grant both packets, then sow the chosen one in cell 8 (the other stays in the inventory). */
-export function chooseOpening(p: Progress, seed: OpeningPacket, day: number): boolean {
-  if (p.garden.opening !== "choose") return false;
-  p.garden = { ...p.garden, opening: "planting", openingSeed: seed, openingCell };
-  grant(p, "story:first-packets", day);
-  p.garden = dig(p.garden, openingCell, p.placements.garden[openingCell] !== undefined);
-  return sow(p, openingCell, seed);
-}
-
-/** The plant scene's cover and water. "float" is every refused move, as before (the seeds float up). */
-export function tendOpening(p: Progress, action: "cover" | "water", day: number): "covered" | "planted" | "float" {
-  const cell = p.garden.openingCell;
-  if (p.garden.opening !== "planting" || cell === null) return "float";
-  if (action === "cover") {
-    const garden = cover(p.garden, cell);
-    if (garden === p.garden) return "float";
-    p.garden = garden;
-    return "covered";
-  }
-  const { garden, result } = water(p.garden, cell, day);
-  if (result !== "planted") return "float";
-  p.garden = { ...garden, opening: "planted", plantedOn: day };
-  return "planted";
-}
-
-/** Delivering the seedling to Mugi: the opening is delivered, and the rain counts as watering the plant today. */
-export function deliverOpening(p: Progress, day: number): void {
-  const cell = p.garden.openingCell;
-  const garden = cell === null ? p.garden : water(p.garden, cell, day).garden;
-  p.garden = { ...garden, opening: "delivered" };
-}
-
-const sprouts = { flower: flowerSprout, komatsuna: komatsunaSprout };
-const gifts = { flower: flowerGift, komatsuna: komatsunaGift };
 export const puddleMessage = "あっ、みずたまり！ メモの おやすみを たしかめよう。";
 export const gardenTitle = `むぎの${ruby("畑", "はたけ")}`;
 const firstGardenTitle = `${ruby("初", "はじ")}めての${ruby("畑", "はたけ")}`;
 const seedLabels = { flower: ruby("花", "はな"), komatsuna: ruby("小松菜", "こまつな") };
 
-export function plotArt(seed: OpeningPacket, stage: string): string {
-  const art = stage === "delivered" ? gifts[seed] : stage === "sprout" ? sprouts[seed] : packets[seed].art;
-  const alt = stage === "sprout" ? `${packets[seed].label}の め` : "";
-  return `<img src="${art}" width="40" height="40" alt="${alt}">`;
+// Design §A.3 (provisional).
+export const boardCopy = {
+  pocket: `もう ${ruby("一", "ひと")}つの ${ruby("袋", "ふくろ")}は ポケットに ${ruby("入", "い")}れたよ。`,
+  pickSpot: `どこに ${ruby("植", "う")}える？`,
+  lock: `まずは ${ruby("一", "ひと")}つ ${ruby("植", "う")}えてみよう`,
+  sown: `${ruby("種", "たね")}を まいたよ。`,
+  float: `${ruby("種", "たね")}が ${ruby("浮", "う")}いてきた！ むぎが ${ruby("土", "つち")}を ${ruby("寄", "よ")}せてくれたよ。`,
+  noSeeds: `${ruby("種", "たね")}が ないよ。${ruby("収穫", "しゅうかく")} すると ${ruby("種", "たね")}が とれるよ。`,
+  delivered: `むぎに ${ruby("苗", "なえ")}を ${ruby("一", "ひと")}つ ${ruby("届", "とど")}けたよ。${ruby("残", "のこ")}りは きみの ${ruby("畑", "はたけ")}で ${ruby("育", "そだ")}てようね。`,
+  quit: "やめる",
+};
+
+type OpeningPacket = keyof typeof packets;
+const openingPacket = (garden: Garden): OpeningPacket => (garden.openingSeed === "flower" ? "flower" : "komatsuna");
+const flowerLike = (seed: Seed | null): boolean => seed === "flower" || seed === "red-flower" || seed === "blue-flower";
+const tiles = { hole: holeTile, seeded: seededTile, covered: coveredTile, growing: coveredTile };
+
+/** The plant drawn on a growing cell: め–つぼみ reuse the sprout art and とれごろ the gift art until step 18's sprites. */
+function plantArt(plot: Plot): string {
+  if (plot.stage !== "growing" || plot.growth === 0) return "";
+  const flower = flowerLike(plot.seed);
+  const art = plot.growth === 4 ? (flower ? flowerGift : komatsunaGift) : (flower ? flowerSprout : komatsunaSprout);
+  return `<img class="cell-art" src="${art}" width="40" height="40" alt="">`;
 }
 
-export function plotMessage(stage: Exclude<LegacyStage, "choose">, seed: OpeningPacket, puddle: boolean): string {
-  const messages = {
-    seeds: "たねを はたけに おいたよ。",
-    covered: "たねに つちを かぶせたよ。",
-    planted: `${packets[seed].label}の たねを うえたよ。むぎが にっこり。`,
-    sprout: puddle ? puddleMessage : `${packets[seed].label}の めが でたよ。`,
-    delivered: seed === "flower"
-      ? "むぎに なえを とどけたよ。はなが さいたら、まちに わけようね。"
-      : "むぎに なえを とどけたよ。こまつなを そだてて、おすそわけしようね。",
-  };
-  return messages[stage];
+/** The opening's own lines, unchanged from the first route. */
+function openingLine(garden: Garden, puddle: boolean): string {
+  const label = packets[openingPacket(garden)].label;
+  if (garden.opening === "planted") return `${label}の たねを うえたよ。むぎが にっこり。`;
+  if (garden.opening === "sprout") return puddle ? puddleMessage : `${label}の めが でたよ。`;
+  return "";
 }
+
+const reducedMotion = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenView {
   let soilSwipe: { pointer: number; x: number; y: number } | undefined;
+  /** In memory only (design §4.4): the selected cell, the day it was chosen, the latest action line and the open picker. */
+  let selected: number | null = null;
+  let selectedDay: number | null = null;
+  let line: string | null = null;
+  let picking = false;
+
+  function title(progress: Progress): string {
+    const { garden } = progress;
+    switch (garden.opening) {
+      case "planting": {
+        const stage = openingPlot(garden)?.stage;
+        return stage === "seeded" || stage === "covered" ? scenes.plant.title : boardCopy.pickSpot;
+      }
+      case "sprout": return scenes.sprout.title;
+      default: return firstGardenTitle;
+    }
+  }
+
+  function cell(progress: Progress, index: number, day: number): string {
+    const { garden } = progress;
+    const plot = plotAt(garden, index);
+    const locked = cellLocked(garden, index);
+    const wet = garden.opening === "sprout" && index === garden.openingCell && progress.attempts.sprout?.retried === true;
+    const watered = plot?.stage === "growing" && plot.wateredOn === day;
+    const attributes = [
+      `data-cell="${index}"`, `data-stage="${plot?.stage ?? "empty"}"`, `aria-pressed="${index === selected}"`,
+      `aria-label="${cellName(garden, index, day)}"`, locked ? 'aria-disabled="true"' : "",
+      doorstepCells.includes(index) ? "data-doorstep" : "", watered ? "data-watered" : "", wet ? "data-wet" : "",
+    ].filter(Boolean).join(" ");
+    const badge = needsWater(garden, plot, day) ? `<img class="cell-badge" src="${waterBadge}" width="20" height="20" alt="">` : "";
+    return `<button type="button" class="cell" ${attributes}>
+      <img class="cell-tile" src="${plot ? tiles[plot.stage] : soilTile}" alt="">${plot ? plantArt(plot) : ""}${badge}
+      <span class="cell-label">${stageLabel(plot)}</span></button>`;
+  }
+
+  function actionRow(progress: Progress, day: number): string {
+    if (selected === null) return "";
+    if (picking) {
+      const seeds = pickerSeeds(progress);
+      const list = seeds.length === 0 ? `<p class="picker-empty">${boardCopy.noSeeds}</p>`
+        : seeds.map((seed) => `<button type="button" class="seed-pick" data-pick="${seed.id}">
+          <img src="${seed.art}" width="32" height="32" alt=""><span>${seed.name} ×${seed.count}</span></button>`).join("");
+      return `<div class="seed-sheet" role="group" aria-label="種を まく">${list}
+        <button type="button" class="quiet-button" data-board-close>${boardCopy.quit}</button></div>`;
+    }
+    const buttons = cellActions(progress.garden, selected, day);
+    return `<div class="choices board-actions">${buttons.map(({ action, label, disabled }) =>
+      `<button type="button" data-board="${action}" ${disabled ? "disabled" : ""}>${label}</button>`).join("")}</div>`;
+  }
 
   function render(): string {
     const progress = deps.current();
     const { garden } = progress;
-    const stage = legacyStage(garden);
+    const day = deps.day();
 
-    if (stage === "choose") {
+    if (garden.opening === "choose") {
+      selected = null;
+      line = null;
       if (!progress.street.metMugi) {
         deps.setTitle(gardenTitle);
         return progress.street.greetingLine === null
@@ -120,105 +146,215 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       </div>`;
     }
 
-    const seed = packetOf(garden);
-    const puddle = stage === "sprout" && progress.attempts.sprout?.retried === true;
-    if (stage === "planted" || stage === "delivered") deps.setTitle(firstGardenTitle);
-    const art = stage === "sprout" ? `<span class="plot-sprout">${plotArt(seed, stage)}</span>` : plotArt(seed, stage);
-    const plot = `<div id="plot" class="plot" data-stage="${stage}" ${puddle ? "data-wet" : ""} role="status">
-    ${art}<p id="plot-message">${plotMessage(stage, seed, puddle)}</p>
-  </div>`;
-    if (stage === "sprout") return plot + choiceButtons(scenes.sprout.actions);
+    if (selectedDay !== day) {
+      selected = null;
+      line = null;
+      picking = false;
+    }
+    // While planting, the opening cell is the only one that can act: keep it selected (also after a reload).
+    if (garden.opening === "planting" && garden.openingCell !== null) selected = garden.openingCell;
+    if (selected !== null && cellLocked(garden, selected)) selected = null;
+    selectedDay = day;
+    deps.setTitle(title(progress));
 
-    return `${stage === "seeds" || stage === "covered" ? choiceButtons(["cover", "water"], stage === "covered" ? "cover" : undefined) : ""}
-    ${plot}
-    ${stage === "planted" ? `<div class="teacher-invite">
+    const puddle = progress.attempts.sprout?.retried === true;
+    const status = line ?? (selected !== null ? cellStatus(garden, selected, day) : openingLine(garden, puddle));
+    const hint = garden.opening === "planting" && garden.openingCell === null ? " hint-doorstep" : "";
+    return `${garden.opening === "sprout" ? choiceButtons(scenes.sprout.actions) : ""}
+    <div class="board${hint}" role="group" aria-label="${garden.opening === "planting" ? "どこに 植える？" : "畑"}">
+      ${Array.from({ length: gridCells }, (_, index) => cell(progress, index, day)).join("")}
+    </div>
+    <p id="board-status" class="board-status" role="status">${status}</p>
+    ${actionRow(progress, day)}
+    ${garden.opening === "planted" ? `<div class="teacher-invite">
       <p>せんせい「あら。${ruby("雨", "あめ")}の${ruby("字", "じ")}に、ほんとの${ruby("雨", "あめ")}。」</p>
       <button type="button" class="quiet-button" data-action="visit-teacher">${ruby("習字", "しゅうじ")}をのぞく</button>
     </div><p class="after-action">つぎの ひに、はたけを のぞいてみよう。</p>` : ""}`;
   }
 
-  function waterSprout(): void {
-    markAttempt(deps.current(), "sprout", "retried");
-    deps.persist();
-    deps.renderNote("sprout");
-    const plot = actions.querySelector<HTMLElement>("#plot")!;
-    plot.setAttribute("data-wet", "");
-    plot.querySelector("#plot-message")!.textContent = puddleMessage;
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      plot.querySelector(".plot-sprout")!.animate(
-        [{ transform: "scale(1)" }, { transform: "scale(1.14)", offset: 0.35 }, { transform: "scale(1)" }],
-        { duration: 360, easing: "ease-out" },
-      );
-    }
-  }
-
-  function tend(action: "cover" | "water"): void {
-    const progress = deps.current();
-    const result = tendOpening(progress, action, deps.day());
-    if (result === "float") {
-      markAttempt(progress, "plant", "retried");
-      deps.persist();
-      document.querySelector("#plot-message")!.textContent = "たねが ういてきた！ むぎが つちを よせてくれたよ。";
-      return;
-    }
-    if (result === "planted") {
-      deps.complete("plant", "");
-    } else {
-      deps.persist();
-      refresh();
-      actions.querySelector<HTMLButtonElement>('[data-action="water"]')!.focus({ preventScroll: true });
-    }
-  }
-
-  /** Re-renders the garden in place. Scene stages take the scene's title, as main.ts's full render gives them. */
+  /** Re-renders the garden in place, title included. */
   function refresh(): void {
-    const stage = legacyStage(deps.current().garden);
-    if (stage === "seeds" || stage === "covered") deps.setTitle(scenes.plant.title);
-    if (stage === "sprout") deps.setTitle(scenes.sprout.title);
     actions.innerHTML = render();
   }
 
-  /** Garden actions: "seed" (a seed button), "cover"/"water" in the plant scene, and the sprout scene's answers. */
+  const cellButton = (index: number): HTMLButtonElement | null =>
+    actions.querySelector<HTMLButtonElement>(`.cell[data-cell="${index}"]`);
+
+  /** After an action, focus the next sensible step: the first enabled action, else the cell itself. */
+  function focusNext(): void {
+    const next = actions.querySelector<HTMLButtonElement>(".board-actions button:not(:disabled), .seed-sheet button")
+      ?? (selected === null ? null : cellButton(selected));
+    next?.focus({ preventScroll: true });
+  }
+
+  function setStatus(html: string): void {
+    const status = actions.querySelector("#board-status");
+    if (status) status.innerHTML = html;
+  }
+
+  /** Feedback animations: none at all under reduced motion; the state change is already on screen. */
+  function animate(index: number, kind: "dig" | "water" | "bounce"): void {
+    const target = cellButton(index);
+    if (!target || reducedMotion()) return;
+    if (kind === "bounce") {
+      target.querySelector(".cell-art")?.animate(
+        [{ transform: "scale(1)" }, { transform: "scale(1.14)", offset: 0.35 }, { transform: "scale(1)" }],
+        { duration: 360, easing: "ease-out" },
+      );
+      return;
+    }
+    const overlay = document.createElement("span");
+    overlay.className = kind === "dig" ? "cell-dig" : "cell-shimmer";
+    overlay.setAttribute("aria-hidden", "true");
+    if (kind === "dig") overlay.innerHTML = `<img src="${digFrameA}" alt=""><img src="${digFrameB}" alt="">`;
+    target.append(overlay);
+    const run = kind === "dig"
+      ? overlay.lastElementChild!.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }, { opacity: 1 }, { opacity: 0 }],
+        { duration: 480, easing: "steps(1, end)" })
+      : overlay.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, offset: 0.3 }, { opacity: 0, transform: "translateY(6px)" }],
+        { duration: 520, easing: "ease-out" });
+    run.finished.then(() => overlay.remove(), () => overlay.remove());
+  }
+
+  function select(index: number): void {
+    const progress = deps.current();
+    if (cellLocked(progress.garden, index)) {
+      setStatus(boardCopy.lock);
+      return;
+    }
+    if (index === selected) return;
+    selected = index;
+    line = null;
+    picking = false;
+    refresh();
+    cellButton(index)?.focus({ preventScroll: true });
+  }
+
+  /** The sprout scene's water (the scene choice, or the opening cell's own 「水を やる」): the puddle retry. */
+  function sceneWater(): void {
+    const progress = deps.current();
+    const cell = progress.garden.openingCell;
+    if (cell !== null && act(progress, cell, "water", deps.day()) === "puddle") puddle(cell);
+  }
+
+  /** After the puddle retry was recorded: save, show the puddle and the reread hint on the note. */
+  function puddle(cell: number): void {
+    line = puddleMessage;
+    deps.persist();
+    deps.renderNote("sprout");
+    refresh();
+    animate(cell, "bounce");
+  }
+
+  const lines: Partial<Record<Outcome, string>> = { sown: boardCopy.sown, float: boardCopy.float };
+
+  function boardAction(action: BoardAction, seed?: Seed): void {
+    const progress = deps.current();
+    const day = deps.day();
+    const cell = selected;
+    if (cell === null) return;
+    const opening = progress.garden.opening === "planting" && progress.garden.openingCell === cell;
+    if (action === "sow" && seed === undefined && !opening) {
+      picking = true;
+      refresh();
+      focusNext();
+      return;
+    }
+    const outcome = act(progress, cell, action, day, seed);
+    if (outcome === "none") {
+      if (action === "sow" && seed === undefined) {
+        picking = true; // the opening packet is gone: the picker says how to get seeds
+        refresh();
+        focusNext();
+      }
+      return;
+    }
+    if (outcome === "puddle") {
+      puddle(cell);
+      return;
+    }
+    picking = false;
+    if (outcome === "plantedOpening") {
+      line = openingLine(progress.garden, false);
+      deps.complete("plant", ""); // persists, re-renders, focuses the title
+      animate(cell, "water");
+      return;
+    }
+    line = lines[outcome] ?? null;
+    deps.persist();
+    refresh();
+    focusNext();
+    if (outcome === "dug") animate(cell, "dig");
+    if (outcome === "planted" || outcome === "watered") animate(cell, "water");
+  }
+
+  function closePicker(): void {
+    picking = false;
+    refresh();
+    actions.querySelector<HTMLButtonElement>('[data-board="sow"]')?.focus({ preventScroll: true });
+  }
+
+  /** Garden buttons: Mugi's packets, cells, board actions, the seed picker, and the sprout scene's answers. */
   function handle(action: string, button: HTMLButtonElement): boolean {
     const progress = deps.current();
-    if (action === "seed") {
-      const seed = button.dataset.seed;
-      if ((seed !== "flower" && seed !== "komatsuna") || progress.garden.opening !== "choose" || !progress.street.metMugi) {
-        return false;
-      }
-      chooseOpening(progress, seed, deps.day());
+    const { seed, cell, board, pick } = button.dataset;
+    if (seed !== undefined) {
+      if ((seed !== "flower" && seed !== "komatsuna") || !choosePacket(progress, seed, deps.day())) return false;
       deps.persist();
+      line = boardCopy.pocket;
+      selectedDay = deps.day();
       deps.render();
       deps.focusTitle();
       return true;
     }
-    const stage = legacyStage(progress.garden);
-    if (stage === "seeds" || stage === "covered") {
-      if (action !== "cover" && action !== "water") return false;
-      tend(action);
+    if (progress.garden.opening === "choose") return false;
+    if (cell !== undefined) {
+      select(Number(cell));
       return true;
     }
-    if (stage !== "sprout" || !(scenes.sprout.actions as readonly string[]).includes(action)) return false;
+    if (board !== undefined) {
+      if (cellActions(progress.garden, selected ?? -1, deps.day()).some((b) => b.action === board && !b.disabled)) {
+        boardAction(board as BoardAction);
+      }
+      return true;
+    }
+    if (pick !== undefined) {
+      boardAction("sow", pick as Seed);
+      return true;
+    }
+    if (button.hasAttribute("data-board-close")) {
+      closePicker();
+      return true;
+    }
+    if (progress.garden.opening !== "sprout" || !(scenes.sprout.actions as readonly string[]).includes(action)) return false;
     if (action !== scenes.sprout.answer) {
-      waterSprout();
-    } else {
-      deliverOpening(progress, deps.day());
+      sceneWater();
+    } else if (deliver(progress, deps.day())) {
+      line = boardCopy.delivered;
       deps.complete("sprout", "");
     }
     return true;
   }
 
+  actions.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && picking) {
+      event.preventDefault();
+      closePicker();
+    }
+  });
+  // The soil swipe: a drag of 24 px or more across the selected seeded cell covers it. The cell keeps vertical page
+  // scrolling (touch-action: pan-y); 「土を かぶせる」 is its button.
   actions.addEventListener("pointerdown", (event) => {
-    if (!(event.target as Element).closest('.plot[data-stage="seeds"]') || event.button !== 0) return;
+    if (!(event.target as Element).closest('.cell[aria-pressed="true"][data-stage="seeded"]') || event.button !== 0) return;
     soilSwipe = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
     actions.setPointerCapture(event.pointerId);
   });
   actions.addEventListener("pointerup", (event) => {
     if (soilSwipe?.pointer !== event.pointerId) return;
-
     const distance = Math.hypot(event.clientX - soilSwipe.x, event.clientY - soilSwipe.y);
     soilSwipe = undefined;
-    if (distance >= 24 && legacyStage(deps.current().garden) === "seeds") tend("cover");
+    if (distance < 24 || selected === null) return;
+    if (plotAt(deps.current().garden, selected)?.stage === "seeded") boardAction("cover");
   });
   actions.addEventListener("pointercancel", () => { soilSwipe = undefined; });
   actions.addEventListener("lostpointercapture", () => { soilSwipe = undefined; });

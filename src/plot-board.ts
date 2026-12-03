@@ -1,0 +1,156 @@
+import { catalog, seedIds } from "./catalog";
+import type { SeedId } from "./catalog";
+import { cover, dig, fill, plotAt, sow, water } from "./garden";
+import type { Garden, Plot, Seed } from "./garden";
+import { markAttempt } from "./progress";
+import type { Progress } from "./progress";
+import { grant, seedCount } from "./rewards";
+import { ruby } from "./scenes";
+
+// The plot board's rules (step 17, design §4.4), DOM-free: what each cell shows and offers, and the board actions.
+// Every action goes through a C14 function in garden.ts; the view persists once per action that changed something.
+
+export type BoardAction = "dig" | "fill" | "sow" | "cover" | "water";
+export interface ActionButton { action: BoardAction; label: string; disabled: boolean }
+/** "plantedOpening": the opening plant went in; the caller completes the `plant` scene. "puddle": the sprout scene's water. */
+export type Outcome = "dug" | "filled" | "sown" | "covered" | "float" | "planted" | "plantedOpening" | "watered" | "puddle" | "none";
+export type OpeningPacket = "flower" | "komatsuna";
+
+const plainText = (html: string): string => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+
+const labels = {
+  dig: `${ruby("穴", "あな")}を ${ruby("掘", "ほ")}る`,
+  fill: `${ruby("埋", "う")}める`,
+  sow: `${ruby("種", "たね")}を まく`,
+  cover: `${ruby("土", "つち")}を かぶせる`,
+  water: `${ruby("水", "みず")}を やる`,
+  watered: `${ruby("今日", "きょう")}は もう ${ruby("水", "みず")}を あげたよ`,
+};
+const growthLabels = [ruby("種", "たね"), ruby("芽", "め"), `${ruby("葉", "は")}っぱ`, "つぼみ", "とれごろ"];
+
+/** The one-word label under a cell's sprite (ruby HTML); "" for an empty cell. */
+export function stageLabel(plot: Plot | undefined): string {
+  switch (plot?.stage) {
+    case undefined: return "";
+    case "hole": return ruby("穴", "あな");
+    case "seeded": return ruby("種", "たね");
+    case "covered": return ruby("土", "つち");
+    case "growing": return growthLabels[plot.growth];
+  }
+}
+
+/** The opening plant on its rainy sprout day is not asking for water: the note says watering is off today. */
+export function needsWater(g: Garden, plot: Plot | undefined, day: number): boolean {
+  if (plot?.stage !== "growing" || plot.wateredOn === day) return false;
+  return !(g.opening === "sprout" && plot.cell === g.openingCell);
+}
+
+/** 「{n}番：{状態}」 for the status line, n = cell + 1 (PD19), with ruby. */
+export function cellStatus(g: Garden, cell: number, day: number): string {
+  const plot = plotAt(g, cell);
+  const state = !plot ? `${ruby("空", "あ")}いている`
+    : plot.stage === "hole" ? ruby("穴", "あな")
+    : `${catalog[plot.seed!].name}、${stageLabel(plot)}${needsWater(g, plot, day) ? `、${ruby("水", "みず")}が ほしい` : ""}`;
+  return `${cell + 1}${ruby("番", "ばん")}：${state}`;
+}
+
+/** The cell's accessible name: the status words with bare kanji. */
+export const cellName = (g: Garden, cell: number, day: number): string => plainText(cellStatus(g, cell, day));
+
+/** During the opening, once a hole is dug, only that cell is active (design §4.4 step 3). */
+export const cellLocked = (g: Garden, cell: number): boolean =>
+  g.opening === "planting" && g.openingCell !== null && cell !== g.openingCell;
+
+const button = (action: BoardAction, disabled = false): ActionButton => ({ action, label: labels[action], disabled });
+
+/** What the cell can do now, in the §4.4 order. Empty for a locked cell. */
+export function cellActions(g: Garden, cell: number, day: number): ActionButton[] {
+  if (cellLocked(g, cell)) return [];
+  const plot = plotAt(g, cell);
+  switch (plot?.stage) {
+    case undefined: return [button("dig")];
+    case "hole": return [button("sow"), button("fill")];
+    case "seeded": return [button("cover"), button("water")];
+    case "covered": return [button("cover", true), button("water")];
+    case "growing":
+      return plot.wateredOn === day && !(g.opening === "sprout" && cell === g.openingCell)
+        ? [{ action: "water", label: labels.watered, disabled: true }]
+        : [button("water")];
+  }
+}
+
+/** Mugi's packet: planting starts with no cell chosen, and both packets go in the inventory (`story:first-packets`). */
+export function choosePacket(p: Progress, seed: OpeningPacket, day: number): boolean {
+  if (p.garden.opening !== "choose" || !p.street.metMugi) return false;
+  p.garden = { ...p.garden, opening: "planting", openingSeed: seed, openingCell: null };
+  grant(p, "story:first-packets", day);
+  return true;
+}
+
+const isOpeningCell = (g: Garden, cell: number): boolean => g.openingCell === cell;
+
+/**
+ * One board action on `cell`. `seed` is the picker's choice; the opening cell sows the opening packet instead.
+ * Returns "none" (nothing changed) for anything not allowed, including any action on a locked cell.
+ */
+export function act(p: Progress, cell: number, action: BoardAction, day: number, seed?: Seed): Outcome {
+  const g = p.garden;
+  if (cellLocked(g, cell)) return "none";
+  const planting = g.opening === "planting";
+  switch (action) {
+    case "dig": {
+      const dug = dig(g, cell, p.placements.garden[cell] !== undefined);
+      if (dug === g) return "none";
+      p.garden = planting && g.openingCell === null ? { ...dug, openingCell: cell } : dug;
+      return "dug";
+    }
+    case "fill": {
+      const filled = fill(g, cell);
+      if (filled === g) return "none";
+      p.garden = planting && isOpeningCell(g, cell) ? { ...filled, openingCell: null } : filled;
+      return "filled";
+    }
+    case "sow": {
+      const chosen = planting && isOpeningCell(g, cell) ? g.openingSeed : seed;
+      return chosen && sow(p, cell, chosen) ? "sown" : "none";
+    }
+    case "cover": {
+      const covered = cover(g, cell);
+      if (covered === g) return "none";
+      p.garden = covered;
+      return "covered";
+    }
+    case "water": {
+      if (g.opening === "sprout" && isOpeningCell(g, cell)) {
+        markAttempt(p, "sprout", "retried");
+        return "puddle";
+      }
+      const { garden, result } = water(g, cell, day);
+      if (result === "float" && planting && isOpeningCell(g, cell)) markAttempt(p, "plant", "retried");
+      if (result === "none" || result === "float") return result;
+      if (result === "planted" && planting && isOpeningCell(g, cell)) {
+        p.garden = { ...garden, opening: "planted", plantedOn: day };
+        return "plantedOpening";
+      }
+      p.garden = garden;
+      return result;
+    }
+  }
+}
+
+/** 「むぎに 苗を届ける」: the opening is delivered and the rain counts as watering the plant today. False unless sprouting. */
+export function deliver(p: Progress, day: number): boolean {
+  const g = p.garden;
+  if (g.opening !== "sprout") return false;
+  const watered = g.openingCell === null ? g : water(g, g.openingCell, day).garden;
+  p.garden = { ...watered, opening: "delivered" };
+  return true;
+}
+
+export interface PickerSeed { id: SeedId; name: string; art: string; count: number }
+
+/** Seeds with a count above 0, in catalog order (design §4.4 seed picker). */
+export function pickerSeeds(p: Progress): PickerSeed[] {
+  return seedIds.filter((id) => seedCount(p, id) > 0)
+    .map((id) => ({ id, name: catalog[id].name, art: catalog[id].art, count: seedCount(p, id) }));
+}
