@@ -8,6 +8,7 @@ import { cueIfSound, makeDialogueSound } from "./dialogue-sound";
 import { gardenTitle, mountGarden } from "./garden-view";
 import { mountInventory } from "./inventory-view";
 import { mountShop } from "./shop-view";
+import { createToyPlayer, mountToyScene } from "./toy-view";
 import { gardenRain, openingPlot, shopAvailable, waterGrowing } from "./garden";
 import { choiceButtons } from "./choice-buttons";
 import { recordSceneExposure } from "./learning";
@@ -17,7 +18,7 @@ import type { Kanji10 } from "./curriculum";
 import { mountNeighborhood, rankLabel } from "./neighborhood";
 import { renderMailbox, renderOrder, renderStudioDoor } from "./paint";
 import {
-  backupUnreadableSave, finishScene, markAttempt, newProgress, nextReview, playtestSaveKey, growOnVisit, readProgress, readSave, saveKey,
+  backupUnreadableSave, finishScene, markAttempt, newProgress, nextReview, playtestSaveKey, randomSeed, growOnVisit, readProgress, readSave, saveKey,
   saveUnlessBehind, storedAhead, writeProgress, NewerSaveError, refuseNewerSave,
 } from "./progress";
 import type { Place, Progress } from "./progress";
@@ -85,6 +86,8 @@ let replayScroll = 0;
 let trialReset = false;
 try {
   ({ progress, trialReset } = readSave(localStorage, progressKey, day));
+  // A new player gets their own おたのしみ ぶくろ seed (step 23b); a stored save keeps the one it has.
+  if (localStorage.getItem(progressKey) === null) progress = newProgress(day, randomSeed());
   // The first phone preview kept its clock in the tab and shared the original save key.
   if (testEnabled && localStorage.getItem(progressKey) === null && readClockOffset(localStorage) === null) {
     const earlierDays = readClockOffset(sessionStorage);
@@ -111,7 +114,7 @@ const chapter = () => previewRank ? 9 : progress.chapter;
 // Step 06 (PD25): while a write answer is hidden, the masthead and toolbar show its kanji as kana (e.g. 「おと あり」).
 const chromeMask = createChromeMask(() => [
   document.querySelector(".masthead")!, toolbar, notebook, document.querySelector("#credits")!, document.querySelector("#inventory")!,
-  document.querySelector("#shop")!,
+  document.querySelector("#shop")!, document.querySelector("#toy-scene")!,
 ]);
 let chromeTarget: Kanji10 | null = null;
 /** Masks the chrome only while the desk is on screen, so leaving the desk restores it. */
@@ -148,7 +151,43 @@ const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, f
 // (PD25). These listeners run after the neighborhood's own, which were added first.
 for (const opener of document.querySelectorAll("[data-open-notebook]")) opener.addEventListener("click", () => maskChrome());
 notebook.addEventListener("click", () => maskChrome());
-const inventory = mountInventory(document.querySelector<HTMLDialogElement>("#inventory")!, () => progress);
+const inventoryDialog = document.querySelector<HTMLDialogElement>("#inventory")!;
+const inventory = mountInventory(inventoryDialog, () => progress, {
+  playable: () => shopAvailable(progress),
+  play: (toy) => { playToy(toy); },
+  // The garden's 持ち物 button is redrawn when another tab's save is adopted: focus the new one, else the page heading.
+  fallback: () => {
+    const button = document.querySelector<HTMLElement>("#actions [data-inventory]");
+    return button?.getClientRects().length ? button : visibleHeading();
+  },
+});
+// Step 23b: a toy plays once, in a short scene over 持ち物 (the garden only), then stays as a dated memory in 手帳.
+const toyScene = mountToyScene(document.querySelector<HTMLDialogElement>("#toy-scene")!, {
+  reducedMotion: () => matchMedia("(prefers-reduced-motion: reduce)").matches,
+  sound: (toy) => { if (soundEnabled) void speechSound.play(toy); },
+  // Back to 持ち物's heading, not the next あそぶ: a repeated Enter must not start another toy.
+  returnTo: () => (inventory.isOpen() ? inventoryDialog.querySelector<HTMLElement>("#inventory-title") : visibleHeading()),
+});
+// Before a toy plays, the tab catches up with storage, as the shop does before buying: two tabs that each played a
+// different toy have equal memory counts, which `saveUnlessBehind` cannot order.
+const playToy = createToyPlayer({
+  current: () => progress,
+  catchUp: () => {
+    const newer = storedAhead(localStorage, progressKey, progress, day);
+    if (!newer) return false;
+    adoptStored(newer);
+    return true;
+  },
+  persist: () => persist(),
+  day: () => day,
+  available: () => shopAvailable(progress),
+  changed: () => {
+    inventory.refresh();
+    neighborhood.refreshNotebook();
+    maskChrome();
+  },
+  scene: toyScene,
+});
 document.querySelector("#open-inventory")!.addEventListener("click", (event) => {
   inventory.open(event.currentTarget as HTMLElement);
   maskChrome();
@@ -184,6 +223,7 @@ const shop = mountShop(document.querySelector<HTMLDialogElement>("#shop")!, {
   // The garden's button stays in #actions while the desk covers it, so only a visible candidate counts.
   opener: () => document.querySelector<HTMLElement>("#actions [data-shop]")?.getClientRects().length ? document.querySelector<HTMLElement>("#actions [data-shop]") : visibleHeading(),
   available: () => shopAvailable(progress),
+  day: () => day,
 });
 /** The heading the page now shows (never <body>), for focus after another tab's save replaced the page. */
 function visibleHeading(): HTMLElement | null {
@@ -262,6 +302,10 @@ function adopt(next: Progress): void {
   feedback.textContent = "";
   neighborhood.speak("");
   showGloss();
+  // Step 23b: a toy scene belongs to the garden; anywhere else it closes (the page may now be a hidden write card).
+  // 持ち物 redraws from the adopted save, so a toy another tab played is gone and あそぶ follows the new page.
+  if (!shopAvailable(progress)) toyScene.close();
+  inventory.refresh();
 }
 
 function activeScene(): SceneId | null {
@@ -816,7 +860,7 @@ sound.addEventListener("click", () => {
 
 restart.addEventListener("click", () => {
   if (!window.confirm("いまの きろくを けして、はじめから あそぶ？")) return;
-  progress = newProgress(day);
+  progress = newProgress(day, randomSeed());
   feedback.textContent = "";
   showGloss();
   persist(true);

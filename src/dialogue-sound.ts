@@ -1,7 +1,8 @@
 import type { Speaker } from "./dialogue";
 import type { MinigameCue } from "./minigames/types";
+import type { ToyId } from "./catalog";
 
-type Cue = Speaker | "seed" | MinigameCue;
+type Cue = Speaker | "seed" | MinigameCue | ToyId;
 type NoteCue = Exclude<Cue, "progress" | "start">;
 
 const notes: Record<NoteCue, readonly number[]> = {
@@ -9,6 +10,11 @@ const notes: Record<NoteCue, readonly number[]> = {
   pup: [392, 494, 440],
   seed: [440, 587],
   clear: [523, 659, 784, 1047],   // C5 E5 G5 C6: a rising jingle for a rank clear (step 07b)
+  // Step 23b: one soft cue as each toy's scene starts (sound on only).
+  sparkler: [1568, 2093, 1760, 2349, 1976],   // a high crackle
+  bubbles: [698, 880, 1047, 880],             // floating up and back
+  pinwheel: [587, 659, 740, 784, 880, 988],   // a turning run
+  balloon: [392, 523, 392, 523],              // ぽーん、ぽーん
 };
 /** The note cues, for tests. */
 export const cueNotes = notes;

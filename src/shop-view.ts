@@ -1,9 +1,10 @@
 import acorn from "./assets/sprites/acorn.png";
 import { balanceHtml } from "./balance-view";
 import { catalog } from "./catalog";
-import type { CatalogId, DecorationId, ToolId } from "./catalog";
+import type { CatalogId, DecorationId, ToolId, ToyId } from "./catalog";
 import type { Progress } from "./progress";
-import { balance, buy, owns, shopOffers } from "./rewards";
+import { balance, buy, grabTaken, owns, pickGrab, shopOffers } from "./rewards";
+import { bagCardHtml, bagRowHtml, toyCopy } from "./toy-view";
 import { ruby } from "./scenes";
 import { createTapGuard } from "./tap-guard";
 
@@ -31,8 +32,13 @@ export const shopCopy = {
   pickerLine: `むぎの ${ruby("納屋", "なや")}でも ${ruby("買", "か")}えるよ。`,
 } as const;
 
-/** What the sheet shows besides `Progress`: the item being confirmed, Mugi's line after a purchase, and the 「−n」. */
-export interface ShopState { confirm: CatalogId | null; line: string | null; pop: number }
+/**
+ * What the sheet shows besides `Progress`: the item being confirmed, Mugi's line after a purchase, the 「−n」, and the
+ * おたのしみ ぶくろ card (step 23b): asking, or showing the toy just picked.
+ */
+export interface ShopState { confirm: CatalogId | null; line: string | null; pop: number; grab: "ask" | { toy: ToyId } | null }
+
+const fresh = (): ShopState => ({ confirm: null, line: null, pop: 0, grab: null });
 
 /** Mugi's thanks after a purchase (design §4.5). */
 export const boughtLine = (id: CatalogId): string =>
@@ -78,21 +84,26 @@ function section(id: string, heading: string, rows: string[]): string {
   return `<section aria-labelledby="${id}"><h3 id="${id}">${heading}</h3><ul class="shop-list">${rows.join("")}</ul></section>`;
 }
 
-/** The dialog's inner HTML. A confirm for an item that can no longer be bought is not drawn. */
-export function shopHtml(p: Progress, state: ShopState): string {
+/**
+ * The dialog's inner HTML on `day`. A confirm for an item that can no longer be bought is not drawn, nor the bag's ask
+ * once today's pick is taken. The bag comes first (step 23b): it is free, once a day.
+ */
+export function shopHtml(p: Progress, state: ShopState, day: number): string {
   const kind = (k: "seed" | "tool" | "decoration") => shopOffers.filter((id) => catalog[id].kind === k).map((id) => offerRow(p, id));
   const confirm = state.confirm !== null && canBuy(p, state.confirm) ? state.confirm : null;
-  const card = confirm === null ? "" : `<div class="shop-confirm" role="alertdialog" aria-modal="true" aria-labelledby="shop-ask">
+  const grab = state.grab === "ask" && grabTaken(p, day) ? null : state.grab;
+  const card = grab !== null ? bagCardHtml(grab) : confirm === null ? "" : `<div class="shop-confirm" role="alertdialog" aria-modal="true" aria-labelledby="shop-ask">
     <p id="shop-ask">${shopCopy.ask(catalog[confirm].name, catalog[confirm].price!)}</p>
     <div class="shop-confirm-buttons"><button type="button" class="shop-yes" data-shop-confirm="${confirm}">${shopCopy.buy}</button>`
     + `<button type="button" class="quiet-button shop-no" data-shop-cancel>${shopCopy.cancel}</button></div></div>`;
-  return `<div class="shop-body"${confirm === null ? "" : " inert"}>
+  return `<div class="shop-body"${card === "" ? "" : " inert"}>
     <header class="shop-header">
       <button type="button" class="quiet-button shop-back" data-shop-close>${shopCopy.back}</button>
       <h2 id="shop-title" tabindex="-1">${shopCopy.title}</h2>
       ${balanceHtml(balance(p), state.pop)}
     </header>
     <p class="shop-line" role="status">${state.line ?? shopCopy.greeting}</p>
+    ${section("shop-grab", toyCopy.bagTitle, [bagRowHtml(grabTaken(p, day))])}
     ${section("shop-seeds", shopCopy.seeds, kind("seed"))}
     ${section("shop-tools", shopCopy.tools, [...kind("tool"), trowelRow(p)])}
     ${section("shop-decorations", shopCopy.decorations, kind("decoration"))}
@@ -111,6 +122,8 @@ export interface ShopDeps {
   opener: () => HTMLElement | null;
   /** True while the sheet may be shown (`shopAvailable`). After adopting another tab's save elsewhere it closes. */
   available: () => boolean;
+  /** The game day (playtest offset included): the bag gives one pick per day. */
+  day: () => number;
 }
 
 export interface ShopView {
@@ -122,12 +135,13 @@ export interface ShopView {
 }
 
 export function mountShop(dialog: HTMLDialogElement, deps: ShopDeps): ShopView {
-  let state: ShopState = { confirm: null, line: null, pop: 0 };
-  /** Buy, confirm and やめる share one quiet period: the second tap of a double tap does nothing. */
+  let state: ShopState = fresh();
+  /** Buy, confirm, やめる and the bag's buttons share one quiet period: the second tap of a double tap does nothing. */
   const guard = createTapGuard(() => performance.now());
 
   function draw(focus: string | null): void {
-    dialog.innerHTML = shopHtml(deps.current(), state);
+    if (state.grab === "ask" && grabTaken(deps.current(), deps.day())) state.grab = null;
+    dialog.innerHTML = shopHtml(deps.current(), state, deps.day());
     state.pop = 0;
     if (state.confirm !== null && !dialog.querySelector(".shop-confirm")) state.confirm = null;
     if (focus) dialog.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
@@ -146,7 +160,7 @@ export function mountShop(dialog: HTMLDialogElement, deps: ShopDeps): ShopView {
     if (deps.catchUp()) {
       // Another tab saved first: this tab now shows that save and buys nothing. If that save is somewhere else (a write
       // card, the park), the sheet closes: drawn over a masked page it would show a hidden answer (review B1).
-      state = { confirm: null, line: null, pop: 0 };
+      state = fresh();
       if (!stillHere()) return;
       draw("#shop-title");
       deps.changed();
@@ -161,10 +175,60 @@ export function mountShop(dialog: HTMLDialogElement, deps: ShopDeps): ShopView {
     const saved = deps.persist();
     const adopted = deps.current() !== progress;
     // An adopted save means the purchase did not land in this tab: no thanks, and the sheet shows the stored save.
-    state = adopted || !saved ? { confirm: null, line: null, pop: 0 } : { confirm: null, line: boughtLine(id), pop: balance(progress) - before };
+    state = adopted || !saved ? fresh() : { ...fresh(), line: boughtLine(id), pop: balance(progress) - before };
     if (!stillHere()) return;
     draw("#shop-title");
     deps.changed(); // after the draw, so the chrome mask sees the sheet as drawn
+  }
+
+  /** The bag's button: catch up with storage first; a tab that missed another tab's pick shows 「また あした！」. */
+  function openBag(): void {
+    if (state.confirm !== null || state.grab !== null) return;
+    if (deps.catchUp()) {
+      state = fresh();
+      if (!stillHere()) return;
+      draw("#shop-title");
+      deps.changed();
+      return;
+    }
+    if (grabTaken(deps.current(), deps.day())) return;
+    state = { ...fresh(), grab: "ask" };
+    draw("[data-grab-cancel]");
+  }
+
+  /**
+   * 手を 入れる: one pick through `pickGrab` (a grant, so once per day whatever the taps or tabs), after catching up with
+   * storage. The toy shows only when this tab's save holds it; an adopted or failed save shows nothing won.
+   */
+  function pick(button: HTMLButtonElement): void {
+    if (button.disabled || state.grab !== "ask") return;
+    button.disabled = true;
+    if (deps.catchUp()) {
+      state = fresh();
+      if (!stillHere()) return;
+      draw("#shop-title");
+      deps.changed();
+      return;
+    }
+    const progress = deps.current();
+    const toy = pickGrab(progress, deps.day());
+    if (toy === null) {
+      state = fresh();
+      draw("#shop-title");
+      return;
+    }
+    const saved = deps.persist();
+    const adopted = deps.current() !== progress;
+    state = adopted || !saved ? fresh() : { ...fresh(), grab: { toy } };
+    if (!stillHere()) return;
+    draw(state.grab === null ? "#shop-title" : "#grab-result");
+    deps.changed();
+  }
+
+  function closeBag(): void {
+    const asked = state.grab === "ask";
+    state.grab = null;
+    draw(asked ? "[data-grab-open]" : "#shop-title");
   }
 
   /** Closes the sheet unless it may stay (`available`); true when it stays. */
@@ -181,24 +245,29 @@ export function mountShop(dialog: HTMLDialogElement, deps: ShopDeps): ShopView {
       dialog.close();
       return;
     }
-    const { shopBuy, shopConfirm } = button.dataset;
-    if (shopBuy === undefined && shopConfirm === undefined && !button.hasAttribute("data-shop-cancel")) return;
+    const { shopBuy, shopConfirm, grabOpen, grabPick, grabDone } = button.dataset;
+    const bag = grabOpen !== undefined || grabPick !== undefined || grabDone !== undefined || button.hasAttribute("data-grab-cancel");
+    if (shopBuy === undefined && shopConfirm === undefined && !bag && !button.hasAttribute("data-shop-cancel")) return;
     if (!guard.allow()) return;
-    if (shopBuy !== undefined) {
+    if (grabOpen !== undefined) openBag();
+    else if (grabPick !== undefined) pick(button);
+    else if (bag) { if (state.grab !== null) closeBag(); }
+    else if (shopBuy !== undefined) {
       if (state.confirm !== null || !canBuy(deps.current(), shopBuy as CatalogId)) return;
-      state = { confirm: shopBuy as CatalogId, line: null, pop: 0 };
+      state = { ...fresh(), confirm: shopBuy as CatalogId };
       draw(".shop-no");
     } else if (shopConfirm !== undefined) confirm(button, shopConfirm as CatalogId);
     else cancel();
   });
   // Escape closes the confirm card first, then the sheet.
   dialog.addEventListener("cancel", (event) => {
-    if (state.confirm === null) return;
+    if (state.confirm === null && state.grab === null) return;
     event.preventDefault();
-    cancel();
+    if (state.grab !== null) closeBag();
+    else cancel();
   });
   dialog.addEventListener("close", () => {
-    state = { confirm: null, line: null, pop: 0 };
+    state = fresh();
     dialog.innerHTML = ""; // nothing stays in the page while closed (the write-card mask, step 06)
     setTimeout(() => deps.opener()?.focus({ preventScroll: true }));
   });
@@ -212,7 +281,7 @@ export function mountShop(dialog: HTMLDialogElement, deps: ShopDeps): ShopView {
         deps.opener()?.focus({ preventScroll: true });
         return;
       }
-      state = { confirm: null, line: null, pop: 0 };
+      state = fresh();
       draw(null);
       dialog.showModal();
       dialog.querySelector<HTMLElement>("#shop-title")!.focus({ preventScroll: true });
@@ -220,7 +289,7 @@ export function mountShop(dialog: HTMLDialogElement, deps: ShopDeps): ShopView {
     refresh() {
       if (!dialog.open || !stillHere()) return;
       state.line = null;
-      draw(state.confirm === null ? null : ".shop-no");
+      draw(state.confirm === null && state.grab === null ? null : ".shop-no");
     },
     close() { if (dialog.open) dialog.close(); },
     isOpen: () => dialog.open,

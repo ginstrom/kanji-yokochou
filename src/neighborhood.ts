@@ -40,6 +40,7 @@ import type { Place, Progress } from "./progress";
 import { kanjivgHeader } from "./strokes";
 import { ruby } from "./scenes";
 import { canVisit, studioIsNew } from "./street";
+import { memoriesHtml } from "./toy-view";
 import type { Chapter, Discovery } from "./street";
 
 export const rankLabel = (number: Chapter) => `${number}${ruby("級", "きゅう")}`;
@@ -108,6 +109,7 @@ export function mountNeighborhood(
   const coverageMap = notebook.querySelector<HTMLElement>("#coverage-map")!;
   const greetingReplay = notebook.querySelector<HTMLButtonElement>("#replay-mugi")!;
   const found = notebook.querySelector<HTMLElement>("#notebook-discoveries")!;
+  const toyMemories = notebook.querySelector<HTMLElement>("#notebook-toy-memories")!;
   const arrival = document.querySelector<HTMLElement>("#move-in-stage")!;
 
   map.style.setProperty("--map-art", `url("${mapArt}")`);
@@ -330,6 +332,9 @@ export function mountNeighborhood(
     found.innerHTML = state.street.discoveries.map((id) =>
       `<li>${image(keepsakes[id].art)}<span>${keepsakes[id].name}</span></li>`).join("");
     found.parentElement!.hidden = state.street.discoveries.length === 0;
+    // Step 23b: toys played, newest first; a long list scrolls inside the fold.
+    toyMemories.innerHTML = memoriesHtml(state);
+    toyMemories.parentElement!.hidden = state.memories.length === 0;
     coverageButton.hidden = !playtest;
     if (!coverageMap.hidden) coverageMap.innerHTML = coverageGrid();
     restore?.()?.focus({ preventScroll: true });

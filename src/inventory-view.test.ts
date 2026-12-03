@@ -66,3 +66,25 @@ describe("もちもの dialog (step 18)", () => {
     expect(plain(section(inventoryHtml(p), "inventory-decorations")).match(/飾っている/g)).toHaveLength(2);
   });
 });
+
+describe("おもちゃ in もちもの (step 23b)", () => {
+  const holding = () => {
+    const p = newProgress(0);
+    p.inventory.toys = { sparkler: 1, balloon: 3 };
+    return p;
+  };
+
+  it("adds an おもちゃ section after the decorations", () => {
+    const html = inventoryHtml(holding(), true);
+    expect(html.indexOf("inventory-decorations")).toBeLessThan(html.indexOf("inventory-toys"));
+    expect(plain(section(html, "inventory-toys"))).toMatch(/おもちゃ.*線香花火×1あそぶ.*紙ふうせん×3あそぶ/);
+    expect(html.replace(/<ruby>.*?<\/ruby>/g, "").replace(/aria-label="[^"]*"/g, "")).not.toMatch(/[一-鿿]/);
+  });
+
+  it("offers あそぶ only where toys can be played; otherwise the list stays read-only", () => {
+    expect(inventoryHtml(holding(), true).match(/data-toy-play/g)).toHaveLength(2);
+    const away = inventoryHtml(holding(), false);
+    expect(away).not.toContain("data-toy-play");
+    expect(away.match(/<button/g)).toHaveLength(1);
+  });
+});

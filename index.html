@@ -95,6 +95,10 @@
             <h3>みつけた もの</h3>
             <ul id="notebook-discoveries"></ul>
           </section>
+          <section class="notebook-toys" hidden>
+            <h3 id="notebook-toys-title">おもちゃの おもいで</h3>
+            <ul id="notebook-toy-memories" class="memory-list" tabindex="0" aria-labelledby="notebook-toys-title"></ul>
+          </section>
           <div id="coverage-map" class="coverage-map" hidden></div>
           <div class="choices single">
             <button type="button" id="open-credits">このゲームについて</button>
@@ -104,6 +108,7 @@
       <dialog id="credits" aria-labelledby="credits-title"></dialog>
       <dialog id="inventory" aria-labelledby="inventory-title"></dialog>
       <dialog id="shop" aria-labelledby="shop-title"></dialog>
+      <dialog id="toy-scene" aria-labelledby="toy-scene-title" aria-describedby="toy-scene-text"></dialog>
 
       <footer class="walk-footer">
         <small id="save-status" role="status" aria-atomic="true"></small>

@@ -20,13 +20,13 @@ const rich = (earned: number, spent = 0): Progress => {
   p.wallet.spent = spent;
   return p;
 };
-const idle: ShopState = { confirm: null, line: null, pop: 0 };
+const idle: ShopState = { confirm: null, line: null, pop: 0, grab: null };
 /** The row for `id`, from its opening tag to the end of the item. */
 const row = (html: string, id: string): string => `<li ${html.split(`data-item="${id}"`)[1]?.split("</li>")[0] ?? ""}`;
 
 describe("むぎの 納屋 sheet (step 21)", () => {
   it("has the header, Mugi's greeting and the three sections in order, with ruby on every kanji", () => {
-    const html = shopHtml(rich(60), idle);
+    const html = shopHtml(rich(60), idle, 10);
     const text = plain(html);
     expect(text).toContain("‹ 畑へ");
     expect(text).toContain("むぎの 納屋");
@@ -42,7 +42,7 @@ describe("むぎの 納屋 sheet (step 21)", () => {
   });
 
   it("lists the offers in shopOffers order, then the trowel; never the hanamaru lantern", () => {
-    const html = shopHtml(rich(0), idle);
+    const html = shopHtml(rich(0), idle, 10);
     const order = [...html.matchAll(/data-item="([a-z-]+)"/g)].map((m) => m[1]);
     expect(order).toEqual([...shopOffers.slice(0, 6), "trowel", ...shopOffers.slice(6)]);
     expect(html).not.toContain("lantern-hanamaru");
@@ -50,7 +50,7 @@ describe("むぎの 納屋 sheet (step 21)", () => {
   });
 
   it("shows each price in どんぐり and a 44 px buy button named for the item", () => {
-    const html = shopHtml(rich(60), idle);
+    const html = shopHtml(rich(60), idle, 10);
     const scarecrow = row(html, "scarecrow");
     expect(plain(scarecrow)).toContain("かかし");
     expect(scarecrow).toContain('class="shop-price"');
@@ -61,7 +61,7 @@ describe("むぎの 納屋 sheet (step 21)", () => {
   });
 
   it("disables what the player cannot afford with 「あと {n}」, never a scolding line", () => {
-    const html = shopHtml(rich(45), idle);
+    const html = shopHtml(rich(45), idle, 10);
     const sprinkler = row(html, "sprinkler");
     expect(sprinkler).toContain("disabled");
     expect(plain(sprinkler)).toMatch(/あと 75$/);
@@ -74,7 +74,7 @@ describe("むぎの 納屋 sheet (step 21)", () => {
     const p = rich(200);
     buy(p, "scarecrow");
     buy(p, "flower");
-    const html = shopHtml(p, idle);
+    const html = shopHtml(p, idle, 10);
     const scarecrow = row(html, "scarecrow");
     expect(scarecrow).toContain("disabled");
     expect(plain(scarecrow)).toMatch(/持っている$/);
@@ -83,14 +83,14 @@ describe("むぎの 納屋 sheet (step 21)", () => {
 
   it("the trowel row is information only: the harvest hint, then 「持っている」", () => {
     const p = rich(500);
-    expect(row(shopHtml(p, idle), "trowel")).not.toContain("<button");
-    expect(plain(row(shopHtml(p, idle), "trowel"))).toBe("こて 初めて 収穫 すると もらえるよ");
+    expect(row(shopHtml(p, idle, 10), "trowel")).not.toContain("<button");
+    expect(plain(row(shopHtml(p, idle, 10), "trowel"))).toBe("こて 初めて 収穫 すると もらえるよ");
     p.inventory.tools.push("trowel");
-    expect(plain(row(shopHtml(p, idle), "trowel"))).toBe("こて 持っている");
+    expect(plain(row(shopHtml(p, idle, 10), "trowel"))).toBe("こて 持っている");
   });
 
   it("the confirm card asks 「{item}を どんぐり {n}で 買う？」, with 買う left of やめる and the list inert", () => {
-    const html = shopHtml(rich(60), { ...idle, confirm: "scarecrow" });
+    const html = shopHtml(rich(60), { ...idle, confirm: "scarecrow" }, 10);
     const card = html.split('class="shop-confirm"')[1] ?? "";
     expect(plain(card)).toContain("かかしを どんぐり 60で 買う？");
     expect(card.indexOf("data-shop-confirm")).toBeGreaterThan(0);
@@ -104,15 +104,15 @@ describe("むぎの 納屋 sheet (step 21)", () => {
   it("drops the card for an item that can no longer be bought (owned, or the balance fell in another tab)", () => {
     const p = rich(60);
     buy(p, "scarecrow");
-    expect(shopHtml(p, { ...idle, confirm: "scarecrow" })).not.toContain("shop-confirm");
-    expect(shopHtml(rich(10), { ...idle, confirm: "lantern" })).not.toContain("shop-confirm");
-    expect(shopHtml(rich(10), { ...idle, confirm: "lantern" })).not.toMatch(/class="shop-body"[^>]*inert/);
+    expect(shopHtml(p, { ...idle, confirm: "scarecrow" }, 10)).not.toContain("shop-confirm");
+    expect(shopHtml(rich(10), { ...idle, confirm: "lantern" }, 10)).not.toContain("shop-confirm");
+    expect(shopHtml(rich(10), { ...idle, confirm: "lantern" }, 10)).not.toMatch(/class="shop-body"[^>]*inert/);
   });
 
   it("Mugi thanks the player in place of her greeting, and the balance can show 「−n」", () => {
     const p = rich(60);
     buy(p, "scarecrow");
-    const html = shopHtml(p, { confirm: null, line: boughtLine("scarecrow"), pop: -60 });
+    const html = shopHtml(p, { confirm: null, line: boughtLine("scarecrow"), pop: -60, grab: null }, 10);
     expect(plain(html)).toContain("むぎ「まいど！ 畑に 飾ってみてね。」");
     expect(plain(html)).not.toContain("何か いる？");
     expect(html).toContain('<span class="balance-pop" aria-hidden="true">−60</span>');
@@ -122,7 +122,7 @@ describe("むぎの 納屋 sheet (step 21)", () => {
 
   it("names no write-card target outside ruby, so the chrome mask can hide it", () => {
     // The mask turns ruby whose base holds the target into its reading; every kanji here is inside ruby.
-    noBareKanji(shopHtml(rich(500), { confirm: "red-flower", line: boughtLine("flower"), pop: -10 }));
+    noBareKanji(shopHtml(rich(500), { confirm: "red-flower", line: boughtLine("flower"), pop: -10, grab: null }, 10));
   });
 
   it("holds the appendix copy", () => {
@@ -194,6 +194,7 @@ describe("mountShop leaves with the garden (step 21 review B1)", () => {
       persist: () => { calls.persist++; onPersist?.(); return true; },
       changed: () => { calls.changed++; },
       available: () => progress.place === "garden" && !progress.mapOpen && progress.garden.opening === "delivered",
+      day: () => 10,
       opener: () => (progress.place === "garden" ? shopButton as unknown as HTMLElement : fallback as unknown as HTMLElement),
     };
     const view = mountShop(dialog as unknown as HTMLDialogElement, deps);
