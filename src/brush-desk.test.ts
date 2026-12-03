@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { canvasLabels, deskCopy, deskTemplate, traceCapHint, writeAnswer } from "./brush-desk";
+import { canvasLabels, deskCopy, deskTemplate, traceCapHint, visibleSheets, writeAnswer } from "./brush-desk";
+import type { BrushProgress } from "./brush";
+
+type SavedSheet = BrushProgress["sheets"][number];
 import { kanjiReading } from "./curriculum";
 import { practiceWriteItem } from "./curriculum-items";
 import { maskTarget, plainText } from "./minigames/mask";
@@ -45,5 +48,19 @@ describe("おけいこ desk strings (step 06)", () => {
   it("shows 「正解！」 with the kanji's reading after a correct check, and the kanji alone after a reveal", () => {
     expect(writeAnswer("雨", true)).toBe(`${ruby("正解", "せいかい")}！ ${ruby("雨", kanjiReading("雨"))}`);
     expect(writeAnswer("一", false)).toBe(ruby("一", "ひと"));
+  });
+});
+
+describe("saved sheets on a write card (review round 2, finding 2)", () => {
+  const sheet = (id: number, character: SavedSheet["character"]): SavedSheet => ({ id, character, ink: [[{ x: 1, y: 1 }, { x: 9, y: 9 }]] });
+  const sheets = [sheet(1, "雨"), sheet(2, "土"), sheet(3, "雨")];
+
+  it("hides the target's sheets while the answer is hidden, since the player's own ink would be a model", () => {
+    expect(visibleSheets(sheets, "雨").map((s) => s.id)).toEqual([2]);
+    expect(visibleSheets(sheets, "水").map((s) => s.id)).toEqual([1, 2, 3]);
+  });
+
+  it("shows every sheet when nothing is masked (after a reveal or a correct check, and on order cards)", () => {
+    expect(visibleSheets(sheets, null)).toEqual(sheets);
   });
 });

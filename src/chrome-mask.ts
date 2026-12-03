@@ -2,10 +2,19 @@ import type { Kanji10 } from "./curriculum";
 import { maskTarget, plainText } from "./minigames/mask";
 
 // Step 06 (PD25): while a `write` card's answer is hidden, its kanji appears nowhere on the page, including the
-// persistent chrome outside the desk (masthead, place toolbar), e.g. 「音 あり」 on the 音 card. The mask is
-// reversible: `apply(null)` puts back every node and attribute it changed that is still on the page.
+// persistent chrome outside the desk: the masthead, the place toolbar (「音 あり」 on the 音 card) and the 手帳
+// (its brush quest chips). The mask is reversible: `apply(null)` puts back every node and attribute it changed that
+// still holds what the mask wrote (the page may have rewritten it meanwhile).
 
-const labels = ["aria-label", "title", "alt"] as const;
+/** The masked text or attribute value (plain kana for the target), or null when `value` does not hold the target. */
+export function maskValue(value: string, target: Kanji10): string | null {
+  return value.includes(target) ? plainText(maskTarget(value, target)) : null;
+}
+
+/** The value to put back, or null to leave the page's current value alone (it changed after the mask). */
+export function restoreValue(current: string | null, masked: string, original: string): string | null {
+  return current === masked ? original : null;
+}
 
 export function createChromeMask(roots: () => readonly Element[]): (target: Kanji10 | null) => void {
   let undo: (() => void)[] = [];
@@ -27,18 +36,26 @@ export function createChromeMask(roots: () => readonly Element[]): (target: Kanj
     // Any bare target left in text becomes the kanji's reading.
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
-      if (!node.data.includes(target)) continue;
       const text = node;
       const original = text.data;
-      text.data = maskTarget(original, target);
-      undo.push(() => { if (text.isConnected) text.data = original; });
+      const masked = maskValue(original, target);
+      if (masked === null) continue;
+      text.data = masked;
+      undo.push(() => {
+        const back = text.isConnected ? restoreValue(text.data, masked, original) : null;
+        if (back !== null) text.data = back;
+      });
     }
+    // Every attribute: labels, titles and data-* such as the 手帳 chips' data-brush.
     for (const element of [root, ...root.querySelectorAll("*")]) {
-      for (const name of labels) {
-        const original = element.getAttribute(name);
-        if (original === null || !original.includes(target)) continue;
-        element.setAttribute(name, plainText(maskTarget(original, target)));
-        undo.push(() => { if (element.isConnected) element.setAttribute(name, original); });
+      for (const { name, value: original } of [...element.attributes]) {
+        const masked = maskValue(original, target);
+        if (masked === null) continue;
+        element.setAttribute(name, masked);
+        undo.push(() => {
+          const back = element.isConnected ? restoreValue(element.getAttribute(name), masked, original) : null;
+          if (back !== null) element.setAttribute(name, back);
+        });
       }
     }
   }

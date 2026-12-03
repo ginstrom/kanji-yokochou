@@ -283,3 +283,14 @@ Final run 736/752; the 16 failures are the toolbar 音 check, one per configurat
 Red #557 (hook never called); green #558, refactor #559. `npm test` #561 (670 passed), `npm run check` #562, `npm run build` #560, `npm run content:check` #563, browser matrix #564: 832/832. That is the earlier 752 plus 5 new 音 checks in each of the 16 configurations: masked label, still masked after an unscorable check, restored with ruby on reveal, masked after reload, restored after leaving the desk.
 
 **Step 06 done.** Commits: `Step 06: write cards in おけいこ` (`e263c2d`), `Step 06: mask the target in the toolbar`.
+
+**Review round 2 (2026-12-03; reviewer report `06-step06-reviewer-1.md`, coordinator decisions).** Found 2 blocking, 4 non-blocking; all fixed, none disputed.
+1. Fixed (blocking): the 手帳 showed the 雨・土・水 chips (text and `data-brush`) on a hidden card. The chrome mask roots now include `#notebook`. It masks every attribute holding the target, not just labels, and `main.ts` re-masks after the notebook opens, after any click inside it and after `refreshNotebook` in `persist()`. `neighborhood.ts` keeps each chip's kanji in a `WeakMap` taken at render, so a masked chip still opens its kanji and focus restore still works.
+2. Fixed (blocking): saved sheets of the target are left out of the gallery while its answer is hidden (`visibleSheets`), and come back on reveal or a correct check (`maskFor` repaints the gallery). Gallery focus now finds a sheet by `data-sheet`, not by position.
+3. Fixed: C6 in the index and 07b's copy list `maskChrome?`.
+4. Fixed: chrome-mask undo restores a text or attribute only while it still holds the masked value (`restoreValue`).
+5. Fixed: PD25 notes that hidden sections outside the desk (`#move-in`, the hidden trial view, the closed playtest coverage map) may still contain a target, and that this is accepted.
+6. Fixed: unit tests `chrome-mask.test.ts` (pure `maskValue`/`restoreValue`; no DOM test environment) and `visibleSheets` in `brush-desk.test.ts`.
+
+Red: #572 (helpers missing); for findings 1 and 2 in the browser, the reviewer's probe #571 at `01ca0e0`. Green: #573. The QA script gains the reviewer's probes A (手帳: absent while hidden, chip still opens 雨 order, 雨 back after reveal) and B (saved 雨 sheet hidden, 花 shown, both after reveal). Probe D is corrected to check only while a write answer is hidden, since after rapid つぎへ the queue can serve an order card. Runs (label "06 engineer r2") are recorded below.
+Round 2 runs: `npm test` #576 (674 passed), `npm run check` #577, `npm run build` #578, `npm run content:check` #579, browser matrix #580: 944/944 across the 16 configurations (59 checks each). Probe D's conditional target check never fired in this matrix: after rapid つぎへ the current card was never a hidden write card. Its toolbar-intact check ran and passed. Step 06 stays done; the review fixes are in `Step 06: review round 2 (notebook and saved-sheet leaks)`.

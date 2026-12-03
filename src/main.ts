@@ -108,7 +108,7 @@ try {
 
 const chapter = () => previewRank ? 9 : progress.chapter;
 // Step 06 (PD25): while a write answer is hidden, the masthead and toolbar show its kanji as kana (e.g. 「おと あり」).
-const chromeMask = createChromeMask(() => [document.querySelector(".masthead")!, toolbar]);
+const chromeMask = createChromeMask(() => [document.querySelector(".masthead")!, toolbar, notebook]);
 let chromeTarget: Kanji10 | null = null;
 /** Masks the chrome only while the desk is on screen, so leaving the desk restores it. */
 const maskChrome = () => chromeMask(desk.hidden ? null : chromeTarget);
@@ -134,6 +134,10 @@ const trialView = mountTrial(trialSection, {
   brush: (character, mode) => { goTo("brush", { focus: character, mode }); },
 });
 const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, follow, talkToMugi, () => day, testEnabled);
+// The 手帳 re-renders when it opens (and its playtest map when toggled): mask it again while a write answer is hidden
+// (PD25). These listeners run after the neighborhood's own, which were added first.
+for (const opener of document.querySelectorAll("[data-open-notebook]")) opener.addEventListener("click", () => maskChrome());
+notebook.addEventListener("click", () => maskChrome());
 const speechSound = makeDialogueSound();
 const sprouts = { flower: flowerSprout, komatsuna: komatsunaSprout };
 const gifts = { flower: flowerGift, komatsuna: komatsunaGift };
@@ -194,6 +198,7 @@ function persist(force = false): boolean {
     }
     showSaveStatus();
     neighborhood.refreshNotebook();
+    maskChrome();
     return true;
   } catch {
     saveStatus.textContent = "きろく できなかったよ。";

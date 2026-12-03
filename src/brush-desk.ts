@@ -3,7 +3,7 @@ import {
   brushScore, clearDraft, coachBrush, confidentRain, plane, practicePercent, practiceRanks, saveSheet,
   appendStroke, strokeCountMismatch,
 } from "./brush";
-import type { BrushCharacter, BrushMode, Stroke } from "./brush";
+import type { BrushCharacter, BrushMode, BrushProgress, Stroke } from "./brush";
 import { kanjiReading } from "./curriculum";
 import { writeAcceptScore } from "./trial";
 import { guideFor } from "./strokes";
@@ -157,6 +157,16 @@ export const canvasLabels = {
 export function writeAnswer(kanji: Kanji10, correct: boolean): string {
   const word = ruby(kanji, kanjiReading(kanji));
   return correct ? `${writeCopy.correct} ${word}` : word;
+}
+
+type SavedSheet = BrushProgress["sheets"][number];
+
+/**
+ * The saved sheets the gallery may show: while a write answer is hidden, none of its kanji, since the player's own
+ * ink would be a model (review round 2). They come back on reveal or a correct check.
+ */
+export function visibleSheets(sheets: readonly SavedSheet[], hidden: Kanji10 | null): readonly SavedSheet[] {
+  return hidden ? sheets.filter((sheet) => sheet.character !== hidden) : sheets;
 }
 
 /** How long 「お手本を ちらっと 見る」 shows the model, also under reduced motion (shown and hidden instantly). */
@@ -423,7 +433,8 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
   }
 
   function renderGallery(): void {
-    const { sheets, hanging } = brushOf();
+    const { hanging } = brushOf();
+    const sheets = visibleSheets(brushOf().sheets, maskedFor ?? null);
     gallery.hidden = sheets.length === 0;
     galleryList.replaceChildren();
     for (const saved of sheets) {
@@ -437,13 +448,14 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
       paintInk(thumbnail, saved.ink);
       const button = document.createElement("button");
       button.type = "button";
+      button.dataset.sheet = String(saved.id);
       button.setAttribute("aria-pressed", String(hanging === saved.id));
       put(button, hanging === saved.id ? `${ruby("飾", "かざ")}っている` : `${ruby("飾", "かざ")}る`);
       button.addEventListener("click", () => {
         brushOf().hanging = brushOf().hanging === saved.id ? null : saved.id;
         deps.persist();
         renderGallery();
-        galleryList.querySelectorAll<HTMLButtonElement>("button")[saved.id - 1]?.focus();
+        galleryList.querySelector<HTMLButtonElement>(`[data-sheet="${saved.id}"]`)?.focus();
       });
       item.append(thumbnail, button);
       galleryList.append(item);

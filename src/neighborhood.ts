@@ -227,6 +227,11 @@ export function mountNeighborhood(
   };
   const brushNames: Partial<Record<BrushCharacter, string>> = { 雨: "雨", 土: "土", 水: "水" };
   let shown: QuestEntry[] = [];
+  /** Each chip's kanji as rendered: the chrome mask (step 06, PD25) may rewrite `data-brush` while a write answer is hidden. */
+  let chipKanji = new WeakMap<Element, BrushCharacter>();
+  const chipOf = (element: HTMLElement): BrushCharacter => chipKanji.get(element) ?? element.dataset.brush as BrushCharacter;
+  const noteChips = (root: Element) => root.querySelectorAll<HTMLElement>("[data-brush]")
+    .forEach((chip) => chipKanji.set(chip, chip.dataset.brush as BrushCharacter));
 
   function questRow(entry: QuestEntry): string {
     const index = shown.push(entry) - 1;
@@ -274,7 +279,7 @@ export function mountNeighborhood(
     const item = active.closest<HTMLElement>("li.quest[data-id]");
     if (!item) return null;
     const id = item.dataset.id!;
-    const brush = active.dataset.brush;
+    const brush = active.dataset.brush === undefined ? undefined : chipOf(active);
     return () => {
       const li = notebook.querySelector<HTMLElement>(`li.quest[data-id="${id}"]`);
       if (!li) return null;
@@ -303,6 +308,8 @@ export function mountNeighborhood(
     found.parentElement!.hidden = state.street.discoveries.length === 0;
     coverageButton.hidden = !playtest;
     if (!coverageMap.hidden) coverageMap.innerHTML = coverageGrid();
+    chipKanji = new WeakMap();
+    noteChips(notebook);
     restore?.()?.focus({ preventScroll: true });
   }
 
@@ -328,7 +335,7 @@ export function mountNeighborhood(
     const target = event.target as Element;
     const chip = target.closest<HTMLElement>("[data-brush]");
     const row = target.closest<HTMLElement>("[data-quest]");
-    const go: QuestTarget | null = chip ? { brush: chip.dataset.brush as BrushCharacter }
+    const go: QuestTarget | null = chip ? { brush: chipOf(chip) }
       : row ? shown[Number(row.dataset.quest)]?.target ?? null : null;
     if (go) {
       notebook.close();

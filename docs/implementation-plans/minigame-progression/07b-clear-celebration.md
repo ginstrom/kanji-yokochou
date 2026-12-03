@@ -152,7 +152,8 @@ export interface Session {
 export interface Minigame { id: MinigameId; place: Place; tasks: readonly Task[];
   content(kanji: Kanji10, task: Task): boolean; mount(host: HTMLElement, deps: MinigameDeps): MinigameView }
 export interface MinigameDeps { current: () => Progress; persist: () => boolean; leave: () => void; day: () => number;
-  cue?: (name: "clear" | "progress" | "start") => void }   // added in step 07b; main.ts supplies it, gated by the sound setting
+  cue?: (name: "clear" | "progress" | "start") => void;   // added in step 07b; main.ts supplies it, gated by the sound setting
+  maskChrome?: (target: Kanji10 | null) => void }          // added in step 06 (PD25); keep it when adding cue?
 export type MinigameTarget = "study" | "wall" | { focus: Kanji10; task?: Task; mode?: BrushMode };
 export interface MinigameView { open(target: MinigameTarget): void; render(): void }
 ```
