@@ -98,3 +98,16 @@ Stop the preview server afterwards.
 - [ ] Index row 14 set to `done` with the commit hash; commit `Step 14: main.ts split: garden view`.
 
 ## 7. Execution record
+
+### Engineer record
+
+- Moved `plotArt`, `renderGarden` (now `GardenView.render`), `waterSprout`, the plant cover/water branch, the sprout deliver/wrong-answer branch, the seed-choice branch and the soil-swipe listeners into `src/garden-view.ts` (`mountGarden`, C12 shape). `main.ts` routes: seed button first (`handle("seed", button)`), then `plant`/`sprout` scene actions via `handle(action, button)`, before the generic `handleSceneAction`.
+- `src/garden-view.test.ts`: `plotArt` and `plotMessage` per stage (2 tests, written red first).
+- Size (bytes): `main.ts` 36760 -> 30538; `garden-view.ts` 8183; `choice-buttons.ts` 925.
+- Verification (runlog): `npm test` #776 (747 pass, was 745), `npm run check` #775, `npm run build` #777, `step14-qa.mjs` #778 (all pass). The QA script ran on a pre-change build (worktree at 6d8df3f) and on this build: `#actions` + title markup at every stage is byte-identical (106 snapshots, Pixel 7 Chromium, 390x844 and 320x568, reduced motion on/off, swipe route and button route, reloads, float retry, 習字 link, sprout, puddle, delivered).
+- Deviations / additive exports for steps 16-18:
+  - `GardenViewDeps` gained `render`, `focusTitle`, `renderNote` (additive; the view re-renders and focuses through main's helpers; `waterSprout` needs `renderNote("sprout")`).
+  - New module `src/choice-buttons.ts` (`choiceButtons`, `actionLabels` moved verbatim) because both main and the view build choice buttons.
+  - `garden-view.ts` also exports `gardenTitle` (main's move-in button uses it), `puddleMessage`, `plotArt`, `plotMessage`. `showSeedChoices` stayed in `main.ts` (it only scrolls/focuses and belongs to the greeting flow); `GardenView.refresh()` is implemented but unused by main.
+  - `handle` returns false for sprout actions unless the garden stage is `sprout`; main still gates on `activeScene()`.
+- Not verified: WebKit iPhone 13 (brief limited this to a Chromium smoke).

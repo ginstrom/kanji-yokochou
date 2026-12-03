@@ -1,16 +1,12 @@
 import "./style.css";
-import flowerSprout from "./assets/sprites/sprout_flower.png";
-import komatsunaSprout from "./assets/sprites/sprout_komatsuna.png";
-import flowerGift from "./assets/sprites/gift_flower.png";
-import komatsunaGift from "./assets/sprites/gift_komatsuna.png";
 import coatPup from "./assets/sprites/pup_raincoat.png";
 import { createChromeMask } from "./chrome-mask";
 import { makeClock, playtestClockKey, readClockOffset } from "./clock";
 import { greetingCard, mugiGreeting } from "./dialogue";
 import type { Speaker } from "./dialogue";
 import { cueIfSound, makeDialogueSound } from "./dialogue-sound";
-import { tendGarden } from "./garden";
-import type { Seed } from "./garden";
+import { gardenTitle, mountGarden } from "./garden-view";
+import { choiceButtons } from "./choice-buttons";
 import { recordSceneExposure } from "./learning";
 import { shuji } from "./minigames/shuji";
 import type { MinigameTarget } from "./minigames/types";
@@ -26,7 +22,6 @@ import { hints } from "./reading";
 import type { Hint } from "./reading";
 import { colors, ruby, scenes } from "./scenes";
 import type { ChoiceAction, PaintColor, SceneId } from "./scenes";
-import { packets } from "./seed-packet";
 import { canVisit, parkScene } from "./street";
 import { startErrand } from "./trial";
 import type { QuestTarget } from "./quests";
@@ -142,24 +137,14 @@ const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, f
 for (const opener of document.querySelectorAll("[data-open-notebook]")) opener.addEventListener("click", () => maskChrome());
 notebook.addEventListener("click", () => maskChrome());
 const speechSound = makeDialogueSound();
-const sprouts = { flower: flowerSprout, komatsuna: komatsunaSprout };
-const gifts = { flower: flowerGift, komatsuna: komatsunaGift };
-const puddleMessage = "あっ、みずたまり！ メモの おやすみを たしかめよう。";
-const gardenTitle = `むぎの${ruby("畑", "はたけ")}`;
-const firstGardenTitle = `${ruby("初", "はじ")}めての${ruby("畑", "はたけ")}`;
-const seedLabels = { flower: ruby("花", "はな"), komatsuna: ruby("小松菜", "こまつな") };
-const actionLabels: Record<ChoiceAction, string> = {
-  cover: `${ruby("土", "つち")}を かぶせる`,
-  water: `${ruby("水", "みず")}を やる`,
-  deliver: `むぎに <span class="note-phrase">${ruby("苗", "なえ")}を${ruby("届", "とど")}ける</span>`,
-  gate: `${ruby("門", "もん")}で${ruby("待", "ま")}つ`,
-  home: `かごを${ruby("持", "も")}って${ruby("帰", "かえ")}る`,
-  hall: `${ruby("集会所", "しゅうかいじょ")}へ${ruby("行", "い")}く`,
-  leave: "じょうろを おいておく",
-};
-
+const gardenView = mountGarden(actions, {
+  current: () => progress, persist: () => persist(), day: () => day,
+  setTitle: (html) => { title.innerHTML = html; },
+  feedback: (text) => { feedback.textContent = text; },
+  complete: (id, message) => complete(id, message), retry: (id, message) => retry(id, message),
+  render: () => render(), focusTitle: () => title.focus({ preventScroll: true }), renderNote: (id) => renderNote(id),
+});
 let shownScene: SceneId | null = null;
-let soilSwipe: { pointer: number; x: number; y: number } | undefined;
 
 function renderFurigana(): void {
   document.documentElement.classList.toggle("furigana-off", !showFurigana);
@@ -260,64 +245,6 @@ function renderNote(id: SceneId | null): void {
     signature.textContent = scenes[id].signature;
   }
   showGloss();
-}
-
-function plotArt(seed: Seed, stage: string): string {
-  const art = stage === "delivered" ? gifts[seed] : stage === "sprout" ? sprouts[seed] : packets[seed].art;
-  const alt = stage === "sprout" ? `${packets[seed].label}の め` : "";
-  return `<img src="${art}" width="40" height="40" alt="${alt}">`;
-}
-
-function renderGarden(): string {
-  const { garden } = progress;
-
-  if (garden.stage === "choose") {
-    if (!progress.street.metMugi) {
-      title.innerHTML = gardenTitle;
-      return progress.street.greetingLine === null
-        ? `<p class="intro">むぎをタップして${ruby("話", "はな")}そう。</p>`
-        : greetingCard(progress.street.greetingLine, false);
-    }
-    title.innerHTML = `むぎの${ruby("種", "たね")}`;
-    return `<div class="choices">
-        ${(["flower", "komatsuna"] as const).map((seed) => `
-          <button class="seed" data-seed="${seed}" type="button">
-            <img src="${packets[seed].art}" width="48" height="48" alt="">
-            <strong>${seedLabels[seed]}</strong>
-          </button>`).join("")}
-      </div>`;
-  }
-
-  const { seed, stage } = garden;
-  const puddle = stage === "sprout" && progress.attempts.sprout?.retried === true;
-  const messages = {
-    seeds: "たねを はたけに おいたよ。",
-    covered: "たねに つちを かぶせたよ。",
-    planted: `${packets[seed].label}の たねを うえたよ。むぎが にっこり。`,
-    sprout: puddle ? puddleMessage : `${packets[seed].label}の めが でたよ。`,
-    delivered: seed === "flower"
-      ? "むぎに なえを とどけたよ。はなが さいたら、まちに わけようね。"
-      : "むぎに なえを とどけたよ。こまつなを そだてて、おすそわけしようね。",
-  };
-  if (stage === "planted" || stage === "delivered") title.innerHTML = firstGardenTitle;
-  const art = stage === "sprout" ? `<span class="plot-sprout">${plotArt(seed, stage)}</span>` : plotArt(seed, stage);
-  const plot = `<div id="plot" class="plot" data-stage="${stage}" ${puddle ? "data-wet" : ""} role="status">
-    ${art}<p id="plot-message">${messages[stage]}</p>
-  </div>`;
-  if (stage === "sprout") return plot + choiceButtons(scenes.sprout.actions);
-
-  return `${stage === "seeds" || stage === "covered" ? choiceButtons(["cover", "water"], stage === "covered" ? "cover" : undefined) : ""}
-    ${plot}
-    ${stage === "planted" ? `<div class="teacher-invite">
-      <p>せんせい「あら。${ruby("雨", "あめ")}の${ruby("字", "じ")}に、ほんとの${ruby("雨", "あめ")}。」</p>
-      <button type="button" class="quiet-button" data-action="visit-teacher">${ruby("習字", "しゅうじ")}をのぞく</button>
-    </div><p class="after-action">つぎの ひに、はたけを のぞいてみよう。</p>` : ""}`;
-}
-
-function choiceButtons(choices: readonly ChoiceAction[], disabled?: ChoiceAction): string {
-  return `<div class="choices">${choices.map((action) =>
-    `<button type="button" data-action="${action}" ${action === disabled ? "disabled" : ""}>${actionLabels[action]}</button>`,
-  ).join("")}</div>`;
 }
 
 function renderPark(id: SceneId | null): string {
@@ -438,7 +365,7 @@ function renderView(): void {
   if (id) title.innerHTML = scenes[id].title;
 
   switch (progress.place) {
-    case "garden": actions.innerHTML = renderGarden(); break;
+    case "garden": actions.innerHTML = gardenView.render(); break;
     case "park": actions.innerHTML = renderPark(id); break;
     case "paint": actions.innerHTML = renderPaint(id); break;
     case "pond":
@@ -605,43 +532,9 @@ function retry(id: SceneId, message: string): void {
   feedback.textContent = message;
 }
 
-function waterSprout(): void {
-  markAttempt(progress, "sprout", "retried");
-  persist();
-  renderNote("sprout");
-  const plot = actions.querySelector<HTMLElement>("#plot")!;
-  plot.setAttribute("data-wet", "");
-  plot.querySelector("#plot-message")!.textContent = puddleMessage;
-  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    plot.querySelector(".plot-sprout")!.animate(
-      [{ transform: "scale(1)" }, { transform: "scale(1.14)", offset: 0.35 }, { transform: "scale(1)" }],
-      { duration: 360, easing: "ease-out" },
-    );
-  }
-}
-
 function handleSceneAction(action: string, id: SceneId): void {
   const scene = scenes[id];
   if (!(scene.actions as readonly string[]).includes(action)) return;
-
-  if (id === "plant" && (action === "water" || action === "cover")) {
-    const garden = tendGarden(progress.garden, action, day);
-    if (garden === progress.garden) {
-      markAttempt(progress, id, "retried");
-      persist();
-      document.querySelector("#plot-message")!.textContent = "たねが ういてきた！ むぎが つちを よせてくれたよ。";
-    } else {
-      progress.garden = garden;
-      if (garden.stage === "planted") {
-        complete(id, "");
-      } else {
-        persist();
-        render();
-        actions.querySelector<HTMLButtonElement>('[data-action="water"]')!.focus({ preventScroll: true });
-      }
-    }
-    return;
-  }
 
   if ("order" in scene) {
     const paint = id === "paint" ? progress.paint : progress.reviewPaint;
@@ -654,16 +547,12 @@ function handleSceneAction(action: string, id: SceneId): void {
   }
 
   if (action !== scene.answer) {
-    if (id === "sprout") waterSprout();
-    else if (id === "parkClosed" || id === "parkInside") retry(id, "おしらせを もういちど よんでみよう。");
+    if (id === "parkClosed" || id === "parkInside") retry(id, "おしらせを もういちど よんでみよう。");
     else retry(id, "メモを もういちど よんでみよう。");
     return;
   }
 
-  if (id === "sprout" && progress.garden.stage === "sprout") {
-    progress.garden = { stage: "delivered", seed: progress.garden.seed };
-    complete(id, "");
-  } else if (id === "parkInside") {
+  if (id === "parkInside") {
     progress.raincoat = { earned: true, wearing: false };
     complete(id, "みんなに あえたよ。きいろい レインコートを もらったよ。");
   } else if (id === "parkClosed") {
@@ -723,11 +612,8 @@ actions.addEventListener("click", (event) => {
     advanceGreeting(action === "dialogue-skip");
   } else if (action === "visit-teacher") {
     goTo("brush");
-  } else if (seed && progress.garden.stage === "choose" && progress.street.metMugi) {
-    progress.garden = { stage: "seeds", seed: seed as Seed };
-    persist();
-    render();
-    title.focus({ preventScroll: true });
+  } else if (seed && gardenView.handle("seed", button)) {
+    // handled by the garden view
   } else if (action === "coat" && progress.raincoat.earned) {
     progress.raincoat.wearing = !progress.raincoat.wearing;
     persist();
@@ -739,6 +625,8 @@ actions.addEventListener("click", (event) => {
     persist();
     render();
     title.focus({ preventScroll: true });
+  } else if (action && (id === "plant" || id === "sprout") && gardenView.handle(action, button)) {
+    // handled by the garden view
   } else if (action && id) {
     handleSceneAction(action, id);
   } else if (handlePaintSelection(button, id)) {
@@ -750,21 +638,6 @@ actions.addEventListener("click", (event) => {
     actions.querySelector<HTMLButtonElement>(`[data-${attribute}="${button.dataset[field]}"]`)!.focus({ preventScroll: true });
   }
 });
-
-actions.addEventListener("pointerdown", (event) => {
-  if (!(event.target as Element).closest('.plot[data-stage="seeds"]') || event.button !== 0) return;
-  soilSwipe = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
-  actions.setPointerCapture(event.pointerId);
-});
-actions.addEventListener("pointerup", (event) => {
-  if (soilSwipe?.pointer !== event.pointerId) return;
-
-  const distance = Math.hypot(event.clientX - soilSwipe.x, event.clientY - soilSwipe.y);
-  soilSwipe = undefined;
-  if (distance >= 24 && progress.garden.stage === "seeds") handleSceneAction("cover", "plant");
-});
-actions.addEventListener("pointercancel", () => { soilSwipe = undefined; });
-actions.addEventListener("lostpointercapture", () => { soilSwipe = undefined; });
 
 function resumeVisit(): boolean {
   if (promoteGarden(progress, day)) return true;
