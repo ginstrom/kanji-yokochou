@@ -275,3 +275,5 @@ Startable-content check: the test-local table for 10級 checks `ledger` covers `
 Deviations: none from C5/C6. The trial test "ignores studyGrade and the existing chapter value" now sets `studyGrade = "9"` and `chapter = "9"` (same meaning). The step 02 N2 leftovers were not touched (none of those lines changed).
 
 For later steps: `newProgress` returns `pup: null, start: null`; nothing writes them yet (step 05). `noneOwned` and `chapters` are ready for `onboardingStep`/`commitName`.
+
+**Review round 1 (opus), 2026-12-04: clean.** Report `.git/orchestrator/reports/04-reviewer-1.md`; reviewer reruns #1456–1460 (1219 tests; browser 256/256). Found: N1 (non-blocking), `main.ts:440` hides the playtest 9級 map button only when `chapter === "9"`. Fixed: none. Disputed: none. Coordinator decision: N1 deferred to the index follow-up `grade-9-chapter` (use `atLeast(progress.chapter, "9")` then). Carried to step 05 (index, "Notes carried between steps"): the name sheet must save exactly the value `validateName` returns.

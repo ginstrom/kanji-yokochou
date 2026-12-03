@@ -29,7 +29,7 @@
 | 01 | [01-save-reader-reset.md](01-save-reader-reset.md) | `readSave` reads only the current version and resets older, versionless or invalid saves with a status line; newer saves refused; no backups; migration chain, legacy types and v1–v5 fixtures removed from `progress.ts`; two-tab tests rebuilt on current-version fixtures | — | **yes** (save logic) | done (`d7780a1`) |
 | 02 | [02-compat-removal.md](02-compat-removal.md) | Remaining compatibility code removed from `brush.ts`, `learning.ts`, `scheduler.ts`, `rewards.ts`, `garden.ts`, `minigames/shuji.ts`; validators lose `legacy`; a source-scan test proves no old-version reader remains | 01 | **yes** (save and data logic) | done (`0af8c35`) |
 | **Slice 2** | | **naming** (with the v7 save it shares with slice 3) | | | |
-| 03 | [03-pup-name.md](03-pup-name.md) | Pure `src/pup-name.ts`: `validateName` (the §5.2 table), `pupName`, `pupNamePlain`, escaping, suggestions, fallbacks | — | no | done (`5793501`) |
+| 03 | [03-pup-name.md](03-pup-name.md) | Pure `src/pup-name.ts`: `validateName` (the §5.2 table), `pupName`, `pupNamePlain`, escaping, suggestions, fallbacks | — | no | done (`58c8928`) |
 | 04 | [04-grades-save-v7.md](04-grades-save-v7.md) | `src/chapters.ts` (grades, `GradeId`, registry, `startableGrades`, `gradeLabel`, startable-content check); save v7 (`pup`, `start`, string `chapter` and `studyGrade`); `Chapter` → `GradeId` in street, trial, quests, neighborhood and main; `isBehind` by `gradeIndex` | 02, 03 | **yes** (save shape, two-tab rules) | done (`7c25c26`) |
 | 05 | [05-name-sheet.md](05-name-sheet.md) | Pure `src/onboarding.ts` (`onboardingStep`, `commitName`, `commitStart`); `src/onboarding-view.ts` name sheet (new mode, IME-safe validation, focus); `#onboarding` section; `main.ts` shows it before the move-in; slots N1 and N2 | 04 | **yes** (onboarding state machine, IME input) | pending |
 | 06 | [06-name-slots-rename.md](06-name-slots-rename.md) | Slots N3 (nameplate) and N4 (手帳 heading); 名前を 変える in 思い出 opens the sheet in rename mode as a `<dialog>` with やめる; renamed status line; masking of a kanji name during a write card | 05 | no | pending |
@@ -255,10 +255,14 @@ DOM hooks (QA scripts rely on them): `<section id="onboarding" aria-labelledby="
 - Every step row is `done` with its commit hash, and the planner defaults below are accepted or overridden.
 - Owned by the user, outside this plan: the review of every `provisional` string (§A.6 and appendix B, including the carried items), and the phone playtest in design §7.
 
+## Notes carried between steps
+
+- **To step 05 (step 04 review):** `validCurrent` accepts a stored `pup` only when it equals exactly what `validateName(pup.name, pup.reading ?? "")` returns (normalised, trimmed, reading converted to hiragana). The name sheet must save `result.value` from `validateName`, never the raw field text, or the next load resets the save.
+
 ## Follow-ups (out of this plan)
 
 - `tobikyu` (design §4.4): 「級を 変える」, the placement check and `suggestGrade`. Needs two startable 級.
-- `grade-9-chapter` (release plan M4): 9級 ledger, items, stroke data, trial, errands; the registry marks 9級 `startable` and the picker appears. Needs its own architecture brief.
+- `grade-9-chapter` (release plan M4): 9級 ledger, items, stroke data, trial, errands; the registry marks 9級 `startable` and the picker appears. Needs its own architecture brief. With it, hide the playtest 9級 map button with `atLeast(progress.chapter, "9")` instead of `progress.chapter === "9"` (`main.ts:440`, step 04 review N1, deferred by the coordinator).
 - Release plan M1 (Capacitor shell spike, storage adapter), M2 (10級 content complete), M3 (10級-only beta on TestFlight and Play testing), M5 (store launch, format freeze and the return of lossless migrations), and the store and children's-policy work in release plan §6–§8.
 - Later copy options (design §A.4): grade-aware chrome style and a "ruby only above my 級" furigana mode.
 
