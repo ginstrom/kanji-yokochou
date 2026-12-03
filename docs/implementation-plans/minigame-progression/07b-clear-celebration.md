@@ -265,3 +265,8 @@ $R run --label "07b engineer" -- npm run sprites:check
 - [ ] Index row 07b set to `done` with the commit hash, commit `Step 07b: 習字 clear celebration and progress feedback`.
 
 ## 7. Execution record
+
+## Carried from step 05 round 3 review
+
+- Align the 「ランクの 見方」 summary (`src/style.css:694`, flex summary puts ruby and plain text at different heights): wrap the label in a span or use `align-items: baseline`.
+- Keep 「先生に 見せる」 on one line at 320 px (it wraps with 「る」 alone), in both furigana modes.
