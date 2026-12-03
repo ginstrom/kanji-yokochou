@@ -39,23 +39,35 @@ export function stageLabel(plot: Plot | undefined): string {
   }
 }
 
-/** The opening plant on its rainy sprout day is not asking for water: the note says watering is off today. */
-export function needsWater(g: Garden, plot: Plot | undefined, day: number): boolean {
-  if (plot?.stage !== "growing" || plot.wateredOn === day) return false;
-  return !(g.opening === "sprout" && plot.cell === g.openingCell);
+/**
+ * The garden's own rain days, the day-based part of the scene's rainy rule (design §5.6): the opening's planting day,
+ * its sprout day, the day the seedling was delivered, and the park's rain days.
+ */
+export function gardenRain(p: Progress, day: number): boolean {
+  const { garden, evidence } = p;
+  return garden.opening === "sprout" || (garden.opening === "planted" && garden.plantedOn === day) ||
+    evidence.sprout?.day === day || evidence.parkClosed?.day === day || evidence.parkInside?.day === day;
+}
+
+/**
+ * A growing plot not watered today asks for water, except on a rain day (`rain`, or the sprout day, whose note says
+ * watering is off). Display only: watering still works and only watering counts for growth.
+ */
+export function needsWater(g: Garden, plot: Plot | undefined, day: number, rain = false): boolean {
+  return plot?.stage === "growing" && plot.wateredOn !== day && !rain && g.opening !== "sprout";
 }
 
 /** 「{n}番：{状態}」 for the status line, n = cell + 1 (PD19), with ruby. */
-export function cellStatus(g: Garden, cell: number, day: number): string {
+export function cellStatus(g: Garden, cell: number, day: number, rain = false): string {
   const plot = plotAt(g, cell);
   const state = !plot ? `${ruby("空", "あ")}いている`
     : plot.stage === "hole" ? ruby("穴", "あな")
-    : `${catalog[plot.seed!].name}、${stageLabel(plot)}${needsWater(g, plot, day) ? `、${ruby("水", "みず")}が ほしい` : ""}`;
+    : `${catalog[plot.seed!].name}、${stageLabel(plot)}${needsWater(g, plot, day, rain) ? `、${ruby("水", "みず")}が ほしい` : ""}`;
   return `${cell + 1}${ruby("番", "ばん")}：${state}`;
 }
 
 /** The cell's accessible name: the status words with bare kanji. */
-export const cellName = (g: Garden, cell: number, day: number): string => plainText(cellStatus(g, cell, day));
+export const cellName = (g: Garden, cell: number, day: number, rain = false): string => plainText(cellStatus(g, cell, day, rain));
 
 /** During the opening, once a hole is dug, only that cell is active (design §4.4 step 3). */
 export const cellLocked = (g: Garden, cell: number): boolean =>

@@ -7,6 +7,7 @@ import type { Speaker } from "./dialogue";
 import { cueIfSound, makeDialogueSound } from "./dialogue-sound";
 import { gardenTitle, mountGarden } from "./garden-view";
 import { openingPlot } from "./garden";
+import { gardenRain } from "./plot-board";
 import { choiceButtons } from "./choice-buttons";
 import { recordSceneExposure } from "./learning";
 import { shuji } from "./minigames/shuji";
@@ -323,9 +324,7 @@ function renderView(): void {
   const dryReview = id === "reviewDry" ||
     (!onMap && progress.place === "review" && !id && progress.evidence.reviewDry?.day === day);
   const rainy = !dryReview && (
-    garden.opening === "sprout" || (garden.opening === "planted" && garden.plantedOn === day)
-    || progress.evidence.sprout?.day === day || progress.evidence.parkClosed?.day === day
-    || progress.evidence.parkInside?.day === day || id === "parkClosed" || id === "parkInside"
+    gardenRain(progress, day) || id === "parkClosed" || id === "parkInside"
     || id === "reviewWet" || id === "reviewParkClosed" || id === "reviewParkInside"
   );
 
@@ -373,7 +372,7 @@ function renderView(): void {
   if (id) title.innerHTML = scenes[id].title;
 
   switch (progress.place) {
-    case "garden": actions.innerHTML = gardenView.render(); break;
+    case "garden": gardenView.refresh(); break; // keeps the board's status line element across renders
     case "park": actions.innerHTML = renderPark(id); break;
     case "paint": actions.innerHTML = renderPaint(id); break;
     case "pond":

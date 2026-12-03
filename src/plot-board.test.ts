@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cover, dig, growPlots, openingPlot, plotAt, sow, water } from "./garden";
 import type { Garden, Growth, Plot } from "./garden";
-import { act, cellActions, cellLocked, cellName, cellStatus, choosePacket, deliver, pickerSeeds, stageLabel } from "./plot-board";
+import { act, cellActions, cellLocked, cellName, cellStatus, choosePacket, deliver, gardenRain, needsWater, pickerSeeds, stageLabel } from "./plot-board";
 import { finishScene, newProgress, promoteGarden, readSave, saveKey } from "./progress";
 import type { Progress } from "./progress";
 import { addSeeds, seedCount } from "./rewards";
@@ -74,9 +74,20 @@ describe("cell names", () => {
     expect(cellStatus(g, 2, D)).toContain("<ruby>小松菜<rt>こまつな</rt></ruby>");
   });
 
-  it("does not ask for water on the opening plot on its rainy sprout day", () => {
-    const g: Garden = { ...board(growing(8, 1, D - 1, "flower")), opening: "sprout", openingCell: 8 };
+  it("does not ask for water on any plot on the rainy sprout day", () => {
+    const g: Garden = { ...board(growing(8, 1, D - 1, "flower"), growing(10, 0, D - 1)), opening: "sprout", openingCell: 8 };
     expect(cellName(g, 8, D)).toBe("9番：花、芽");
+    expect(cellName(g, 10, D)).toBe("11番：小松菜、種");
+    expect(needsWater(g, plotAt(g, 10), D)).toBe(false);
+  });
+
+  // Review round 1, N2 (coordinator): on a rain day nothing asks for water. Display only: 水を やる is still offered,
+  // and only watering sets wateredOn (design §4.4/§5.6 growth needs a watered day).
+  it("does not ask for water on a rain day, but still offers 水を やる", () => {
+    const g = board(growing(2, 2, D - 1));
+    expect(cellName(g, 2, D, true)).toBe("3番：小松菜、葉っぱ");
+    expect(cellStatus(g, 2, D, true)).not.toContain("ほしい");
+    expect(summary(g, 2)).toEqual(["water:水を やる"]);
   });
 });
 
@@ -245,5 +256,22 @@ describe("migrated v4 saves on the board", () => {
     const next = growPlots(p.garden, D + 1).garden;
     expect(openingPlot(next)!.growth).toBe(2);
     expect(growPlots(next, D + 2).grew).toBe(0);
+  });
+});
+
+describe("rain on the garden (the scene's rain, design §5.6 rainy-scene rule)", () => {
+  it("rains on the planting day, the sprout day, the delivery day and the park's rain days", () => {
+    const p = met();
+    expect(gardenRain(p, D)).toBe(false);
+    p.garden = { ...board(growing(8, 0, D)), opening: "planted", plantedOn: D, openingCell: 8 };
+    expect(gardenRain(p, D)).toBe(true);
+    p.garden = { ...p.garden, opening: "sprout" };
+    expect(gardenRain(p, D + 1)).toBe(true);
+    p.garden = { ...p.garden, opening: "delivered" };
+    p.evidence.sprout = { variant: "mugi-rain-01", day: D + 1, hinted: false, retried: false };
+    expect(gardenRain(p, D + 1)).toBe(true);
+    expect(gardenRain(p, D + 2)).toBe(false);
+    p.evidence.parkClosed = { variant: "park-closed-01", day: D + 3, hinted: false, retried: false };
+    expect(gardenRain(p, D + 3)).toBe(true);
   });
 });

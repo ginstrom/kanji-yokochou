@@ -13,12 +13,15 @@ import { choiceButtons } from "./choice-buttons";
 import { greetingCard } from "./dialogue";
 import { doorstepCells, gridCells, openingPlot, plotAt } from "./garden";
 import type { Garden, Plot, Seed } from "./garden";
-import { act, cellActions, cellLocked, cellName, cellStatus, choosePacket, deliver, needsWater, pickerSeeds, stageLabel } from "./plot-board";
+import {
+  act, cellActions, cellLocked, cellName, cellStatus, choosePacket, deliver, gardenRain, needsWater, pickerSeeds, stageLabel,
+} from "./plot-board";
 import type { BoardAction, Outcome } from "./plot-board";
 import type { Progress } from "./progress";
 import { packets } from "./seed-packet";
 import { ruby, scenes } from "./scenes";
 import type { SceneId } from "./scenes";
+import { createTapGuard } from "./tap-guard";
 
 /** C12. `render` and `focusTitle` and `renderNote` are additive deps: the view re-renders and focuses through main's own helpers. */
 export interface GardenViewDeps {
@@ -77,6 +80,8 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
   let selectedDay: number | null = null;
   let line: string | null = null;
   let picking = false;
+  /** Each action redraws the row under the finger: taps on actions, picks and やめる within 400 ms are ignored. */
+  const guard = createTapGuard(() => performance.now());
 
   function title(progress: Progress): string {
     const { garden } = progress;
@@ -90,7 +95,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     }
   }
 
-  function cell(progress: Progress, index: number, day: number): string {
+  function cell(progress: Progress, index: number, day: number, rain: boolean): string {
     const { garden } = progress;
     const plot = plotAt(garden, index);
     const locked = cellLocked(garden, index);
@@ -98,10 +103,10 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     const watered = plot?.stage === "growing" && plot.wateredOn === day;
     const attributes = [
       `data-cell="${index}"`, `data-stage="${plot?.stage ?? "empty"}"`, `aria-pressed="${index === selected}"`,
-      `aria-label="${cellName(garden, index, day)}"`, locked ? 'aria-disabled="true"' : "",
+      `aria-label="${cellName(garden, index, day, rain)}"`, locked ? 'aria-disabled="true"' : "",
       doorstepCells.includes(index) ? "data-doorstep" : "", watered ? "data-watered" : "", wet ? "data-wet" : "",
     ].filter(Boolean).join(" ");
-    const badge = needsWater(garden, plot, day) ? `<img class="cell-badge" src="${waterBadge}" width="20" height="20" alt="">` : "";
+    const badge = needsWater(garden, plot, day, rain) ? `<img class="cell-badge" src="${waterBadge}" width="20" height="20" alt="">` : "";
     return `<button type="button" class="cell" ${attributes}>
       <img class="cell-tile" src="${plot ? tiles[plot.stage] : soilTile}" alt="">${plot ? plantArt(plot) : ""}${badge}
       <span class="cell-label">${stageLabel(plot)}</span></button>`;
@@ -123,6 +128,14 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
   }
 
   function render(): string {
+    const view = parts();
+    return typeof view === "string" ? view : view.top + statusElement(view.status) + view.bottom;
+  }
+
+  const statusElement = (html: string): string => `<p id="board-status" class="board-status" role="status">${html}</p>`;
+
+  /** The garden as a string, or, for the board, the parts around the status line (which `refresh` keeps in place). */
+  function parts(): string | { top: string; status: string; bottom: string } {
     const progress = deps.current();
     const { garden } = progress;
     const day = deps.day();
@@ -158,23 +171,36 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     deps.setTitle(title(progress));
 
     const puddle = progress.attempts.sprout?.retried === true;
-    const status = line ?? (selected !== null ? cellStatus(garden, selected, day) : openingLine(garden, puddle));
+    const rain = gardenRain(progress, day);
+    const status = line ?? (selected !== null ? cellStatus(garden, selected, day, rain) : openingLine(garden, puddle));
     const hint = garden.opening === "planting" && garden.openingCell === null ? " hint-doorstep" : "";
-    return `${garden.opening === "sprout" ? choiceButtons(scenes.sprout.actions) : ""}
+    const top = `${garden.opening === "sprout" ? choiceButtons(scenes.sprout.actions) : ""}
     <div class="board${hint}" role="group" aria-label="${garden.opening === "planting" ? "どこに 植える？" : "畑"}">
-      ${Array.from({ length: gridCells }, (_, index) => cell(progress, index, day)).join("")}
-    </div>
-    <p id="board-status" class="board-status" role="status">${status}</p>
-    ${actionRow(progress, day)}
+      ${Array.from({ length: gridCells }, (_, index) => cell(progress, index, day, rain)).join("")}
+    </div>`;
+    const bottom = `${actionRow(progress, day)}
     ${garden.opening === "planted" ? `<div class="teacher-invite">
       <p>せんせい「あら。${ruby("雨", "あめ")}の${ruby("字", "じ")}に、ほんとの${ruby("雨", "あめ")}。」</p>
       <button type="button" class="quiet-button" data-action="visit-teacher">${ruby("習字", "しゅうじ")}をのぞく</button>
     </div><p class="after-action">つぎの ひに、はたけを のぞいてみよう。</p>` : ""}`;
+    return { top, status, bottom };
   }
 
-  /** Re-renders the garden in place, title included. */
+  /**
+   * Re-renders the garden in place, title included. A status line already on screen stays the same element (a live
+   * region announces changes to its text, not a freshly inserted one); only its content changes, and only when new.
+   */
   function refresh(): void {
-    actions.innerHTML = render();
+    const view = parts();
+    const status = actions.querySelector<HTMLElement>(":scope > #board-status");
+    if (typeof view === "string" || !status) {
+      actions.innerHTML = typeof view === "string" ? view : view.top + statusElement(view.status) + view.bottom;
+      return;
+    }
+    for (const child of [...actions.childNodes]) if (child !== status) child.remove();
+    status.insertAdjacentHTML("beforebegin", view.top);
+    status.insertAdjacentHTML("afterend", view.bottom);
+    if (status.innerHTML !== view.status) status.innerHTML = view.status;
   }
 
   const cellButton = (index: number): HTMLButtonElement | null =>
@@ -312,6 +338,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       select(Number(cell));
       return true;
     }
+    if ((board !== undefined || pick !== undefined || button.hasAttribute("data-board-close")) && !guard.allow()) return true;
     if (board !== undefined) {
       if (cellActions(progress.garden, selected ?? -1, deps.day()).some((b) => b.action === board && !b.disabled)) {
         boardAction(board as BoardAction);
@@ -354,7 +381,9 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     const distance = Math.hypot(event.clientX - soilSwipe.x, event.clientY - soilSwipe.y);
     soilSwipe = undefined;
     if (distance < 24 || selected === null) return;
-    if (plotAt(deps.current().garden, selected)?.stage === "seeded") boardAction("cover");
+    if (plotAt(deps.current().garden, selected)?.stage !== "seeded") return;
+    guard.arm();
+    boardAction("cover");
   });
   actions.addEventListener("pointercancel", () => { soilSwipe = undefined; });
   actions.addEventListener("lostpointercapture", () => { soilSwipe = undefined; });
