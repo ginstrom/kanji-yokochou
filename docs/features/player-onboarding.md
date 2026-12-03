@@ -27,4 +27,4 @@
 - Open items carried over from `minigame-progression` for the copy pass:
   - Japanese review of the provisional copy.
   - Homophone neighbours on write cards.
-  - Whether screen-reader names should include the ruby text.
+  - (Decided 2026-12-04, user: screen readers do not read furigana. Applied as a standalone fix on branch `fix/rt-aria-hidden`; keep it true for all new copy.)
