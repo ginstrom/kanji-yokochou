@@ -4,7 +4,9 @@
 
 ## 1. Identity and objective
 
-**Step 13.** Add one provisional kana-prompt practice writing item (`p10-write-{romaji}-01`) for each of the 77 10級 kanji other than 雨・土・水, which already have one. Widen `WriteItem.answer` to `Kanji10`. After this step every kanji that has a stroke guide also has a prompt, so its `write` card is playable in 習字 おけいこ and in えらんだ 字. No UI code changes: the `write` card (step 06) and the adapter's `content()` check (contract C6) already pick the new items up.
+**Step 13.** Add one provisional kana-prompt practice writing item (`p10-write-{romaji}-01`) for each of the 77 10級 kanji other than 雨・土・水, which already have one. Widen `WriteItem.answer` to `Kanji10`. After this step every kanji has a prompt, so every **served** kanji (step 10's `servedKanji`: 一 右 雨 円 王 音 下 火 花 貝 土 水) has a playable `write` card as soon as step 06 builds the card UI. Prompts for unserved kanji wait, unused, until the served list widens. No UI code changes: the `write` card (step 06) and the adapter's `content()` check (contract C6) pick the new items up.
+
+**Re-sequenced (2026-12-03).** This step now runs after step 11 and before step 06 (coordinator decision A), so step 06 builds and tests `write` cards for all 12 served kanji. It needs only step 10 (`WriteItem.answer: Kanji10`) and may run in parallel with step 11 (both edit `src/content-check.ts`: land 11 first or rebase).
 
 ## 2. Requirements and context
 
@@ -13,6 +15,7 @@
 - **Assumption A2.** One prompt per kanji is enough for this slice; more variants come later.
 - **Learning honesty (design §6).** `write` visits use this one fixed prompt per kanji, so `unaided` counts once per kanji by the first-answer rule. Do not add a second variant.
 - **§4.1 `write` card.** The card shows `before`, the boxed `kana` and `after` (for example 「［あめ］の 中を あるく。」). The target kanji never appears in the DOM. Every other kanji in `before`/`after` carries ruby and must be a 10級 kanji (existing check). Prefer kana for any word you are unsure of.
+- **Copy style (index "Copy", exception 1).** The rest of the game's copy moved to natural kanji with furigana on 2026-12-03, but prompts deliberately keep the 10級 exam's format: kanji only from the study 級 (10級) with ruby, everything else in kana, with 分かち書き spaces, as in the existing 雨・土・水 prompts. Reasons: the trial and mock items use this format, so practice matches the exam; and an above-級 kanji next to the box would be one more thing to read before the child can answer. Use 10級 kanji where a lower-grade textbook would (for example 「[あめ]の 中(なか)を あるく。」 keeps 中), not only where you are sure.
 - **Planner default PD14.** The step engineer drafts the prompts under these rules. Provenance on each new item: `source "original"`, `author "engineer-draft"`, `basis "kanken-10-sample-section-7"` (the existing write basis), `reviewer null`, `reviewStatus "provisional"`, `reviewedOn null`. Copy review belongs to the user. The three existing `p10-write-ame-01`, `p10-write-tsuchi-01` and `p10-write-mizu-01` items are unchanged (keep `author "designer-draft"`).
 - **Copy style.** Hiragana with spaces between phrases, as in the existing items. Short (one clause), concrete, friendly, and set in the game's neighbourhood or a child's day where possible. No harsh or negative content.
 
@@ -23,7 +26,7 @@
 ```ts
 // src/brush.ts
 export type BrushCharacter = Kanji10;           // widened; handCharacters = ["雨", "土", "水"] replaces brushCharacters
-export function hasGuide(kanji: Kanji10): boolean;   // guideFor(kanji) !== undefined
+export function hasGuide(kanji: Kanji10): boolean;   // isServed(kanji) && guideFor(kanji) !== undefined: the minigames' playable check
 // src/strokes/index.ts
 export function guideFor(kanji: Kanji10): StrokeGuide | undefined;
 export function guidedKanji(): Kanji10[];       // ledger order
@@ -31,7 +34,7 @@ export function guidedKanji(): Kanji10[];       // ledger order
 
   If step 10 already made `WriteItem.answer` a `Kanji10` through the `BrushCharacter` alias, confirm it and change the declaration to `Kanji10` explicitly.
 - **Step 04 (contract C5):** `src/curriculum-items.ts` exports `practiceWriteItem(kanji: Kanji10): WriteItem | undefined` (the served practice write item for that kanji). It must return the new items without change; if it was written for the three hand kanji only, generalise it.
-- **Step 06/C6:** `shuji.content(kanji, "write")` is `hasGuide(k) && !!practiceWriteItem(k)`. Before step 11 lands only 雨・土・水 have guides, so new prompts become playable as guides land; this step can run in parallel with steps 11–12 (index parallel group).
+- **Step 05/C6:** `shuji.content(kanji, "write")` is `hasGuide(k) && !!practiceWriteItem(k)`, and `hasGuide(k)` is `isServed(k) && guideFor(k) !== undefined` (step 10). So a prompt is playable only for a served kanji with a guide; after step 11 that is the 12 served kanji. The `write` card UI arrives in step 06, after this step; until then the queue filter's `tasks` is `["order"]` and no `write` card is offered.
 - **Existing code (inspected at `e01fb12`):**
   - `src/curriculum-items.ts`: `writing(id, before, kana, after, answer)` builds a `WriteItem` with `provenance("write")` (author `designer-draft`). The practice items sit in the bank after the trial items (lines ~71–73). `ItemId` is `${"p"|"t"|"m"}10-${Task}-${string}`.
   - `src/content-check.ts` `itemProblems` for `write`: answer not in `before + kana + after`; no ruby in `kana`; `kanji === answer`; every kanji in `before + after` has ruby and the ruby bases are 10級 kanji. `contentProblems` also checks unique IDs, the pool prefix and that no practice sentence equals a trial sentence (`sentence()` = `before□after` with ruby stripped). `unapprovedServedItems()` drives `content:release-check`.
@@ -71,7 +74,8 @@ Write the tests first (Vitest, explicit data, no DOM).
 - `contentProblems()` is empty for the shipped bank; a fixture item containing its answer in `after`, one with an un-rubied kanji, and one duplicating a trial sentence each produce a problem.
 - The homophone report lists every shared `kana` pair (日/火 and others), and each pair's `before□after` texts differ.
 - `unapprovedServedItems()` includes all 77 new IDs.
-- With the step 10/11 guide registry, for each `k` in `guidedKanji()`, `shuji.content(k, "write")` is true.
+- With the step 10/11 guide registry, `shuji.content(k, "write")` is true for each of the 12 served kanji and false for every unserved kanji (e.g. 森), although both have a prompt.
+- The content-check coverage report lists the prompts of served kanji first (a `served` group of 9 new + 3 existing), so the user's copy review can start with what players see.
 
 **Commands** (all through runlog):
 
@@ -86,7 +90,7 @@ $R run --label "13 engineer" -- npm run content:release-check
 
 `content:check` exits 0. `content:release-check` exits 1 and lists the 77 new prompts with the other provisional items and guides (expected).
 
-**Manual check:** `npm run dev` with `?playtest`, open 習字 → 字の かべ, choose a kanji with a guide other than 雨・土・水 (after step 11), toggle 「じぶんで」, and confirm the prompt shows with the boxed kana, ruby on other kanji, and no target kanji in the DOM (`document.body.innerHTML.includes(k)` is false while the card is open, before a correct check).
+**Manual check:** none in the browser (the `write` card UI is step 06, which runs next and browser-checks these prompts). Print each served kanji's prompt with `before`/`after` ruby stripped and check it by eye against the rules above; paste the 9 new served prompts into the execution record for the user's copy review.
 
 ## 6. Completion criteria
 

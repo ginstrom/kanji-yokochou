@@ -15,7 +15,7 @@
 
 **Outcome.** A short daily loop: open 習字, write the few kanji the scheduler offers, press つぎへ, watch ranks fill the wall, then spend the どんぐり on seeds and decorations for a garden that grows between visits. The town trial stays the only 級 gate.
 
-**Status: ready for planning,** slice by slice. Nothing blocks. §8 lists three non-blocking questions with recommended defaults, which this design assumes. All new Japanese copy is `provisional` and follows the 10級 first-route rule: it is served in the playtest build and must be reviewed before wider release (§A).
+**Status: ready for planning,** slice by slice. Nothing blocks. §8 lists three non-blocking questions with recommended defaults, which this design assumes. All new Japanese copy is `provisional`: it is served in the playtest build and must be reviewed before wider release. It was revised on 2026-12-03 to natural kanji with furigana, kept simple at 10級 (§A; every change is listed in §A.5).
 
 **Baseline.** Branch `feature/kanken10-first-route`, commit `158336a`.
 
@@ -50,7 +50,7 @@
 
 | ID | Requirement |
 | --- | --- |
-| R14 | The garden is a fixed 4×3 grid of plots (D7). Choosing Mugi's first packet puts that seed in the inventory and the other packet in the pocket (the inventory), then shows the grid: 「どこに うえる？」. |
+| R14 | The garden is a fixed 4×3 grid of plots (D7). Choosing Mugi's first packet puts that seed in the inventory and the other packet in the pocket (the inventory), then shows the grid: 「どこに 植える？」. |
 | R15 | Planting is: pick a spot → **あなを ほる** → **たねを まく** (choose a seed from the inventory) → **土を かぶせる** → **水を やる**. Watering before covering makes the seeds float up and offers another try, as the opening story does today. |
 | R16 | The first planting is the opening `plant` scene: Mugi's note「土をかぶせて、水を少し。」, the same reading evidence, the same retry, the same completion, the teacher's 習字 invitation, and the street opening. The next-day sprout, the 「今日は雨。水やりはお休み！」 note and delivering the seedling to Mugi all still work. |
 | R17 | A growing plant advances one stage (め → はっぱ → つぼみ → とれごろ) on a visit day after it was watered. Plants never wither. A ripe plant can be harvested, which empties the plot and returns a seed. |
@@ -67,12 +67,12 @@
 
 ### 2.2 Quality constraints
 
-- All UI, labels and errors are in Japanese. Every player-facing kanji carries ruby under the global furigana setting, except where it is the thing being tested (the `write` card never shows its target kanji).
+- All UI, labels and errors are in Japanese. Every player-facing kanji carries ruby under the global furigana setting, except where it is the thing being tested (the `write` card never shows its target kanji, even inside another word). Copy is natural Japanese in kanji with furigana, kept simple at 10級 (§A rules).
 - The layout works at 320 × 568 and 390 × 844, portrait, with no horizontal scroll. Tap targets are at least 44 × 44 px.
 - `prefers-reduced-motion: reduce` turns every new animation (dig, water, grow, rank frame shimmer, coin pop) into an instant state change.
 - No gesture is required: every swipe has a button equivalent. Colour is never the only signal; rank frames also carry their letter.
 - Saving stays one `localStorage.setItem` per action through `saveUnlessBehind`. A second tab can never duplicate a grant, a purchase or a seed.
-- No harsh failure states. Nothing says 不合格 or 「まちがい」; a missed write is 「また こんど」.
+- No harsh failure states. Nothing says 不合格 or 「まちがい」; a missed write is 「また 今度」.
 
 ### 2.3 Non-goals
 
@@ -82,11 +82,11 @@ Invaders (はたけ / ちょうちん), card games, 熟語 content and tasks, an
 
 | AC | Covers | Criterion |
 | --- | --- | --- |
-| AC1 | R1–R3 | From a fresh save that has planted, the first 習字 card is 雨 `order`. Pressing つぎへ after a check that scores ≥ 50 shows 「あした また」 and the next card. On a day with 6 never-seen playable kanji, exactly 5 are introduced. The `write` card for a kanji appears no earlier than the day after its `order` card was first graded good or easy. |
+| AC1 | R1–R3 | From a fresh save that has planted, the first 習字 card is 雨 `order`. Pressing つぎへ after a check that scores ≥ 50 shows 「明日 また 出るよ」 and the next card. On a day with 6 never-seen playable kanji, exactly 5 are introduced. The `write` card for a kanji appears no earlier than the day after its `order` card was first graded good or easy. |
 | AC2 | R3, R4 | つぎへ with no check skips with no grade change (card JSON identical). Reloading mid-visit returns to the same card with the same ink and the same best result. A card graded `again` in a session returns after 3 other cards (or next, if fewer remain). |
-| AC3 | R5, R6 | The wall shows 80 cells at 320 and 390 px with ≥ 44 px targets and no horizontal scroll. Cell states match a fixture save (grey, tried, D…S, じゅんびちゅう). Tapping 土 opens 土 in えらんだ 字; 「おけいこに もどる」 commits the grade and returns to the queue. |
+| AC3 | R5, R6 | The wall shows 80 cells at 320 and 390 px with ≥ 44 px targets and no horizontal scroll. Cell states match a fixture save (grey, tried, D…S, じゅんびちゅう). Tapping 土 opens 土 in えらんだ 字; 「おけいこに 戻る」 commits the grade and returns to the queue. |
 | AC4 | R7, R8 | A v3 save with 雨 at B and two sheets loads with `ranks.shuji.雨` at B, the same sheets and hanging sheet, and the wall shows 雨 silver. A `write` visit with a correct first check and no peek adds `unaided` once for that kanji's `write` skill; a peeked visit adds `hinted`. The trial fields (`trial`, `trials`, `badges`, `chapter`, `errand`) after `startRun`/`answerItem`/`finishRun` are byte-identical with and without srs, ranks and wallet state. |
-| AC5 | R9 | `quests()` returns the `brush` entry as `new` with 「きょう あと 3まい」 when 3 cards are due, and `tomorrow` after the queue empties. |
+| AC5 | R9 | `quests()` returns the `brush` entry as `new` with 「今日は あと 3枚」 when 3 cards are due, and `tomorrow` after the queue empties. |
 | AC6 | R10–R13 | `npm run content:check` passes: 80 guides, counts equal the ledger, self-scores ≥ 96, jittered ≥ 50, every derived guide has provenance. `content:release-check` lists every `provisional` guide and prompt. The credits page shows the KanjiVG notice and links. Writing 森 (12 strokes), 一 (1 stroke) and 川 in model order clears D. |
 | AC7 | R14–R16 | A fresh save plays the opening: choose はな → こまつな appears in もちもの → pick cell → dig → sow → water first (float, retry recorded) → cover → water → 「はなの たねを うえたよ」, street opens, teacher invite shows. Next day: sprout note; water → puddle; deliver → Mugi line; the plot keeps its sprout. Every pre-feature quest fixture (AC8 of the first-route design) gives the same states. |
 | AC8 | R17, R18 | Watered on day P, a plant is め on P+1; unwatered on P+1, it stays め on P+2; watered on P+2, it is はっぱ on P+3. A plant left 30 days keeps its stage. A ripe plant harvests to an empty plot and +1 seed of its kind. |
@@ -137,20 +137,20 @@ Invaders (はたけ / ちょうちん), card games, 熟語 content and tasks, an
 └──────────────────────────────────────┘
 ```
 
-**At 320 × 568** the model sits above the sheet only in おてほん mode and shrinks to 96 px; the sheet is the full content width (288 px). The ladder collapses to the single "つぎは C ▓▓░" line on the card header (the full five-tier ladder moves into a `<details>`「ランクの みかた」). The four tool buttons are a 2×2 grid; つぎへ stays full width below them. The page scrolls; nothing overlaps.
+**At 320 × 568** the model sits above the sheet only in おてほん mode and shrinks to 96 px; the sheet is the full content width (288 px). The ladder collapses to the single "つぎは C ▓▓░" line on the card header (the full five-tier ladder moves into a `<details>`「ランクの 見方」). The four tool buttons are a 2×2 grid; つぎへ stays full width below them. The page scrolls; nothing overlaps.
 
-**Card header.** A chip names the card's source: 「ふくしゅう」 (due review), 「あたらしい 字」 (first introduction) or 「えらんだ 字」 (from the wall). Then the kanji with its reading in ruby (for `order`), the next rank and its meter.
+**Card header.** A chip names the card's source: 「復習」 (due review), 「新しい 字」 (first introduction) or 「選んだ 字」 (from the wall). Then the kanji with its reading in ruby (for `order`), the next rank and its meter.
 
 **The two card types.**
 
 | | `order` card | `write` card |
 | --- | --- | --- |
-| Heading | 「おてほんを 見て かこう」 | 「ことばを かんじで かこう」 |
+| Heading | 「お手本を 見て 書こう」 | 「言葉を 漢字で 書こう」 |
 | Prompt | the kanji, with ruby | the practice item's kana phrase with the target kana boxed, e.g. 「［あめ］の 中を あるく。」. The kanji never appears in the DOM. |
-| Modes shown | おてほん, なぞり | none (the card is the じぶんで mode) |
-| Model | visible in おてほん; overlay in なぞり | hidden. 「おてほんを ちらっと 見る」 shows it for 1.5 s and marks the visit hinted. |
-| On a check that cannot be scored | the existing low-confidence overlay and stroke-count message | 「うーん、よく 見えなかったよ。もういちど かいてみよう。」 No overlay (it would give the answer). |
-| After a correct check | coaching as today | the model appears beside the sheet with 「せいかい！」 and the kanji's reading in ruby, so the player sees what they wrote against the お手本 |
+| Modes shown | お手本, なぞり | none (the card is the じぶんで mode) |
+| Model | visible in おてほん; overlay in なぞり | hidden. 「お手本を ちらっと 見る」 shows it for 1.5 s and marks the visit hinted. |
+| On a check that cannot be scored | the existing low-confidence overlay and stroke-count message | 「うーん、よく 見えなかったよ。もう 一度 書いてみよう。」 No overlay (it would give the answer). |
+| After a correct check | coaching as today | the model appears beside the sheet with 「正解！」 and the kanji's reading in ruby, so the player sees what they wrote against the お手本 |
 | Scoring | `brushScore` (order-strict) for the rank and the grade | correct when `brushScore ≥ 40` (the trial's accept score); `brushScore` also feeds the rank |
 | Evidence | hinted `order` (as today) | the practice item through `recordAnswer`: unaided on the first unpeeked correct answer, hinted when peeked or after a retry, missed when the visit ends with no correct check |
 
@@ -161,21 +161,21 @@ Invaders (はたけ / ちょうちん), card games, 熟語 content and tasks, an
 | Grade | `order` card | `write` card |
 | --- | --- | --- |
 | skip | no check yet | no check yet |
-| again | every check unscorable | no correct check, or 「こたえを 見る」 used |
+| again | every check unscorable | no correct check, or 「答えを 見る」 used |
 | hard | best < 50, or any check made in なぞり | correct only after peeking |
 | good | best ≥ 50 in おてほん | correct, not on the first check, no peek |
 | easy | best ≥ 84 in おてほん | correct on the first check, no peek |
 
-`write` cards also offer 「こたえを 見る」 after one unscorable or incorrect check: it shows the model and the reading, and the visit becomes `again`.
+`write` cards also offer 「答えを 見る」 after one unscorable or incorrect check: it shows the model and the reading, and the visit becomes `again`.
 
-**つぎへ feedback.** The card slides left (instant with reduced motion) and a one-line toast says when it returns: 「また すぐ でるよ」 (again), 「あした また」 (1 day), 「{n}日ご に また」. In slice 4 a 「+1」 どんぐり pops beside it once per card per day.
+**つぎへ feedback.** The card slides left (instant with reduced motion) and a one-line toast says when it returns: 「また すぐ 出るよ」 (again), 「明日 また 出るよ」 (1 day), 「{n}日後に また 出るよ」. In slice 4 a 「+1」 どんぐり pops beside it once per card per day.
 
-**Queue line and the rest card.** 「きょう あと {n}まい」 counts the due cards plus the new ones still allowed today; 「あたらしい {m}」 appears when m > 0. After every 10th card in one session a rest card says 「ここで ひとやすみ できるよ。」 with 「つづける」 and 「地図へ もどる」.
+**Queue line and the rest card.** 「今日は あと {n}枚」 counts the due cards plus the new ones still allowed today; 「新しい 字 {m}」 appears when m > 0. After every 10th card in one session a rest card says 「ここで ひと休み できるよ。」 with 「続ける」 and 「地図へ 戻る」.
 
 **Empty state.** When nothing is due and today's new kanji are used up:
 
 ```
-  せんせい「きょうの おけいこは おしまい！ {n}まい かいたね。」
+  せんせい「今日の おけいこは おしまい！ {n}枚 書いたね。」
   きょう あがった ランク: 土 C ・ 水 D          (only if any)
   [ 字の かべを 見る ]   [ 地図へ ]
 ```
@@ -209,15 +209,15 @@ From the wall the player can still choose any playable kanji.
 
 | State | When | Look | Accessible name |
 | --- | --- | --- | --- |
-| じゅんびちゅう | no stroke guide (slice 1: 77 of 80) | very faint kanji, dashed border, `aria-disabled` | 「王、じゅんびちゅう」 |
+| じゅんびちゅう | no stroke guide (slice 1: 77 of 80) | very faint kanji, dashed border, `aria-disabled` | 「王、準備中」 |
 | まだ | playable, never tried in 習字 | grey kanji on paper | 「火、まだ」 |
-| れんしゅう | tried (graded at least once) but no tier cleared | black kanji, plain border | 「土、れんしゅうちゅう」 |
+| れんしゅう | tried (graded at least once) but no tier cleared | black kanji, plain border | 「土、練習中」 |
 | D…S | best cleared 習字 rank | black kanji in an iron / bronze / silver / gold / diamond frame with the letter in the corner. S sparkles once on first view when motion is allowed. | 「雨、ランク B」 |
 
 - "Tried" means the kanji has a graded 習字 visit or a rank. A skipped card stays grey.
-- Tapping a じゅんびちゅう cell sets the status line to 「この 字の おてほんは じゅんびちゅうだよ。」 and does nothing else.
-- Tapping a playable cell opens it as **えらんだ 字** on the desk. The visit opens on the kanji's `order` card. When the kanji also has a playable `write` prompt, a small toggle 「おてほんで / じぶんで」 (shown only in えらんだ 字) switches the visit to its `write` card; switching before any check is free, and after a check it commits the current visit first.
-- In えらんだ 字, つぎへ is replaced by two buttons: 「‹ かべに もどる」 and 「おけいこに もどる ›」. Both commit the visit's grade (skip if no check).
+- Tapping a じゅんびちゅう cell sets the status line to 「この 字の お手本は まだ 準備中だよ。」 and does nothing else.
+- Tapping a playable cell opens it as **えらんだ 字** on the desk. The visit opens on the kanji's `order` card. When the kanji also has a playable `write` prompt, a small toggle 「お手本で / 自分で」 (shown only in えらんだ 字) switches the visit to its `write` card; switching before any check is free, and after a check it commits the current visit first.
+- In えらんだ 字, つぎへ is replaced by two buttons: 「‹ 壁に 戻る」 and 「おけいこに 戻る ›」. Both commit the visit's grade (skip if no check).
 - A kanji opened from the wall that has no card yet is introduced now and counts toward today's 5 new kanji, so the queue introduces fewer automatically.
 - Focused practice obeys the same-day guard (§5.2): a second good visit on the same day does not lengthen the interval again.
 - The footer line links to the credits page (slice 2; hidden in slice 1).
@@ -231,14 +231,14 @@ From the wall the player can still choose any playable kanji.
 
 | KanjiVG type (first character of `kvg:type`) | Line |
 | --- | --- |
-| ㇐ | 「{n}かくめの よこせんを たしかめよう。」 |
-| ㇑ | 「{n}かくめを まっすぐ したへ。」 |
-| ㇒ | 「{n}かくめは、ひだりしたへ はらおう。」 |
-| ㇏ | 「{n}かくめは、みぎしたへ はらおう。」 |
-| ㇔ | 「{n}かくめの てんの ばしょを たしかめよう。」 |
-| ㇕ ㇆ ㇗ ㇙ ㇇ ㇖ ㇄ ㇅ (turns) | 「{n}かくめは、まがる ところを たしかめよう。」 |
-| ㇚ ㇟ ㇁ (hooks) | 「{n}かくめは、おわりで はねよう。」 |
-| other | 「{n}かくめを おてほんと くらべてみよう。」 |
+| ㇐ | 「{n}画目(かくめ)の 横線(よこせん)を 確(たし)かめよう。」 |
+| ㇑ | 「{n}画目(かくめ)を まっすぐ 下(した)へ。」 |
+| ㇒ | 「{n}画目(かくめ)は、左下(ひだりした)へ はらおう。」 |
+| ㇏ | 「{n}画目(かくめ)は、右下(みぎした)へ はらおう。」 |
+| ㇔ | 「{n}画目(かくめ)の 点(てん)の 場所(ばしょ)を 確(たし)かめよう。」 |
+| ㇕ ㇆ ㇗ ㇙ ㇇ ㇖ ㇄ ㇅ (turns) | 「{n}画目(かくめ)は、曲(ま)がる ところを 確(たし)かめよう。」 |
+| ㇚ ㇟ ㇁ (hooks) | 「{n}画目(かくめ)は、終(お)わりで はねよう。」 |
+| other | 「{n}画目(かくめ)を お手本(てほん)と 比(くら)べてみよう。」 |
 
 **Credits page.** 手帳 → おもいで gets a last row 「このゲームについて」, which opens a small panel:
 
@@ -281,37 +281,37 @@ The exact notice text is copied from the pinned release's licence file at import
 
 | Cell | Label under sprite | Actions |
 | --- | --- | --- |
-| empty | — | 「あなを ほる」; 「かざる」 (slice 4, when a decoration is unplaced) |
-| hole | あな | 「たねを まく」 (opens the seed picker); 「うめる」 (fill back) |
+| empty | — | 「穴を 掘る」; 「飾る」 (slice 4, when a decoration is unplaced) |
+| hole | あな | 「種を まく」 (opens the seed picker); 「埋める」 (fill back) |
 | seeded | たね | 「土を かぶせる」, 「水を やる」 |
 | covered | つち | 「水を やる」 (「土を かぶせる」 shown disabled) |
-| growing, not watered today | め / はっぱ / つぼみ | 「水を やる」; 「うえかえる」 (with こて) |
-| growing, watered today | same + a dark-soil tint | 「きょうは もう 水を あげたよ」 (disabled); 「うえかえる」 |
-| ripe | とれごろ | 「しゅうかく する」 (komatsuna, daikon) or 「花を つむ」 (flowers); 「うえかえる」 |
-| decoration | its name | 「うごかす」, 「しまう」 |
+| growing, not watered today | め / 葉っぱ / つぼみ | 「水を やる」; 「植え替える」 (with こて) |
+| growing, watered today | same + a dark-soil tint | 「今日は もう 水を あげたよ」 (disabled); 「植え替える」 |
+| ripe | とれごろ | 「収穫 する」 (komatsuna, daikon) or 「花を つむ」 (flowers); 「植え替える」 |
+| decoration | its name | 「動かす」, 「しまう」 |
 
-**Seed picker.** A small sheet over the action row listing seeds with packet art, name in ruby and count: 「はな ×1」. A seed with 0 is not listed. With no seeds: 「たねが ないよ。しゅうかく すると たねが とれるよ。」 (slice 4 adds 「むぎの なやでも かえるよ。」).
+**Seed picker.** A small sheet over the action row listing seeds with packet art, name in ruby and count: 「花 ×1」. A seed with 0 is not listed. With no seeds: 「種が ないよ。収穫 すると 種が とれるよ。」 (slice 4 adds 「むぎの 納屋でも 買えるよ。」).
 
-**Watering before covering** (any planting): the seeds float, the plot stays `seeded`, and the plot line says 「たねが ういてきた！ むぎが つちを よせてくれたよ。」 This records a retry on the `plant` scene only during the opening.
+**Watering before covering** (any planting): the seeds float, the plot stays `seeded`, and the plot line says 「種が 浮いてきた！ むぎが 土を 寄せてくれたよ。」 This records a retry on the `plant` scene only during the opening.
 
-**Dig and water feedback.** Dig: the pup sprite does a two-frame paw dig and the cell becomes a hole (instant with reduced motion). Water: a short droplet shimmer. Growth happens on arrival, not live: on the first garden render of a day, each plant that grew shows a one-time bounce and the line 「{n}つ そだったよ！」.
+**Dig and water feedback.** Dig: the pup sprite does a two-frame paw dig and the cell becomes a hole (instant with reduced motion). Water: a short droplet shimmer. Growth happens on arrival, not live: on the first garden render of a day, each plant that grew shows a one-time bounce and the line 「{n}つ 育ったよ！」.
 
 **Growth.** Stages: たね (under soil) → め → はっぱ → つぼみ → とれごろ. A plant grows one stage on a visit day after a day on which it was watered (§5.6). Unwatered plants simply wait, with a "needs water" badge; they never wilt. Earliest harvest is four days after planting with daily watering.
 
-**Harvest.** Empties the plot (back to empty, no hole) and gives +1 seed of the same kind. The line says 「こまつなが とれたよ！ たねも ひとつ とれた。」 or 「はなを つんだよ！ たねも ひとつ とれた。」. Slice 4 adds 「+3」 どんぐり and, on the first harvest ever, the trowel (§4.5).
+**Harvest.** Empties the plot (back to empty, no hole) and gives +1 seed of the same kind. The line says 「小松菜が とれたよ！ 種も 一つ とれた。」 or 「花を つんだよ！ 種も 一つ とれた。」. Slice 4 adds 「+3」 どんぐり and, on the first harvest ever, the trowel (§4.5).
 
-**もちもの.** A button in the garden action area opens a `<dialog>`: three sections たね (packet art, name, count), どうぐ (じょうろ always; スプリンクラー and こて when owned), かざり (owned decorations, with 「かざっている」 when placed). It is read-only; actions happen on the board. The 手帳 おもいで fold also gets 「もちもの」 so the inventory is visible from anywhere.
+**もちもの.** A button in the garden action area opens a `<dialog>`: three sections たね (packet art, name, count), どうぐ (じょうろ always; スプリンクラー and こて when owned), かざり (owned decorations, with 「飾っている」 when placed). It is read-only; actions happen on the board. The 手帳 おもいで fold also gets 「持ち物」 so the inventory is visible from anywhere.
 
 **The opening, step by step** (copy in §A.3; scene IDs and evidence unchanged):
 
 1. Mugi's greeting ends with the two packets (unchanged): 「花」 / 「小松菜」.
-2. Choosing one sets `opening = "planting"`, grants the chosen seed and the other packet (grant `story:first-packets`), and shows 「もう ひとつの ふくろは ポケットに いれたよ。」. The title is 「むぎの種」 → 「どこに うえる？」. Mugi's note is shown from here until the opening plant is watered. The doorstep row pulses gently (static outline with reduced motion) as a suggestion; any cell can be chosen.
-3. Select a cell → 「あなを ほる」 → hole. Other cells are inert during the opening (`aria-disabled`, status 「まずは ひとつ うえてみよう」).
-4. 「たねを まく」 sows the chosen packet directly (the picker is skipped when only the opening seed applies) → `seeded`. The plot line is 「たねを まいたよ。」.
+2. Choosing one sets `opening = "planting"`, grants the chosen seed and the other packet (grant `story:first-packets`), and shows 「もう 一つの 袋は ポケットに 入れたよ。」. The title is 「むぎの種」 → 「どこに 植える？」. Mugi's note is shown from here until the opening plant is watered. The doorstep row pulses gently (static outline with reduced motion) as a suggestion; any cell can be chosen.
+3. Select a cell → 「穴を 掘る」 → hole. Other cells are inert during the opening (`aria-disabled`, status 「まずは 一つ 植えてみよう」).
+4. 「種を まく」 sows the chosen packet directly (the picker is skipped when only the opening seed applies) → `seeded`. The plot line is 「種を まいたよ。」.
 5. 「土を かぶせる」 (button or the existing soil swipe on the cell) → `covered`; 「水を やる」 → planted. Water first → float and retry, as today. Completion is the existing `complete("plant")`: evidence, exposure, 「はなの たねを うえたよ。むぎが にっこり。」, rain starts, the teacher invite and 「つぎの ひに、はたけを のぞいてみよう。」, and the street opens.
 6. The rest of the board unlocks the moment the opening plant is planted. The second packet can be planted the same day.
 7. Next visit day: `promoteGarden` sets `opening = "sprout"` and the opening plot grows to め. The watering-can note 「今日は雨。水やりはお休み！」 shows with the scene choices 「水を やる」 / 「むぎに 苗を届ける」 above the board. While it shows, the opening cell's own 「水を やる」 is the scene's water (puddle retry), and the sprinkler skips it.
-8. 「むぎに 苗を届ける」 completes `sprout` as today, sets `opening = "delivered"` and counts as rain watering for that day. The plant stays in its plot (Mugi takes one seedling from the cluster): 「むぎに なえを ひとつ とどけたよ。のこりは きみの はたけで そだてようね。」. Slice 4 adds Mugi's thank-you seeds (§4.5).
+8. 「むぎに 苗を届ける」 completes `sprout` as today, sets `opening = "delivered"` and counts as rain watering for that day. The plant stays in its plot (Mugi takes one seedling from the cluster): 「むぎに 苗を 一つ 届けたよ。残りは きみの 畑で 育てようね。」. Slice 4 adds Mugi's thank-you seeds (§4.5).
 
 **Review scenes.** `reviewDry`'s correct 「水を やる」 also waters every growing plot today (「はたけに みずを すこし あげたよ。」 already says so). `reviewWet`'s 「じょうろを おいておく」 counts as rain watering. No other review behaviour changes.
 
@@ -319,8 +319,8 @@ The exact notice text is copied from the pinned release's licence file at import
 
 | Case | Behaviour |
 | --- | --- |
-| All 12 cells used | No empty cell has 「あなを ほる」; the status line says 「あいている ところが ないよ。しゅうかく するか、こてで うごかそう。」 when the player taps a full board's plant. |
-| Hole left unused | Stays a hole indefinitely; 「うめる」 refills it. |
+| All 12 cells used | No empty cell has 「穴を 掘る」; the status line says 「空いている ところが ないよ。収穫 するか、こてで 動かそう。」 when the player taps a full board's plant. |
+| Hole left unused | Stays a hole indefinitely; 「埋める」 refills it. |
 | Seeded or covered and left | Stays; nothing is lost. Only watering after covering plants it. |
 | Watering twice in a day | Disabled button; no state change. |
 | Absent for weeks | Each watered plant advances at most one stage on return; no withering. |
@@ -332,7 +332,7 @@ The exact notice text is copied from the pinned release's licence file at import
 
 **Balance.** A small acorn icon and the number, e.g. 「どんぐり 45」, in the 習字 queue line, under the garden board, and in the shop header. Earning shows a 「+n」 pop near the balance (no motion with reduced motion; the number still updates). Rates are in §5.9.
 
-**Shop.** 「むぎの なや」 button under the garden board opens a full-screen sheet over the lane (back with 「‹ はたけへ」).
+**Shop.** 「むぎの 納屋」 button under the garden board opens a full-screen sheet over the lane (back with 「‹ 畑へ」).
 
 ```
 ┌──────────────────────────────────────┐
@@ -355,35 +355,35 @@ The exact notice text is copied from the pinned release's licence file at import
 ```
 
 - Rows are at least 56 px with the price and a 44 px button. At 320 px the name wraps to two lines; the price and button keep their column.
-- Seeds can be bought repeatedly. Tools and decorations are unique: once owned, the button reads 「もっている」 and is disabled.
-- 「かう」 opens a confirm card: 「かかしを どんぐり 60で かう？」 [かう] [やめる]. On confirm: balance falls, the item goes into もちもの, Mugi says 「まいど！ はたけに かざってみてね。」 (decorations) or 「だいじに つかってね。」 (others).
+- Seeds can be bought repeatedly. Tools and decorations are unique: once owned, the button reads 「持っている」 and is disabled.
+- 「買う」 opens a confirm card: 「かかしを どんぐり 60で 買う？」 [買う] [やめる]. On confirm: balance falls, the item goes into もちもの, Mugi says 「まいど！ 畑に 飾ってみてね。」 (decorations) or 「大事に 使ってね。」 (others).
 - Not enough どんぐり: the button is disabled and reads 「あと {n}」.
 
 **Tools.**
 
-- **スプリンクラー.** When owned and at least one covered or growing plot has not been watered today, a button 「スプリンクラーで ぜんぶ 水やり」 appears above the board. One tap waters all of them (covered plots become planted). It skips seeded plots (they would float) and the opening plot while the opening scene is unfinished. Feedback: 「{n}つの はたけに 水を あげたよ。」.
-- **こて.** On a growing or ripe plot, 「うえかえる」 enters move mode: the status says 「どこに うつす？」, empty cells get a dashed outline, and the action row shows 「やめる」. Tapping an empty cell moves the plant with its stage, dates and watered state. Tapping anything else does nothing. Granted, never sold.
+- **スプリンクラー.** When owned and at least one covered or growing plot has not been watered today, a button 「スプリンクラーで 全部 水やり」 appears above the board. One tap waters all of them (covered plots become planted). It skips seeded plots (they would float) and the opening plot while the opening scene is unfinished. Feedback: 「{n}つの 畑に 水を あげたよ。」.
+- **こて.** On a growing or ripe plot, 「植え替える」 enters move mode: the status says 「どこに 移す？」, empty cells get a dashed outline, and the action row shows 「やめる」. Tapping an empty cell moves the plant with its stage, dates and watered state. Tapping anything else does nothing. Granted, never sold.
 
-**Decorations.** 「かざる」 on an empty cell opens a picker of unplaced decorations. Three fixed **house-front spots** sit in the garden scene: げんかんの よこ, ポストの よこ, へいの まえ. They appear as small dashed outlines in the scene only in placement mode, each a 44 px button. Placed there, the decoration is drawn in the garden scene art (so it is part of the house the player sees on every garden visit). 「うごかす」 lets the player choose any free cell or spot; 「しまう」 returns it to もちもの. No tool is needed to move decorations.
+**Decorations.** 「飾る」 on an empty cell opens a picker of unplaced decorations. Three fixed **house-front spots** sit in the garden scene: 玄関の 横, ポストの 横, 塀の 前. They appear as small dashed outlines in the scene only in placement mode, each a 44 px button. Placed there, the decoration is drawn in the garden scene art (so it is part of the house the player sees on every garden visit). 「動かす」 lets the player choose any free cell or spot; 「しまう」 returns it to もちもの. No tool is needed to move decorations.
 
 **Direct grants** (each fires once, by stable ID; copy in §A.4):
 
 | Grant ID | When | Gives | Line |
 | --- | --- | --- | --- |
-| `story:first-packets` (slice 3) | first packet chosen | the chosen seed ×1 and the other ×1 | 「もう ひとつの ふくろは ポケットに いれたよ。」 |
-| `quest:sprout` | seedling delivered | はな ×1, こまつな ×1 | むぎ「おれいに、たねを どうぞ。」 |
-| `quest:paint` | painter's order done | 赤い花 ×1 | ペンキやさん「おれいに、赤い花の たねを どうぞ。」 |
-| `quest:first-harvest` | first harvest | こて | むぎ「うえかえる ときは、これを つかってね。」 |
-| `badge:collar-10` | trial passed (recorded only; the badge logic is unchanged) | ちょうちん「はなまる」 (unique decoration) | せんせい「おいわいの ちょうちんだよ。」 |
+| `story:first-packets` (slice 3) | first packet chosen | the chosen seed ×1 and the other ×1 | 「もう 一つの 袋は ポケットに 入れたよ。」 |
+| `quest:sprout` | seedling delivered | 花 ×1, こまつな ×1 | むぎ「お礼に、種を どうぞ。」 |
+| `quest:paint` | painter's order done | 赤い花 ×1 | ペンキ屋さん「お礼に、赤い 花の 種を どうぞ。」 |
+| `quest:first-harvest` | first harvest | こて | むぎ「植え替える ときは、これを 使ってね。」 |
+| `badge:collar-10` | trial passed (recorded only; the badge logic is unchanged) | ちょうちん「花丸」 (unique decoration) | 先生「お祝いの ちょうちんだよ。」 |
 | `quest:park` | raincoat earned (recorded only) | — | — |
 | `rank:shuji:{字}:{R}` | a 習字 tier cleared | どんぐり D 3, C 5, B 8, A 12, S 20 | 「{字} {R} クリア！ +{n}」 |
 
-Grants appear as a small card in the place where they happen. A grant that arrives while the player is elsewhere (back pay) waits as a note at the garden: 「むぎからの おてがみ：これまでの がんばりの ぶん、とっておいたよ。」, listing what arrived, shown once.
+Grants appear as a small card in the place where they happen. A grant that arrives while the player is elsewhere (back pay) waits as a note at the garden: 「むぎからの お手紙：これまで がんばった 分、とって おいたよ。」, listing what arrived, shown once.
 
 **手帳.** Two new derived quests, both in the existing state model:
 
-- `garden` 「はたけの せわ」: `new` when any plot can be watered today or is ripe (status 「水が ほしい はたけが {n}つ」 or 「とれごろが あるよ」); hidden otherwise. Target: garden. Priority after `brush`.
-- `shop` 「むぎの なや」 (slice 4): `new` once the balance reaches the cheapest unowned item and nothing has ever been bought; `done` after the first purchase.
+- `garden` 「畑の 世話」: `new` when any plot can be watered today or is ripe (status 「水が ほしい 畑が {n}つ」 or 「とれごろの 畑が あるよ」); hidden otherwise. Target: garden. Priority after `brush`.
+- `shop` 「むぎの 納屋」 (slice 4): `new` once the balance reaches the cheapest unowned item and nothing has ever been bought; `done` after the first purchase.
 
 ## 5. Technical design
 
@@ -633,8 +633,8 @@ New sprites in the existing pipeline (`art/*.sprite.toml`, nearest-neighbour, ch
 ### 5.12 Quests (`quests.ts`)
 
 - `QuestTarget` replaces `{ brush: BrushCharacter }` with `{ brush: "study" } | { brush: { focus: Kanji10; mode?: BrushMode } }`.
-- `brush`: visible once the street is open; `new` while `dueCount + newAllowance > 0` (status 「きょう あと {n}まい」), `tomorrow` otherwise (「きょうの おけいこは おしまい。あしたも あるよ」); never `done`; no chips. The trial's errand link uses `{ brush: { focus, mode: "trace" } }`.
-- `plant`: the `doing` status becomes 「はたけで たねを うえよう」 until the opening plot is seeded, then 「むぎの メモを よんでね」. `sprout` reads `opening`.
+- `brush`: visible once the street is open; `new` while `dueCount + newAllowance > 0` (status 「今日は あと {n}枚」), `tomorrow` otherwise (「今日の おけいこは おしまい。明日も あるよ」); never `done`; no chips. The trial's errand link uses `{ brush: { focus, mode: "trace" } }`.
+- `plant`: the `doing` status becomes 「畑で 種を 植えよう」 until the opening plot is seeded, then 「むぎの メモを 読んでね」. `sprout` reads `opening`.
 - New `garden` and `shop` entries (§4.5). Priority: `mugi, plant, sprout, homework, trial, studio, park, paint, memo, brush, garden, shop`.
 - `practiceQuest` is unchanged (errands only).
 
@@ -705,76 +705,245 @@ New sprites in the existing pipeline (`art/*.sprite.toml`, nearest-neighbour, ch
 
 ## A. Copy (all `provisional`)
 
-Ruby is shown here as 字(よみ) for brevity; the build uses `ruby()`. Kanji tested by the current card are never given ruby.
+**Revised 2026-12-03** (user request: "use real Japanese with furigana rather than all hiragana (but kept simple for elementary kids at lower levels)"). Every string is still `provisional` and needs the user's copy review before wider release. §A.5 lists every change, old → new. Quoted strings elsewhere in this design follow §A; the layout sketches in §4 still show the earlier wording and are not copy.
+
+Ruby is shown here as 字(よみ); the build uses `ruby()` from `src/scenes.ts`, under the global furigana setting. 〔{n}日〕 is a day count with the whole of 「{n}日」 under one ruby with its counting reading (2日 ふつか, 3日 みっか, 4日 よっか, 5日 いつか, 6日 むいか, 7日 なのか, 8日 ようか, 9日 ここのか, 10日 とおか, 14日 じゅうよっか, 20日 はつか, 24日 にじゅうよっか; any other n keeps the digits bare with にち over 日). {字} in visible text is the kanji with its reading in ruby (`ruby(k, kanjiReading(k))`); in an `aria-label` it is the bare kanji.
+
+**Rules for player-facing Japanese.**
+
+- **Natural Japanese, not all hiragana.** Write words in the kanji an adult would use, with ruby on every kanji, including kanji the child has not learned yet; furigana is there so they can read them.
+- **Simple for the study 級, rising with it.** At 10級 (and 9級): words from a lower-elementary child's day; short, plain, friendly sentences (～よ, ～ね, ～よう); spaces between phrases (分かち書き) as in lower-grade textbooks and the existing first-route copy. From 8級 on, drop the spaces and allow longer sentences and compounds (no copy at those levels yet).
+- **Kana where children's books use kana.** Particles and endings, auxiliary verbs (～てみる, ～ておく, ～てくれる), formal nouns (こと, ところ, とき), onomatopoeia and interjections (ちらっと, うーん), and words whose kanji are rare or 熟字訓 in children's writing: どんぐり, ちょうちん, かかし, じょうろ, こて, つぼみ, とれごろ, なぞる/なぞり, おけいこ, おしまい, まいど, きれい, まく (蒔く), つむ (摘む), はねる, はらう. Names stay as they are (むぎ, KanjiVG). Loanwords in katakana.
+- **Exceptions, kept on purpose.**
+  1. **The `write` prompt follows the 10級 exam's format.** The boxed reading is kana (showing the kanji would give the answer). The rest of the sentence uses only kanji of the study 級 and below, with ruby, and kana otherwise, with 分かち書き spaces; this matches how the exam writes its questions (`p10-write-*` items, §5.5).
+  2. **While a `write` card's answer is hidden, the target kanji appears nowhere on screen.** Any string containing it (for example 今日 on the 日 card, お手本 on the 手 card, 一度 on the 一 card) shows that word in kana instead. The plan implements this as one masking step over the desk's strings.
+  3. **Wall cells** show the bare kanji with no ruby (the kanji is what the cell shows, and ruby does not fit 44 px).
+  4. **Attributes and native dialogs cannot show ruby.** `aria-label`s and `title`s use the same wording with bare kanji (screen readers read kanji). A native `window.confirm` keeps kana, so a child can read it.
+  5. **Developer and test-only text** (the playtest line, content-check output) and the KanjiVG attribution (copied from the data) are not player copy.
 
 ### A.1 習字 (slice 1)
 
 | Key | Copy |
 | --- | --- |
-| tabs | おけいこ ・ 字(じ)の かべ |
-| queue | きょう あと {n}まい ・ あたらしい {m} |
-| chips | ふくしゅう ・ あたらしい 字(じ) ・ えらんだ 字(じ) |
-| order heading | おてほんを 見(み)て かこう |
-| write heading | ことばを かんじで かこう |
-| peek | おてほんを ちらっと 見(み)る |
-| reveal | こたえを 見(み)る |
-| write unclear | うーん、よく 見(み)えなかったよ。もういちど かいてみよう。 |
-| write correct | せいかい！ |
-| next | つぎへ |
-| focus buttons | ‹ かべに もどる ・ おけいこに もどる › |
-| focus toggle | おてほんで ・ じぶんで |
-| toasts | また すぐ でるよ ・ あした また ・ {n}日(にち)ご に また |
-| rest | ここで ひとやすみ できるよ。 ・ つづける ・ 地図(ちず)へ もどる |
-| empty | せんせい「きょうの おけいこは おしまい！ {n}まい かいたね。」 ・ きょう あがった ランク ・ 字(じ)の かべを 見(み)る ・ 地図(ちず)へ |
-| quest brush | 習字(しゅうじ)の おけいこ ・ きょう あと {n}まい ・ きょうの おけいこは おしまい。あしたも あるよ |
+| tabs | おけいこ ・ 字(じ)の 壁(かべ) |
+| modes | お手本(てほん) ・ なぞり |
+| queue | 今日(きょう)は あと {n}枚(まい) ・ 新(あたら)しい 字(じ) {m} |
+| chips | 復習(ふくしゅう) ・ 新(あたら)しい 字(じ) ・ 選(えら)んだ 字(じ) |
+| order heading | お手本(てほん)を 見(み)て 書(か)こう |
+| write heading | 言葉(ことば)を 漢字(かんじ)で 書(か)こう |
+| peek | お手本(てほん)を ちらっと 見(み)る |
+| reveal | 答(こた)えを 見(み)る |
+| write unclear | うーん、よく 見(み)えなかったよ。もう 一度(いちど) 書(か)いてみよう。 |
+| write correct | 正解(せいかい)！ |
+| next | 次(つぎ)へ |
+| focus buttons | ‹ 壁(かべ)に 戻(もど)る ・ おけいこに 戻(もど)る › |
+| focus toggle | お手本(てほん)で ・ 自分(じぶん)で |
+| toasts | また すぐ 出(で)るよ ・ 明日(あした) また 出(で)るよ ・ 〔{n}日〕後(ご)に また 出(で)るよ |
+| rest | ここで ひと休(やす)み できるよ。 ・ 続(つづ)ける ・ 地図(ちず)へ 戻(もど)る |
+| empty | 先生(せんせい)「今日(きょう)の おけいこは おしまい！ {n}枚(まい) 書(か)いたね。」 (when n is 0: 先生(せんせい)「今日(きょう)の おけいこは おしまい！」) ・ 今日(きょう) 上(あ)がった ランク ・ 字(じ)の 壁(かべ)を 見(み)る ・ 地図(ちず)へ |
+| quest brush | 習字(しゅうじ)の おけいこ ・ 今日(きょう)は あと {n}枚(まい) ・ 今日(きょう)の おけいこは おしまい。明日(あした)も あるよ |
 
 ### A.2 Wall and credits (slices 1–2)
 
 | Key | Copy |
 | --- | --- |
-| header | 10級(きゅう)の 字(じ) ・ ためした {n}/80 ・ S {s} |
-| legend | まだ ・ れんしゅう ・ D ・ C ・ B ・ A ・ S |
-| locked tap | この 字(じ)の おてほんは じゅんびちゅうだよ。 |
-| cell names | {字}、まだ ・ {字}、れんしゅうちゅう ・ {字}、ランク {R} ・ {字}、じゅんびちゅう |
-| footer | かきじゅん：KanjiVG（CC BY-SA 3.0） |
+| header | 10級(きゅう)の 字(じ) ・ 試(ため)した {n}/80 ・ S {s} |
+| legend | まだ ・ 練習(れんしゅう) ・ D ・ C ・ B ・ A ・ S |
+| locked tap | この 字(じ)の お手本(てほん)は まだ 準備中(じゅんびちゅう)だよ。 |
+| cell names (`aria-label`, bare kanji) | {字}、まだ ・ {字}、練習中 ・ {字}、ランク {R} ・ {字}、準備中 |
+| footer | 書(か)き順(じゅん)：KanjiVG（CC BY-SA 3.0） |
 | credits row | このゲームについて |
-| credits body | かきじゅんの データ ・ 雨(あめ)・土(つち)・水(みず) いがいの 77字(じ)の かきじゅんは、KanjiVG を もとに しています。 ・ このゲームで つかう かたちに なおしてあります（せんの ばしょ・かず を かえていません）。 ・ KanjiVG のページ ・ ライセンス |
+| credits body | 書(か)き順(じゅん)の データ ・ 雨(あめ)・土(つち)・水(みず) 以外(いがい)の 77字(じ)の 書(か)き順(じゅん)は、KanjiVG を もとに しています。 ・ このゲームで 使(つか)う 形(かたち)に 直(なお)して あります（線(せん)の 数(かず)と 順番(じゅんばん)は 変(か)えて いません）。 ・ KanjiVG のページ ・ ライセンス |
+| credits close (plan copy) | 閉(と)じる |
 | coaching | as the §4.3 table |
 
 ### A.3 Garden (slice 3)
 
 | Key | Copy |
 | --- | --- |
-| pocket | もう ひとつの ふくろは ポケットに いれたよ。 |
-| pick spot | どこに うえる？ |
-| opening lock | まずは ひとつ うえてみよう |
-| actions | あなを ほる ・ うめる ・ たねを まく ・ 土(つち)を かぶせる ・ 水(みず)を やる ・ きょうは もう 水(みず)を あげたよ ・ しゅうかく する ・ 花(はな)を つむ ・ うえかえる |
-| stage labels | あな ・ たね ・ つち ・ め ・ はっぱ ・ つぼみ ・ とれごろ |
-| sown | たねを まいたよ。 |
-| float | たねが ういてきた！ むぎが つちを よせてくれたよ。 (existing) |
-| grew | {n}つ そだったよ！ |
-| harvest | こまつなが とれたよ！ たねも ひとつ とれた。 ・ はなを つんだよ！ たねも ひとつ とれた。 |
-| no seeds | たねが ないよ。しゅうかく すると たねが とれるよ。 |
-| full | あいている ところが ないよ。しゅうかく するか、こてで うごかそう。 |
-| delivered | むぎに なえを ひとつ とどけたよ。のこりは きみの はたけで そだてようね。 |
-| inventory | もちもの ・ たね ・ どうぐ ・ かざり ・ かざっている |
-| cell name | {n}ばん：{状態} (e.g. 「3ばん：こまつな、はっぱ、水が ほしい」) |
-| quest garden | はたけの せわ ・ 水(みず)が ほしい はたけが {n}つ ・ とれごろが あるよ |
-| quest plant doing | はたけで たねを うえよう |
+| pocket | もう 一(ひと)つの 袋(ふくろ)は ポケットに 入(い)れたよ。 |
+| pick spot | どこに 植(う)える？ |
+| opening lock | まずは 一(ひと)つ 植(う)えてみよう |
+| actions | 穴(あな)を 掘(ほ)る ・ 埋(う)める ・ 種(たね)を まく ・ 土(つち)を かぶせる ・ 水(みず)を やる ・ 今日(きょう)は もう 水(みず)を あげたよ ・ 収穫(しゅうかく) する ・ 花(はな)を つむ ・ 植(う)え替(か)える |
+| stage labels | 穴(あな) ・ 種(たね) ・ 土(つち) ・ 芽(め) ・ 葉(は)っぱ ・ つぼみ ・ とれごろ |
+| sown | 種(たね)を まいたよ。 |
+| float | 種(たね)が 浮(う)いてきた！ むぎが 土(つち)を 寄(よ)せてくれたよ。 (existing first-route line, now converted) |
+| grew | {n}つ 育(そだ)ったよ！ |
+| harvest | 小松菜(こまつな)が とれたよ！ 種(たね)も 一(ひと)つ とれた。 ・ 花(はな)を つんだよ！ 種(たね)も 一(ひと)つ とれた。 |
+| no seeds | 種(たね)が ないよ。収穫(しゅうかく) すると 種(たね)が とれるよ。 (slice 4 adds: むぎの 納屋(なや)でも 買(か)えるよ。) |
+| full | 空(あ)いている ところが ないよ。収穫(しゅうかく) するか、こてで 動(うご)かそう。 |
+| delivered | むぎに 苗(なえ)を 一(ひと)つ 届(とど)けたよ。残(のこ)りは きみの 畑(はたけ)で 育(そだ)てようね。 |
+| inventory | 持(も)ち物(もの) ・ 種(たね) ・ 道具(どうぐ) ・ 飾(かざ)り ・ 飾(かざ)っている |
+| cell name | {n}番(ばん)：{状態} (e.g. 「3番(ばん)：小松菜(こまつな)、葉(は)っぱ、水(みず)が ほしい」) |
+| seed picker row | {seed} ×{n} (e.g. 「花(はな) ×1」) |
+| quest garden | 畑(はたけ)の 世話(せわ) ・ 水(みず)が ほしい 畑(はたけ)が {n}つ ・ とれごろの 畑(はたけ)が あるよ |
+| quest plant doing | 畑(はたけ)で 種(たね)を 植(う)えよう ・ むぎの メモを 読(よ)んでね |
 
 ### A.4 Shop and rewards (slice 4)
 
 | Key | Copy |
 | --- | --- |
 | currency | どんぐり {n} |
-| shop | むぎの なや ・ ‹ はたけへ ・ むぎ「なにか いる？ ゆっくり 見(み)てね。」 ・ たね ・ どうぐ ・ かざり |
-| item names | はな ・ こまつな ・ 赤(あか)い花(はな) ・ 青(あお)い花(はな) ・ だいこん ・ じょうろ ・ スプリンクラー ・ こて ・ かかし ・ ちょうちん ・ たぬきの おきもの ・ はなまるの ちょうちん |
-| buy | かう ・ {item}を どんぐり {n}で かう？ ・ やめる ・ もっている ・ あと {n} |
-| bought | まいど！ はたけに かざってみてね。 ・ だいじに つかってね。 |
-| trowel hint | はじめて しゅうかく すると もらえるよ |
-| sprinkler | スプリンクラーで ぜんぶ 水(みず)やり ・ {n}つの はたけに 水(みず)を あげたよ。 |
-| trowel | どこに うつす？ ・ やめる |
-| decorate | かざる ・ うごかす ・ しまう ・ げんかんの よこ ・ ポストの よこ ・ へいの まえ |
-| grants | むぎ「おれいに、たねを どうぞ。」 ・ ペンキやさん「おれいに、赤(あか)い花(はな)の たねを どうぞ。」 ・ むぎ「うえかえる ときは、これを つかってね。」 ・ せんせい「おいわいの ちょうちんだよ。」 ・ {字} {R} クリア！ +{n} |
-| back pay | むぎからの おてがみ：これまでの がんばりの ぶん、とっておいたよ。 |
-| quest shop | むぎの なや ・ むぎの なやで かいもの できるよ ・ はじめての かいもの |
+| shop | むぎの 納屋(なや) ・ ‹ 畑(はたけ)へ ・ むぎ「何(なに)か いる？ ゆっくり 見(み)てね。」 ・ 種(たね) ・ 道具(どうぐ) ・ 飾(かざ)り |
+| item names | 花(はな) ・ 小松菜(こまつな) ・ 赤(あか)い 花(はな) ・ 青(あお)い 花(はな) ・ 大根(だいこん) ・ じょうろ ・ スプリンクラー ・ こて ・ かかし ・ ちょうちん ・ たぬきの 置物(おきもの) ・ 花丸(はなまる)の ちょうちん |
+| buy | 買(か)う ・ {item}を どんぐり {n}で 買(か)う？ ・ やめる ・ 持(も)っている ・ あと {n} |
+| bought | まいど！ 畑(はたけ)に 飾(かざ)ってみてね。 ・ 大事(だいじ)に 使(つか)ってね。 |
+| trowel hint | 初(はじ)めて 収穫(しゅうかく) すると もらえるよ |
+| sprinkler | スプリンクラーで 全部(ぜんぶ) 水(みず)やり ・ {n}つの 畑(はたけ)に 水(みず)を あげたよ。 |
+| trowel | どこに 移(うつ)す？ ・ やめる |
+| decorate | 飾(かざ)る ・ 動(うご)かす ・ しまう ・ 玄関(げんかん)の 横(よこ) ・ ポストの 横(よこ) ・ 塀(へい)の 前(まえ) |
+| grants | むぎ「お礼(れい)に、種(たね)を どうぞ。」 ・ ペンキ屋(や)さん「お礼(れい)に、赤(あか)い 花(はな)の 種(たね)を どうぞ。」 ・ むぎ「植(う)え替(か)える ときは、これを 使(つか)ってね。」 ・ 先生(せんせい)「お祝(いわ)いの ちょうちんだよ。」 ・ {字} {R} クリア！ +{n} |
+| back pay | むぎからの お手紙(てがみ)：これまで がんばった 分(ぶん)、とって おいたよ。 |
+| quest shop | むぎの 納屋(なや) ・ むぎの 納屋(なや)で 買(か)い物(もの) できるよ ・ 初(はじ)めての 買(か)い物(もの) |
+
+### A.5 Revision 2026-12-03: old → new
+
+Every string this design or its plan specifies, in ruby notation. "—" in Old means new copy; unchanged strings are listed too, so the review covers every string. Strings that predate this design and that step 05 rebuilt (desk tools, the 土・水・雨 hand coaching) are listed in the plan's step 05 addendum, part C.
+
+| § | Key | Old | New |
+| --- | --- | --- | --- |
+| A.1 | tab | おけいこ | おけいこ |
+| A.1 | tab | 字(じ)の かべ | 字(じ)の 壁(かべ) |
+| A.1 | queue | きょう あと {n}まい | 今日(きょう)は あと {n}枚(まい) |
+| A.1 | queue | あたらしい {m} | 新(あたら)しい 字(じ) {m} |
+| A.1 | chip | ふくしゅう | 復習(ふくしゅう) |
+| A.1 | chip | あたらしい 字(じ) | 新(あたら)しい 字(じ) |
+| A.1 | chip | えらんだ 字(じ) | 選(えら)んだ 字(じ) |
+| A.1 | order heading | おてほんを 見(み)て かこう | お手本(てほん)を 見(み)て 書(か)こう |
+| A.1 | write heading | ことばを かんじで かこう | 言葉(ことば)を 漢字(かんじ)で 書(か)こう |
+| A.1 | peek | おてほんを ちらっと 見(み)る | お手本(てほん)を ちらっと 見(み)る |
+| A.1 | reveal | こたえを 見(み)る | 答(こた)えを 見(み)る |
+| A.1 | write unclear | うーん、よく 見(み)えなかったよ。もういちど かいてみよう。 | うーん、よく 見(み)えなかったよ。もう 一度(いちど) 書(か)いてみよう。 |
+| A.1 | write correct | せいかい！ | 正解(せいかい)！ |
+| A.1 | next | つぎへ | 次(つぎ)へ |
+| A.1 | focus button | ‹ かべに もどる | ‹ 壁(かべ)に 戻(もど)る |
+| A.1 | focus button | おけいこに もどる › | おけいこに 戻(もど)る › |
+| A.1 | focus toggle | おてほんで | お手本(てほん)で |
+| A.1 | focus toggle | じぶんで | 自分(じぶん)で |
+| A.1 | toast | また すぐ でるよ | また すぐ 出(で)るよ |
+| A.1 | toast | あした また | 明日(あした) また 出(で)るよ |
+| A.1 | toast | {n}日(にち)ご に また | 〔{n}日〕後(ご)に また 出(で)るよ |
+| A.1 | rest | ここで ひとやすみ できるよ。 | ここで ひと休(やす)み できるよ。 |
+| A.1 | rest | つづける | 続(つづ)ける |
+| A.1 | rest | 地図(ちず)へ もどる | 地図(ちず)へ 戻(もど)る |
+| A.1 | empty | せんせい「きょうの おけいこは おしまい！ {n}まい かいたね。」 | 先生(せんせい)「今日(きょう)の おけいこは おしまい！ {n}枚(まい) 書(か)いたね。」 |
+| A.1 | empty (n = 0, new) | — | 先生(せんせい)「今日(きょう)の おけいこは おしまい！」 |
+| A.1 | empty | きょう あがった ランク | 今日(きょう) 上(あ)がった ランク |
+| A.1 | empty | 字(じ)の かべを 見(み)る | 字(じ)の 壁(かべ)を 見(み)る |
+| A.1 | empty | 地図(ちず)へ | 地図(ちず)へ |
+| A.1 | quest brush | 習字(しゅうじ)の おけいこ | 習字(しゅうじ)の おけいこ |
+| A.1 | quest brush | きょう あと {n}まい | 今日(きょう)は あと {n}枚(まい) |
+| A.1 | quest brush | きょうの おけいこは おしまい。あしたも あるよ | 今日(きょう)の おけいこは おしまい。明日(あした)も あるよ |
+| A.1 | mode | おてほん | お手本(てほん) |
+| A.1 | mode | なぞり | なぞり |
+| A.2 | header | 10級(きゅう)の 字(じ) ・ ためした {n}/80 ・ S {s} | 10級(きゅう)の 字(じ) ・ 試(ため)した {n}/80 ・ S {s} |
+| A.2 | legend | まだ ・ れんしゅう ・ D ・ C ・ B ・ A ・ S | まだ ・ 練習(れんしゅう) ・ D ・ C ・ B ・ A ・ S |
+| A.2 | locked tap | この 字(じ)の おてほんは じゅんびちゅうだよ。 | この 字(じ)の お手本(てほん)は まだ 準備中(じゅんびちゅう)だよ。 |
+| A.2 | cell name (aria-label) | {字}、まだ | {字}、まだ |
+| A.2 | cell name (aria-label) | {字}、れんしゅうちゅう | {字}、練習中 |
+| A.2 | cell name (aria-label) | {字}、ランク {R} | {字}、ランク {R} |
+| A.2 | cell name (aria-label) | {字}、じゅんびちゅう | {字}、準備中 |
+| A.2 | footer | かきじゅん：KanjiVG（CC BY-SA 3.0） | 書(か)き順(じゅん)：KanjiVG（CC BY-SA 3.0） |
+| A.2 | credits row | このゲームについて | このゲームについて |
+| A.2 | credits body | かきじゅんの データ | 書(か)き順(じゅん)の データ |
+| A.2 | credits body | 雨(あめ)・土(つち)・水(みず) いがいの 77字(じ)の かきじゅんは、KanjiVG を もとに しています。 | 雨(あめ)・土(つち)・水(みず) 以外(いがい)の 77字(じ)の 書(か)き順(じゅん)は、KanjiVG を もとに しています。 |
+| A.2 | credits body | このゲームで つかう かたちに なおしてあります（せんの ばしょ・かず を かえていません）。 | このゲームで 使(つか)う 形(かたち)に 直(なお)して あります（線(せん)の 数(かず)と 順番(じゅんばん)は 変(か)えて いません）。 |
+| A.2 | credits body | KanjiVG のページ | KanjiVG のページ |
+| A.2 | credits body | ライセンス | ライセンス |
+| A.2 | credits close (plan C15) | とじる | 閉(と)じる |
+| §4.3 | coaching ㇐ | {n}かくめの よこせんを たしかめよう。 | {n}画目(かくめ)の 横線(よこせん)を 確(たし)かめよう。 |
+| §4.3 | coaching ㇑ | {n}かくめを まっすぐ したへ。 | {n}画目(かくめ)を まっすぐ 下(した)へ。 |
+| §4.3 | coaching ㇒ | {n}かくめは、ひだりしたへ はらおう。 | {n}画目(かくめ)は、左下(ひだりした)へ はらおう。 |
+| §4.3 | coaching ㇏ | {n}かくめは、みぎしたへ はらおう。 | {n}画目(かくめ)は、右下(みぎした)へ はらおう。 |
+| §4.3 | coaching ㇔ | {n}かくめの てんの ばしょを たしかめよう。 | {n}画目(かくめ)の 点(てん)の 場所(ばしょ)を 確(たし)かめよう。 |
+| §4.3 | coaching turns | {n}かくめは、まがる ところを たしかめよう。 | {n}画目(かくめ)は、曲(ま)がる ところを 確(たし)かめよう。 |
+| §4.3 | coaching hooks | {n}かくめは、おわりで はねよう。 | {n}画目(かくめ)は、終(お)わりで はねよう。 |
+| §4.3 | coaching other | {n}かくめを おてほんと くらべてみよう。 | {n}画目(かくめ)を お手本(てほん)と 比(くら)べてみよう。 |
+| A.3 | pocket | もう ひとつの ふくろは ポケットに いれたよ。 | もう 一(ひと)つの 袋(ふくろ)は ポケットに 入(い)れたよ。 |
+| A.3 | pick spot | どこに うえる？ | どこに 植(う)える？ |
+| A.3 | opening lock | まずは ひとつ うえてみよう | まずは 一(ひと)つ 植(う)えてみよう |
+| A.3 | action | あなを ほる | 穴(あな)を 掘(ほ)る |
+| A.3 | action | うめる | 埋(う)める |
+| A.3 | action | たねを まく | 種(たね)を まく |
+| A.3 | action | 土(つち)を かぶせる | 土(つち)を かぶせる |
+| A.3 | action | 水(みず)を やる | 水(みず)を やる |
+| A.3 | action | きょうは もう 水(みず)を あげたよ | 今日(きょう)は もう 水(みず)を あげたよ |
+| A.3 | action | しゅうかく する | 収穫(しゅうかく) する |
+| A.3 | action | 花(はな)を つむ | 花(はな)を つむ |
+| A.3 | action | うえかえる | 植(う)え替(か)える |
+| A.3 | stage | あな | 穴(あな) |
+| A.3 | stage | たね | 種(たね) |
+| A.3 | stage | つち | 土(つち) |
+| A.3 | stage | め | 芽(め) |
+| A.3 | stage | はっぱ | 葉(は)っぱ |
+| A.3 | stage | つぼみ | つぼみ |
+| A.3 | stage | とれごろ | とれごろ |
+| A.3 | sown | たねを まいたよ。 | 種(たね)を まいたよ。 |
+| A.3 | float (existing first-route line) | たねが ういてきた！ むぎが つちを よせてくれたよ。 | 種(たね)が 浮(う)いてきた！ むぎが 土(つち)を 寄(よ)せてくれたよ。 |
+| A.3 | grew | {n}つ そだったよ！ | {n}つ 育(そだ)ったよ！ |
+| A.3 | harvest | こまつなが とれたよ！ たねも ひとつ とれた。 | 小松菜(こまつな)が とれたよ！ 種(たね)も 一(ひと)つ とれた。 |
+| A.3 | harvest | はなを つんだよ！ たねも ひとつ とれた。 | 花(はな)を つんだよ！ 種(たね)も 一(ひと)つ とれた。 |
+| A.3 | no seeds | たねが ないよ。しゅうかく すると たねが とれるよ。 | 種(たね)が ないよ。収穫(しゅうかく) すると 種(たね)が とれるよ。 |
+| A.3 | no seeds (slice 4) | むぎの なやでも かえるよ。 | むぎの 納屋(なや)でも 買(か)えるよ。 |
+| A.3 | full | あいている ところが ないよ。しゅうかく するか、こてで うごかそう。 | 空(あ)いている ところが ないよ。収穫(しゅうかく) するか、こてで 動(うご)かそう。 |
+| A.3 | delivered | むぎに なえを ひとつ とどけたよ。のこりは きみの はたけで そだてようね。 | むぎに 苗(なえ)を 一(ひと)つ 届(とど)けたよ。残(のこ)りは きみの 畑(はたけ)で 育(そだ)てようね。 |
+| A.3 | inventory | もちもの | 持(も)ち物(もの) |
+| A.3 | inventory | どうぐ | 道具(どうぐ) |
+| A.3 | inventory | かざり | 飾(かざ)り |
+| A.3 | inventory | かざっている | 飾(かざ)っている |
+| A.3 | cell name | {n}ばん：{状態} | {n}番(ばん)：{状態} |
+| A.3 | cell name example | 3ばん：こまつな、はっぱ、水が ほしい | 3番(ばん)：小松菜(こまつな)、葉(は)っぱ、水(みず)が ほしい |
+| A.3 | quest garden | はたけの せわ | 畑(はたけ)の 世話(せわ) |
+| A.3 | quest garden | 水(みず)が ほしい はたけが {n}つ | 水(みず)が ほしい 畑(はたけ)が {n}つ |
+| A.3 | quest garden | とれごろが あるよ | とれごろの 畑(はたけ)が あるよ |
+| A.3 | quest plant doing | はたけで たねを うえよう | 畑(はたけ)で 種(たね)を 植(う)えよう |
+| §5.12 | quest plant doing (after sowing) | むぎの メモを よんでね | むぎの メモを 読(よ)んでね |
+| §4.4 | seed picker row | はな ×1 | 花(はな) ×1 |
+| §2.2 | missed write | また こんど | また 今度(こんど) |
+| A.4 | currency | どんぐり {n} | どんぐり {n} |
+| A.4 | shop | むぎの なや | むぎの 納屋(なや) |
+| A.4 | shop | ‹ はたけへ | ‹ 畑(はたけ)へ |
+| A.4 | shop | むぎ「なにか いる？ ゆっくり 見(み)てね。」 | むぎ「何(なに)か いる？ ゆっくり 見(み)てね。」 |
+| A.4 | item | はな | 花(はな) |
+| A.4 | item | こまつな | 小松菜(こまつな) |
+| A.4 | item | 赤(あか)い花(はな) | 赤(あか)い 花(はな) |
+| A.4 | item | 青(あお)い花(はな) | 青(あお)い 花(はな) |
+| A.4 | item | だいこん | 大根(だいこん) |
+| A.4 | item | じょうろ | じょうろ |
+| A.4 | item | スプリンクラー | スプリンクラー |
+| A.4 | item | こて | こて |
+| A.4 | item | かかし | かかし |
+| A.4 | item | ちょうちん | ちょうちん |
+| A.4 | item | たぬきの おきもの | たぬきの 置物(おきもの) |
+| A.4 | item | はなまるの ちょうちん | 花丸(はなまる)の ちょうちん |
+| A.4 | buy | かう | 買(か)う |
+| A.4 | buy | {item}を どんぐり {n}で かう？ | {item}を どんぐり {n}で 買(か)う？ |
+| A.4 | buy | やめる | やめる |
+| A.4 | buy | もっている | 持(も)っている |
+| A.4 | buy | あと {n} | あと {n} |
+| A.4 | bought | まいど！ はたけに かざってみてね。 | まいど！ 畑(はたけ)に 飾(かざ)ってみてね。 |
+| A.4 | bought | だいじに つかってね。 | 大事(だいじ)に 使(つか)ってね。 |
+| A.4 | trowel hint | はじめて しゅうかく すると もらえるよ | 初(はじ)めて 収穫(しゅうかく) すると もらえるよ |
+| A.4 | sprinkler | スプリンクラーで ぜんぶ 水(みず)やり | スプリンクラーで 全部(ぜんぶ) 水(みず)やり |
+| A.4 | sprinkler | {n}つの はたけに 水(みず)を あげたよ。 | {n}つの 畑(はたけ)に 水(みず)を あげたよ。 |
+| A.4 | trowel | どこに うつす？ | どこに 移(うつ)す？ |
+| A.4 | decorate | かざる | 飾(かざ)る |
+| A.4 | decorate | うごかす | 動(うご)かす |
+| A.4 | decorate | しまう | しまう |
+| A.4 | decorate | げんかんの よこ | 玄関(げんかん)の 横(よこ) |
+| A.4 | decorate | ポストの よこ | ポストの 横(よこ) |
+| A.4 | decorate | へいの まえ | 塀(へい)の 前(まえ) |
+| A.4 | grant | むぎ「おれいに、たねを どうぞ。」 | むぎ「お礼(れい)に、種(たね)を どうぞ。」 |
+| A.4 | grant | ペンキやさん「おれいに、赤(あか)い花(はな)の たねを どうぞ。」 | ペンキ屋(や)さん「お礼(れい)に、赤(あか)い 花(はな)の 種(たね)を どうぞ。」 |
+| A.4 | grant | むぎ「うえかえる ときは、これを つかってね。」 | むぎ「植(う)え替(か)える ときは、これを 使(つか)ってね。」 |
+| A.4 | grant | せんせい「おいわいの ちょうちんだよ。」 | 先生(せんせい)「お祝(いわ)いの ちょうちんだよ。」 |
+| A.4 | grant | {字} {R} クリア！ +{n} | {字} {R} クリア！ +{n} |
+| A.4 | back pay | むぎからの おてがみ：これまでの がんばりの ぶん、とっておいたよ。 | むぎからの お手紙(てがみ)：これまで がんばった 分(ぶん)、とって おいたよ。 |
+| A.4 | quest shop | むぎの なやで かいもの できるよ | むぎの 納屋(なや)で 買(か)い物(もの) できるよ |
+| A.4 | quest shop | はじめての かいもの | 初(はじ)めての 買(か)い物(もの) |
+| C15 | なぞり cap hint | B からは、なぞらずに かいてみよう。 | B からは、なぞらずに 書(か)いてみよう。 |
+| C15 | rank clear | {字} {R} クリア！ | {字} {R} クリア！ |
+| C15 | trowel move, empty cell name suffix (aria-label) | 、ここに うつせる | 、ここに 移せる |
+| 07b | subline | よく かけたね！ | よく 書(か)けたね！ |
+| 07b | keep practising | もうすこし れんしゅう | もう 少(すこ)し 練習(れんしゅう) |
+| 07b | panel aria-label | {字} {R} クリア！ よく かけたね！ | {字} {R} クリア！ よく 書けたね！ |

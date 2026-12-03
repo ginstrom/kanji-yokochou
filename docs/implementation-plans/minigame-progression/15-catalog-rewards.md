@@ -17,17 +17,17 @@
 
 | ID | Kind | Name (§A.4) | Source | Price | Stackable / unique |
 | --- | --- | --- | --- | --- | --- |
-| `flower` | seed | はな | story, quest, harvest, shop | 10 | stackable |
-| `komatsuna` | seed | こまつな | story, quest, harvest, shop | 10 | stackable |
-| `red-flower` | seed | 赤(あか)い花(はな) | quest (`quest:paint`), shop | 15 | stackable |
-| `blue-flower` | seed | 青(あお)い花(はな) | shop | 15 | stackable |
-| `daikon` | seed | だいこん | shop | 20 | stackable |
+| `flower` | seed | 花(はな) | story, quest, harvest, shop | 10 | stackable |
+| `komatsuna` | seed | 小松菜(こまつな) | story, quest, harvest, shop | 10 | stackable |
+| `red-flower` | seed | 赤(あか)い 花(はな) | quest (`quest:paint`), shop | 15 | stackable |
+| `blue-flower` | seed | 青(あお)い 花(はな) | shop | 15 | stackable |
+| `daikon` | seed | 大根(だいこん) | shop | 20 | stackable |
 | `sprinkler` | tool | スプリンクラー | shop | 120 | unique |
 | `trowel` | tool | こて | `quest:first-harvest` | — (`null`) | unique, never sold |
 | `scarecrow` | decoration | かかし | shop | 60 | unique |
 | `lantern` | decoration | ちょうちん | shop | 40 | unique |
-| `tanuki` | decoration | たぬきの おきもの | shop | 100 | unique |
-| `lantern-hanamaru` | decoration | はなまるの ちょうちん | `badge:collar-10` | — (`null`) | unique, never sold |
+| `tanuki` | decoration | たぬきの 置物(おきもの) | shop | 100 | unique |
+| `lantern-hanamaru` | decoration | 花丸(はなまる)の ちょうちん | `badge:collar-10` | — (`null`) | unique, never sold |
 
   The じょうろ (`watering-can`) is owned from the start and is **not** a catalog ID or inventory entry (it is not in C3's `toolIds`); the もちもの dialog (step 18) always shows it.
 - **Rates (§5.9; one table, tune in playtest).**
@@ -43,11 +43,11 @@
 
 | Grant ID | Gives | Line (§A.4, exact) | Fired by |
 | --- | --- | --- | --- |
-| `story:first-packets` | `flower` ×1 and `komatsuna` ×1 (the chosen packet and the other one) | 「もう ひとつの ふくろは ポケットに いれたよ。」 | 16 |
-| `quest:sprout` | `flower` ×1, `komatsuna` ×1 | むぎ「おれいに、たねを どうぞ。」 | 20 |
-| `quest:paint` | `red-flower` ×1 | ペンキやさん「おれいに、赤(あか)い花(はな)の たねを どうぞ。」 | 20 |
-| `quest:first-harvest` | `trowel` | むぎ「うえかえる ときは、これを つかってね。」 | 20 |
-| `badge:collar-10` | `lantern-hanamaru` | せんせい「おいわいの ちょうちんだよ。」 | 20 |
+| `story:first-packets` | `flower` ×1 and `komatsuna` ×1 (the chosen packet and the other one) | 「もう 一つの 袋は ポケットに 入れたよ。」 | 16 |
+| `quest:sprout` | `flower` ×1, `komatsuna` ×1 | むぎ「お礼(れい)に、種(たね)を どうぞ。」 | 20 |
+| `quest:paint` | `red-flower` ×1 | ペンキ屋(や)さん「お礼(れい)に、赤(あか)い 花(はな)の 種(たね)を どうぞ。」 | 20 |
+| `quest:first-harvest` | `trowel` | むぎ「植(う)え替(か)える ときは、これを 使(つか)ってね。」 | 20 |
+| `badge:collar-10` | `lantern-hanamaru` | 先生(せんせい)「お祝(いわ)いの ちょうちんだよ。」 | 20 |
 | `quest:park` | nothing (recorded only) | none (`null`) | 20 (seeded by v4 migration) |
 | `rank:shuji:{字}:{R}` | どんぐり `rates.rank[R]` | 「{字} {R} クリア！ +{n}」 | 19 |
 

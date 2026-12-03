@@ -4,15 +4,15 @@
 
 ## 1. Identity and objective
 
-**Step 08.** Turn the 手帳 `brush` quest into a daily entry driven by the shared scheduler. Replace the `{ brush: BrushCharacter }` quest target with `{ brush: "study" }` and `{ brush: { focus, mode? } }`, remove the three 雨・土・水 chips, and route the trial errand's 「習字で なぞる」 link to えらんだ 字 in なぞり mode through the new target. After this step, the 手帳 shows 「きょう あと {n}まい」 while cards remain today and 「きょうの おけいこは おしまい。あしたも あるよ」 once the queue is empty; following it opens おけいこ.
+**Step 08.** Turn the 手帳 `brush` quest into a daily entry driven by the shared scheduler. Replace the `{ brush: BrushCharacter }` quest target with `{ brush: "study" }` and `{ brush: { focus, mode? } }`, remove the three 雨・土・水 chips, and route the trial errand's 「習字で なぞる」 link to えらんだ 字 in なぞり mode through the new target. After this step, the 手帳 shows 「今日は あと {n}枚」 while cards remain today and 「今日の おけいこは おしまい。明日も あるよ」 once the queue is empty; following it opens おけいこ.
 
 ## 2. Requirements and context
 
 - **R9.** The 手帳 `brush` quest becomes a daily entry: `new` while cards are due today, `tomorrow` once today's queue is empty.
-- **AC5.** `quests()` returns the `brush` entry as `new` with 「きょう あと 3まい」 when 3 cards are due, and `tomorrow` after the queue empties.
+- **AC5.** `quests()` returns the `brush` entry as `new` with 「今日は あと 3枚」 when 3 cards are due, and `tomorrow` after the queue empties.
 - **Design §5.12 (quests).**
   - `QuestTarget` replaces `{ brush: BrushCharacter }` with `{ brush: "study" } | { brush: { focus: Kanji10; mode?: BrushMode } }`.
-  - `brush`: visible once the street is open; `new` while `dueCount + newAllowance > 0` (here: `remaining.due + remaining.fresh > 0`), status 「きょう あと {n}まい」; `tomorrow` otherwise, status 「きょうの おけいこは おしまい。あしたも あるよ」; never `done`; no chips. The trial's errand link uses `{ brush: { focus, mode: "trace" } }`.
+  - `brush`: visible once the street is open; `new` while `dueCount + newAllowance > 0` (here: `remaining.due + remaining.fresh > 0`), status 「今日は あと {n}枚」; `tomorrow` otherwise, status 「今日の おけいこは おしまい。明日も あるよ」; never `done`; no chips. The trial's errand link uses `{ brush: { focus, mode: "trace" } }`.
   - `practiceQuest` is unchanged (errands only).
   - Priority stays `mugi, plant, sprout, homework, trial, studio, park, paint, memo, brush` in this step; steps 18 and 21 append `garden`, `shop`.
 - **Design §4.1 entry.** The 習字教室 map pin, the planting invitation 「習字をのぞく」 and the 手帳 `brush` quest open the desk on おけいこ. The trial errand's 「習字で なぞる」 opens えらんだ 字 on that kanji in なぞり mode.
@@ -21,8 +21,8 @@
 | Key | Copy |
 | --- | --- |
 | quest brush title | 習字(しゅうじ)の おけいこ |
-| status new | きょう あと {n}まい |
-| status tomorrow | きょうの おけいこは おしまい。あしたも あるよ |
+| status new | 今日(きょう)は あと {n}枚(まい) |
+| status tomorrow | 今日(きょう)の おけいこは おしまい。明日(あした)も あるよ |
 
   The title replaces the current 「習字の れんしゅう」 (`questCopy` / titles table in `src/quests.ts`).
 - **PD8 (index).** Before this step, step 05 routes the errand's 「習字で なぞる」 to `session.focus(k)` in なぞり with つぎへ. This step switches it to the quest target `{ brush: { focus, mode: "trace" } }`, which opens えらんだ 字 with the wall's return buttons (step 07).
@@ -31,7 +31,7 @@
 
 ## 3. Dependencies and prerequisites
 
-- **Steps 07 and 07b (done before this; 07b adds only the clear celebration and changes no target or return-button behaviour):** the wall and えらんだ 字 exist; `MinigameView.open({ focus, task?, mode? })` opens えらんだ 字 with 「‹ かべに もどる」 / 「おけいこに もどる ›」.
+- **Steps 07 and 07b (done before this; 07b adds only the clear celebration and changes no target or return-button behaviour):** the wall and えらんだ 字 exist; `MinigameView.open({ focus, task?, mode? })` opens えらんだ 字 with 「‹ 壁に 戻る」 / 「おけいこに 戻る ›」.
 - **Step 01, contract C1 (`src/scheduler.ts`), the parts used here:**
 
 ```ts
@@ -60,7 +60,7 @@ export type QuestTarget = { place: Place } | { brush: "study" } | { brush: { foc
   | { trial: "run" } | { trial: "errand" };
 ```
 
-  `brush` entry: visible once the street is open; `new` while `remaining.due + remaining.fresh > 0` (status 「きょう あと {n}まい」), `tomorrow` otherwise; never `done`; no chips; target `{ brush: "study" }`. `QuestEntry.chips` is removed. Steps 18 and 21 add `garden` and `shop` (`QuestId` grows; priority `mugi, plant, sprout, homework, trial, studio, park, paint, memo, brush, garden, shop`).
+  `brush` entry: visible once the street is open; `new` while `remaining.due + remaining.fresh > 0` (status 「今日は あと {n}枚」), `tomorrow` otherwise; never `done`; no chips; target `{ brush: "study" }`. `QuestEntry.chips` is removed. Steps 18 and 21 add `garden` and `shop` (`QuestId` grows; priority `mugi, plant, sprout, homework, trial, studio, park, paint, memo, brush, garden, shop`).
 
 **Existing code (inspected at `e01fb12`; steps 01–07 change some of it):**
 - `src/quests.ts`: `QuestTarget` includes `{ brush: BrushCharacter }`; `QuestEntry.chips?: { character: BrushCharacter; next: PracticeRank | "S" }[]`; helpers `cleared`, `brushChips`, `lowestBrush`; rule `brush(p)` returns `done` when all three are S, `doing` when any practice or sheet exists, else `new`; the target for `brush` is `{ brush: lowestBrush(p) }`. `quests(progress, day)` already takes `day`. Step 02 moved ranks to `p.ranks.shuji`, so these helpers may already read `ranks`.
@@ -82,7 +82,7 @@ export type QuestTarget = { place: Place } | { brush: "study" } | { brush: { foc
 
 ### Guidance and invariants
 
-- **The filter.** Build the 習字 `QueueFilter` from the adapter, `{ tasks: shuji.tasks, playable: shuji.content }`. `quests.ts` must stay DOM-free: if importing `src/minigames/shuji.ts` would pull in DOM or asset modules, export a pure `shujiFilter: QueueFilter` from a DOM-free module (for example `src/minigames/shuji-content.ts`, reused by the adapter) and import that. Record the choice in the execution record.
+- **The filter.** Build the 習字 `QueueFilter` from the adapter, `{ tasks: shuji.tasks, playable: shuji.content }`. `shuji.content` already applies the served list (C9 `hasGuide`), so the count never includes unserved kanji; do not add a second check. `quests.ts` must stay DOM-free: if importing `src/minigames/shuji.ts` would pull in DOM or asset modules, export a pure `shujiFilter: QueueFilter` from a DOM-free module (for example `src/minigames/shuji-content.ts`, reused by the adapter) and import that. Record the choice in the execution record.
 - **Visibility.** The entry is hidden (not returned) until `isStreetOpen(p.garden)`. It is never `doing` and never `done`.
 - **Count.** `{n}` = `due + fresh`. A day with nothing due and no new kanji allowed or available is `tomorrow`.
 - **Ordering.** Keep `quests()` sorting (open: doing → new → tomorrow then priority; done: reverse priority). `hasNewQuest` keeps counting `new` entries, so the 手帳 dot shows while cards remain today; check the existing dot tests still describe the intended behaviour and update their expectations only where the brush rule legitimately changed.
@@ -95,9 +95,10 @@ export type QuestTarget = { place: Place } | { brush: "study" } | { brush: { foc
 Write the tests first (Vitest, explicit `day`, saves built from `src/test-support/fixtures/saves.ts`).
 
 **Tests (`src/quests.test.ts`):**
-- AC5: a save with the street open and exactly 3 cards due (`srs.cards` with `due ≤ day`) and no new allowance (5 kanji in `srs.intro` for `day`) → `brush` is `new`, status contains 「きょう あと 3まい」, target `{ brush: "study" }`.
-- The same save with every due card's `due` set to `day + 1` → `brush` is `tomorrow`, status 「きょうの おけいこは おしまい。あしたも あるよ」, target `null`.
-- A fresh save that has planted (no cards) → `new`, count equals the fresh allowance available (1 or more; with slice 1 content, 3 playable kanji → 「きょう あと 3まい」 is not assumed; assert `due + fresh` from `remainingToday`).
+- AC5: a save with the street open and exactly 3 cards due (`srs.cards` with `due ≤ day`) and no new allowance (5 kanji in `srs.intro` for `day`) → `brush` is `new`, status contains 「今日は あと 3枚」, target `{ brush: "study" }`.
+- The same save with every due card's `due` set to `day + 1` → `brush` is `tomorrow`, status 「今日の おけいこは おしまい。明日も あるよ」, target `null`.
+- A fresh save that has planted (no cards) → `new`, count equals `due + fresh` from `remainingToday` (with the 12 served kanji, `fresh` is 5, the daily limit; assert the computed value, not a literal).
+- Unserved kanji do not count: a save with `srs.cards["森:order"]` due today and nothing else due adds nothing for 森 (the filter's `playable` is `shuji.content`, which is false for unserved kanji).
 - Street not open → no `brush` entry.
 - No entry ever has `chips`; `brush` is never `done` even with every kanji at S.
 - All first-route AC8 fixtures: every non-`brush` entry keeps its state and order.
@@ -112,7 +113,7 @@ $R run --label "08 engineer" -- npm run check
 $R run --label "08 engineer" -- npm run build
 ```
 
-**Browser check** (Playwright script under `$(git rev-parse --git-common-dir)/orchestrator/step08-qa.mjs`, mobile Chromium and WebKit, 390 × 844 and 320 × 568, against `npm run preview`): with a seeded save that has due cards, open 手帳 → the `brush` entry shows 「きょう あと {n}まい」 with no chips; following it opens the desk on おけいこ. With a seeded open errand whose `brushLink` is true, 「習字で なぞる」 opens えらんだ 字 on the errand kanji in なぞり, and 「‹ かべに もどる」 returns to the wall. With an empty queue the entry reads 「きょうの おけいこは おしまい。あしたも あるよ」 and has no link. No horizontal scroll; stop the server.
+**Browser check** (Playwright script under `$(git rev-parse --git-common-dir)/orchestrator/step08-qa.mjs`, mobile Chromium and WebKit, 390 × 844 and 320 × 568, against `npm run preview`): with a seeded save that has due cards, open 手帳 → the `brush` entry shows 「今日は あと {n}枚」 with no chips; following it opens the desk on おけいこ. With a seeded open errand whose `brushLink` is true, 「習字で なぞる」 opens えらんだ 字 on the errand kanji in なぞり, and 「‹ 壁に 戻る」 returns to the wall. With an empty queue the entry reads 「今日の おけいこは おしまい。明日も あるよ」 and has no link. No horizontal scroll; stop the server.
 
 ## 6. Completion criteria
 

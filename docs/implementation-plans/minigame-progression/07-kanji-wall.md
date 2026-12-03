@@ -8,10 +8,10 @@
 
 ## 2. Requirements and context
 
-- **R5.** 字の かべ shows all 80 kanji of the study grade (10級) in ledger order (`kanji10`). Each cell is grey if never tried in 習字, plain ink if tried with no rank yet, or framed with its best cleared 習字 rank: iron D, bronze C, silver B, gold A, diamond S. A kanji with no stroke guide yet is shown as じゅんびちゅう and cannot be opened. In slice 1 only 雨・土・水 have guides; 77 cells are locked until step 11.
+- **R5.** 字の かべ shows all 80 kanji of the study grade (10級) in ledger order (`kanji10`). Each cell is grey if never tried in 習字, plain ink if tried with no rank yet, or framed with its best cleared 習字 rank: iron D, bronze C, silver B, gold A, diamond S. A kanji the minigames do not serve is shown as じゅんびちゅう and cannot be opened. Since the 2026-12-03 re-sequencing (decision A), steps 10–11 ran before this step: all 80 kanji have a registered guide, but only the 12 in `servedKanji` (一 右 雨 円 王 音 下 火 花 貝 土 水) are playable, so 68 cells are locked until the user approves more guides and the list widens. `playable` is `shuji.content(k, "order")`, i.e. `hasGuide(k)` = `isServed(k) && guideFor(k) !== undefined`; the wall adds no rule of its own.
 - **R6.** Tapping a playable kanji opens it in 習字 as えらんだ 字. From there the player can return to the wall or to おけいこ. A focused visit is graded like any visit.
 - **R7 and the Q1 user decision (overrides the design).** Ranks are per minigame per kanji (D1); the wall shows `ranks.shuji`. Ranks earned by tracing (なぞり) are capped at **C**, on the wall and in rank records; B, A and S need writing without tracing. The cap is enforced where ranks are written (`recordRankScore`, C2, step 02), so the wall needs no extra rule: it shows the stored best rank. Ranks above C already in a save before step 02 are kept (PD2). The wall must not add any "traced" marking.
-- **AC3.** The wall shows 80 cells at 320 and 390 px with ≥ 44 px targets and no horizontal scroll. Cell states match a fixture save (grey, tried, D…S, じゅんびちゅう). Tapping 土 opens 土 in えらんだ 字; 「おけいこに もどる」 commits the grade and returns to the queue.
+- **AC3.** The wall shows 80 cells at 320 and 390 px with ≥ 44 px targets and no horizontal scroll. Cell states match a fixture save (grey, tried, D…S, じゅんびちゅう). Tapping 土 opens 土 in えらんだ 字; 「おけいこに 戻る」 commits the grade and returns to the queue.
 - **Design §4.2 layout.**
 
 ```
@@ -31,25 +31,25 @@
 
   - The grid is `repeat(auto-fill, minmax(44px, 1fr))` with a 4 px gap: 7 columns at 390, 6 at 320. Cells are square. The kanji is drawn at about 26 px in the textbook font.
   - The tab switch [おけいこ][字の かべ] sits beside the 習字 heading, each tab 44 px tall, `aria-pressed` (or `role="tab"`/`aria-selected`) on the active one.
-  - Header line: 「10級の 字 ・ ためした {n}/80 ・ S {s}」 where n = cells in state `tried` or a rank, s = cells at S. At 320 px the header may drop 「ためした」 as in the sketch.
+  - Header line: 「10級の 字 ・ 試した {n}/80 ・ S {s}」 where n = cells in state `tried` or a rank, s = cells at S. At 320 px the header may drop 「試した」 as in the sketch.
   - Legend: まだ ・ れんしゅう ・ D ・ C ・ B ・ A ・ S, drawn with the same swatches as the cells; wraps at 320 px.
-  - The footer line 「かきじゅん：KanjiVG（CC BY-SA 3.0）」 is **hidden in this step** (rendered only when `deps.credits` is provided; step 12 provides it).
+  - The footer line 「書き順：KanjiVG（CC BY-SA 3.0）」 is **hidden in this step** (rendered only when `deps.credits` is provided; step 12 provides it).
 - **Cell states (design §4.2).**
 
 | State | When | Look | Accessible name |
 | --- | --- | --- | --- |
-| `locked` (じゅんびちゅう) | no stroke guide (`!playable(k)`) | very faint kanji, dashed border, `aria-disabled="true"` | 「王、じゅんびちゅう」 |
+| `locked` (じゅんびちゅう) | not playable (`!playable(k)`: unserved, or no guide) | very faint kanji, dashed border, `aria-disabled="true"` | 「学、準備中」 |
 | `untried` (まだ) | playable, never tried in 習字 | grey kanji on paper | 「火、まだ」 |
-| `tried` (れんしゅう) | tried (graded at least once) but no tier cleared | black kanji, plain border | 「土、れんしゅうちゅう」 |
+| `tried` (れんしゅう) | tried (graded at least once) but no tier cleared | black kanji, plain border | 「土、練習中」 |
 | `D`…`S` | best cleared 習字 rank | black kanji in an iron / bronze / silver / gold / diamond frame with the letter in the corner. S sparkles once on first view when motion is allowed. | 「雨、ランク B」 |
 
   - "Tried" means the kanji has a graded 習字 visit or a rank entry. A skipped card (つぎへ before any check) leaves it grey.
-  - Tapping a じゅんびちゅう cell sets the wall's status line (`role="status"`) to 「この 字の おてほんは じゅんびちゅうだよ。」 and does nothing else.
-  - Rank state wins over `locked` only if a guide exists; in practice a ranked kanji always has a guide. If a save holds a rank for a kanji without a guide (not possible today), show `locked`.
+  - Tapping a じゅんびちゅう cell sets the wall's status line (`role="status"`) to 「この 字の お手本は まだ 準備中だよ。」 and does nothing else.
+  - Rank state wins over `locked` only if the kanji is playable. If a save holds a rank or card for an unplayable kanji (possible only if the served list ever narrows), show `locked`.
 - **えらんだ 字 (design §4.2, §4.1).**
-  - Tapping a playable cell opens it on the desk through `session.focus(kanji)`: the visit opens on the kanji's `order` card with the chip 「えらんだ 字」.
-  - When the kanji also has a playable `write` card (`shuji.content(k, "write")`), a small toggle 「おてほんで / じぶんで」 (shown only in えらんだ 字) switches between its `order` and `write` cards. Switching before any check is free (no grade, card JSON unchanged); after a check, switching first commits the current visit, then opens the other card with `focus(kanji, task)`.
-  - In えらんだ 字, つぎへ is replaced by 「‹ かべに もどる」 and 「おけいこに もどる ›」. Both commit the visit's grade (skip if no check), show the usual つぎへ toast (「また すぐ でるよ」 / 「あした また」 / 「{n}日ご に また」), then show the wall or the next queue card respectively.
+  - Tapping a playable cell opens it on the desk through `session.focus(kanji)`: the visit opens on the kanji's `order` card with the chip 「選んだ 字」.
+  - When the kanji also has a playable `write` card (`shuji.content(k, "write")`), a small toggle 「お手本で / 自分で」 (shown only in えらんだ 字) switches between its `order` and `write` cards. Switching before any check is free (no grade, card JSON unchanged); after a check, switching first commits the current visit, then opens the other card with `focus(kanji, task)`.
+  - In えらんだ 字, つぎへ is replaced by 「‹ 壁に 戻る」 and 「おけいこに 戻る ›」. Both commit the visit's grade (skip if no check), show the usual つぎへ toast (「また すぐ 出るよ」 / 「明日 また 出るよ」 / 「{n}日後に また 出るよ」), then show the wall or the next queue card respectively.
   - A kanji opened from the wall that has no card yet is introduced when a visit for it is graded (`commit` calls `introduce`) and then counts toward today's 5 new kanji, so the queue introduces fewer automatically. Opening a cell and returning without a check uses no slot (coordinator decision, step 04 review B1; supersedes design §4.2 "introduced now").
   - Focused practice obeys the same-day guard of `gradeCard`: a second non-`again` visit on the same day does not lengthen the interval again (it can only shorten). The guard applies only while the card's `due > day`; a card failed (`again`) earlier today is graded normally on its next visit ([step 01 execution record](01-scheduler.md#7-execution-record)).
   - Leaving with 「‹ 地図へ」 keeps the open focus visit in `brush.study` (source `"focus"`), as for queue visits; on return the desk resumes it in えらんだ 字 with the return buttons.
@@ -58,15 +58,15 @@
 
 | Key | Copy |
 | --- | --- |
-| tabs | おけいこ ・ 字(じ)の かべ |
-| header | 10級(きゅう)の 字(じ) ・ ためした {n}/80 ・ S {s} |
-| legend | まだ ・ れんしゅう ・ D ・ C ・ B ・ A ・ S |
-| locked tap | この 字(じ)の おてほんは じゅんびちゅうだよ。 |
-| cell names | {字}、まだ ・ {字}、れんしゅうちゅう ・ {字}、ランク {R} ・ {字}、じゅんびちゅう |
-| footer (hidden until step 12) | かきじゅん：KanjiVG（CC BY-SA 3.0） |
-| chip (§A.1) | えらんだ 字(じ) |
-| focus buttons (§A.1) | ‹ かべに もどる ・ おけいこに もどる › |
-| focus toggle (§A.1) | おてほんで ・ じぶんで |
+| tabs | おけいこ ・ 字(じ)の 壁(かべ) |
+| header | 10級(きゅう)の 字(じ) ・ 試(ため)した {n}/80 ・ S {s} |
+| legend | まだ ・ 練習(れんしゅう) ・ D ・ C ・ B ・ A ・ S |
+| locked tap | この 字(じ)の お手本(てほん)は まだ 準備中(じゅんびちゅう)だよ。 |
+| cell names | {字}、まだ ・ {字}、練習中 ・ {字}、ランク {R} ・ {字}、準備中 |
+| footer (hidden until step 12) | 書(か)き順(じゅん)：KanjiVG（CC BY-SA 3.0） |
+| chip (§A.1) | 選(えら)んだ 字(じ) |
+| focus buttons (§A.1) | ‹ 壁(かべ)に 戻(もど)る ・ おけいこに 戻(もど)る › |
+| focus toggle (§A.1) | お手本(てほん)で ・ 自分(じぶん)で |
 
   Cell kanji are the thing being shown, not tested; do **not** put ruby on the 80 cell glyphs (they would not fit at 44 px). Accessible names use the plain kanji.
 - **Rank-frame art (§5.10).** Frames are CSS borders (iron, bronze, silver, gold, diamond colour tokens, light and dark) plus a 1-bit corner sprite for S, made through the sprite pipeline (`art/rank_s_corner.sprite.toml` → `src/assets/sprites/rank_s_corner.png`, nearest-neighbour). Every ranked cell also shows its letter in the corner, so colour is never the only signal. The S sparkle is a one-time animation per page load per cell, only under `prefers-reduced-motion: no-preference`.
@@ -74,7 +74,7 @@
 
 ## 3. Dependencies and prerequisites
 
-- **Steps 01–06 done.** The おけいこ desk plays `order` and `write` cards through the session; `main.ts` mounts `shuji` on `#brush-desk`.
+- **Steps 01–06, 10, 11 and 13 done** (re-sequenced 2026-12-03). The おけいこ desk plays `order` and `write` cards through the session for the 12 served kanji; `main.ts` mounts `shuji` on `#brush-desk`. Guides come from `guideFor` (C9); `hasGuide` includes the served check, so `shuji.content` is already the wall's `playable`.
 - **Contract C2 (step 02), `src/ranks.ts`** — consumed for states and the cap:
 
 ```ts
@@ -150,7 +150,7 @@ export interface Session {
   today(): { cards: number; cleared: { kanji: Kanji10; rank: PracticeRank }[] };   // in memory, this page load
 }
 export function createSession(deps: { current: () => Progress; day: () => number; game: MinigameId; filter: QueueFilter }): Session;
-// src/brush.ts (step 04): export function hasGuide(kanji: Kanji10): boolean;   // slice 1: 雨・土・水; step 10 makes it registry-based
+// src/brush.ts (step 04): export function hasGuide(kanji: Kanji10): boolean;   // slice 1: 雨・土・水; step 10 makes it registry-based and served-gated (C9)
 // src/curriculum-items.ts (step 04): export function practiceWriteItem(kanji: Kanji10): WriteItem | undefined;   // served practice write item
 // src/curriculum.ts (step 04): export function kanjiReading(kanji: Kanji10): string;   // moved from trial.ts readingOf (first kun, else on, okurigana removed)
 ```
@@ -170,7 +170,7 @@ export const shuji: Minigame;   // tasks ["order", "write"]; content: order → 
 
   `main.ts` mounts `shuji` on `#brush-desk` and calls `view.open(...)` from `goTo("brush")` (`"study"`), from `follow` and from the trial view's brush callback. `"wall"` is accepted from step 07 (before then it behaves as `"study"`).
 
-- **Existing state from steps 05–06 (inspect before editing):** `src/minigames/shuji.ts` and `src/brush-desk.ts` render the おけいこ desk (card header with chip, modes, model, sheet, coaching, tool buttons, full-width つぎへ, toasts, rest card, empty state with 「字の かべを 見る」 and 「地図へ」). Per PD8, a trial errand's 「習字で なぞる」 currently opens `session.focus(k)` in なぞり with つぎへ; this step gives such focus visits the return buttons too (step 08 changes the quest target type only).
+- **Existing state from steps 05–06 (inspect before editing):** `src/minigames/shuji.ts` and `src/brush-desk.ts` render the おけいこ desk (card header with chip, modes, model, sheet, coaching, tool buttons, full-width つぎへ, toasts, rest card, empty state with 「字の 壁を 見る」 and 「地図へ」). Per PD8, a trial errand's 「習字で なぞる」 currently opens `session.focus(k)` in なぞり with つぎへ; this step gives such focus visits the return buttons too (step 08 changes the quest target type only).
 - **Existing data:** `kanji10` and `ledger` in `src/curriculum.ts`; `studyGrade` is always 10.
 
 ## 4. Scope and implementation guidance
@@ -199,7 +199,7 @@ export function mountWall(host: HTMLElement, deps: { current: () => Progress; da
 | `src/brush-desk.ts` (existing) | えらんだ 字 rendering: chip, toggle (only when `content(k, "write")`), the two return buttons replacing つぎへ while `visit.source === "focus"`. |
 | `src/style.css` or a new `src/kanji-wall.css` (imported by the adapter) | Grid, cell states, frame colour tokens with dark-mode values, legend, sparkle keyframes under `prefers-reduced-motion: no-preference`. |
 | `art/rank_s_corner.sprite.toml` (new) → `src/assets/sprites/rank_s_corner.png` | 1-bit S corner sprite (run `npm run sprites`). |
-| `src/main.ts` (existing) | Only if needed: route the empty state's 「字の かべを 見る」 and any `"wall"` target to `view.open("wall")`. No other changes. |
+| `src/main.ts` (existing) | Only if needed: route the empty state's 「字の 壁を 見る」 and any `"wall"` target to `view.open("wall")`. No other changes. |
 
 ### Guidance and invariants
 
@@ -217,7 +217,7 @@ export function mountWall(host: HTMLElement, deps: { current: () => Progress; da
 Write the tests first (Vitest, `memoryStorage()` where storage is used, explicit `day` values, no wall clock).
 
 **Unit tests (`src/kanji-wall.test.ts`, and additions to the shuji/session tests):**
-- `wallCells` on a fixture save returns 80 cells in `kanji10` order, with: a locked cell (王, no guide), untried (a guided kanji with no card and no rank), tried (土 with an `order` card graded once, `lastDay` set, no rank), tried via rank entry `{ cleared: 0, best: 40 }`, D, and S (水 with `cleared: 5`), and 雨 at B from a migrated v3 fixture (AC4/AC3 tie-in).
+- `wallCells` on a fixture save returns 80 cells in `kanji10` order, with exactly the 12 served kanji playable and: a locked cell (学: registered guide, not served), untried (a guided kanji with no card and no rank), tried (土 with an `order` card graded once, `lastDay` set, no rank), tried via rank entry `{ cleared: 0, best: 40 }`, D, and S (水 with `cleared: 5`), and 雨 at B from a migrated v3 fixture (AC4/AC3 tie-in).
 - A skipped card (つぎへ with no check, card absent or `lastDay` null) stays `untried`.
 - なぞり cap seen on the wall: a fixture where only traced attempts scoring ≥ 92 were recorded through `recordRankScore(…, { traced: true })` ends at `C` on the wall; one untraced attempt scoring ≥ 73 then shows `B`.
 - Focus from the wall introduces a kanji once graded: with 4 kanji introduced today, focusing a fifth new kanji leaves `newAllowance` at 1; after a check and a return button it is 0 and `remaining().fresh` 0. Returning without a check leaves it at 1.
@@ -235,13 +235,14 @@ $R run --label "07 engineer" -- npm run build
 $R run --label "07 engineer" -- npm run sprites:check
 ```
 
-**Browser check** (Playwright from `/Users/ryan/recursive/simulated-user/node_modules/playwright/index.mjs`, script `$(git rev-parse --git-common-dir)/orchestrator/step07-qa.mjs`, untracked; against `npm run preview` after `npm run build`; mobile Chromium Pixel 7 and WebKit iPhone 13; viewports 390 × 844 and 320 × 568; reduced motion on and off). Seed the save through `localStorage` with a fixture (雨 B, 土 tried, 水 S, others untried/locked).
+**Browser check** (Playwright from `/Users/ryan/recursive/simulated-user/node_modules/playwright/index.mjs`, script `$(git rev-parse --git-common-dir)/orchestrator/step07-qa.mjs`, untracked; against `npm run preview` after `npm run build`; mobile Chromium Pixel 7 and WebKit iPhone 13; viewports 390 × 844 and 320 × 568; reduced motion on and off). Seed the save through `localStorage` with a fixture (雨 B, 土 tried, 水 S, the other served kanji untried, the 68 unserved locked).
 - 80 cells; 7 columns at 390, 6 at 320; every cell ≥ 44 × 44 px; `document.documentElement.scrollWidth <= innerWidth`.
-- Accessible names: 「王、じゅんびちゅう」, 「土、れんしゅうちゅう」, 「雨、ランク B」, 「水、ランク S」, and an untried 「…、まだ」.
-- Tapping 王 sets the status to 「この 字の おてほんは じゅんびちゅうだよ。」 and stays on the wall.
-- Tapping 土 opens the desk with chip 「えらんだ 字」, no つぎへ, both return buttons; draw a model-order 土, check, press 「おけいこに もどる ›」 → a toast and the queue card; the saved `srs.cards["土:order"].lastDay` equals today (AC3).
-- 雨 (has a `write` prompt) shows the toggle; 「じぶんで」 before a check switches with no card change; the `write` card DOM contains no 雨.
-- 「‹ かべに もどる」 returns to the wall with focus on the practised cell.
+- 12 playable cells (the served kanji) and 68 locked.
+- Accessible names: 「学、準備中」, 「土、練習中」, 「雨、ランク B」, 「水、ランク S」, and an untried 「王、まだ」.
+- Tapping 学 (locked) sets the status to 「この 字の お手本は まだ 準備中だよ。」 and stays on the wall.
+- Tapping 土 opens the desk with chip 「選んだ 字」, no つぎへ, both return buttons; draw a model-order 土, check, press 「おけいこに 戻る ›」 → a toast and the queue card; the saved `srs.cards["土:order"].lastDay` equals today (AC3).
+- 雨 (has a `write` prompt; so do the other served kanji) shows the toggle; 「自分で」 before a check switches with no card change; the `write` card DOM contains no 雨.
+- 「‹ 壁に 戻る」 returns to the wall with focus on the practised cell.
 - Reload mid focus visit → resumes in えらんだ 字 with the return buttons.
 - With `?playtest`, the line 「due … ・ new …/5 ・ cards …」 is present; without it, absent. The KanjiVG footer is absent.
 - Screenshots of the wall at both sizes saved next to the script.

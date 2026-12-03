@@ -4,7 +4,9 @@
 
 ## 1. Identity and objective
 
-**Step 12.** Show the KanjiVG attribution in the game and record the third-party data in the repository. After this step, 手帳 → おもいで has a last row 「このゲームについて」 that opens a credits panel. The wall footer line 「かきじゅん：KanjiVG（CC BY-SA 3.0） ›」 is visible and opens the same panel. `README.md` and `docs/assets.md` describe the KanjiVG data, its licence and how it is regenerated. The app keeps working, and every check passes.
+**Step 12.** Show the KanjiVG attribution in the game and record the third-party data in the repository. After this step, 手帳 → おもいで has a last row 「このゲームについて」 that opens a credits panel. The wall footer line 「書き順：KanjiVG（CC BY-SA 3.0） ›」 is visible and opens the same panel. `README.md` and `docs/assets.md` describe the KanjiVG data, its licence and how it is regenerated. The app keeps working, and every check passes.
+
+**Re-sequenced (2026-12-03, coordinator decision A).** This step now runs after step 08 and before step 09, because slice 1 serves KanjiVG-derived guides (9 of the 12 served kanji) and the build that serves them must show the attribution. Step 09 verifies the panel as part of slice 1. The credits text keeps 「77字」: the attribution covers the derived data the build distributes (all 77 guides are in `src/strokes/kanjivg-k10.json`), not only the kanji served today.
 
 ## 2. Requirements and context
 
@@ -29,9 +31,9 @@
 
 | Key | Copy |
 | --- | --- |
-| footer | かきじゅん：KanjiVG（CC BY-SA 3.0） |
+| footer | 書(か)き順(じゅん)：KanjiVG（CC BY-SA 3.0） |
 | credits row | このゲームについて |
-| credits body | かきじゅんの データ ・ 雨(あめ)・土(つち)・水(みず) いがいの 77字(じ)の かきじゅんは、KanjiVG を もとに しています。 ・ このゲームで つかう かたちに なおしてあります（せんの ばしょ・かず を かえていません）。 ・ KanjiVG のページ ・ ライセンス |
+| credits body | 書(か)き順(じゅん)の データ ・ 雨(あめ)・土(つち)・水(みず) 以外(いがい)の 77字(じ)の 書(か)き順(じゅん)は、KanjiVG を もとに しています。 ・ このゲームで 使(つか)う 形(かたち)に 直(なお)して あります（線(せん)の 数(かず)と 順番(じゅんばん)は 変(か)えて いません）。 ・ KanjiVG のページ ・ ライセンス |
 
 - **Contract C10, pinned-release facts (copied from the index, unchanged).** KanjiVG `r20260714` (published 2026-07-14), tag commit `d95a97627fd9fe5b2c8d06ca81e38149609c0c1e`. Release page https://github.com/KanjiVG/kanjivg/releases/tag/r20260714. Files fetched from `https://raw.githubusercontent.com/KanjiVG/kanjivg/r20260714/kanji/<5-digit lowercase hex code point>.svg` (for example 水 → `06c34.svg`), plus `COPYING` and `README.md` at the same tag. Licence: Creative Commons Attribution-Share Alike 3.0 (CC BY-SA 3.0), © Ulrich Apel, https://creativecommons.org/licenses/by-sa/3.0/.
   - `vendor/kanjivg/` holds the 77 SVGs unchanged, `COPYING`, `README.md` and `SOURCE.md` (tag, commit, URLs, retrieval date and a SHA-256 per file).
@@ -42,7 +44,8 @@
 
 ## 3. Dependencies and prerequisites
 
-- **Step 11 (done before this):** `src/strokes/kanjivg-k10.json` exists with the header fields above, including `attribution` (the notice copied from the release) and `changes`. `vendor/kanjivg/` holds `COPYING`, `README.md` and `SOURCE.md`, and `scripts/kanjivg-import.mjs --check` passes.
+- **Steps 07, 08 and 11 (done before this):** the wall and its hidden footer (07), the 手帳 without brush chips (08, which also edits `neighborhood.ts` and `main.ts`), and the KanjiVG data (11).
+- **Step 11:** `src/strokes/kanjivg-k10.json` exists with the header fields above, including `attribution` (the notice copied from the release) and `changes`. `vendor/kanjivg/` holds `COPYING`, `README.md` and `SOURCE.md`, and `scripts/kanjivg-import.mjs --check` passes.
 - **Step 07:** `src/kanji-wall.ts` (contract C7, copied unchanged):
 
 ```ts
@@ -89,10 +92,10 @@ Adding `credits?: () => void` to `MinigameDeps` is an additive change and the on
 ### Guidance and invariants
 
 - **Notice from data.** Import the JSON header (`attribution`, `license`, `release`) and render `attribution` as text (`textContent`, or escape it). Do not paste the notice into TypeScript. A unit test asserts that the rendered panel contains `attribution` exactly and contains no hard-coded copy of it.
-- **Panel content order:** the heading 「このゲームについて」, the subheading 「かきじゅんの データ」, the 77字 line, the notice line, the two links, then the changes line. Add ruby on 雨・土・水 and 字 through `ruby()`. Write "KanjiVG" in Latin letters.
+- **Panel content order:** the heading 「このゲームについて」, the subheading 「書き順の データ」, the 77字 line, the notice line, the two links, then the changes line. Add ruby on 雨・土・水 and 字 through `ruby()`. Write "KanjiVG" in Latin letters.
 - **Links.** Use `<a href="…" target="_blank" rel="noopener">` with ≥ 44 px targets. The labels are 「KanjiVG のページ ›」 and 「ライセンス ›」.
-- **Opening and closing.** `openCredits()` works from the open 手帳 (the おもいで row) and from the 習字 wall footer while 手帳 is closed. The panel gets a close control (「とじる」, plan copy, provisional) and closes on Escape. Focus moves to the panel heading on open and returns to the opener on close. If you nest it inside 手帳, opening from the wall must open 手帳 too; a separate `<dialog>` avoids that and is preferred.
-- **Wall footer.** With `credits` provided, the footer line 「かきじゅん：KanjiVG（CC BY-SA 3.0） ›」 appears under the grid as a button or link with a ≥ 44 px target. Tapping it calls `credits()`. Remove nothing else from the wall.
+- **Opening and closing.** `openCredits()` works from the open 手帳 (the おもいで row) and from the 習字 wall footer while 手帳 is closed. The panel gets a close control (「閉じる」, plan copy, provisional) and closes on Escape. Focus moves to the panel heading on open and returns to the opener on close. If you nest it inside 手帳, opening from the wall must open 手帳 too; a separate `<dialog>` avoids that and is preferred.
+- **Wall footer.** With `credits` provided, the footer line 「書き順：KanjiVG（CC BY-SA 3.0） ›」 appears under the grid as a button or link with a ≥ 44 px target. Tapping it calls `credits()`. Remove nothing else from the wall.
 - **README "Third-party data: KanjiVG".** Cover:
   - The 77 stroke guides other than 雨・土・水 are derived from KanjiVG `r20260714` (commit `d95a976…`, full hash), © Ulrich Apel, CC BY-SA 3.0, with links to the release page and the licence.
   - `src/strokes/kanjivg-k10.json` is a derivative licensed CC BY-SA 3.0 as a whole (share-alike); anyone redistributing it must keep the notice.
