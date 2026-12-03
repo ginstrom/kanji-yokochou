@@ -4,8 +4,12 @@ import { mountDesk } from "../brush-desk";
 import { kanjiReading } from "../curriculum";
 import type { Kanji10, KanjiSkill, Task } from "../curriculum";
 import { practiceWriteItem } from "../curriculum-items";
+import { celebration } from "../clear-celebration";
+import type { ClearCelebration } from "../clear-celebration";
 import { createSession, gradedToday, peek, reveal } from "../play";
 import type { AttemptResult, CommitResult } from "../play";
+import { barChange, firstAttemptLine, isFirstAttempt, praiseLine, rankBar } from "../rank-bar";
+import type { BarChange, RankBar } from "../rank-bar";
 import { practiceRanks, rankOf, traceCapped } from "../ranks";
 import type { MinigameId, PracticeRank } from "../ranks";
 import type { CardSource, QueueFilter } from "../scheduler";
@@ -112,6 +116,14 @@ export interface Okeiko {
   sync(): void;
   toast(): string | null;
   clearLine(): string | null;
+  /** 07b: the one line a check can add under the card: the first-attempt line or the next personal-best line. */
+  cheerLine(): string | null;
+  /** 07b: the bar change of the check just made (null for a render with no fresh check). */
+  progressChange(): BarChange | null;
+  /** 07b: the celebration panel the check just made calls for, or null. */
+  celebration(): ClearCelebration | null;
+  /** 07b: the open card's kanji's bar, as the desk draws it with no fresh check. */
+  bar(): RankBar;
   capHint(): boolean;
   /** 「お手本を ちらっと 見る」 on a write card with the answer hidden: marks the visit peeked and persists. */
   peek(): boolean;
@@ -141,6 +153,14 @@ export function createOkeiko(deps: MinigameDeps,
   let toast: string | null = null;
   let clearLine: string | null = null;
   let capped = false;
+  // Step 07b: view-only feedback of the check just made. Nothing here is saved; each is dropped at the next check,
+  // card or tab change.
+  let cheer: string | null = null;
+  let change: BarChange | null = null;
+  let celebrate: ClearCelebration | null = null;
+  let praised = 0;
+  const welcomed = new Set<Kanji10>();
+  const quiet = () => { cheer = null; change = null; celebrate = null; };
 
   /** The session queue for today: a new day starts a new one (the open visit stays in `brush.study`). */
   const session = () => {
@@ -160,6 +180,7 @@ export function createOkeiko(deps: MinigameDeps,
   const hidden = (visit: Visit | null): visit is Visit => isWrite(visit) && !visit.correct && !visit.revealed;
   /** A new visit starts on a blank, unchecked sheet (review B1): a parked sheet from an earlier visit is dropped. */
   const freshCard = () => {
+    quiet();
     clearLine = null;
     capped = false;
     if (session().current()) clearDraft(brush());
@@ -170,6 +191,7 @@ export function createOkeiko(deps: MinigameDeps,
       freshCard();
       orderMode();
     } else {
+      quiet();
       clearLine = null;
       capped = false;
     }
@@ -184,6 +206,8 @@ export function createOkeiko(deps: MinigameDeps,
       if (typeof target === "object" && content(target.focus, target.task ?? "order")) {
         const skill: KanjiSkill = `${target.focus}:${target.task ?? "order"}`;
         const before = session().current();
+        // Step 07 review 3: a wall tap on the kanji whose queue card is already open makes it えらんだ 字 (return buttons).
+        if (before?.card === skill) before.source = "focus";
         if (before && before.card !== skill) {
           // The replaced visit closes as つぎへ would close it: graded with its toast, or skipped without one.
           const result = session().commit();
@@ -215,11 +239,15 @@ export function createOkeiko(deps: MinigameDeps,
       if (!visit || (!b.checked && b.draft.length === 0)) return null;
       b.checked = !b.checked;
       toast = null;
+      quiet();
       if (!b.checked) {
         deps.persist();
         return null;
       }
       const scored = score(b.character, b.draft);
+      const kanji = kanjiOf(visit);
+      const entry = deps.current().ranks[game][kanji];
+      const before = { ...rankOf(deps.current().ranks, game, kanji) };
       // A write card is the じぶんで mode: never traced (PD3); correct at the trial's accept score.
       const result = isWrite(visit)
         ? session().attempt({ score: scored, correct: scored !== null && scored >= writeAcceptScore, mode: "recall", peeked: visit.peeked })
@@ -227,7 +255,21 @@ export function createOkeiko(deps: MinigameDeps,
       capped = result.capped;
       if (result.cleared) {
         b.passedRank = result.cleared;
-        clearLine = `${kanjiRuby(kanjiOf(visit))} ${result.cleared} クリア！`;
+        clearLine = `${kanjiRuby(kanji)} ${result.cleared} クリア！`;
+      }
+      const first = isFirstAttempt(entry, scored, welcomed.has(kanji));
+      change = barChange(before, rankOf(deps.current().ranks, game, kanji), result, okeiko.capHint(), game, first);
+      celebrate = celebration(result, visit, { kanji: !hidden(visit) });
+      // One cue per check: a clear, else the first-attempt welcome, else a praised personal best.
+      if (celebrate) {
+        deps.cue?.("clear");
+      } else if (change.first) {
+        welcomed.add(kanji);
+        cheer = firstAttemptLine;
+        deps.cue?.("start");
+      } else if (change.kind === "improved" && change.praise) {
+        cheer = praiseLine(praised++, change.to.target);
+        deps.cue?.("progress");
       }
       deps.persist();
       return result;
@@ -238,6 +280,7 @@ export function createOkeiko(deps: MinigameDeps,
       deps.persist();
     },
     next() {
+      quiet();
       const had = session().current() !== null;
       const result = session().commit();
       toast = result ? toastFor(result, deps.day()) : null;
@@ -250,6 +293,7 @@ export function createOkeiko(deps: MinigameDeps,
       deps.persist();
     },
     resume() {
+      quiet();
       resting = false;
       toast = null;
       openNext();
@@ -266,6 +310,7 @@ export function createOkeiko(deps: MinigameDeps,
       okeiko.open({ focus: kanjiOf(visit), task: isWrite(visit) ? "order" : "write" });
     },
     leaveToWall() {
+      quiet();
       resting = false;
       const result = session().commit();
       toast = result ? toastFor(result, deps.day()) : null;
@@ -273,8 +318,15 @@ export function createOkeiko(deps: MinigameDeps,
       capped = false;
       deps.persist();
     },
-    sync() {},
+    sync() { quiet(); },
     toast: () => toast,
+    cheerLine: () => cheer,
+    progressChange: () => change,
+    celebration: () => celebrate,
+    bar() {
+      const visit = session().current();
+      return rankBar(visit ? rankOf(deps.current().ranks, game, kanjiOf(visit)) : { cleared: 0, best: 0 }, game);
+    },
     // A rank clear on a write card names the kanji, so it waits until the answer is shown.
     clearLine: () => hidden(session().current()) ? null : clearLine,
     capHint() {
@@ -327,7 +379,7 @@ export function createOkeiko(deps: MinigameDeps,
     resume: () => report(okeiko.resume()),
     toggle: () => report(okeiko.toggle()),
     leaveToWall: () => report(okeiko.leaveToWall()),
-    sync: () => report(undefined),
+    sync: () => { okeiko.sync(); return report(undefined); },
     reveal: () => report(okeiko.reveal()),
   };
 }

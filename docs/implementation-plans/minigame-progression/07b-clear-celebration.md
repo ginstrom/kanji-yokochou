@@ -267,6 +267,28 @@ $R run --label "07b engineer" -- npm run sprites:check
 
 ## 7. Execution record
 
+**Built (2026-12-03, engineer, `Step 07b: 習字 clear celebration and progress feedback`).** New: `src/rank-bar.ts` (`rankBar`, `barChange`, `isFirstAttempt`, `praiseLine`, `firstAttemptLine`, `animateValue` with injected frames, `barMs`, `holdMs`, `praiseFloor`), `src/clear-celebration.ts` and `.css` (pure `celebration`, `confettiPieces`, copy; `mountCelebration` DOM), tests for each, `src/dialogue-sound.test.ts`. Changed: `dialogue-sound.ts` (`clear` notes, `drumHits`, drum branch, `cueIfSound`, `cueNotes`), `minigames/types.ts` (`MinigameCue`, `cue?`), `main.ts` (`cue` via `cueIfSound(soundEnabled, ...)`), `minigames/shuji.ts` (`cheerLine`, `progressChange`, `celebration`, `bar`; cues fire in `check()`; wall tap on the open queue kanji makes it a focus visit), `brush-desk.ts` and `style.css` (progress row, number label, rAF bar move, locked state, panel wiring, kept-sheet line, heading focus, ladder summary span, `先生に 見せる` nowrap, `.okeiko-clear` min-height).
+
+**Tests.** Unit tests were written before the code; red runs #630, #633, #637 (rank-bar, dialogue-sound, adapter). `clear-celebration.test.ts` had no separate red run (module absent). Green: 731 passed (#652). Node-only Vitest has no DOM, so the panel, bar animation and focus are covered by the browser script `.git/orchestrator/step07b-qa.mjs` (untracked), not unit tests.
+
+**Verification runs.** Baseline `npm test` #628 (691 passed), `npm run check` #629. Final: `npm test` #652 (731 passed), `npm run check` #650, `npm run build` #653. `npm run sprites:check` #648 and `npm run content:check` #649 pass (no art added). Scheduling guard (`scheduler.ts ranks.ts play.ts visit.ts learning.ts progress.ts` diff) is empty.
+
+**Browser.** `step07b-qa.mjs`: 928/928 across Pixel 7 Chromium and iPhone 13 WebKit, 390x844 and 320x568, reduced motion on/off, furigana on/off (runlog #644). Regression: `step06-qa.mjs` and `step07-qa.mjs` pass unchanged in logic (#646, #651) using copies `step06-qa-07b.mjs` / `step07-qa-07b.mjs` whose `click` first closes the celebration panel (Escape), because a cleared check now puts the panel over the desk's own つぎへ / 戻る buttons; a first step 07 run beside the step 06 run failed in WebKit only (clicks timed out) and passed alone, so it was load. Screenshots in `/private/tmp/claude-501/s/214708789849/scratchpad/step07b/`.
+
+**Deviations.**
+1. `barChange` takes a sixth argument `first` (computed by `isFirstAttempt(entry, score, welcomed)`) because `RankProgress` cannot tell "no entry" from `{0,0}` and `AttemptResult` has no score; the welcomed `Set` lives in `createOkeiko`.
+2. The cue calls, `celebration` and the cheer line live in `createOkeiko.check()` (adapter), the panel DOM in `mountDesk`; `Okeiko` gained `cheerLine`, `progressChange`, `celebration`, `bar`.
+3. The panel group is named with a bare-kanji `aria-label` and focus moves to its heading (the heading is not also pushed through a live region, since the inline clear line is hidden while the panel is open per CN6).
+4. Panel is a fixed bottom sheet (max-width 440) rather than an in-flow block, so the sheet and meter stay visible above it where space allows.
+5. No dark mode exists in the repo (`color-scheme: light`), so the light/dark requirements were met for light only; fill #4f6a48 on track #ddcdb0 is above 3:1.
+6. Review 3 (wall tap on the open queue kanji) was fixed in `shuji.ts` (`open` sets `source = "focus"` on the already-open visit), not `play.ts`, to keep CN7's untouched-files rule.
+7. `.okeiko-clear` now always reserves 2.6em, so the status line appearing does not move the sheet (WebKit with furigana needed more than 1.7em).
+8. `MinigameCue` sits in `minigames/types.ts` and is imported by `dialogue-sound.ts`.
+
+**Notes for later steps.** In iPhone 13 WebKit, the first mouse events after a fresh load of the 07b build were delivered at wild coordinates (for example clientX -988) until any DOM mutation or scroll; HEAD did not show it. The QA script primes the pointer after load. Not reproduced as a user-facing bug; worth a look on a real device.
+
+**Carried items done.** 「ランクの 見方」 summary label is one span; `先生に 見せる` stays on one line at 320; kept-sheet line `この 紙を 残したよ。答えの あとで 見られるよ。` on hidden write cards; focus to `#card-heading` after opening a wall cell; wall tap on the open queue kanji opens a focus visit.
+
 ## Carried from step 05 round 3 review
 
 - Align the 「ランクの 見方」 summary (`src/style.css:694`, flex summary puts ruby and plain text at different heights): wrap the label in a span or use `align-items: baseline`.

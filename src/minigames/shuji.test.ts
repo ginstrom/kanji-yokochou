@@ -12,6 +12,7 @@ import { memoryStorage } from "../test-support/memory-storage";
 import { smallInk } from "../test-support/fixtures/saves";
 import { chipFor, clearedLine, createOkeiko, dayReading, emptyLine, queueFilter, queueLine, restEvery, shuji, toastFor, writeCopy, writePrompt } from "./shuji";
 import { maskTarget } from "./mask";
+import { firstAttemptLine, praiseLine } from "../rank-bar";
 import { gradedToday } from "../play";
 import { newAllowance } from "../scheduler";
 import { recordAnswer } from "../learning";
@@ -900,5 +901,234 @@ describe("えらんだ 字 from the wall (step 07)", () => {
     desk.sync();
     expect(seen).toEqual(["雨"]);
     expect(state.p.brush.study?.card).toBe("雨:write");
+  });
+});
+
+describe("step 07b: celebration, bar and cues", () => {
+  let restore = () => {};
+  beforeEach(() => { restore = registerGuidesForTest(Object.fromEntries(newlyServed.map((k) => [k, null]))); });
+  afterEach(() => restore());
+
+  /** A desk on 雨 whose next score is `score.value`; `cues` records the requested cues in order. */
+  function scored(p: Progress = planted(), withCue = true) {
+    const { state, deps } = harness(p);
+    const cues: string[] = [];
+    const score = { value: 0 as number | null };
+    const desk = createOkeiko(withCue ? { ...deps, cue: (name) => cues.push(name) } : deps, { score: () => score.value });
+    desk.open({ focus: "雨" });
+    draw(state.p, guide("雨"));
+    /** One more check at `value`: leave the checked state, then check again. */
+    const check = (value: number | null) => {
+      score.value = value;
+      if (state.p.brush.checked) desk.check();
+      return desk.check();
+    };
+    return { state, desk, cues, check };
+  }
+
+  it("asks for the clear cue once per cleared tier, and for nothing on a capped, unscorable or no-clear check", () => {
+    const a = scored();
+    expect(a.check(55)).toEqual({ cleared: "D", capped: false });
+    expect(a.cues).toEqual(["clear"]);
+    expect(a.desk.celebration()).toMatchObject({ kanji: "雨", rank: "D", showKanji: true, wall: "back", next: "return" });
+    a.check(55);   // 55 is below C's goal: a new best for C, not a second D clear
+    expect(a.cues).toEqual(["clear", "progress"]);
+    expect(a.desk.celebration()).toBeNull();
+
+    const b = scored();
+    b.check(null);
+    expect(b.cues).toEqual([]);
+    expect(b.desk.celebration()).toBeNull();
+
+    const p = planted();
+    p.ranks.shuji.土 = { cleared: 2, best: 0 };
+    const { state, deps } = harness(p);
+    const cues: string[] = [];
+    const desk = createOkeiko({ ...deps, cue: (n) => cues.push(n) }, { score: () => 95 });
+    desk.open({ focus: "土", mode: "trace" });
+    draw(state.p, guide("土"));
+    expect(desk.check()).toEqual({ cleared: null, capped: true });
+    expect(cues).toEqual([]);
+    expect(desk.celebration()).toBeNull();
+  });
+
+  it("celebrates a clear from a queue or new card with the wall and つぎへ buttons", () => {
+    const { state, deps } = harness();
+    const desk = createOkeiko(deps, { score: () => 55 });
+    desk.open("study");
+    draw(state.p, guide("雨"));
+    desk.check();
+    expect(desk.celebration()).toMatchObject({ rank: "D", wall: "wall", next: "next" });
+    desk.check();
+    expect(desk.celebration()).toBeNull();   // leaving the checked state closes it
+  });
+
+  it("welcomes the first scored check with the fixed line and the start cue, whatever the score", () => {
+    const a = scored();
+    a.check(3);
+    expect(a.desk.cheerLine()).toBe(firstAttemptLine);
+    expect(a.cues).toEqual(["start"]);
+    expect(a.desk.progressChange()).toMatchObject({ kind: "improved", first: true });
+    expect(a.desk.progressChange()!.to.percent).toBe(6);
+    expect(a.state.p.ranks.shuji.雨).toEqual({ cleared: 0, best: 3 });
+    // A second check does not repeat it; a new best gets the rotation from its first line.
+    a.check(44);
+    expect(a.cues).toEqual(["start", "progress"]);
+    expect(a.desk.cheerLine()).toBe(praiseLine(0, "D"));
+    a.check(46);
+    expect(a.desk.cheerLine()).toBe(praiseLine(1, "D"));
+    expect(a.cues).toEqual(["start", "progress", "progress"]);
+  });
+
+  it("welcomes a first check scoring 31, then praises 44 and stays silent for a lower or equal score", () => {
+    const a = scored();
+    a.check(31);
+    expect(a.cues).toEqual(["start"]);
+    a.check(44);
+    expect(a.desk.cheerLine()).toBe(praiseLine(0, "D"));
+    expect(a.desk.progressChange()).toMatchObject({ kind: "improved", praise: true });
+    expect([a.desk.progressChange()!.from.percent, a.desk.progressChange()!.to.percent]).toEqual([62, 88]);
+    a.check(44);
+    expect(a.desk.cheerLine()).toBeNull();
+    expect(a.desk.progressChange()!.kind).toBe("same");
+    a.check(20);
+    expect(a.desk.cheerLine()).toBeNull();
+    expect(a.cues).toEqual(["start", "progress"]);
+  });
+
+  it("gives a later gain below the praise floor no line and no cue, only a moving bar", () => {
+    const p = planted();
+    p.ranks.shuji.雨 = { cleared: 0, best: 10 };
+    const a = scored(p);
+    a.check(20);
+    expect(a.cues).toEqual([]);
+    expect(a.desk.cheerLine()).toBeNull();
+    expect(a.desk.progressChange()).toMatchObject({ kind: "improved", praise: false });
+  });
+
+  it("gives a first check that clears D the celebration only", () => {
+    const a = scored();
+    a.check(55);
+    expect(a.cues).toEqual(["clear"]);
+    expect(a.desk.cheerLine()).toBeNull();
+    const change = a.desk.progressChange()!;
+    expect(change.kind).toBe("cleared");
+    expect(change.then).toMatchObject({ target: "C", percent: 0, goal: 62 });
+  });
+
+  it("never lets a first-attempt line repeat for the same kanji in this page load, even at a score of 0", () => {
+    const a = scored();
+    a.check(0);
+    expect(a.cues).toEqual(["start"]);
+    expect(a.state.p.ranks.shuji.雨).toBeUndefined();
+    a.check(0);
+    expect(a.cues).toEqual(["start"]);
+    expect(a.desk.cheerLine()).toBeNull();
+  });
+
+  it("shows no first line for a kanji that already has a rank entry, including after a reload", () => {
+    const a = scored();
+    a.check(31);
+    const storage = memoryStorage();
+    writeProgress(storage, saveKey, a.state.p);
+    const reloaded = readSave(storage, saveKey, day).progress;
+    const again = scored(reloaded);
+    again.check(33);
+    expect(again.cues).toEqual(["progress"]);   // 33 beats the saved 31: a praised gain, not a first attempt
+  });
+
+  it("keeps the cap quiet: a traced check at C gives no line, no cue and a locked bar, and changes no rank", () => {
+    const p = planted();
+    p.ranks.shuji.土 = { cleared: 2, best: 0 };
+    const { state, deps } = harness(p);
+    const cues: string[] = [];
+    const desk = createOkeiko({ ...deps, cue: (n) => cues.push(n) }, { score: () => 95 });
+    desk.open({ focus: "土", mode: "trace" });
+    draw(state.p, guide("土"));
+    const ranks = JSON.stringify(state.p.ranks);
+    desk.check();
+    expect(desk.progressChange()).toMatchObject({ kind: "same", praise: false, first: false });
+    expect(cues).toEqual([]);
+    expect(desk.cheerLine()).toBeNull();
+    expect(desk.capHint()).toBe(true);
+    expect(JSON.stringify(state.p.ranks)).toBe(ranks);
+    expect(desk.bar()).toMatchObject({ target: "B", percent: 0 });
+  });
+
+  it("does not lock a traced check below the cap", () => {
+    const p = planted();
+    p.ranks.shuji.土 = { cleared: 1, best: 0 };
+    const { state, deps } = harness(p);
+    const cues: string[] = [];
+    const desk = createOkeiko({ ...deps, cue: (n) => cues.push(n) }, { score: () => 30 });
+    desk.open({ focus: "土", mode: "trace" });
+    draw(state.p, guide("土"));
+    desk.check();
+    expect(desk.capHint()).toBe(false);
+    expect(desk.progressChange()).toMatchObject({ kind: "improved", praise: true });
+    expect(cues).toEqual(["progress"]);
+  });
+
+  it("reads the bar for the open card's kanji, full at S", () => {
+    const p = planted();
+    p.ranks.shuji.雨 = { cleared: 5, best: 0 };
+    const { deps } = harness(p);
+    const desk = createOkeiko(deps);
+    desk.open({ focus: "雨" });
+    expect(desk.bar()).toEqual({ target: null, best: 0, goal: null, percent: 100 });
+  });
+
+  it("changes no saved state: the same checks give the same Progress with and without the feedback, one persist per check", () => {
+    const run = (withCue: boolean) => {
+      const a = scored(planted(), withCue);
+      const start = a.state.writes;
+      for (const value of [31, 44, 20, 44, 55]) a.check(value);
+      return { json: JSON.stringify(a.state.p), writes: a.state.writes - start };
+    };
+    const on = run(true);
+    const off = run(false);
+    expect(on.json).toBe(off.json);
+    expect(on.writes).toBe(off.writes);
+    expect(on.writes).toBe(9);   // five checks and four steps back to writing, one persist each
+  });
+
+  it("clears the feedback at the next card, the wall and a tab change", () => {
+    const a = scored();
+    a.check(31);
+    expect(a.desk.cheerLine()).toBe(firstAttemptLine);
+    a.desk.sync();
+    expect(a.desk.cheerLine()).toBeNull();
+    expect(a.desk.progressChange()).toBeNull();
+    a.check(33);
+    a.desk.next();
+    expect(a.desk.cheerLine()).toBeNull();
+    expect(a.desk.progressChange()).toBeNull();
+  });
+
+  it("keeps a hidden write card's target out of every new string", () => {
+    const { state, deps } = harness();
+    const cues: string[] = [];
+    const desk = createOkeiko({ ...deps, cue: (n) => cues.push(n) }, { score: () => 30 });
+    desk.open({ focus: "雨", task: "write" });
+    draw(state.p, guide("雨"));
+    expect(desk.answerHidden()).toBe(true);
+    expect(desk.bar().target).toBe("D");
+    desk.check();   // 30 is below the accept score: still hidden
+    expect(desk.answerHidden()).toBe(true);
+    expect(desk.cheerLine()).toBe(firstAttemptLine);
+    for (const text of [desk.cheerLine() ?? "", JSON.stringify(desk.bar())]) expect(text).not.toContain("雨");
+    expect(cues).toEqual(["start"]);
+  });
+
+  it("opens the open queue card as えらんだ 字 when its wall cell is tapped, keeping the sheet", () => {
+    const { state, deps } = harness();
+    const desk = createOkeiko(deps);
+    desk.open("study");
+    expect(state.p.brush.study).toMatchObject({ card: "雨:order", source: "new" });
+    draw(state.p, guide("雨").slice(0, 2));
+    desk.open({ focus: "雨" });
+    expect(state.p.brush.study).toMatchObject({ card: "雨:order", source: "focus" });
+    expect(desk.isFocus()).toBe(true);
+    expect(state.p.brush.draft).toHaveLength(2);
   });
 });

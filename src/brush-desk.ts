@@ -16,6 +16,9 @@ import { writeCopy, writePrompt } from "./minigames/write-card";
 import { maskTarget, plainText } from "./minigames/mask";
 import { practiceWriteItem } from "./curriculum-items";
 import { rankOf } from "./ranks";
+import { celebrationCopy, mountCelebration } from "./clear-celebration";
+import { animateValue, holdMs, rankBar } from "./rank-bar";
+import type { BarChange, RankBar } from "./rank-bar";
 import { ruby } from "./scenes";
 import { mountWall, wallCopy } from "./kanji-wall";
 
@@ -33,6 +36,15 @@ const keepWriting = `${write}き${ruby("続", "つづ")}ける`;
 const showTeacher = `${ruby("先生", "せんせい")}に ${ruby("見", "み")}せる`;
 const line = ruby("線", "せん");
 const modes: [BrushMode, string][] = [["model", "modeModel"], ["trace", "modeTrace"]];
+/** Step 07b (PF1, PF3), provisional. */
+export const barCopy = {
+  best: (best: number, goal: number) => `ベスト ${best} / ${goal}`,
+  bestSpoken: (best: number, goal: number, rank: string) => `ベスト ${best}、${rank} ランクの 目標は ${goal}`,
+  top: ruby("最高", "さいこう") + "ランク",
+  locked: `なぞらずに ${ruby("書", "か")}くと ${ruby("進", "すす")}むよ`,
+  /** The kept-sheet line on a write card whose answer is hidden: the sheet is not in the gallery yet. */
+  keptHidden: `この ${ruby("紙", "かみ")}を ${ruby("残", "のこ")}したよ。${ruby("答", "こた")}えの あとで ${ruby("見", "み")}られるよ。`,
+} as const;
 const tierLabel = (rank: string) => `${rank} ランクまでの ${ruby("進", "すす")}み${ruby("具合", "ぐあい")}`;
 
 /**
@@ -88,16 +100,19 @@ export function deskTemplate(): string {
       <div class="card-header">
         <span id="card-chip" class="card-chip"></span>
         <span id="brush-character" class="card-kanji"></span>
+      </div>
+      <div class="card-progress">
         <span class="card-next">
           <span id="card-next-rank" class="rank-medal"></span>
           <span id="card-next-label"></span>
-          <progress id="card-meter" value="0" max="100"></progress>
         </span>
+        <progress id="card-meter" value="0" max="100"></progress>
+        <span id="card-number" class="card-number"></span>
       </div>
       <p id="okeiko-clear" class="okeiko-clear" role="status"></p>
       <p id="cap-hint" class="cap-hint" hidden data-copy="capHint"></p>
       <details class="practice-ladder">
-        <summary data-copy="ladder"></summary>
+        <summary><span data-copy="ladder"></span></summary>
         <div class="practice-tiers">
           ${practiceRanks.map((rank) => `<div class="practice-tier" data-rank="${rank}">
             <span class="rank-medal">${rank}</span><progress value="0" max="100"></progress>
@@ -109,7 +124,7 @@ export function deskTemplate(): string {
         <button type="button" data-task="order" aria-pressed="true" data-copy="toggleOrder"></button>
         <button type="button" data-task="write" aria-pressed="false" data-copy="toggleWrite"></button>
       </div>
-      <h3 id="card-heading" class="card-heading"></h3>
+      <h3 id="card-heading" class="card-heading" tabindex="-1"></h3>
       <p id="write-prompt" class="write-prompt" hidden></p>
       <div class="brush-modes" role="group" data-copy-label="modes">
         ${modes.map(([id, key]) => `<button type="button" data-mode="${id}" aria-pressed="false" data-copy="${key}"></button>`).join("")}
@@ -221,6 +236,8 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
   const nextMedal = $("#card-next-rank");
   const nextLabel = $("#card-next-label");
   const meter = $<HTMLProgressElement>("#card-meter");
+  const meterNumber = $("#card-number");
+  const progressRow = $(".card-progress");
   const clearLine = $("#okeiko-clear");
   const capHint = $("#cap-hint");
   const tiers = [...desk.querySelectorAll<HTMLElement>(".practice-tier")];
@@ -268,7 +285,20 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
       okeiko.open({ focus: kanji });
       render();
       renderGallery();
+      // Step 07 review 1: focus lands on the card, not on BODY (the wall cell that held it is hidden now).
+      if (okeiko.screen() === "card") heading.focus({ preventScroll: true });
     },
+  });
+
+  // The clear celebration (step 07b): the choices call the same handlers as the desk's own buttons.
+  const celebrate = mountCelebration(desk, {
+    reduced: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    onWall: () => goWall(),
+    onKeep: () => {
+      render();
+      check.focus({ preventScroll: true });
+    },
+    onNext: () => goNext(),
   });
 
   let active: Stroke | null = null;
@@ -333,23 +363,67 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
     }
   }
 
-  function renderRank(kanji: Kanji10): void {
-    const progress = rankOf(deps.current().ranks, "shuji", kanji);
-    const target = practiceRanks[progress.cleared];
-    const percent = practicePercent(progress);
-    const shown = target ?? "S";
+  const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const frames = { request: (cb: (t: number) => void) => requestAnimationFrame(cb), cancel: (h: number) => cancelAnimationFrame(h), now: () => performance.now() };
+  let barRun: { stop(): void } | null = null;
+  let holdTimer: number | undefined;
+  /** Cancels a running bar move and the hold before a redraw; the next draw lands on the final value. */
+  function stopBar(): void {
+    barRun?.stop();
+    barRun = null;
+    window.clearTimeout(holdTimer);
+    holdTimer = undefined;
+  }
+
+  /** Draws the medal, number label and bar at `bar` (`value` is the length shown now). */
+  function paintBar(bar: RankBar, value: number, locked: boolean, shownBest = bar.best): void {
+    const shown = bar.target ?? "S";
     nextMedal.textContent = shown;
     nextMedal.dataset.rank = shown;
-    put(nextLabel, target ? `${ruby("次", "つぎ")}は ${target}` : "");
-    nextMedal.setAttribute("aria-hidden", String(!!target));
-    meter.value = target ? percent : 100;
+    put(nextLabel, bar.target ? `${ruby("次", "つぎ")}は ${bar.target}` : "");
+    nextMedal.setAttribute("aria-hidden", String(!!bar.target));
+    meter.value = value;
     label(meter, tierLabel(shown));
+    progressRow.dataset.locked = String(locked && !!bar.target);
+    let spoken: string;
+    if (!bar.target) {
+      put(meterNumber, barCopy.top);
+      spoken = plainText(barCopy.top);
+    } else if (locked) {
+      put(meterNumber, barCopy.locked);
+      spoken = plainText(barCopy.locked);
+    } else {
+      put(meterNumber, barCopy.best(shownBest, bar.goal!));
+      spoken = barCopy.bestSpoken(shownBest, bar.goal!, bar.target);
+    }
+    meter.setAttribute("aria-valuetext", plainText(mask(spoken)));
+  }
+
+  function renderRank(kanji: Kanji10, change: BarChange | null = null): void {
+    stopBar();
+    const progress = rankOf(deps.current().ranks, "shuji", kanji);
+    const bar = rankBar(progress);
+    const locked = okeiko.capHint();
+    const settle = () => { paintBar(bar, bar.percent, locked); };
+    settle();
     tiers.forEach((tier, index) => {
       const completed = index < progress.cleared;
       tier.dataset.status = completed ? "cleared" : index === progress.cleared ? "target" : "upcoming";
-      const bar = tier.querySelector("progress")!;
-      bar.value = completed ? 100 : index === progress.cleared ? percent : 0;
-      label(bar, tierLabel(practiceRanks[index]));
+      const tierBar = tier.querySelector("progress")!;
+      tierBar.value = completed ? 100 : index === progress.cleared ? bar.percent : 0;
+      label(tierBar, tierLabel(practiceRanks[index]));
+    });
+    // After a fresh check the bar moves from its old length to the new (PF2); any other render draws it still.
+    if (!change || change.kind === "same" || reduced()) return;
+    paintBar(change.from, change.from.percent, false, change.to.best);
+    barRun = animateValue(frames, {
+      from: change.from.percent, to: change.to.percent, reduced: false, set: (value) => { meter.value = value; },
+      done: () => {
+        barRun = null;
+        // A clear holds at full for a moment, then the row shows the next tier.
+        if (change.kind === "cleared") holdTimer = window.setTimeout(settle, holdMs);
+        else settle();
+      },
     });
   }
 
@@ -358,7 +432,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
     peekTimer = undefined;
   }
 
-  function renderCard(): void {
+  function renderCard(change: BarChange | null = null): void {
     const visit = okeiko.visit()!;
     const brush = brushOf();
     const { character } = brush;
@@ -378,8 +452,9 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
     put(chip, chipFor(visit.source));
     chip.dataset.source = visit.source;
     put(characterLabel, writing && hidden ? "" : ruby(kanji, kanjiReading(kanji)));
-    renderRank(kanji);
-    put(clearLine, okeiko.clearLine() ?? "");
+    renderRank(kanji, change);
+    // The panel's heading carries the clear line while it is open (CN6); the cheer line is the other status message.
+    put(clearLine, celebrate.open() ? "" : okeiko.clearLine() ?? okeiko.cheerLine() ?? "");
     capHint.hidden = !okeiko.capHint();
 
     const score = brush.checked ? brushScore(character, brush.draft) : null;
@@ -448,7 +523,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
     card.classList.add("card-slide");
   }
 
-  function render(): void {
+  function render(change: BarChange | null = null): void {
     const screen = okeiko.screen();
     maskFor(screen === "card" ? okeiko.hiddenTarget() : null);
     const onWall = tab === "wall";
@@ -462,20 +537,24 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
     empty.hidden = onWall || screen !== "empty";
     // Off the wall, a hidden write answer still masks the (display: none) wall cells, so no stale kanji stays in the page.
     if (onWall || okeiko.hiddenTarget()) wall.render();
+    if (onWall || screen !== "card" || !brushOf().checked) celebrate.hide();
     if (onWall) {
       stopPeek();
+      stopBar();
       return;
     }
     if (screen === "card") {
       const id = okeiko.visit()!.card;
       if (displayedCard !== null && displayedCard !== id) {
         stopPeek();
+        celebrate.hide();
         slideIn();
       }
       displayedCard = id;
-      renderCard();
+      renderCard(change);
     } else {
       stopPeek();
+      stopBar();
       displayedCard = null;
     }
     if (screen === "empty") {
@@ -549,8 +628,11 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
   });
   check.addEventListener("click", () => {
     status.textContent = "";
-    okeiko.check();
-    render();
+    celebrate.hide();
+    const result = okeiko.check();
+    const panel = result ? okeiko.celebration() : null;
+    if (panel) celebrate.show(panel);
+    render(result ? okeiko.progressChange() : null);
   });
   peekButton.addEventListener("click", () => {
     if (peekTimer !== undefined || !okeiko.peek()) return;
@@ -574,7 +656,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
     deps.persist();
     render();
     renderGallery();
-    put(status, `この ${paper}を ${ruby("残", "のこ")}したよ。`);
+    put(status, okeiko.answerHidden() ? barCopy.keptHidden : `この ${paper}を ${ruby("残", "のこ")}したよ。`);
     galleryList.querySelector<HTMLButtonElement>(".sheet-card:last-child button")?.focus({ preventScroll: true });
   });
   clear.addEventListener("click", () => {
@@ -591,17 +673,33 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
     okeiko.setMode(button.dataset.mode as BrushMode);
     render();
   }));
-  next.addEventListener("click", () => {
+  /** つぎへ and 「おけいこに 戻る ›」: commits the visit, then the next card, the rest card or the empty state. */
+  function goNext(): void {
+    celebrate.hide();
     reset();
     okeiko.next();
     render();
     renderGallery();
     if (okeiko.screen() === "card") next.focus({ preventScroll: true });
     else (okeiko.screen() === "rest" ? $("#okeiko-resume") : $("#okeiko-empty-leave")).focus({ preventScroll: true });
-  });
+  }
+  /** 「‹ 壁に 戻る」 and 「字の 壁を 見る」: commits the visit, then the wall with focus on this kanji's cell. */
+  function goWall(): void {
+    celebrate.hide();
+    const kanji = okeiko.visit()?.card.split(":")[0];
+    reset();
+    okeiko.leaveToWall();
+    tab = "wall";
+    wallToast = true;
+    render();
+    renderGallery();
+    wallHost.querySelector<HTMLElement>(`[data-kanji="${kanji}"]`)?.focus({ preventScroll: true });
+  }
+  next.addEventListener("click", goNext);
   tabButtons.forEach((button) => button.addEventListener("click", () => {
     const target = button.dataset.tab as typeof tab;
     if (target === tab) return;
+    celebrate.hide();
     reset();
     tab = target;
     wallToast = false;
@@ -619,24 +717,8 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
     render();
     renderGallery();
   }));
-  $("#focus-wall").addEventListener("click", () => {
-    const kanji = okeiko.visit()?.card.split(":")[0];
-    reset();
-    okeiko.leaveToWall();
-    tab = "wall";
-    wallToast = true;
-    render();
-    renderGallery();
-    wallHost.querySelector<HTMLElement>(`[data-kanji="${kanji}"]`)?.focus({ preventScroll: true });
-  });
-  $("#focus-queue").addEventListener("click", () => {
-    reset();
-    okeiko.next();
-    render();
-    renderGallery();
-    if (okeiko.screen() === "card") next.focus({ preventScroll: true });
-    else (okeiko.screen() === "rest" ? $("#okeiko-resume") : $("#okeiko-empty-leave")).focus({ preventScroll: true });
-  });
+  $("#focus-wall").addEventListener("click", goWall);
+  $("#focus-queue").addEventListener("click", goNext);
   $("#okeiko-empty-wall").addEventListener("click", () => {
     tab = "wall";
     wallToast = false;
@@ -653,6 +735,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
 
   return {
     open(target): void {
+      celebrate.hide();
       reset();
       wallToast = false;
       tab = target === "wall" ? "wall" : "okeiko";

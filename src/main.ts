@@ -8,7 +8,7 @@ import { createChromeMask } from "./chrome-mask";
 import { makeClock, playtestClockKey, readClockOffset } from "./clock";
 import { greetingCard, mugiGreeting } from "./dialogue";
 import type { Speaker } from "./dialogue";
-import { makeDialogueSound } from "./dialogue-sound";
+import { cueIfSound, makeDialogueSound } from "./dialogue-sound";
 import { tendGarden } from "./garden";
 import type { Seed } from "./garden";
 import { recordSceneExposure } from "./learning";
@@ -115,6 +115,7 @@ const maskChrome = () => chromeMask(desk.hidden ? null : chromeTarget);
 const shujiView = shuji.mount(desk, {
   current: () => progress, persist: () => persist(), leave: showMap, day: () => day, playtest: testEnabled,
   maskChrome: (target) => { chromeTarget = target; maskChrome(); },
+  cue: (name) => cueIfSound(soundEnabled, (cue) => speechSound.play(cue), name),
 });
 // The second tap of a double tap on the trial's leave button (「くびわを つける」) must not land on the map that replaces
 // it, for example on the new ペンキ工房 pin. Same 400 ms settle as inside the trial view.

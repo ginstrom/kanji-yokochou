@@ -1,12 +1,31 @@
 import type { Speaker } from "./dialogue";
+import type { MinigameCue } from "./minigames/types";
 
-type Cue = Speaker | "seed";
+type Cue = Speaker | "seed" | MinigameCue;
+type NoteCue = Exclude<Cue, "progress" | "start">;
 
-const notes: Record<Cue, readonly number[]> = {
+const notes: Record<NoteCue, readonly number[]> = {
   mugi: [294, 330, 294],
   pup: [392, 494, 440],
   seed: [440, 587],
+  clear: [523, 659, 784, 1047],   // C5 E5 G5 C6: a rising jingle for a rank clear (step 07b)
 };
+/** The note cues, for tests. */
+export const cueNotes = notes;
+
+/**
+ * Taiko hits (step 07b, PF5): each is one sine thump falling 190 to 62 Hz. `progress` is don, don-do-ko for a new
+ * personal best; `start` is the softer ドン、ドコ for a first attempt.
+ */
+export const drumHits = {
+  progress: [{ at: 0, gain: 0.16 }, { at: 0.30, gain: 0.16 }, { at: 0.46, gain: 0.10 }, { at: 0.58, gain: 0.12 }],
+  start: [{ at: 0, gain: 0.10 }, { at: 0.22, gain: 0.08 }],
+} as const satisfies Record<"progress" | "start", readonly { at: number; gain: number }[]>;
+
+/** Plays a minigame cue only when the player's sound setting is on (the one place that setting is read for cues). */
+export function cueIfSound(soundEnabled: boolean, play: (cue: MinigameCue) => unknown, name: MinigameCue): void {
+  if (soundEnabled) void play(name);
+}
 
 export function makeDialogueSound() {
   let context: AudioContext | undefined;
@@ -28,6 +47,31 @@ export function makeDialogueSound() {
       if (audio.state !== "running") await audio.resume();
       if (audio.state !== "running" || current !== sequence) return;
       const start = audio.currentTime + 0.01;
+
+      if (cue === "progress" || cue === "start") {
+        for (const hit of drumHits[cue]) {
+          const at = start + hit.at;
+          const source = audio.createOscillator();
+          const volume = audio.createGain();
+          source.type = "sine";
+          source.frequency.setValueAtTime(190, at);
+          source.frequency.exponentialRampToValueAtTime(62, at + 0.12);
+          volume.gain.setValueAtTime(0, at);
+          volume.gain.linearRampToValueAtTime(hit.gain, at + 0.006);
+          volume.gain.exponentialRampToValueAtTime(0.0005, at + 0.24);
+          source.connect(volume);
+          volume.connect(audio.destination);
+          source.addEventListener("ended", () => {
+            source.disconnect();
+            volume.disconnect();
+            sources = sources.filter((playing) => playing !== source);
+          }, { once: true });
+          source.start(at);
+          source.stop(at + 0.25);
+          sources.push(source);
+        }
+        return;
+      }
 
       for (const [index, frequency] of notes[cue].entries()) {
         const at = start + index * 0.082;

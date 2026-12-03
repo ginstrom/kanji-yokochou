@@ -662,7 +662,8 @@ h2 {
   gap: 6px 10px;
   padding: 6px 8px;
   border: 1px solid #cbb58f;
-  border-radius: 5px;
+  border-bottom: 0;
+  border-radius: 5px 5px 0 0;
   background: #f8eed8;
 }
 .card-chip {
@@ -676,20 +677,42 @@ h2 {
 .card-chip[data-source="new"] { background: #f3d9c6; color: #7a3b26; }
 .card-chip[data-source="focus"] { background: #dce3ee; color: #33475e; }
 .card-kanji { font-size: 1.7rem; font-weight: 700; line-height: 1.2; }
-.card-next { display: flex; align-items: center; gap: 6px; margin-left: auto; font-size: .82rem; font-weight: 700; color: #455844; }
+/* The progress row (step 07b, PF1): medal and 「次は R」, the bar, then the number; the number wraps under the bar at 320. */
+.card-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 3.1rem;
+  padding: 4px 8px 6px;
+  border: 1px solid #cbb58f;
+  border-top: 0;
+  border-radius: 0 0 5px 5px;
+  background: #f8eed8;
+}
+.card-next { display: flex; align-items: center; gap: 6px; font-size: .82rem; font-weight: 700; color: #455844; white-space: nowrap; }
 .card-next .rank-medal { width: 22px; height: 22px; font-size: .76rem; }
+.card-number { flex: 1 1 100%; color: #455844; font-size: .8rem; font-weight: 700; line-height: 1.7; }
+@media (min-width: 380px) {
+  .card-number { flex: 0 0 auto; }
+}
 #card-meter {
-  width: 56px;
-  height: 6px;
+  flex: 1 1 120px;
+  min-width: 120px;
+  height: 8px;
   appearance: none;
   border: 0;
-  border-radius: 3px;
+  border-radius: 4px;
   background: #ddcdb0;
+  outline: 1px solid #8a7a62;
 }
-#card-meter::-webkit-progress-bar { border-radius: 3px; background: #ddcdb0; }
-#card-meter::-webkit-progress-value { border-radius: 3px; background: #65795d; }
-#card-meter::-moz-progress-bar { border-radius: 3px; background: #65795d; }
-.okeiko-clear:not(:empty) { margin-top: 6px; color: #36533e; font-weight: 800; }
+#card-meter::-webkit-progress-bar { border-radius: 4px; background: #ddcdb0; }
+#card-meter::-webkit-progress-value { border-radius: 4px; background: #4f6a48; }
+#card-meter::-moz-progress-bar { border-radius: 4px; background: #4f6a48; }
+/* Locked while a traced sheet is capped (PF3): dimmed and dashed, so colour is not the only cue. */
+.card-progress[data-locked="true"] #card-meter { opacity: .55; outline: 2px dashed #6a5e50; outline-offset: 1px; }
+.card-progress[data-locked="true"] .card-number { color: #6a4c32; }
+.okeiko-clear { min-height: 2.6em; margin-top: 6px; color: #36533e; font-weight: 800; line-height: 1.7; }
 .cap-hint { margin-top: 6px; color: #872d26; font-size: .86rem; line-height: 1.5; }
 .practice-ladder summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: .82rem; font-weight: 700; color: #455844; }
 .card-heading { margin: 10px 0 2px; font-size: 1rem; }
@@ -723,6 +746,11 @@ h2 {
 @keyframes card-slide {
   from { opacity: 0; transform: translateX(32px); }
   to { opacity: 1; transform: none; }
+}
+/* 「先生に 見せる」 stays on one line at 320 px, with or without furigana (step 05 round 3 review). */
+#check-sheet { white-space: nowrap; }
+@media (max-width: 345px) {
+  #check-sheet { padding-inline: 4px; font-size: .84rem; }
 }
 /* write cards (step 06, design §4.1). */
 .write-prompt { margin: 6px 0 4px; font-size: 1.15rem; line-height: 2.1; }
