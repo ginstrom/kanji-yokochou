@@ -70,7 +70,7 @@
 | 15 | [15-catalog-rewards.md](15-catalog-rewards.md) | `catalog.ts` entries and `rewards.ts` grant/inventory core (idempotent grants, seed counts) | 02 | sonnet | done (`c1220d0`) |
 | 16 | [16-garden-v5.md](16-garden-v5.md) | Garden v5 model and pure actions, save v5 migration (drops legacy fields), `isBehind` sown/harvested, opening rules; existing opening UI still plays | 14, 15 | opus | done (`6dfe13f`, follow-ups `4de9902`) |
 | 17 | [17-plot-board.md](17-plot-board.md) | 4×3 board, selection, dig/sow/cover/water/fill, seed picker, opening flow §4.4, plot sprites | 16 | opus | done (`8b4e41e`, review fixes `6a9646c`, rain `233376c`, round 2 `8729557`) |
-| 18 | [18-growth-harvest-inventory.md](18-growth-harvest-inventory.md) | Growth on visit days, harvest, もちもの dialog and 手帳 row, `garden` quest, review scenes water plots, growth sprites | 17 | sonnet | pending |
+| 18 | [18-growth-harvest-inventory.md](18-growth-harvest-inventory.md) | Growth on visit days, harvest, もちもの dialog and 手帳 row, `garden` quest, review scenes water plots, growth sprites | 17 | sonnet | done (`3396cad, scene-crop redraw and records in the next commit`) |
 | **Slice 4** | | **どんぐり, shop and rewards** | | | |
 | 19 | [19-donguri.md](19-donguri.md) | `earn`/`balance`, visit points, daily bonus, rank grants, harvest points, balance display and pop | 18 | sonnet | pending |
 | 20 | [20-direct-grants.md](20-direct-grants.md) | Quest and badge grants (seeds, こて, はなまるの ちょうちん), back pay and Mugi's letter note | 19 | sonnet | pending |

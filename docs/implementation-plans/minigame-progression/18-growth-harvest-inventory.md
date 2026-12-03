@@ -157,13 +157,32 @@ Stop the preview server afterwards.
 
 ## 6. Completion criteria
 
-- [ ] `growPlots` and `harvest` behave per C14 and §2; growth wired into `resumeVisit`/`refreshDay` with one save.
-- [ ] Growing and ripe cells render with sprites, labels, badge and tint; harvest works from the board with the §A.3 lines.
-- [ ] もちもの dialog opens from the garden and 手帳 おもいで, read-only, accessible.
-- [ ] `garden` quest added with priority after `brush`; existing quest fixtures unchanged.
-- [ ] `reviewDry`/`reviewWet` water growing plots; garden scene crop follows the opening plot.
-- [ ] Sprites added through the pipeline; `sprites:check` passes.
-- [ ] All tests above pass; `npm test`, `npm run check`, `npm run build`, `npm run sprites:check`, `npm run content:check` pass (runlog IDs recorded); browser check passes on both engines and sizes.
-- [ ] Index row 18 set to `done` with the commit hash; commit `Step 18: Growth, harvest, もちもの and the garden quest`.
+- [x] `growPlots` and `harvest` behave per C14 and §2; growth wired into `resumeVisit`/`refreshDay` with one save.
+- [x] Growing and ripe cells render with sprites, labels, badge and tint; harvest works from the board with the §A.3 lines.
+- [x] もちもの dialog opens from the garden and 手帳 おもいで, read-only, accessible.
+- [x] `garden` quest added with priority after `brush`; existing quest fixtures unchanged.
+- [x] `reviewDry`/`reviewWet` water growing plots; garden scene crop follows the opening plot.
+- [x] Sprites added through the pipeline; `sprites:check` passes.
+- [x] All tests above pass; `npm test`, `npm run check`, `npm run build`, `npm run sprites:check`, `npm run content:check` pass (runlog IDs recorded); browser check passes on both engines and sizes.
+- [x] Index row 18 set to `done` with the commit hash; commit `Step 18: Growth, harvest, もちもの and the garden quest`.
 
 ## 7. Execution record
+
+**Engineer (sonnet), 2026-12-03.** Commit `3396cad, scene-crop redraw and records in the next commit`.
+
+*Built.* `garden.ts`: `waterGrowing`, `harvest` refuses the opening cell until `delivered`, `evidence.reviewWet.day` joins the rain days (lazy, no `wateredOn` write). `progress.ts`: `growOnVisit` (promotion plus `growGarden`, returns changed cells); `main.ts` `resumeVisit` uses it, one save. `plot-board.ts`: `harvest` action and outcome, `harvestLine`, `growthLine`; `needsWater` is false for ripe plants and for every plot while the opening is `planted`/`sprout`. `quests.ts`: `garden` 「畑の 世話」 counts with `needsWater(…, gardenRain)`. New `inventory-view.ts` (dialog, static `<dialog id="inventory">`, 手帳 おもいで row `#open-inventory`, in the chrome mask), `plant-art.ts` (sprite per seed and stage; scene crop follows the opening plot). Harvest, 持ち物 and board buttons stay behind the 400 ms guard.
+
+*Sprites (11 new, all via `art/`).* leaf_flower (shared by the three flowers), leaf_komatsuna, leaf_daikon, bud_flower, bud_red_flower, bud_blue_flower, bud_komatsuna, bud_daikon, ripe_red_flower, ripe_blue_flower, ripe_daikon, watering_can; palette gains `4`, `5` (blue). め reuses `sprout_*` (daikon uses komatsuna's), ripe flower and komatsuna reuse `gift_*`. `badge_water` already existed.
+
+*Decisions and deviations (coordinator to check).*
+1. Existing quest fixtures: F10 (day D+5) had a plant left dry for five days, which now correctly asks for 畑の 世話; the fixture waters it (`wateredOn = D + 5`). F4 (opening still `planted` on day D+1, never reached in play) is kept unchanged by making `needsWater` false while `opening` is `planted`. The three table assertions (titles, targets, priority) gained a `garden` row.
+2. Ripe plants never ask for water; the only action on a ripe cell is the harvest (the step text left 「水を やる」 on a ripe plot undefined).
+3. Quest title 「畑の 世話」 with ruby (the §A.3 hiragana form is the unruby'd version); statuses with ruby on 水, 畑.
+4. The 「{n}つ 育ったよ！」 line replaces the opening's own 「…の めが でたよ。」 status on the sprout morning (the note and title still say it). After a reload the line is not shown again (growth is already saved), so nothing repeats.
+5. 持ち物 button on the board only from `sprout` on (not while planting or on the planting day), to keep the guided opening uncluttered. 手帳 row is always there.
+6. After harvesting the opening plant, `deps.render()` redraws so the scene crop disappears.
+7. Harvest copy for other seeds (provisional): 「大根が とれたよ！ 種も 一つ とれた。」, 「赤い 花を つんだよ！ …」, 「青い 花を つんだよ！ …」. Decorations empty line 「まだ ないよ。」 (provisional). じょうろ has its own sprite.
+8. A repeated `reviewWet` overwrites its evidence day, so the earlier rain day is forgotten for growth not yet computed; growth is computed at every visit, so only a plot not visited between the two days is affected.
+9. Red phase: the `garden.ts` tests (waterGrowing, opening-cell harvest, reviewWet) were run after the code was written; the other new tests were run red first.
+
+*Verification (runlog).* Final `npm test` #990 (934 passed), `npm run check`, `npm run build`, `npm run sprites:check` and `npm run content:check` in #991, #992, #993, #994 (all exit 0). Browser: `.git/orchestrator/step18-qa.mjs` (growth over days 1–7 with ?playtest, rain, injected reviewDry and reviewWet, double-tap harvest, もちもの from garden and 手帳, quest count, reload, scene crop) on my preview (port 4842, stopped) at 390×844 and 320×568, reduced motion on and off: Chromium #983 233/233; WebKit iPhone 13 via awake.sh #984 233/233 (sanity click passed). Earlier runs #979, #980, #982 failed only on script bugs (offscreen tap at 320 px, string match, data-URI sprite names), fixed in the script. Screenshots: `/private/tmp/claude-501/s/214708789849/scratchpad/step18/`. Not verified: real devices.

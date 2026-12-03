@@ -321,7 +321,8 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     }
     line = outcome === "harvested" && picked !== null ? harvestLine(picked) : lines[outcome] ?? null;
     deps.persist();
-    refresh();
+    if (outcome === "harvested" && cell === progress.garden.openingCell) deps.render(); // the scene's crop was this plant
+    else refresh();
     if (outcome === "harvested") cellButton(cell)?.focus({ preventScroll: true });
     else focusNext();
     if (outcome === "dug") animate(cell, "dig");
