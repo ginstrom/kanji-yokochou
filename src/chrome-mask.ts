@@ -16,6 +16,14 @@ export function restoreValue(current: string | null, masked: string, original: s
   return current === masked ? original : null;
 }
 
+/**
+ * Whether the mask may rewrite attribute `name` of `element`. A form control's `value` is what the player edits and
+ * what a save stores (the rename field holds 雨子): the page text around it is masked, the field is not (step 06 review).
+ */
+export function maskableAttribute(element: Element, name: string): boolean {
+  return !(name === "value" && /^(input|textarea|select|option)$/i.test(element.tagName));
+}
+
 export function createChromeMask(roots: () => readonly Element[]): (target: Kanji10 | null) => void {
   let undo: (() => void)[] = [];
 
@@ -49,7 +57,7 @@ export function createChromeMask(roots: () => readonly Element[]): (target: Kanj
     // Every attribute: labels, titles and data-* on any chrome.
     for (const element of [root, ...root.querySelectorAll("*")]) {
       for (const { name, value: original } of [...element.attributes]) {
-        const masked = maskValue(original, target);
+        const masked = maskableAttribute(element, name) ? maskValue(original, target) : null;
         if (masked === null) continue;
         element.setAttribute(name, masked);
         undo.push(() => {

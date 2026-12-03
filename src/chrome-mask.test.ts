@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskValue, restoreValue } from "./chrome-mask";
+import { maskableAttribute, maskValue, restoreValue } from "./chrome-mask";
 
 describe("chrome mask rules (step 06, PD25)", () => {
   it("masks text and any attribute value holding the target to plain kana, and leaves the rest alone", () => {
@@ -14,5 +14,18 @@ describe("chrome mask rules (step 06, PD25)", () => {
     expect(restoreValue("あめ", "あめ", "雨")).toBe("雨");
     expect(restoreValue("つぎは C", "あめ", "雨")).toBeNull();   // the page rewrote it meanwhile: keep the new value
     expect(restoreValue(null, "あめ", "雨")).toBeNull();         // the page removed the attribute: keep it removed
+  });
+});
+
+describe("form controls under the mask (step 06 review B1)", () => {
+  const el = (tagName: string) => ({ tagName }) as Element;
+  it("never rewrites the value of a field the player edits, so a name like 雨子 round-trips", () => {
+    expect(maskableAttribute(el("INPUT"), "value")).toBe(false);
+    expect(maskableAttribute(el("textarea"), "value")).toBe(false);
+  });
+  it("still masks every other attribute, including a button's value and an input's label", () => {
+    expect(maskableAttribute(el("INPUT"), "aria-label")).toBe(true);
+    expect(maskableAttribute(el("BUTTON"), "value")).toBe(true);
+    expect(maskableAttribute(el("DIV"), "data-name")).toBe(true);
   });
 });

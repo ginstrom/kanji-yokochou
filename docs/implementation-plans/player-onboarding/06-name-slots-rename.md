@@ -168,3 +168,9 @@ Deviations and notes:
 - Not mine, left uncommitted: `docs/features/player-onboarding.md` (coordinator's edit).
 - §A.6 strings added (provisional): 名前を 変える; やめる; 名前を {名前}に したよ。; {名前}の 漢字手帳.
 - Unchanged and still open for the user's phone: real Japanese IME in the rename dialog and the on-screen keyboard over 決める/やめる at small sizes.
+
+**Review round 1 (opus): 1 blocking, 2 notes** (`.git/orchestrator/reports/06-reviewer-1.md`).
+- **B1 fixed.** The `#notebook` click bubbled to `maskChrome()` after the rename dialog opened, and the mask rewrote the `value` attribute of `#pup-name` (雨子 became あめ子; 決める unedited stored it). Red: unit `chrome-mask.test.ts` #1519 (2 failed); browser cases 4b on the old build #1521 (100/108: the field read あめ子 and stored `{"name":"あめ子"}`). Fix: `maskableAttribute` in `src/chrome-mask.ts` skips the `value` of input, textarea, select and option; the dialog's other text and attributes stay masked (4b checks no 雨 in its text).
+- **N2 covered (browser).** Case 4c: another tab's newer save (`wallet.earned + 1`) lands before 決める; the dialog closes, the stored pup stays ハナ, no renamed line. It passed on the old build too: the behaviour was already right. No unit test: the logic sits in `main.ts`, which has no DOM harness.
+- **N3** accepted as browser-only coverage.
+- Reruns: `npm test` #1522 (1263 passed), check #1523, build #1524, browser QA both engines #1525 (216/216, WebKit preflight passed).
