@@ -39,4 +39,15 @@ Out of scope: お手本 mode (the model beside the sheet stays), 自分で and �
 
 ## 5. Execution record
 
-(Engineer fills in.)
+Engineer: sonnet. Code commit: see index row 07c.
+
+- Layout choice (R-b): on a write card the model canvas moves (DOM move in `renderCard`) into `.write-model-slot`, the right-hand 96 px column of the `.write-tools` row, beside the peek button. Other cards keep it beside the sheet. The row has a fixed `min-height: 132px` (room for peek + reveal stacked, each up to 61 px when the label wraps), and stays in the layout after the reveal with the buttons hidden and the model shown. Not drawn inside the sheet.
+- Also needed for "sheet never moves": `.card-header` has `min-height: 59px` on write cards, because the kanji appears in the header only after the reveal and it grew the header by 17 px. Peek/reveal buttons are now hidden whenever the answer is shown (previously the whole row was hidden).
+- 新しい紙: confirm removed from the `clear` handler; status line and focus unchanged.
+- Red: runlog 828 (3 failing). Green: `npx vitest run src/write-sheet.test.ts` passes.
+- Full pass: npm test #855 (857 passed), npm run check #856, npm run build #857, all exit 0.
+- Browser, `.git/orchestrator/step07c-browser.mjs` (Chromium Pixel 7 #850; WebKit iPhone 13 via awake.sh #851; both ALL PASS, 320x568, 390x844 and 1100x800): write sheet width equals なぞり width (within 2 px) and is square; sheet box identical (within 0.6 px) hidden, during peek, after peek and after reveal; model clear of the sheet; centre stroke inks the canvas centre; 新しい紙 clears in one tap with `window.confirm` stubbed to throw and no `dialog` event or page error.
+- Intermediate failures found by the browser run and fixed: header growth on reveal (17 px, both engines), row height varying 104 vs 107 px in WebKit at 320 px.
+- Screenshots: /private/tmp/claude-501/s/214708789849/scratchpad/step07c/{chromium,webkit}-{320x568,390x844,1100x800}-{hidden,peek,revealed}.png
+- Deviations: (1) the unit test cannot mount the desk (vitest runs in node, no DOM), so the unit-level check is a source-level guard (no confirm in the `clear` handler, no invisible-model rule, slot present); the stub-confirm-throws behaviour is covered in the browser run. (2) Furigana-off was not run separately: it only toggles `rt` visibility, which does not change layout.
+- Later steps: none depend on this.

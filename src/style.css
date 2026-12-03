@@ -666,6 +666,8 @@ h2 {
   border-radius: 5px 5px 0 0;
   background: #f8eed8;
 }
+/* On a write card the kanji appears in the header only after the reveal; the header keeps that height meanwhile. */
+.okeiko-card[data-task="write"] .card-header { min-height: 59px; box-sizing: border-box; }
 .card-chip {
   padding: 2px 8px;
   border-radius: 999px;
@@ -765,9 +767,12 @@ h2 {
 }
 /* The brackets are read aloud (「［あめ］」) but the border is the box on screen. */
 .write-bracket { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.write-tools { margin-top: 6px; margin-bottom: 8px; }
-/* The model keeps its place on a write card while hidden, so a peek or the answer never moves the sheet. */
-.okeiko-card[data-task="write"] .brush-model[hidden] { display: block !important; visibility: hidden; }
+/* A write card's sheet is full width. The model (peek, then the answer) sits at the right of this row, which keeps
+   its height whether the model and buttons show or not, so a peek or the answer never moves the sheet. */
+.write-tools { grid-template-columns: minmax(0, 1fr) 96px; align-items: start; min-height: 132px; margin-top: 6px; margin-bottom: 8px; }
+.write-tools button { grid-column: 1; }
+.write-model-slot { grid-column: 2; grid-row: 1 / span 2; width: 96px; min-height: 96px; }
+.write-model-slot .brush-model { width: 96px; }
 .write-answer { margin-top: 8px; color: #36533e; font-size: 1.2rem; font-weight: 800; }
 .write-answer ruby { font-size: 1.6rem; }
 

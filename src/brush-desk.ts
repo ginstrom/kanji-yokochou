@@ -132,6 +132,7 @@ export function deskTemplate(): string {
       <div class="choices write-tools" hidden>
         <button type="button" id="peek-model" data-copy="peek"></button>
         <button type="button" id="reveal-answer" data-copy="reveal" hidden></button>
+        <div class="write-model-slot"></div>
       </div>
       <div class="desk-work">
         <canvas class="brush-model" width="160" height="160" role="img"></canvas>
@@ -473,7 +474,11 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
     toggle.querySelectorAll("button").forEach((button) =>
       button.setAttribute("aria-pressed", String(button.dataset.task === (writing ? "write" : "order"))));
     modeGroup.hidden = writing;
-    writeTools.hidden = !writing || !hidden;
+    // The write-tools row keeps its height after the reveal (buttons hidden, model shown), so the sheet never moves.
+    writeTools.hidden = !writing;
+    // A write card's model lives in that row; every other card keeps it beside the sheet.
+    const home = writing ? $(".write-model-slot") : $(".desk-work");
+    if (model.parentElement !== home) writing ? home.append(model) : home.prepend(model);
     prompt.hidden = !writing;
 
     if (writing) {
@@ -483,9 +488,9 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
       put(heading, writeCopy.heading);
       put(prompt, writePrompt(practiceWriteItem(kanji)!));
       model.hidden = hidden && peekTimer === undefined;
-      peekButton.hidden = !okeiko.canPeek();
+      peekButton.hidden = !hidden || !okeiko.canPeek();
       peekButton.disabled = peekTimer !== undefined;
-      revealButton.hidden = !okeiko.canReveal();
+      revealButton.hidden = !hidden || !okeiko.canReveal();
       answer.hidden = hidden;
       put(answer, hidden ? "" : writeAnswer(kanji, visit.correct));
       const correctNow = score !== null && score >= writeAcceptScore;
@@ -662,7 +667,6 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
     galleryList.querySelector<HTMLButtonElement>(".sheet-card:last-child button")?.focus({ preventScroll: true });
   });
   clear.addEventListener("click", () => {
-    if (!window.confirm("この かみを けして、あたらしく かく？")) return;
     pad.cancel();
     active = null;
     clearDraft(brushOf());
