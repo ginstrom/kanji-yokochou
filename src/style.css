@@ -683,7 +683,7 @@ h2 {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
-  min-height: 3.1rem;
+  min-height: 2.6rem;
   padding: 4px 8px 6px;
   border: 1px solid #cbb58f;
   border-top: 0;
@@ -712,7 +712,7 @@ h2 {
 /* Locked while a traced sheet is capped (PF3): dimmed and dashed, so colour is not the only cue. */
 .card-progress[data-locked="true"] #card-meter { opacity: .55; outline: 2px dashed #6a5e50; outline-offset: 1px; }
 .card-progress[data-locked="true"] .card-number { color: #6a4c32; }
-.okeiko-clear { min-height: 2.6em; margin-top: 6px; color: #36533e; font-weight: 800; line-height: 1.7; }
+.okeiko-clear { height: 1.7em; margin-top: 4px; overflow: visible; color: #36533e; font-weight: 800; line-height: 1.7; }
 .cap-hint { margin-top: 6px; color: #872d26; font-size: .86rem; line-height: 1.5; }
 .practice-ladder summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: .82rem; font-weight: 700; color: #455844; }
 .card-heading { margin: 10px 0 2px; font-size: 1rem; }

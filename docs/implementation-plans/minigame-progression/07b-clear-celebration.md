@@ -299,3 +299,13 @@ $R run --label "07b engineer" -- npm run sprites:check
 - After これで よし on a hidden `write` card, the status line reads 「この 紙(かみ)を 残(のこ)したよ。答(こた)えの あとで 見(み)られるよ。」 (provisional copy) instead of 「この 紙を 残したよ」, because the sheet only appears in the gallery after the answer is shown. Order cards and revealed or correct write cards keep the current line.
 - Step 07 review finding 1: after opening a wall cell (mouse or Enter), move focus to `#card-heading`; focus currently falls to BODY.
 - Step 07 review finding 3 (pre-existing, `src/play.ts:163`): tapping the wall cell of the kanji whose queue card is already open should open it as えらんだ 字 (focus visit), not land back on the queue card with つぎへ.
+
+### Review round 2 (reviewer report `07b-step07b-reviewer-1.md`; found 5, fixed 5, disputed 0)
+
+1. (blocking) `hide()` now repaints the panel from `panelContent(null)` (empty heading, no `aria-label`, empty badge and button labels), so a hidden panel holds no kanji. Unit test `panelContent`; QA probe S10 (1) is the reviewer's reproduction (focus 雨, D clear, Escape, new paper, toggle to write, DOM walk finds no 雨).
+2. `mountDesk` observes `desk.hidden`; leaving the desk hides the panel, which removes the Escape listener and the confetti layer. QA probe S10 (2).
+3. `check()` clears `clearLine` on every press, so the stale 「… クリア！」 never hides a praised gain's line. Unit test "drops the stale clear line at the next check"; QA probe S10 (3).
+4. Removed the unused `Okeiko.bar()`; its tests read `rankBar(rankOf(...))` directly.
+5. `.okeiko-clear` reserves one line (height 1.7em, overflow visible) instead of 2.6em, and the progress row's min-height is 2.6rem. Sheet top at 390x844 (idle fresh 雨 card), furigana on or off: HEAD `0135403` 433 (Pixel 7 Chromium) / 451 (iPhone 13 WebKit); round 1 547 (reviewer, WebKit); now 504 / 523. The remaining +71 px is the progress row itself (about 40 px; it moved out of the header per PF1) and the one reserved status line (31 px); no layout shift is kept.
+
+Runs: `npm test` #663 (732 passed), `npm run check` #664, `npm run build` #665, `npm run content:check` #666; full `step07b-qa.mjs` matrix #667 (all pass, now including the S10 probes), step 06 regression copy #668, step 07 regression copy #669.

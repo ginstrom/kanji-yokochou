@@ -50,6 +50,18 @@ export function celebration(result: AttemptResult, visit: Visit, shown: { kanji:
   };
 }
 
+export interface PanelContent { label: string; heading: string; badge: string; rank: string; wall: string; next: string }
+
+/** Everything the panel shows for `c`, or nothing at all for null: a hidden panel must not keep a kanji in the DOM. */
+export function panelContent(c: ClearCelebration | null): PanelContent {
+  if (!c) return { label: "", heading: "", badge: "", rank: "", wall: "", next: "" };
+  return {
+    label: celebrationLabel(c), heading: celebrationHeading(c), badge: c.rank, rank: c.rank,
+    wall: c.wall === "back" ? celebrationCopy.wallBack : celebrationCopy.wall,
+    next: c.next === "return" ? celebrationCopy.nextReturn : celebrationCopy.next,
+  };
+}
+
 export interface ConfettiPiece { left: number; delayMs: number; durationMs: number; color: string; turn: number; drift: number }
 
 /** Rank-frame colours (iron, bronze, silver, gold, diamond) plus paper and ink greens: never red and green only. */
@@ -129,8 +141,19 @@ export function mountCelebration(host: HTMLElement, deps: CelebrationDeps) {
     timer = window.setTimeout(clearConfetti, confettiMs + 300);
   }
 
+  function paint(c: ClearCelebration | null): void {
+    const content = panelContent(c);
+    if (content.label) root.setAttribute("aria-label", content.label); else root.removeAttribute("aria-label");
+    badge.textContent = content.badge;
+    if (content.rank) badge.dataset.rank = content.rank; else delete badge.dataset.rank;
+    heading.innerHTML = content.heading;
+    $("button.clear-wall").innerHTML = content.wall;
+    $("button.clear-next").innerHTML = content.next;
+  }
+
   function hide(): void {
     root.hidden = true;
+    paint(null);
     clearConfetti();
     document.removeEventListener("keydown", onKey, true);
   }
@@ -150,12 +173,7 @@ export function mountCelebration(host: HTMLElement, deps: CelebrationDeps) {
 
   return {
     show(c: ClearCelebration): void {
-      root.setAttribute("aria-label", celebrationLabel(c));
-      badge.textContent = c.rank;
-      badge.dataset.rank = c.rank;
-      heading.innerHTML = celebrationHeading(c);
-      $("button.clear-wall").innerHTML = c.wall === "back" ? celebrationCopy.wallBack : celebrationCopy.wall;
-      $("button.clear-next").innerHTML = c.next === "return" ? celebrationCopy.nextReturn : celebrationCopy.next;
+      paint(c);
       root.hidden = false;
       // The flash restarts for every show; under reduced motion CSS shows the badge in its final framed state.
       root.classList.remove("clear-in");

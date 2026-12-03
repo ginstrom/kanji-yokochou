@@ -300,6 +300,8 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
     },
     onNext: () => goNext(),
   });
+  // Leaving the desk (地図へ, the map pins, any other place) with the panel open leaves no panel, Escape listener or confetti.
+  new MutationObserver(() => { if (desk.hidden) celebrate.hide(); }).observe(desk, { attributes: true, attributeFilter: ["hidden"] });
 
   let active: Stroke | null = null;
   let coaching: ReturnType<typeof coachBrush> | undefined;

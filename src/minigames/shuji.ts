@@ -8,8 +8,8 @@ import { celebration } from "../clear-celebration";
 import type { ClearCelebration } from "../clear-celebration";
 import { createSession, gradedToday, peek, reveal } from "../play";
 import type { AttemptResult, CommitResult } from "../play";
-import { barChange, firstAttemptLine, isFirstAttempt, praiseLine, rankBar } from "../rank-bar";
-import type { BarChange, RankBar } from "../rank-bar";
+import { barChange, firstAttemptLine, isFirstAttempt, praiseLine } from "../rank-bar";
+import type { BarChange } from "../rank-bar";
 import { practiceRanks, rankOf, traceCapped } from "../ranks";
 import type { MinigameId, PracticeRank } from "../ranks";
 import type { CardSource, QueueFilter } from "../scheduler";
@@ -122,8 +122,6 @@ export interface Okeiko {
   progressChange(): BarChange | null;
   /** 07b: the celebration panel the check just made calls for, or null. */
   celebration(): ClearCelebration | null;
-  /** 07b: the open card's kanji's bar, as the desk draws it with no fresh check. */
-  bar(): RankBar;
   capHint(): boolean;
   /** 「お手本を ちらっと 見る」 on a write card with the answer hidden: marks the visit peeked and persists. */
   peek(): boolean;
@@ -240,6 +238,7 @@ export function createOkeiko(deps: MinigameDeps,
       b.checked = !b.checked;
       toast = null;
       quiet();
+      clearLine = null;   // a stale 「… クリア！」 must not hide this check's own line
       if (!b.checked) {
         deps.persist();
         return null;
@@ -323,10 +322,6 @@ export function createOkeiko(deps: MinigameDeps,
     cheerLine: () => cheer,
     progressChange: () => change,
     celebration: () => celebrate,
-    bar() {
-      const visit = session().current();
-      return rankBar(visit ? rankOf(deps.current().ranks, game, kanjiOf(visit)) : { cleared: 0, best: 0 }, game);
-    },
     // A rank clear on a write card names the kanji, so it waits until the answer is shown.
     clearLine: () => hidden(session().current()) ? null : clearLine,
     capHint() {

@@ -12,7 +12,8 @@ import { memoryStorage } from "../test-support/memory-storage";
 import { smallInk } from "../test-support/fixtures/saves";
 import { chipFor, clearedLine, createOkeiko, dayReading, emptyLine, queueFilter, queueLine, restEvery, shuji, toastFor, writeCopy, writePrompt } from "./shuji";
 import { maskTarget } from "./mask";
-import { firstAttemptLine, praiseLine } from "../rank-bar";
+import { firstAttemptLine, praiseLine, rankBar } from "../rank-bar";
+import { rankOf } from "../ranks";
 import { gradedToday } from "../play";
 import { newAllowance } from "../scheduler";
 import { recordAnswer } from "../learning";
@@ -1052,7 +1053,7 @@ describe("step 07b: celebration, bar and cues", () => {
     expect(desk.cheerLine()).toBeNull();
     expect(desk.capHint()).toBe(true);
     expect(JSON.stringify(state.p.ranks)).toBe(ranks);
-    expect(desk.bar()).toMatchObject({ target: "B", percent: 0 });
+    expect(rankBar(rankOf(state.p.ranks, "shuji", "土"))).toMatchObject({ target: "B", percent: 0 });
   });
 
   it("does not lock a traced check below the cap", () => {
@@ -1067,15 +1068,6 @@ describe("step 07b: celebration, bar and cues", () => {
     expect(desk.capHint()).toBe(false);
     expect(desk.progressChange()).toMatchObject({ kind: "improved", praise: true });
     expect(cues).toEqual(["progress"]);
-  });
-
-  it("reads the bar for the open card's kanji, full at S", () => {
-    const p = planted();
-    p.ranks.shuji.雨 = { cleared: 5, best: 0 };
-    const { deps } = harness(p);
-    const desk = createOkeiko(deps);
-    desk.open({ focus: "雨" });
-    expect(desk.bar()).toEqual({ target: null, best: 0, goal: null, percent: 100 });
   });
 
   it("changes no saved state: the same checks give the same Progress with and without the feedback, one persist per check", () => {
@@ -1112,11 +1104,10 @@ describe("step 07b: celebration, bar and cues", () => {
     desk.open({ focus: "雨", task: "write" });
     draw(state.p, guide("雨"));
     expect(desk.answerHidden()).toBe(true);
-    expect(desk.bar().target).toBe("D");
     desk.check();   // 30 is below the accept score: still hidden
     expect(desk.answerHidden()).toBe(true);
     expect(desk.cheerLine()).toBe(firstAttemptLine);
-    for (const text of [desk.cheerLine() ?? "", JSON.stringify(desk.bar())]) expect(text).not.toContain("雨");
+    for (const text of [desk.cheerLine() ?? "", JSON.stringify(rankBar(rankOf(state.p.ranks, "shuji", "雨")))]) expect(text).not.toContain("雨");
     expect(cues).toEqual(["start"]);
   });
 
@@ -1130,5 +1121,16 @@ describe("step 07b: celebration, bar and cues", () => {
     expect(state.p.brush.study).toMatchObject({ card: "雨:order", source: "focus" });
     expect(desk.isFocus()).toBe(true);
     expect(state.p.brush.draft).toHaveLength(2);
+  });
+
+  it("drops the stale clear line at the next check, so a praised gain shows its own line (review round 2, finding 3)", () => {
+    const a = scored();
+    a.check(55);   // clears D: the clear line is set
+    expect(a.desk.clearLine()).toContain("D クリア！");
+    a.check(40);   // C's goal is 62: a new best of 40 for C, praised
+    expect(a.desk.progressChange()).toMatchObject({ kind: "improved", praise: true });
+    expect(a.desk.clearLine()).toBeNull();
+    expect(a.desk.cheerLine()).toBe(praiseLine(0, "C"));
+    expect(a.cues).toEqual(["clear", "progress"]);
   });
 });

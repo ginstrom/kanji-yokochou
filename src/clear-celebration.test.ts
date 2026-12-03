@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { celebration, celebrationCopy, confettiCount, confettiMs, confettiPieces } from "./clear-celebration";
+import { celebration, celebrationCopy, panelContent, confettiCount, confettiMs, confettiPieces } from "./clear-celebration";
 import { deskCopy } from "./brush-desk";
 import type { Visit } from "./visit";
 
@@ -49,5 +49,17 @@ describe("celebration copy and confetti (CN1, CN4)", () => {
       expect(p.delayMs + p.durationMs).toBeLessThanOrEqual(confettiMs + 100);
     }
     expect(confettiPieces(true)).toEqual([]);
+  });
+});
+
+describe("panelContent (review round 2, finding 1)", () => {
+  it("names the kanji only while shown, and holds nothing when hidden", () => {
+    const c = celebration({ cleared: "D", capped: false }, visit("queue"), shown)!;
+    const open = panelContent(c);
+    expect(open.label).toContain("雨");
+    expect(open.heading).toContain("雨");
+    const none = panelContent(null);
+    expect(none).toEqual({ label: "", heading: "", badge: "", rank: "", wall: "", next: "" });
+    expect(JSON.stringify(none)).not.toMatch(/\p{Script=Han}/u);
   });
 });
