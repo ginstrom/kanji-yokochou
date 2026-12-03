@@ -2,7 +2,7 @@
 
 # Opening story
 
-Before the pup unrolls the futon, they unpack a battered notebook. On the first page, in their best handwriting, is a promise: 「いつか、いちばん 上の 級に 合格する。」 Below it are two attempts at the same character and a hole where the eraser went through the paper. The pup has moved here for 修行. There is a 習字教室 across the lane, and the teacher’s letter said to bring a brush and come by once they had met the neighbors.
+Before the pup unrolls the futon, they unpack a battered notebook. On the first page, in their best handwriting, is a promise: 「いつか、漢検１級に合格する。」 Below it are two attempts at the same character and a hole where the eraser went through the paper. The pup has moved here for 修行. There is a 習字教室 across the lane, and the teacher’s letter said to bring a brush and come by once they had met the neighbors.
 
 A radish pokes through a hole in the fence. A grey-muzzled dog peers after it. 「引っこしてきた子？　何しに来たの？」 The pup stands a little straighter. 「修行です！」 Mugi considers this. 「そう。じゃ、この袋、何のたねかわかる？」 She fishes two seed packets out of her apron. The pup had pictured a rather more impressive first day of training.
 

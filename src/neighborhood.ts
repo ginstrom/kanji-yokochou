@@ -41,8 +41,7 @@ import { canVisit, studioIsNew } from "./street";
 import type { Chapter, Discovery } from "./street";
 
 export const rankLabel = (number: Chapter) => `${number}${ruby("級", "きゅう")}`;
-// Provisional copy: no 漢検 name in the product (user IP decision).
-export const promise = `いつか、いちばん ${ruby("上", "うえ")}の ${ruby("級", "きゅう")}に ${ruby("合格", "ごうかく")}する。`;
+export const promise = `いつか、${ruby("漢検", "かんけん")}１${ruby("級", "きゅう")}に${ruby("合格", "ごうかく")}する。`;
 export const classroom = ruby("習字教室", "しゅうじきょうしつ");
 
 const pins = {
