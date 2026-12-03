@@ -10,3 +10,4 @@ Run histories, measurements and review summaries for the [plan](index.md). Newes
 | 2026-12-04 | 02 | Outcome: done. Engineer opus, reviewer opus; verdict clean in review round 1 (reruns #1440–1442, #1445, #1446 at `a709ead`). N1 accepted (no-compat decision), N2 leftovers accepted, N3 noted. Slice 1 (save reset) complete. |
 | 2026-12-04 | 03 | Engineer: `5793501`. Tests 1143 → 1172 (#1438); check #1439 green. Red run #1436, green #1437. No browser check. |
 | 2026-12-04 | 03 | Outcome: done. Engineer sonnet, reviewer sonnet; verdict clean in review round 1 (reruns #1443, #1444). |
+| 2026-12-04 | 04 | Engineer: `7c25c26`. Tests 1172 → 1219 (#1451); check #1452, build #1453, content:check #1454 green; browser QA 168/168 on Chromium and WebKit (#1455). Red run #1450. Save is v7; v6 saves reset. |

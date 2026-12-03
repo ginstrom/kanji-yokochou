@@ -236,3 +236,42 @@ The older QA scripts in that folder are reference only; their seeded v6 cases ar
 - [ ] Index row 04 updated to `done` with the commit hash; deviations and the coming-entry values recorded below; a log line added to [log.md](log.md).
 
 ## 7. Execution record
+
+**Engineer, 2026-12-04, on `main` from `1e024f7`.** Commit `7c25c26` (Step 04: Grades, chapter registry and save v7).
+
+Commands (runlog):
+
+| Run | Command | Result |
+| --- | --- | --- |
+| #1449 | `npm test` (baseline at `1e024f7`) | 1172 passed |
+| #1450 | `npm test` (red: tests written, code unchanged) | 10 failed, plus `chapters.test.ts` (no module) and `progress.test.ts` (fixture `passTrial` asserts `chapter === "9"`) failing to load |
+| #1451 | `npm test` (green) | 1219 passed, 53 files |
+| #1452 | `npm run check` | exit 0 |
+| #1453 | `npm run build` | exit 0 |
+| #1454 | `npm run content:check` | exit 0 |
+| #1455 | `awake.sh node onboarding-step04-qa.mjs` against `npm run preview` | 168/168 passed (Chromium Pixel 7 and WebKit iPhone 13, 390 × 844 and 320 × 568, furigana on/off, reduced motion); WebKit preflight passed |
+
+Browser evidence: `.git/orchestrator/reports/player-onboarding/step04-qa.json`, `step04-*.png`; fixtures `step04-fixtures.json` (built in Node from `currentSaves` and `passTrial`; the v6 save is `collared()` with `version: 6`, numeric `chapter`/`studyGrade`, no `pup`/`start`). Preview server stopped.
+
+What changed: `src/chapters.ts` per C5; `Progress` v7 per C6 (`validPup` requires `validateName` to return exactly the stored value, so a stored name with stray spaces or a katakana reading resets the save); `isBehind` compares `gradeIndex`; `Chapter` and `rankLabel` removed; call sites in `street.ts`, `trial.ts`, `quests.ts`, `neighborhood.ts`, `main.ts` use `GradeId`, `atLeast`, `gradeLabel`. Tests: new `chapters.test.ts`; `progress.test.ts` v7 rows (v6 resets built from current fixtures, invalid `pup`/`start`/grade rows, v8 refused, pup/start round-trips, every `GradeId` accepted, pup/start not progress); studio at `"9"` and later (street, quests); `toys.test.ts` version pins moved to 7/8.
+
+Startable-content check: the test-local table for 10級 checks `ledger` covers `kanji10` and equals `newKanji` (80), `p10-`/`t10-`/`m10-` items exist, and `trialId` and `trialSlots` exist.
+
+**PD14, `coming` entries for the user's review** (from the official 漢検 grade overview; not rendered anywhere; all `access: free` as a placeholder):
+
+| 級 | schoolYear | newKanji |
+| --- | --- | --- |
+| 8 | 小学3年生 | 200 |
+| 7 | 小学4年生 | 202 |
+| 6 | 小学5年生 | 193 |
+| 5 | 小学6年生 | 191 |
+| 4 | 中学生 | 313 |
+| 3 | 中学生 | 284 |
+| 準2 | 高校生 | 328 |
+| 2 | 高校生 | 185 |
+| 準1 | 大人 | 864 (about 3000 total minus 2136) |
+| 1 | 大人 | 3000 (about 6000 total minus 3000) |
+
+Deviations: none from C5/C6. The trial test "ignores studyGrade and the existing chapter value" now sets `studyGrade = "9"` and `chapter = "9"` (same meaning). The step 02 N2 leftovers were not touched (none of those lines changed).
+
+For later steps: `newProgress` returns `pup: null, start: null`; nothing writes them yet (step 05). `noneOwned` and `chapters` are ready for `onboardingStep`/`commitName`.
