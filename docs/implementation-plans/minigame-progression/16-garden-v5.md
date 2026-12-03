@@ -134,7 +134,7 @@ export function move(p: Progress, from: number, to: number): boolean;           
 // progress.ts — Progress v5 = v4 with version: 5, garden: Garden (v5), plus
 placements: { garden: Partial<Record<number, DecorationId>>; front: Partial<Record<FrontSpot, DecorationId>> };
 notes: { backPay: number | null };
-export function upgradeToV5(p: ProgressV4, day: number): Progress;   // design §5.11 table; drops brush.practice and SkillRecord.review
+export function upgradeToV5(p: ProgressV4, day: number): Progress;   // design §5.11 table; drops brush.practice and SkillRecord.review; keeps `daily` (C16) unchanged
 ```
 
 Opening rules (design §5.6): `isStreetOpen(garden)` = `opening ∈ {planted, sprout, delivered}`; `promoteGarden` moves `planted` → `sprout` on a later day and sets `place = "garden"`; `activeScene()` returns `plant` while `opening === "planting"` and the opening plot is seeded or covered, `sprout` while `opening === "sprout"`. Migration puts the opening plot in cell 8 and records `story:first-packets` for every save past `choose`, giving the other packet ×1.
@@ -200,7 +200,7 @@ Write the tests first (Vitest, `memoryStorage()`, explicit `day` values, no wall
 - One plot per cell; at most 12 plots.
 
 **`src/progress.test.ts`:**
-- **AC11:** v1 (each loadable stage), v2, v3 and v4 fixtures (each garden stage `choose`, `seeds`, `covered`, `planted`, `sprout`, `delivered`; with brush ranks and sheets, an active trial run, a passed badge) load to `version: 5`; the garden matches the §2 table row exactly (cell 8, growth, `wateredOn`/`grewOn` = `plantedOn` or load day, `openingSeed`, other seed ×1 in inventory, `story:first-packets` in `grants` past `choose`, `sown` 1 when a plot exists); every other listed field is deep-equal to the source (`street`, `evidence`, `reviews`, `raincoat`, `paint`, `mailbox`, `homeDoor`, `brush` drafts/sheets/hanging/study, `ranks`, `srs`, `learning` minus `review`, `trial`, `trials`, `badges`, `errand`, `wallet`, other grants); `brush.practice` and every `review` are gone; `placements` empty; `notes.backPay` null. `quest:sprout` and `quest:paint` are not in `grants`.
+- **AC11:** v1 (each loadable stage), v2, v3 and v4 fixtures (each garden stage `choose`, `seeds`, `covered`, `planted`, `sprout`, `delivered`; with brush ranks and sheets, an active trial run, a passed badge) load to `version: 5`; the garden matches the §2 table row exactly (cell 8, growth, `wateredOn`/`grewOn` = `plantedOn` or load day, `openingSeed`, other seed ×1 in inventory, `story:first-packets` in `grants` past `choose`, `sown` 1 when a plot exists); every other listed field is deep-equal to the source (`street`, `evidence`, `reviews`, `raincoat`, `paint`, `mailbox`, `homeDoor`, `brush` drafts/sheets/hanging/study, `ranks`, `srs`, `daily` (C16, optional: absent stays absent), `learning` minus `review`, `trial`, `trials`, `badges`, `errand`, `wallet`, other grants); `brush.practice` and every `review` are gone; `placements` empty; `notes.backPay` null. `quest:sprout` and `quest:paint` are not in `grants`.
 - v5 round-trip: `writeProgress` then `readSave` is deep-equal.
 - Invalid v5 rejected (throws): duplicate plot cell, cell 12, growth 5, `growing` with null `plantedOn`, `seed: null` on a `seeded` plot, decoration placed on a cell with a plot, a decoration in two places, negative `sown`.
 - Sanitizing: an unknown seed ID in inventory, an unknown grant ID and a placement naming an unknown decoration are dropped; the save still loads.

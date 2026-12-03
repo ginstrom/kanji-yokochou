@@ -14,6 +14,8 @@
 
 - **(A) Served kanji, stroke data first.** Steps 10 (guide registry and scorer) and 11 (KanjiVG import) run right after step 05, then step 13 (write prompts), then 06. Step 12 (credits) runs before step 09, because slice 1 now ships KanjiVG-derived guides and CC BY-SA 3.0 needs the attribution in the build that serves them. The import still derives all 77 guides, but minigames serve only the **served kanji**: the first 10 in ledger order (一 右 雨 円 王 音 下 火 花 貝, checked against `kanji10` in `src/curriculum.ts`) plus the hand-guided 土 and 水, 12 in all. The rest are registered but unserved (じゅんびちゅう on the wall, never queued) until the user approves them in the stroke-order review. The mechanism is the allow-list `servedKanji` in `src/strokes/served.ts` (C9, PD24); widening is a one-line edit, then the widening checklist below.
 
+- **(B) Per-minigame daily counts.** The empty state's 「{n}まい かいたね」 counts only visits graded by 習字 today, never cards graded by the town trial or errands (which can grade a 習字 `write` card). Each minigame keeps its own count in the save, keyed by minigame ID: optional v4 field `daily` (C16). Built as a step 05 fix round ([05 addendum](05-okeiko-order.md#addendum-2026-12-03-fix-round-per-minigame-counts-and-copy)); it overrides the save-based count from the step 05 review (PD9 row).
+
 **Widening checklist (when the user approves more guides).** Edit `servedKanji` (one line) and record the approvals in `approvedGuides` in the same file. Then run `npm test` (the step 06 leak test iterates over every served `write` card), `npm run content:check` and the step 09 browser cases. Before serving 手 or 字, resolve the leaks outside the desk: the toolbar's 手帳 button and the document title 漢字横丁 (see PD25).
 
 ## Shared constraints (every step)
@@ -69,7 +71,7 @@ Why this order: 10 before 11 (the registry and scorer fixes come first, so 一 c
 
 **Safe parallel groups** (only if the coordinator wants them): {13} with {11} once 10 is done (13 touches `curriculum-items.ts`, `content-check.ts` and their tests; 11 also edits `content-check.ts`, so land 11 first or rebase); {15} with {03 … 14} once 02 is done (15 touches only `catalog.ts`, `rewards.ts` and their tests). Everything else is sequential.
 
-**Integration checkpoints.** After 02: a v3 browser save (with 雨 at B and sheets) loads as v4 and the old desk still plays. After 05: a fresh save that has planted opens 習字 on 雨 and つぎへ works across a reload. After 10: the game plays exactly as after 05; 雨・土・水 scores unchanged. After 11: the 12 served kanji are playable in おけいこ (writing 一 in model order clears D); the other 68 are never offered. After 13: every served kanji has a `write` prompt. After 07b: a first clear (D) on 雨 shows the panel with confetti, the flashing letter and the sound (when on); 字の かべを 見る opens the wall at that cell, もうすこし れんしゅう changes nothing, つぎへ commits and moves on. After 12: the credits panel opens from 手帳 and the wall footer. After 09: slice 1 shippable (12 served kanji, attribution shown). After 16: every pre-feature garden stage loads as v5 and the opening still plays with the old UI. After 18: slice 3 shippable. After 24: whole plan.
+**Integration checkpoints.** After 02: a v3 browser save (with 雨 at B and sheets) loads as v4 and the old desk still plays. After 05 and its fix round: a fresh save that has planted opens 習字 on 雨, つぎへ works across a reload, and the empty state's count is `daily.shuji` only (a trial or errand grade today does not change it). After 10: the game plays exactly as after 05; 雨・土・水 scores unchanged. After 11: the 12 served kanji are playable in おけいこ (writing 一 in model order clears D); the other 68 are never offered. After 13: every served kanji has a `write` prompt. After 07b: a first clear (D) on 雨 shows the panel with confetti, the flashing letter and the sound (when on); 字の かべを 見る opens the wall at that cell, もうすこし れんしゅう changes nothing, つぎへ commits and moves on. After 12: the credits panel opens from 手帳 and the wall footer. After 09: slice 1 shippable (12 served kanji, attribution shown). After 16: every pre-feature garden stage loads as v5 and the opening still plays with the old UI. After 18: slice 3 shippable. After 24: whole plan.
 
 ## Cross-step contracts
 
@@ -354,7 +356,7 @@ export function move(p: Progress, from: number, to: number): boolean;           
 // progress.ts — Progress v5 = v4 with version: 5, garden: Garden (v5), plus
 placements: { garden: Partial<Record<number, DecorationId>>; front: Partial<Record<FrontSpot, DecorationId>> };
 notes: { backPay: number | null };
-export function upgradeToV5(p: ProgressV4, day: number): Progress;   // design §5.11 table; drops brush.practice and SkillRecord.review
+export function upgradeToV5(p: ProgressV4, day: number): Progress;   // design §5.11 table; drops brush.practice and SkillRecord.review; keeps `daily` (C16) unchanged
 ```
 
 Opening rules (design §5.6): `isStreetOpen(garden)` = `opening ∈ {planted, sprout, delivered}`; `promoteGarden` moves `planted` → `sprout` on a later day and sets `place = "garden"`; `activeScene()` returns `plant` while `opening === "planting"` and the opening plot is seeded or covered, `sprout` while `opening === "sprout"`. Migration puts the opening plot in cell 8 and records `story:first-packets` for every save past `choose`, giving the other packet ×1.
@@ -365,6 +367,20 @@ Opening rules (design §5.6): `isStreetOpen(garden)` = `opening ∈ {planted, sp
 - Rank clear toast before slice 4 (05): 「{字} {R} クリア！」 (slice 4 appends 「 +{n}」 per §A.4).
 - Credits panel close button (12): 「とじる」.
 - Trowel move mode, empty cell accessible-name suffix (22): 「、ここに うつせる」.
+
+### C16. Per-minigame daily counts (step 05 fix round, coordinator decision B) — `src/progress.ts`, `src/play.ts`
+
+```ts
+// src/progress.ts — Progress v4 gains one optional field (no version bump)
+export interface DailyCount { day: number; graded: number }       // visits graded by one minigame on `day`
+daily?: Partial<Record<MinigameId, DailyCount>>;                   // absent = no counts yet
+// src/play.ts
+export function gradedToday(p: Progress, game: MinigameId, day: number): number;   // p.daily?.[game]?.day === day ? graded : 0
+export function noteGraded(p: Progress, game: MinigameId, day: number): void;      // { day, graded: 1 } when absent or another day; else graded + 1
+// Session.commit() (C5) calls noteGraded(p, deps.game, day) after every non-null commit; a skip (null) changes nothing.
+```
+
+Only `Session.commit()` writes `daily`; trial and errand grading (`recordAnswer`, C4) never does. The 習字 empty state shows `gradedToday(p, "shuji", day)` and drops the count sentence when it is 0. Validation keeps entries keyed by a known `MinigameId` with safe-integer `day` and `graded ≥ 0` and drops the rest without making the save unreadable; v1–v3 upgrades leave it absent; `upgradeToV5` keeps it. No `isBehind` rule: every graded commit also raises `srs.done`.
 
 ## Requirement mapping
 
@@ -379,6 +395,8 @@ Opening rules (design §5.6): `isStreetOpen(garden)` = `opening ∈ {planted, sp
 | R7 per-minigame ranks, ladder, carry-over; **Q1 なぞり cap** | 02, 05, 07, 09 |
 | R8 evidence, trial isolation | 03, 04, 06 |
 | R9 daily brush quest | 08 |
+| Decision A: served kanji (C9 `servedKanji`) | 10, 11, 13, 06, 07, 08, 09, 24 |
+| Decision B: per-minigame daily count (C16) | 05 (fix round), 09, 16 |
 | R10 80 guides from pinned KanjiVG (12 served, decision A) | 10, 11 |
 | R11 licence, credits, README, assets | 11, 12 |
 | R12 guide content checks, release check | 10, 11 |

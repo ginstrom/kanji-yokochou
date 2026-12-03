@@ -2,6 +2,45 @@
 
 [Plan index](index.md) · [Design](../../designs/minigame-progression.md) §4.1, §5.3, §A.1 · [Architecture](../../architecture/minigame-progression.md) §5.3 · [Feature record](../../features/minigame-progression.md)
 
+## Addendum (2026-12-03): fix round, per-minigame counts and copy
+
+**Read this first.** Step 05 and its first review round are built (`6bd8870`, `Step 05: review fixes`). This addendum is a further fix round for the step 05 engineer, from the user's request of 2026-12-03 and the coordinator's decisions (index, "User request and coordinator decisions"). Where it differs from §2–§6 below, this addendum wins. Do it on the step 05 branch as one commit, `Step 05: per-minigame counts and copy`, and record it under a new heading in §7 ("Fix round: addendum"). Steps 10 and 11 start only after this round is done and reviewed.
+
+### B. Per-minigame daily counts (coordinator decision B)
+
+**Requirement.** The empty state's teacher line 「…{n}まい かいたね。」 counts only visits graded **by 習字 today**. (The coordinator's note calls this "the rest card's" line; it is the empty state's 「おしまい」 line. The rest card has no count.) Cards graded by the town trial or by errands never count, even when they grade a 習字 `write` card. Each minigame keeps its own count, keyed by minigame ID, in the save, so it survives a reload and a later minigame (ちょうちん) gets its own.
+
+**Why the current build is wrong.** After review round 1, `Okeiko.today().cards` comes from `gradedToday(p, day)` in `shuji.ts`, which counts 習字 `order`/`write` cards with `lastDay === day`. A trial or errand `write` answer graded today also sets that card's `lastDay` (C4 `recordAnswer` with `srs`), so it counts. It also undercounts: two graded visits to the same card on one day (relearn, focus) count once.
+
+**Contract C16 (produce exactly this; also in the index).**
+
+```ts
+// src/progress.ts — Progress v4 gains one optional field (no version bump)
+export interface DailyCount { day: number; graded: number }       // visits graded by one minigame on `day`
+daily?: Partial<Record<MinigameId, DailyCount>>;                   // absent = no counts yet
+// src/play.ts
+export function gradedToday(p: Progress, game: MinigameId, day: number): number;   // p.daily?.[game]?.day === day ? graded : 0
+export function noteGraded(p: Progress, game: MinigameId, day: number): void;      // { day, graded: 1 } when absent or another day; else graded + 1
+// Session.commit() (C5) calls noteGraded(p, deps.game, day) after every non-null commit; a skip (null) changes nothing.
+```
+
+- **Who writes.** Only `play.ts`, inside `Session.commit()` (it knows `deps.game`). The free function `commit(p, day, session)` keeps its C5 signature. Every graded 習字 visit must go through `Session.commit()`: つぎへ, the focus-over-a-checked-visit commit, and (later) the step 07 return buttons, the toggle and the step 07b panel. If the adapter calls `commit` directly anywhere, route it through the session.
+- **What counts.** One per graded visit (`order` or `write`, queue, new or focus), using the commit's `day` (a visit opened yesterday and committed today counts today). Skips never count. `recordAnswer` from the trial or errands never touches `daily`.
+- **The desk.** `Okeiko.today().cards` (or whatever feeds 「{n}まい」) = `gradedToday(p, "shuji", day)`. Remove the `lastDay`-based `gradedToday(p, day)` from `shuji.ts`. When n is 0 (for example the player graded nothing in 習字 today and nothing is left), the teacher line drops the count sentence; see the copy in part C. The rank line stays in memory (PD9, unchanged).
+- **Save compatibility (v4, migration-safe).** The field is optional. A v4 save without it loads and plays; nothing adds `daily: {}` on load. `validProgress`/`sanitize` accept the field when absent; when present, keep only entries whose key is in `minigames` and whose `day` and `graded` are safe integers with `graded ≥ 0`; drop the rest (an invalid `daily` never makes the save unreadable and never reaches `:unreadable`). `upgradeToV4` (v1–v3) is unchanged (field absent). Step 16's `upgradeToV5` carries `daily` over unchanged (noted in step 16).
+- **Two tabs.** No new `isBehind` rule: every `noteGraded` comes with a `srs.done` increment, and a higher stored `srs.done` already makes a stale tab adopt the stored save.
+
+**Tests (write first; `memoryStorage()`, explicit days).**
+- `noteGraded`: absent → `{ day: 10, graded: 1 }`; again on day 10 → 2; on day 11 → `{ day: 11, graded: 1 }`. `gradedToday` on day 11 with `{ day: 10, graded: 4 }` → 0.
+- Through `createSession` / `createOkeiko`: a graded つぎへ adds 1; a skip adds 0 and leaves `daily` byte-identical; an `again` card graded twice in one session counts 2; a focus that commits a checked visit counts 1.
+- Isolation: `recordAnswer(…, srs)` for a trial or errand `write` item of 雨 on day 10 changes `srs.cards["雨:write"].lastDay` but not `daily`, and the empty-state count stays as it was.
+- Reload: grade 2 cards, persist, `readSave`, mount again → the empty state says 2.
+- Saves: a v4 fixture without `daily` loads and round-trips; `{ daily: { shuji: { day: 3, graded: 2 } } }` round-trips; `{ daily: { chess: {…}, shuji: { day: "x", graded: 1 } } }` loads with both entries dropped and no `:unreadable` backup; a v3 fixture upgrades with no `daily`.
+- Two tabs: a stale tab with lower `srs.done` adopts the stored save, and the stored `daily` is kept.
+- Empty state copy: n = 0 omits the count sentence; n ≥ 1 shows it.
+
+**Browser (add to `minigame-step05-qa.mjs`).** Grade 2 cards, reload, finish the queue: the empty state says 2. Then seed a trial or errand answer for 雨 graded today (write the saved state directly) and re-enter: still 2.
+
 ## 1. Identity and objective
 
 **Step 05.** Make 習字 the first minigame adapter and turn the desk into **おけいこ**: the scheduler picks the card, the player writes, and **つぎへ** commits one grade for the visit and opens the next card. This step covers `order` cards only (`write` cards arrive in step 06, the wall in step 07). The fixed 雨・土・水 lesson picker and 「今日はここまで」 are removed. 習字 orchestration (session, evidence, rank recording, focus from the trial errand) moves out of `src/main.ts` into `src/minigames/shuji.ts` (planner default PD18, the architect's `main.ts` split).
