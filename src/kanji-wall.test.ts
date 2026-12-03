@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { kanji10 } from "./curriculum";
 import type { Kanji10 } from "./curriculum";
-import { newProgress, upgradeToV4, upgradeToV5, upgradeToV6 } from "./progress";
-import type { Progress, ProgressV3 } from "./progress";
+import { newProgress } from "./progress";
+import type { Progress } from "./progress";
 import { recordRankScore } from "./ranks";
 import { servedKanji } from "./strokes/served";
 import { hasGuide } from "./brush";
-import { v3BrushedSave } from "./test-support/fixtures/saves";
+import { currentSaves } from "./test-support/fixtures/saves";
 import { wallCells, playtestLine, wallCellName, wallCounts, wallCopy } from "./kanji-wall";
 import { ruby } from "./scenes";
 
@@ -14,9 +14,9 @@ const day = 300;
 const card = (lastDay: number | null) => ({ due: day + 3, interval: 4, ease: 2.5, reps: 1, lapses: 0, lastDay });
 const served = (k: Kanji10) => servedKanji.includes(k);
 
-/** 土 tried (graded order card), 水 at S, 花 with a rank entry and no clear, 火 at D, 雨 at B from a migrated v3 save. */
+/** 土 tried (graded order card), 水 at S, 花 with a rank entry and no clear, 火 at D, 雨 at B, on a played save. */
 function fixture(): Progress {
-  const p = upgradeToV6(upgradeToV5(upgradeToV4(v3BrushedSave() as unknown as ProgressV3, day), day), 1);
+  const p = currentSaves.rich();
   p.srs.cards = { "土:order": card(day - 1), "一:order": card(null) };
   p.ranks.shuji = { 雨: { cleared: 3, best: 40 }, 水: { cleared: 5, best: 0 }, 花: { cleared: 0, best: 40 }, 火: { cleared: 1, best: 10 } };
   return p;
@@ -31,7 +31,7 @@ describe("wallCells (C7)", () => {
     expect(cells.filter((c) => c.playable)).toHaveLength(12);
   });
 
-  it("derives each state: locked, untried, tried, D and S, and 雨 at B from a migrated v3 save", () => {
+  it("derives each state: locked, untried, tried, D, B and S", () => {
     const cells = wallCells(fixture(), "shuji", hasGuide);
     expect(stateOf(cells, "学")).toBe("locked");     // registered guide, not served
     expect(stateOf(cells, "王")).toBe("untried");    // served, no card, no rank

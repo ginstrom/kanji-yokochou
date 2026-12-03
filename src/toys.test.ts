@@ -5,7 +5,6 @@ import { isBehind, newProgress, NewerSaveError, readSave, refuseNewerSave, saveU
 import type { Progress } from "./progress";
 import { balance, buy, grabId, grabTaken, grant, pickGrab, shopOffers, toyCount, useToy } from "./rewards";
 import { memoryStorage } from "./test-support/memory-storage";
-import { fixtureDay, v4FullSave, v5Saves } from "./test-support/fixtures/saves";
 
 // Step 23b: the daily おたのしみ ぶくろ and its toys (play once, then a memory).
 
@@ -264,40 +263,6 @@ describe("save v6 (step 23b)", () => {
     expect(newProgress(day).grabSeed).toBe(newProgress(day).grabSeed);
   });
 
-  it("migrates every v5 fixture to v6, losing nothing and adding empty toys and memories", () => {
-    for (const [name, make] of Object.entries(v5Saves)) {
-      const storage = memoryStorage();
-      const raw = make();
-      storage.setItem("k", JSON.stringify(raw));
-      const loaded = readSave(storage, "k", fixtureDay).progress;
-      expect(loaded.version, name).toBe(6);
-      expect(loaded.inventory, name).toEqual({ ...raw.inventory, toys: {} });
-      expect(loaded.memories, name).toEqual([]);
-      const { version: _v, inventory: _i, memories: _m, grabSeed: _s, ...rest } = loaded;
-      const { version: _rv, inventory: _ri, ...rawRest } = raw as Record<string, unknown>;
-      expect(rest, name).toEqual(rawRest);
-    }
-  });
-
-  it("the migrated seed is stable: two tabs reading the same v5 save get the same seed, so the same prize", () => {
-    const storage = memoryStorage();
-    storage.setItem("k", JSON.stringify(v5Saves.delivered()));
-    const a = readSave(storage, "k", fixtureDay).progress;
-    const b = readSave(storage, "k", fixtureDay).progress;
-    expect(a.grabSeed).toBe(b.grabSeed);
-    storage.setItem("k2", JSON.stringify(v5Saves.fresh()));
-    expect(readSave(storage, "k2", fixtureDay).progress.grabSeed).not.toBe(a.grabSeed);
-  });
-
-  it("v1 to v4 saves still load, now as v6", () => {
-    const storage = memoryStorage();
-    storage.setItem("k", JSON.stringify(v4FullSave()));
-    const loaded = readSave(storage, "k", fixtureDay).progress;
-    expect(loaded.version).toBe(6);
-    expect(loaded.inventory.toys).toEqual({});
-    expect(loaded.memories).toEqual([]);
-  });
-
   it("a v6 save round-trips its toys, memories and seed", () => {
     const storage = memoryStorage();
     const a = p(99);
@@ -318,7 +283,7 @@ describe("save v6 (step 23b)", () => {
     expect(loaded.memories).toEqual([{ toy: "bubbles", day: 2 }]);
   });
 
-  it("rejects malformed toy counts, memories or seed (the save is unreadable, then backed up by the caller)", () => {
+  it("resets a save with malformed toy counts, memories or seed to a fresh game (player-onboarding R17)", () => {
     const good = () => JSON.parse(JSON.stringify(p())) as Record<string, any>;
     const bad = [
       (s: Record<string, any>) => { s.inventory.toys = { balloon: -1 }; },
@@ -337,7 +302,7 @@ describe("save v6 (step 23b)", () => {
       change(save);
       const storage = memoryStorage();
       storage.setItem("k", JSON.stringify(save));
-      expect(() => readSave(storage, "k", day), String(i)).toThrow();
+      expect(readSave(storage, "k", day), String(i)).toEqual({ progress: newProgress(day), trialReset: false, reset: true });
     }
   });
 

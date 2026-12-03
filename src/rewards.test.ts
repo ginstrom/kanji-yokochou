@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { isBehind, newProgress, readSave, saveUnlessBehind, storedAhead } from "./progress";
+import { finishScene, isBehind, newProgress, readSave, saveUnlessBehind, storedAhead } from "./progress";
 import type { Progress } from "./progress";
 import { addSeeds, backPay, balance, buy, earn, grant, owns, place, placedAt, seedCount, shopOffers, spotOf, takeBackPayNote, takeSeed, unplace, unplacedDecorations } from "./rewards";
 import type { CatalogId } from "./catalog";
 import trialSource from "./trial.ts?raw";
 import { memoryStorage } from "./test-support/memory-storage";
-import { fixtureDay, v3BadgedSave, v3BrushedSave, v3Save, v5Saves } from "./test-support/fixtures/saves";
+import { currentSaves, fixtureDay } from "./test-support/fixtures/saves";
 
 const p = () => newProgress(10);
 
@@ -204,6 +204,27 @@ const load = (save: unknown, day = 300) => {
 };
 const badge = { "collar-10": { day: 150, run: 1 } } as const;
 
+/**
+ * Play that back pay owes (step 20): 雨 at B and 土 at D, the seedling delivered and the painter's order painted, with
+ * only the raincoat's park grant recorded.
+ */
+const owedSave = (): Progress => {
+  const a = newProgress(290);
+  a.ranks.shuji = { 雨: { cleared: 3, best: 40 }, 土: { cleared: 1, best: 0 } };
+  finishScene(a, "sprout", 291);
+  finishScene(a, "paint", 292);
+  a.raincoat = { earned: true, wearing: false };
+  grant(a, "quest:park", 292);
+  return a;
+};
+/** A held badge whose `badge:collar-10` grant is recorded without the lantern it gives. */
+const badgedWithoutLantern = (): Progress => {
+  const a = currentSaves.openErrand();
+  a.badges = { ...badge };
+  a.grants["badge:collar-10"] = 299;
+  return a;
+};
+
 describe("backPay (step 20)", () => {
   it("AC9: 雨 at B pays D, C and B once, with the note flagged for that day", () => {
     const a = p();
@@ -215,7 +236,7 @@ describe("backPay (step 20)", () => {
   });
 
   it("is idempotent: a second call returns nothing and leaves the save byte-identical", () => {
-    const a = load(v3BrushedSave());
+    const a = owedSave();
     expect(backPay(a, 300).length).toBeGreaterThan(0);
     const before = JSON.stringify(a);
     expect(backPay(a, 300)).toEqual([]);
@@ -230,15 +251,15 @@ describe("backPay (step 20)", () => {
     expect(JSON.stringify(a)).toBe(before);
   });
 
-  it("a v3 save with 雨 B, 土 D, a delivered seedling and a painted order pays each once", () => {
-    const a = load(v3BrushedSave());
+  it("a save with 雨 B, 土 D, a delivered seedling and a painted order pays each once", () => {
+    const a = owedSave();
     const paid = backPay(a, 300);
     expect(paid).toEqual([
       "rank:shuji:雨:D", "rank:shuji:雨:C", "rank:shuji:雨:B", "rank:shuji:土:D", "quest:sprout", "quest:paint",
     ]);
     expect(a.wallet.earned).toBe(3 + 5 + 8 + 3);
     expect(seedCount(a, "flower")).toBe(1);
-    expect(seedCount(a, "komatsuna")).toBe(2); // the migration's pocketed packet plus the sprout seeds
+    expect(seedCount(a, "komatsuna")).toBe(1);
     expect(seedCount(a, "red-flower")).toBe(1);
     expect(a.notes.backPay).toBe(300);
   });
@@ -281,8 +302,8 @@ describe("backPay (step 20)", () => {
     expect(park.notes.backPay).toBeNull();
   });
 
-  it("completes a migrated badge:collar-10 grant that never gave the lantern, once", () => {
-    const a = load(v3BadgedSave());
+  it("completes a badge:collar-10 grant recorded without the lantern, once", () => {
+    const a = badgedWithoutLantern();
     expect(a.grants["badge:collar-10"]).toBeDefined();
     expect(owns(a, "lantern-hanamaru")).toBe(false);
     expect(backPay(a, 301)).toContain("badge:collar-10");
@@ -302,7 +323,7 @@ describe("backPay (step 20)", () => {
   });
 
   it("does not touch evidence, the trial, badges or chapter", () => {
-    const a = load(v3BadgedSave());
+    const a = badgedWithoutLantern();
     const keep = (q: typeof a) => JSON.stringify([q.evidence, q.trial, q.trials, q.badges, q.chapter, q.errand, q.srs, q.learning]);
     const before = keep(a);
     backPay(a, 300);
@@ -323,7 +344,7 @@ describe("backPay (step 20)", () => {
 
 describe("takeBackPayNote (step 20)", () => {
   it("lists what arrived on the note day, once, and clears the flag", () => {
-    const a = load(v3BrushedSave());
+    const a = owedSave();
     backPay(a, 300);
     expect(takeBackPayNote(a)).toEqual([
       "rank:shuji:雨:D", "rank:shuji:雨:C", "rank:shuji:雨:B", "rank:shuji:土:D", "quest:sprout", "quest:paint",
@@ -361,7 +382,7 @@ describe("takeBackPayNote (step 20)", () => {
 describe("back pay and two tabs (step 20)", () => {
   const stalePair = () => {
     const storage = memoryStorage();
-    storage.setItem("k", JSON.stringify(v3BrushedSave()));
+    storage.setItem("k", JSON.stringify(owedSave()));
     const a = readSave(storage, "k", 300).progress;
     const b = readSave(storage, "k", 300).progress;
     return { storage, a, b };
@@ -446,7 +467,7 @@ describe("back pay and two tabs (step 20)", () => {
 
   it("a restamped lantern is not stale, and a stale tab without the lantern is behind", () => {
     const storage = memoryStorage();
-    storage.setItem("k", JSON.stringify(v3BadgedSave()));
+    storage.setItem("k", JSON.stringify(badgedWithoutLantern()));
     const a = readSave(storage, "k", 300).progress;
     const b = readSave(storage, "k", 300).progress;
     backPay(a, 301);
@@ -457,14 +478,13 @@ describe("back pay and two tabs (step 20)", () => {
   });
 });
 
-describe("v5 save before grants existed (step 20)", () => {
-  it("a step-19 era v5 save with rank tiers and quests earned back-pays once", () => {
-    const save = { ...v5Saves.delivered(), grants: {}, notes: { backPay: null }, inventory: { seeds: {}, tools: [], decorations: [] }, wallet: { earned: 0, spent: 0, today: { day: 200, cards: [], bonus: false } } };
-    const a = load(save);
+describe("a played save with no grants recorded (step 20)", () => {
+  it("rank tiers and quests earned back-pay once", () => {
+    const a = load({ ...currentSaves.rich(), grants: {}, notes: { backPay: null }, inventory: { seeds: {}, tools: [], decorations: [], toys: {} } });
     const paid = backPay(a, 300);
     expect(paid).toContain("quest:sprout");
     expect(paid).toContain("quest:first-harvest");
-    expect(paid).toContain("rank:shuji:水:S");
+    expect(paid).toContain("rank:shuji:雨:S");
     expect(a.inventory.tools).toEqual(["trowel"]);
     expect(backPay(a, 301)).toEqual([]);
   });
@@ -606,8 +626,8 @@ describe("purchases and two tabs (step 21)", () => {
 
   it("storedAhead passes on readSave's trialReset, so the caller saves the sanitized run and shows the message (review N2)", () => {
     const storage = memoryStorage();
-    const save = v3Save();
-    storage.setItem("k", JSON.stringify({ ...save, trial: { ...save.trial, order: [...save.trial.order.slice(0, 7), "t10-order-gone-01"] } }));
+    const save = currentSaves.activeTrial();
+    storage.setItem("k", JSON.stringify({ ...save, trial: { ...save.trial, order: [...save.trial!.order.slice(0, 7), "t10-order-gone-01"] } }));
     const ahead = storedAhead(storage, "k", newProgress(fixtureDay), fixtureDay);
     expect(ahead).not.toBeNull();
     expect(ahead!.trialReset).toBe(true);

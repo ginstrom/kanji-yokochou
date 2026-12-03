@@ -2,12 +2,11 @@ import { describe, expect, it } from "vitest";
 import { cover, dig, gardenRain, growGarden, growPlots, openingPlot, plotAt, sow, water } from "./garden";
 import type { Garden, Growth, Plot } from "./garden";
 import { act, cellActions, cellButtons, decorationCopy, decorationName, decorationTargets, frontName, canDecorate, cellDecoration, growthLine, harvestLine, cellLocked, cellName, cellStatus, choosePacket, deliver, fullBoardLine, moveButton, moveCopy, moveName, moveState, needsWater, pickerSeeds, stageLabel } from "./plot-board";
-import { finishScene, newProgress, promoteGarden, readSave, saveKey } from "./progress";
+import { finishScene, newProgress, promoteGarden } from "./progress";
 import type { Progress } from "./progress";
 import { addSeeds, place, seedCount } from "./rewards";
 import { isStreetOpen } from "./street";
-import { memoryStorage } from "./test-support/memory-storage";
-import { v4StageSave } from "./test-support/fixtures/saves";
+import { currentSaves } from "./test-support/fixtures/saves";
 
 const D = 50;
 const plain = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
@@ -281,12 +280,9 @@ describe("seed picker", () => {
   });
 });
 
-describe("migrated v4 saves on the board", () => {
-  const load = (stage: Parameters<typeof v4StageSave>[0]): Progress =>
-    readSave(memoryStorage({ [saveKey]: JSON.stringify(v4StageSave(stage)) }), saveKey, D).progress;
-
-  it("a mid-opening save resumes in cell 8: the others stay locked, cover and water plant it", () => {
-    const p = load("seeds");
+describe("a saved opening on the board", () => {
+  it("a mid-opening save resumes in its cell: the others stay locked, cover and water plant it", () => {
+    const p = currentSaves.garden("planting");
     expect(p.garden).toMatchObject({ opening: "planting", openingCell: 8 });
     expect(cellLocked(p.garden, 9)).toBe(true);
     expect(cellActions(p.garden, 8, D).map((b) => b.action)).toEqual(["cover", "water"]);
@@ -295,14 +291,15 @@ describe("migrated v4 saves on the board", () => {
     expect(p.garden).toMatchObject({ opening: "planted", plantedOn: D });
   });
 
-  // Step 16 review N2, moved with deliver(): a migrated sprout delivered on day D is one stage further on D+1, no more.
-  it("delivering a migrated sprout on day D gives growth 2 on D+1", () => {
-    const p = load("sprout");
-    expect(deliver(p, D)).toBe(true);
-    expect(openingPlot(p.garden)).toMatchObject({ growth: 1, wateredOn: D });
-    const next = growPlots(p.garden, D + 1).garden;
+  // Step 16 review N2, moved with deliver(): a sprout delivered on day D is one stage further on D+1, no more.
+  it("delivering a saved sprout on day D gives growth 2 on D+1", () => {
+    const p = currentSaves.garden("sprout");
+    const day = 250;
+    expect(deliver(p, day)).toBe(true);
+    expect(openingPlot(p.garden)).toMatchObject({ growth: 1, wateredOn: day });
+    const next = growPlots(p.garden, day + 1).garden;
     expect(openingPlot(next)!.growth).toBe(2);
-    expect(growPlots(next, D + 2).grew).toBe(0);
+    expect(growPlots(next, day + 2).grew).toBe(0);
   });
 });
 

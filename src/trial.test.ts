@@ -13,12 +13,12 @@ import { brushScore } from "./brush";
 import type { Ink } from "./brush";
 import { newProgress } from "./progress";
 import { canVisit } from "./street";
-import { maxInk, smallInk, v3Save, v4FullSave } from "./test-support/fixtures/saves";
+import { currentSaves, maxInk, smallInk } from "./test-support/fixtures/saves";
 import trialSource from "./trial.ts?raw";
 
-const run = () => v3Save().trial;
-const records = () => v3Save().trials;
-const errand = () => v3Save().errand;
+const run = () => currentSaves.activeTrial().trial!;
+const records = () => currentSaves.collared().trials;
+const errand = () => currentSaves.openErrand().errand!;
 const patch = <T extends object>(value: T, change: Record<string, unknown>): T => ({ ...value, ...change });
 
 describe("constants", () => {
@@ -101,7 +101,7 @@ describe("validTrialRecords", () => {
     })).toBe(true);
   });
   it("rejects malformed records", () => {
-    const rec = records()[trialId];
+    const rec = records()[trialId]!;
     const bad: unknown[] = [
       null, [], { "trial-k9": rec },
       { [trialId]: patch(rec, { runs: -1 }) },
@@ -240,7 +240,7 @@ describe("trial rules", () => {
   describe("startRun", () => {
     it("starts run 1, clears the errand and moves to the trial place", () => {
       const p = planted();
-      p.errand = v3Save().errand as P["errand"];
+      p.errand = errand();
       expect(startRun(p, day0)).toBe(true);
       expect(p.errand).toBeNull();
       expect(p.place).toBe("trial");
@@ -272,7 +272,7 @@ describe("trial rules", () => {
 
     it("starts over a practice session", () => {
       const p = planted();
-      p.trial = { ...v3Save().trial, kind: "practice", run: 0, order: ["p10-read-ame-01"], current: 0, responses: {} } as P["trial"];
+      p.trial = { ...run(), kind: "practice", run: 0, order: ["p10-read-ame-01"], current: 0, responses: {} };
       expect(startRun(p, day0)).toBe(true);
       expect(p.trial!.kind).toBe("trial");
     });
@@ -286,7 +286,7 @@ describe("trial rules", () => {
       play(p, day0, () => false);
       expect(retryUnlocked(p, day0)).toBe(false);
       expect(retryUnlocked(p, day0 + 1)).toBe(true);
-      p.errand = { ...(v3Save().errand as NonNullable<P["errand"]>), done: true };
+      p.errand = { ...errand(), done: true };
       expect(retryUnlocked(p, day0)).toBe(true);
     });
   });
@@ -607,8 +607,9 @@ describe("trial rules", () => {
   describe("evidence", () => {
     it("records unaided once per item, misses with a next-day review, and unclear as exposure only", () => {
       const p = started();
-      p.reviews = v3Save().reviews as P["reviews"];
-      p.evidence = v3Save().evidence as P["evidence"];
+      const played = currentSaves.garden("delivered");
+      p.reviews = played.reviews;
+      p.evidence = played.evidence;
       const reviews = JSON.stringify(p.reviews);
       const evidence = JSON.stringify(p.evidence);
       const missed = ["t10-read-do-01", "t10-read-aka-01", "t10-write-tsuchi-02"]; // 5 correct: no pass, runs continue
@@ -659,11 +660,11 @@ describe("trial rules", () => {
       const fresh = (): P => { const q = planted(); return q; };
       const populated = (): P => {
         const q = planted();
-        const full = v4FullSave();
-        q.srs = structuredClone(full.srs) as P["srs"];
-        q.ranks = structuredClone(full.ranks) as P["ranks"];
-        q.wallet = structuredClone(full.wallet) as P["wallet"];
-        q.grants = structuredClone(full.grants) as P["grants"];
+        const full = currentSaves.rich();
+        q.srs = full.srs;
+        q.ranks = full.ranks;
+        q.wallet = full.wallet;
+        q.grants = full.grants;
         return q;
       };
       const a = fresh();
@@ -706,10 +707,10 @@ describe("trial rules", () => {
       expect(canVisit("trial", open, open.chapter)).toBe(true);
       open.badges[collarBadge] = { day: 1, run: 1 };
       expect(canVisit("trial", open, 9)).toBe(false);
-      open.errand = v3Save().errand as P["errand"];
+      open.errand = errand();
       expect(canVisit("trial", open, 9)).toBe(true);
       open.errand = null;
-      open.trial = v3Save().trial as P["trial"];
+      open.trial = run();
       expect(canVisit("trial", open, 9)).toBe(true);
     });
   });

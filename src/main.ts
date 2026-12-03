@@ -1,7 +1,7 @@
 import "./style.css";
 import coatPup from "./assets/sprites/pup_raincoat.png";
 import { createChromeMask } from "./chrome-mask";
-import { makeClock, playtestClockKey, readClockOffset } from "./clock";
+import { makeClock, playtestClockKey } from "./clock";
 import { greetingCard, mugiGreeting } from "./dialogue";
 import type { Speaker } from "./dialogue";
 import { cueIfSound, makeDialogueSound } from "./dialogue-sound";
@@ -18,10 +18,10 @@ import type { Kanji10 } from "./curriculum";
 import { mountNeighborhood, rankLabel } from "./neighborhood";
 import { renderMailbox, renderOrder, renderStudioDoor } from "./paint";
 import {
-  backupUnreadableSave, finishScene, markAttempt, newProgress, nextReview, playtestSaveKey, randomSeed, growOnVisit, readProgress, readSave, saveKey,
+  finishScene, markAttempt, newProgress, nextReview, playtestSaveKey, randomSeed, growOnVisit, readSave, saveKey,
   saveUnlessBehind, storedAhead, writeProgress, NewerSaveError, refuseNewerSave,
 } from "./progress";
-import type { Place, Progress } from "./progress";
+import type { LoadedSave, Place, Progress } from "./progress";
 import { grantCardHtml } from "./grant-view";
 import { backPay, grant } from "./rewards";
 import { grantSpec } from "./catalog";
@@ -73,6 +73,8 @@ const testEnabled = params.has("playtest");
 let previewRank = testEnabled && params.get("rank") === "9";
 const unreadableMessage = "きろくを よめなかったよ。まえの きろくは のこして あるよ。";
 const trialResetMessage = "おためしを はじめから にしたよ。";
+// Player-onboarding design §A.6 (provisional): the stored save was older or broken, so a fresh game started (PD8).
+const resetMessage = `${ruby("前", "まえ")}の ${ruby("記録", "きろく")}は ${ruby("使", "つか")}えないので、はじめから に したよ。`;
 const progressKey = testEnabled ? playtestSaveKey : saveKey;
 const clock = makeClock(testEnabled);
 let day = clock.today();
@@ -85,23 +87,17 @@ let replayScroll = 0;
 
 let trialReset = false;
 try {
-  ({ progress, trialReset } = readSave(localStorage, progressKey, day));
-  // A new player gets their own おたのしみ ぶくろ seed (step 23b); a stored save keeps the one it has.
-  if (localStorage.getItem(progressKey) === null) progress = newProgress(day, randomSeed());
-  // The first phone preview kept its clock in the tab and shared the original save key.
-  if (testEnabled && localStorage.getItem(progressKey) === null && readClockOffset(localStorage) === null) {
-    const earlierDays = readClockOffset(sessionStorage);
-    if (earlierDays) {
-      progress = readProgress(localStorage, saveKey, day + earlierDays);
-      writeProgress(localStorage, progressKey, progress);
-      clock.advance(earlierDays);
-      day = clock.today();
-    }
-  }
+  const loaded = readSave(localStorage, progressKey, day);
+  // A new player, or one whose stored save could not be used, gets their own おたのしみ ぶくろ seed (step 23b, PD4);
+  // a stored save keeps the one it has. Nothing is written until the first action replaces the stored value.
+  const fresh = loaded.reset || localStorage.getItem(progressKey) === null;
+  ({ progress, trialReset } = loaded);
+  if (fresh) progress = newProgress(day, randomSeed());
   showSaveStatus();
-} catch {
-  backupUnreadableSave(localStorage, progressKey);
-  saveStatus.textContent = unreadableMessage;
+  if (loaded.reset) saveStatus.innerHTML = resetMessage;
+} catch (error) {
+  // Only a save from newer code throws: it stays untouched and every write is refused. Anything else is a bug.
+  saveStatus.textContent = error instanceof NewerSaveError ? unreadableMessage : "きろく できなかったよ。";
 }
 try {
   showFurigana = localStorage.getItem(furiganaKey) !== "off";
@@ -287,7 +283,7 @@ function persist(force = false): boolean {
  * Adopts another tab's save read from storage (the `storage` event, or the shop's catch-up): resumes a visit, saves a
  * sanitized trial run once with its message, and re-renders the page (which re-applies the chrome mask).
  */
-function adoptStored(loaded: { progress: Progress; trialReset: boolean }): void {
+function adoptStored(loaded: Pick<LoadedSave, "progress" | "trialReset">): void {
   adopt(loaded.progress);
   const resumed = resumeVisit();
   if (loaded.trialReset) persistTrialReset();
@@ -824,11 +820,13 @@ window.addEventListener("storage", (event) => {
   } else if (event.key === progressKey) {
     try {
       day = clock.today();
-      adoptStored(readSave(localStorage, progressKey, day));
+      const loaded = readSave(localStorage, progressKey, day);
+      // Another tab left a value this page cannot use: keep this tab's progress; its next write replaces it (PD5).
+      if (loaded.reset) return;
+      adoptStored(loaded);
       shop.refresh(); // redraws in the garden; anywhere else the sheet closes
-    } catch {
-      backupUnreadableSave(localStorage, progressKey);
-      saveStatus.textContent = unreadableMessage;
+    } catch (error) {
+      saveStatus.textContent = error instanceof NewerSaveError ? unreadableMessage : "きろく できなかったよ。";
     }
   }
 });

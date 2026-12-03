@@ -1,22 +1,20 @@
-// Save fixtures for the v1 → v5 migration tests (steps 05, 02, 16). Each value is what JSON.parse would return.
+// Current-version save fixtures (player-onboarding contract C2). Every save is built with `newProgress` and the game's own
+// actions, never written out as JSON, so a fixture always has the shape the game writes. A failed action throws: a fixture
+// that silently stopped short would weaken every test built on it.
 import type { Ink } from "../../brush";
+import type { Item } from "../../curriculum-items";
+import type { Opening } from "../../garden";
+import { act, choosePacket, deliver } from "../../plot-board";
+import { attempt, commit, openVisit } from "../../play";
+import { finishScene, growOnVisit, newProgress, promoteGarden } from "../../progress";
+import type { Progress } from "../../progress";
+import { backPay, buy, earn, grant, pickGrab, place, useToy } from "../../rewards";
+import { emptySession } from "../../scheduler";
+import { guideFor } from "../../strokes";
+import { answerItem, currentItem, startErrand, startRun } from "../../trial";
+import type { AnswerValue } from "../../trial";
 
 export const fixtureDay = 200;
-
-export const v1Saves = {
-  choose: { version: 1, stage: "choose" },
-  seeds: { version: 1, stage: "seeds", seed: "flower" },
-  covered: { version: 1, stage: "covered", seed: "komatsuna" },
-  planted: { version: 1, stage: "planted", seed: "flower" },
-  sprout: { version: 1, stage: "sprout", seed: "komatsuna" },
-  delivered: { version: 1, stage: "delivered", seed: "flower" },
-} as const;
-
-const blankPainting = { door: null, flower: null, count: null };
-const emptyBrush = {
-  mode: "model", character: "雨", draft: [], checked: false, passedRank: null,
-  practice: {}, drafts: {}, sheets: [], hanging: null,
-};
 
 /** A tiny valid ink: integer points inside the 400 plane. */
 export const smallInk = (strokes = 2): Ink =>
@@ -26,272 +24,134 @@ export const smallInk = (strokes = 2): Ink =>
 export const maxInk = (): Ink =>
   Array.from({ length: 32 }, (_, s) => Array.from({ length: 161 }, (_, p) => ({ x: (s * 7 + p) % 401, y: (s * 13 + p * 3) % 401 })));
 
-const fresh = {
-  version: 2,
-  garden: { stage: "choose" },
-  place: "garden",
-  mapOpen: true,
-  introSeen: false,
-  chapter: 10,
-  attempts: {},
-  evidence: {},
-  reviews: {},
-  raincoat: { earned: false, wearing: false },
-  paint: blankPainting,
-  reviewPaint: blankPainting,
-  mailbox: { body: "white", flower: null },
-  homeDoor: null,
-  painterPreview: false,
-  activeReview: null,
-  lastReviewDay: null,
-  brush: emptyBrush,
-  street: { metMugi: false, greetingLine: null, discoveries: [] },
+/** The day the built saves start on; their actions run from here up to `fixtureDay`. */
+const startDay = fixtureDay - 10;
+/** The opening plant's cell. */
+const openingCell = 8;
+
+function must(done: boolean, what: string): void {
+  if (!done) throw new Error(`save fixture: ${what} failed`);
+}
+
+/** The answer the game accepts for `item` (a write item gets its model strokes). */
+const goodAnswer = (item: Item): AnswerValue => {
+  switch (item.task) {
+    case "read": return item.accepted[0];
+    case "write": return guideFor(item.answer)!.strokes;
+    default: return item.answer;
+  }
 };
+const badAnswer = (item: Item): AnswerValue => (item.task === "read" ? "ちがう" : item.answer as number + 1);
 
-const midGreeting = { ...fresh, introSeen: true, street: { metMugi: false, greetingLine: 2, discoveries: [] } };
+/** Answers the current item of the active run; `ok` false answers it wrong (never used on a write item). */
+function answer(p: Progress, day: number, ok = true): void {
+  const item = currentItem(p);
+  if (!item) throw new Error("save fixture: no current item");
+  const result = answerItem(p, item.id, ok ? goodAnswer(item) : badAnswer(item), day);
+  must(result === "advanced" || result === "finished", `answering ${item.id}`);
+}
 
-const planted = {
-  ...fresh,
-  introSeen: true,
-  mapOpen: false,
-  garden: { stage: "planted", seed: "flower", plantedOn: 150 },
-  evidence: { plant: { variant: "mugi-plant-01", day: 150, hinted: true, retried: false } },
-  reviews: { soil: { due: 151, lastDay: 150, streak: 0 }, water: { due: 151, lastDay: 150, streak: 0 } },
-  street: { metMugi: true, greetingLine: null, discoveries: [] },
-};
+/** Past the move-in and Mugi's greeting (main.ts sets these flags), standing in the garden. */
+function metMugi(): Progress {
+  const p = newProgress(startDay);
+  p.introSeen = true;
+  p.mapOpen = false;
+  p.street.metMugi = true;
+  return p;
+}
 
-const delivered = {
-  ...planted,
-  place: "studio",
-  garden: { stage: "delivered", seed: "flower" },
-  attempts: { paint: { hinted: true, retried: false } },
-  evidence: {
-    plant: { variant: "mugi-plant-01", day: 150, hinted: true, retried: false },
-    sprout: { variant: "mugi-rain-01", day: 151, hinted: false, retried: false },
-    parkClosed: { variant: "park-closed-01", day: 151, hinted: false, retried: true },
-    parkInside: { variant: "park-inside-01", day: 152, hinted: false, retried: false },
-    paint: { variant: "paint-white-red-01", day: 152, hinted: false, retried: false },
-  },
-  reviews: {
-    soil: { due: 154, lastDay: 151, streak: 2 }, water: { due: 154, lastDay: 151, streak: 2 },
-    rain: { due: 155, lastDay: 152, streak: 1 }, break: { due: 153, lastDay: 152, streak: 0 },
-    "paint-colors": { due: 153, lastDay: 152, streak: 1 },
-  },
-  raincoat: { earned: true, wearing: true },
-  paint: { door: "red", flower: "white", count: 2 },
-  reviewPaint: { door: "blue", flower: null, count: 1 },
-  mailbox: { body: "blue", flower: "red" },
-  homeDoor: "red",
-  lastReviewDay: 153,
-  brush: {
-    mode: "recall", character: "水", draft: smallInk(1), checked: false, passedRank: null,
-    practice: { 雨: { cleared: 3, best: 81 }, 土: { cleared: 1, best: 55 }, 水: { cleared: 0, best: 42 } },
-    drafts: { 雨: { draft: smallInk(3), checked: true, passedRank: "B" } },
-    sheets: [{ id: 1, ink: smallInk(8), character: "雨" }, { id: 2, ink: smallInk(3), character: "土" }],
-    hanging: 2,
-  },
-  street: { metMugi: true, greetingLine: null, discoveries: ["daikon", "frog"] },
-};
+/** The opening reached through the board actions the garden view calls, as on the days a player would play them. */
+function garden(opening: Opening): Progress {
+  const p = metMugi();
+  if (opening === "choose") return p;
+  must(choosePacket(p, "flower", startDay), "choosePacket");
+  must(act(p, openingCell, "dig", startDay) === "dug", "dig");
+  must(act(p, openingCell, "sow", startDay) === "sown", "sow");
+  if (opening === "planting") return p;
+  must(act(p, openingCell, "cover", startDay) === "covered", "cover");
+  must(act(p, openingCell, "water", startDay) === "plantedOpening", "water");
+  finishScene(p, "plant", startDay);
+  if (opening === "planted") return p;
+  must(promoteGarden(p, startDay + 1), "promoteGarden");
+  if (opening === "sprout") return p;
+  must(deliver(p, startDay + 1), "deliver");
+  must(grant(p, "quest:sprout", startDay + 1) !== null, "quest:sprout");
+  finishScene(p, "sprout", startDay + 1);
+  return p;
+}
 
-export const v2Saves = {
-  fresh,
-  midGreeting,
-  planted,
-  delivered,
-  chapter9: { ...delivered, chapter: 9 },
-};
+/** A passed trial: every item answered correctly, the collar, chapter 9 and the lantern main.ts pays on load. */
+function collared(): Progress {
+  const p = garden("planted");
+  const day = startDay + 2;
+  must(startRun(p, day), "startRun");
+  while (p.trial) answer(p, day);
+  must(!!p.badges["collar-10"] && p.chapter === 9, "passing the trial");
+  must(backPay(p, day).includes("badge:collar-10"), "the collar's lantern");
+  p.notes = { backPay: null };
+  return p;
+}
 
-/** An early v2 save written before street, chapter, homeDoor, introSeen and mapOpen existed. */
-export const olderV2Save = () => {
-  const { street, chapter, homeDoor, introSeen, mapOpen, ...rest } = planted;
-  return rest;
-};
+/** A trial-kind run with two answers. */
+function activeTrial(): Progress {
+  const p = garden("planted");
+  const day = startDay + 2;
+  must(startRun(p, day), "startRun");
+  answer(p, day);
+  answer(p, day);
+  return p;
+}
 
-/** Fields a v2 save must keep exactly through the upgrade. */
-export const keptFields = [
-  "garden", "street", "attempts", "evidence", "reviews", "raincoat", "paint", "reviewPaint", "mailbox", "homeDoor",
-  "brush", "chapter", "place", "mapOpen", "introSeen", "lastReviewDay", "activeReview", "painterPreview",
-] as const;
-
-const tally = (correct: number, total: number, unclear = 0) => ({ correct, total, unclear });
-
-/** A full v3 save: active trial run with a writing draft, a finished record with lastRun, a badge, an errand, learning. */
-export const v3Save = () => ({
-  ...delivered,
-  version: 3,
-  place: "trial",
-  mapOpen: false,
-  chapter: 9,
-  studyGrade: 10,
-  learning: {
-    skills: {
-      "雨:read": { exposures: 2, firstSeen: 151, lastSeen: 153, hinted: 0, unaided: 1, missed: 0, review: { due: 155, lastDay: 154, streak: 1 } },
-      "雨:order": { exposures: 0, firstSeen: null, lastSeen: null, hinted: 3, unaided: 0, missed: 0, review: null },
-    },
-    items: { "t10-read-ame-01": { day: 154, outcome: "correct", hinted: false } },
-  },
-  trial: {
-    kind: "trial",
-    trial: "trial-k10-town",
-    run: 2,
-    order: ["t10-read-ame-01", "t10-read-mizu-01", "t10-read-aka-01", "t10-order-ame-01", "t10-write-ame-01",
-      "t10-count-ao-01", "t10-write-tsuchi-01", "t10-order-mizu-01"],
-    current: 4,
-    responses: {
-      "t10-read-ame-01": { outcome: "correct", answer: "あめ", score: null, day: 154 },
-      "t10-read-mizu-01": { outcome: "incorrect", answer: "すい", score: null, day: 154 },
-      "t10-read-aka-01": { outcome: "correct", answer: "あか", score: null, day: 154 },
-      "t10-order-ame-01": { outcome: "correct", answer: "3", score: null, day: 154 },
-    },
-    pending: { tries: 1, deferred: false, uncertain: false, draft: smallInk(4), tiles: [], choice: null, hinted: false },
-    restSeen: true,
-    startedOn: 154,
-  },
-  trials: {
-    "trial-k10-town": {
-      runs: 1,
-      lastFinishedOn: 153,
-      passedOn: 153,
-      last: { read: tally(3, 3), write: tally(1, 2, 1), order: tally(2, 2), count: tally(1, 1) },
-      variantsSeen: { "read-1": { "t10-read-ame-01": 1 }, "write-1": { "t10-write-ame-01": 1 } },
-      lastRun: {
-        order: ["t10-read-ame-01", "t10-write-ame-01"],
-        responses: {
-          "t10-read-ame-01": { outcome: "correct", answer: "あめ", score: null, day: 153 },
-          "t10-write-ame-01": { outcome: "unclear", answer: "", score: 22, ink: smallInk(5), day: 153 },
-        },
-      },
-    },
-  },
-  badges: { "collar-10": { day: 153, run: 1 } },
-  errand: {
-    kanji: "雨", task: "read", items: ["p10-read-ame-01", "p10-read-tsuchi-01"], line: "あめを よもう", createdOn: 153,
-    done: false, brushLink: false,
-  },
-});
-
-/** v3 fields a v2 save gains, with nothing in them. */
-const v3Defaults = { version: 3, studyGrade: 10, learning: { skills: {}, items: {} }, trial: null, trials: {}, badges: {}, errand: null };
+/** A failed run (only the write items right) leaves an errand; its practice run is started, answered once when it has two items. */
+function openErrand(): Progress {
+  const p = garden("planted");
+  const day = startDay + 2;
+  must(startRun(p, day), "startRun");
+  while (p.trial) answer(p, day, currentItem(p)!.task === "write");
+  must(!p.badges["collar-10"] && p.errand !== null, "failing the trial");
+  must(startErrand(p, day + 1), "startErrand");
+  if (p.trial!.order.length > 1) answer(p, day + 1);
+  must((p.trial as Progress["trial"])?.kind === "practice", "the practice run");
+  return p;
+}
 
 /**
- * Step 02 (AC4 save part): 雨 at B and 土 at D on the old desk, two sheets with the second hanging, a 水 draft,
- * a reviewed 雨:read and the raincoat.
+ * A delivered garden with grants, どんぐり earned and spent, a memory, srs cards, a harvest and a second sowing, the trowel
+ * and a placed lantern.
  */
-export const v3BrushedSave = () => ({
-  ...delivered,
-  ...v3Defaults,
-  learning: {
-    skills: {
-      "雨:read": { exposures: 3, firstSeen: 150, lastSeen: 152, hinted: 0, unaided: 1, missed: 0, review: { due: 12, lastDay: 9, streak: 2 } },
-      "雨:order": { exposures: 0, firstSeen: null, lastSeen: null, hinted: 3, unaided: 0, missed: 0, review: null },
-    },
-    items: {},
-  },
-  raincoat: { earned: true, wearing: false },
-  brush: {
-    mode: "model", character: "雨", draft: [], checked: false, passedRank: null,
-    practice: { 雨: { cleared: 3, best: 40 }, 土: { cleared: 1, best: 0 } },
-    drafts: { 水: { draft: smallInk(2), checked: false, passedRank: null } },
-    sheets: [{ id: 1, ink: smallInk(8), character: "雨" }, { id: 2, ink: smallInk(3), character: "土" }],
-    hanging: 2,
-  },
-});
+function rich(): Progress {
+  const p = garden("delivered");
+  let day = startDay + 2;
+  // 習字: one visit cleared D to S on 雨, graded once.
+  openVisit(p, "雨:order", "new", day);
+  for (let i = 0; i < 5; i++) attempt(p, { score: 100, mode: "model", peeked: false }, day);
+  must(commit(p, day, emptySession()) !== null, "commit");
+  must(earn(p, { bonus: true }, day) > 0, "the daily bonus");
+  // The opening plant grows with a daily watering until it is ripe, then it is picked.
+  while (p.garden.plots[0].growth < 4) {
+    growOnVisit(p, day);
+    if (p.garden.plots[0].growth < 4) act(p, openingCell, "water", day);
+    day++;
+  }
+  must(act(p, openingCell, "harvest", day) === "harvested", "harvest");
+  must(grant(p, "quest:first-harvest", day) !== null, "quest:first-harvest");
+  must(act(p, 0, "dig", day) === "dug" && act(p, 0, "sow", day, "komatsuna") === "sown", "the second sowing");
+  must(buy(p, "lantern"), "buying the lantern");
+  must(place(p, "lantern", { front: "door" }), "placing the lantern");
+  const toy = pickGrab(p, day);
+  must(toy !== null && useToy(p, toy, day), "playing the day's toy");
+  must(day <= fixtureDay, "the days");
+  return p;
+}
 
-/** Step 02: the collar-10 badge, a finished town trial record and an open errand, with no active run. */
-export const v3BadgedSave = () => ({ ...v3Save(), place: "garden", trial: null });
-
-/** A full v4 save (step 02): cards, ranks with a C and an S, grants, a used wallet, inventory and a mid-visit study. */
-export const v4FullSave = () => {
-  const { practice, ...brush } = v3BrushedSave().brush;
-  return {
-    ...v3BadgedSave(),
-    version: 4,
-    brush: {
-      ...brush,
-      study: {
-        card: "土:order", source: "queue", checks: 1, best: 58, correct: false, firstCorrect: false,
-        peeked: false, traced: false, revealed: false,
-      },
-    },
-    srs: {
-      cards: {
-        "雨:read": { due: 203, interval: 3, ease: 2.5, reps: 2, lapses: 0, lastDay: 200 },
-        "土:order": { due: 200, interval: 1, ease: 2.35, reps: 1, lapses: 1, lastDay: 199 },
-      },
-      intro: { day: 200, kanji: ["土"] },
-      done: 7,
-    },
-    ranks: { shuji: { 雨: { cleared: 2, best: 45 }, 水: { cleared: 5, best: 0 } } },
-    grants: { "quest:park": 199, "badge:collar-10": 199, "rank:shuji:水:S": 200 },
-    wallet: { earned: 30, spent: 10, today: { day: 200, cards: ["雨:read", "土:order"], bonus: true } },
-    inventory: { seeds: { flower: 2, daikon: 1 }, tools: ["sprinkler"], decorations: ["tanuki"] },
-  };
+export const currentSaves = {
+  fresh: (): Progress => newProgress(fixtureDay),
+  garden,
+  collared,
+  activeTrial,
+  openErrand,
+  rich,
 };
 
-/** The six v4 garden stages (the v3 union, kept unchanged in v4: PD13). */
-export const v4Gardens = {
-  choose: { stage: "choose" },
-  seeds: { stage: "seeds", seed: "flower" },
-  covered: { stage: "covered", seed: "komatsuna" },
-  planted: { stage: "planted", seed: "flower", plantedOn: 198 },
-  sprout: { stage: "sprout", seed: "komatsuna" },
-  delivered: { stage: "delivered", seed: "flower" },
-} as const;
-
-/**
- * Step 16 (AC11): one v4 save per garden stage, each with brush ranks (the legacy `practice` v4 still carried) and
- * sheets, an active trial run, a passed badge, `srs` cards, grants, a used wallet, inventory and `review` records.
- */
-export const v4StageSave = (stage: keyof typeof v4Gardens) => {
-  const full = v4FullSave();
-  return {
-    ...full,
-    garden: v4Gardens[stage],
-    trial: v3Save().trial,
-    brush: { ...full.brush, practice: { 雨: { cleared: 3, best: 40 }, 土: { cleared: 1, best: 0 } } },
-  };
-};
-
-const v5Learning = {
-  skills: {
-    "雨:read": { exposures: 2, firstSeen: 151, lastSeen: 153, hinted: 0, unaided: 1, missed: 0 },
-    "雨:order": { exposures: 0, firstSeen: null, lastSeen: null, hinted: 3, unaided: 0, missed: 0 },
-  },
-  items: { "t10-read-ame-01": { day: 154, outcome: "correct", hinted: false } },
-};
-
-const growingPlot = (cell: number, seed: string, plantedOn: number, growth: number) =>
-  ({ cell, stage: "growing", seed, plantedOn, wateredOn: plantedOn + growth - 1, grewOn: plantedOn + growth, growth });
-
-/** v5 saves (step 16), written as the game writes them. */
-export const v5Saves = {
-  fresh: () => ({
-    ...fresh, ...v3Defaults, version: 5,
-    garden: { opening: "choose", openingSeed: null, openingCell: null, plantedOn: null, plots: [], sown: 0, harvested: 0 },
-    brush: (({ practice: _practice, ...brush }) => ({ ...brush, study: null }))(emptyBrush),
-    srs: { cards: {}, intro: { day: 200, kanji: [] }, done: 0 }, ranks: { shuji: {} }, grants: {},
-    wallet: { earned: 0, spent: 0, today: { day: 200, cards: [], bonus: false } },
-    inventory: { seeds: {}, tools: [], decorations: [] },
-    placements: { garden: {}, front: {} }, notes: { backPay: null },
-  }),
-  midPlanting: () => ({
-    ...v4FullSave(), version: 5, learning: v5Learning,
-    garden: {
-      opening: "planting", openingSeed: "komatsuna", openingCell: 8, plantedOn: null, sown: 1, harvested: 0,
-      plots: [{ cell: 8, stage: "covered", seed: "komatsuna", plantedOn: null, wateredOn: null, grewOn: null, growth: 0 }],
-    },
-    grants: { ...v4FullSave().grants, "story:first-packets": 200 },
-    inventory: { seeds: { flower: 3, daikon: 1 }, tools: ["sprinkler"], decorations: ["tanuki"] },
-    placements: { garden: {}, front: {} }, notes: { backPay: null },
-  }),
-  delivered: () => ({
-    ...v4FullSave(), version: 5, learning: v5Learning,
-    garden: {
-      opening: "delivered", openingSeed: "flower", openingCell: 8, plantedOn: 190, sown: 3, harvested: 1,
-      plots: [growingPlot(2, "daikon", 195, 4), growingPlot(8, "flower", 190, 2)],
-    },
-    grants: { ...v4FullSave().grants, "story:first-packets": 190 },
-    inventory: { seeds: { komatsuna: 1, daikon: 1 }, tools: ["sprinkler"], decorations: ["tanuki", "scarecrow"] },
-    placements: { garden: { 5: "scarecrow" }, front: { door: "tanuki" } }, notes: { backPay: 199 },
-  }),
-};
+/** Every opening stage, in story order. */
+export const openings: readonly Opening[] = ["choose", "planting", "planted", "sprout", "delivered"];
