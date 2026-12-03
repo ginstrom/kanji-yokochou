@@ -385,6 +385,17 @@ h2 {
 
 .board-actions { margin-top: 6px; }
 
+/* Trowel move mode (step 22): empty cells that can take the plant get a dashed outline (their name says so too). */
+.cell[data-move-target] { border-style: dashed; outline: 3px dashed #2c241d; outline-offset: -6px; background: #b8805f; }
+.board[data-moving] .cell[aria-disabled="true"] { cursor: default; }
+.board[data-moving] .cell[aria-disabled="true"] .cell-tile { filter: grayscale(0.55) brightness(1.12); opacity: 0.7; }
+
+.board[data-moving] .cell[aria-pressed="true"] .cell-tile { filter: none; opacity: 1; }
+
+/* The sprinkler's 「全部 水やり」 button sits above the board. */
+.sprinkler-button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 8px; }
+.sprinkler-button img { image-rendering: pixelated; }
+
 .seed-sheet {
   display: grid;
   gap: 6px;

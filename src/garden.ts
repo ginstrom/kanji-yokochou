@@ -1,7 +1,7 @@
 import { knownSeed } from "./catalog";
 import type { SeedId } from "./catalog";
 import type { Progress } from "./progress";
-import { addSeeds, earn, takeSeed } from "./rewards";
+import { addSeeds, earn, owns, takeSeed } from "./rewards";
 
 // The v5 garden (contract C14, design §5.6): an opening story beat plus up to 12 plots on a fixed 4×3 grid.
 // Actions are pure: they return a new Garden, or the same object when the move is not allowed. `sow` and `harvest`
@@ -168,7 +168,59 @@ export function lastRainBefore(p: Progress, day: number): number | null {
 export const growGarden = (p: Progress, day: number): { garden: Garden; grew: number } =>
   growPlots(p.garden, day, lastRainBefore(p, day));
 
-// waterAll and move (sprinkler, trowel) land in step 22.
+/**
+ * While the opening is `planted` or `sprout`, the story scenes own the opening plant's watering and no growing plot asks.
+ * A covered plot always asks for water (below). A growing plot not watered today asks for water, except on a rain day (`rain`, from `gardenRain` in garden.ts, or the
+ * sprout day, whose note says watering is off): rain waters every growing plot (`growGarden`).
+ */
+export function needsWater(g: Garden, plot: Plot | undefined, day: number, rain = false): boolean {
+  // A covered plot is planted only by watering (rain does not plant it): it always asks, except the opening cell while
+  // the opening is planted, where a badge would give away the answer to the note's reading test (review round 2, B1).
+  if (plot?.stage === "covered") return !(g.opening === "planting" && plot.cell === g.openingCell);
+  // A ripe plant has nothing left to drink: the board offers the harvest instead.
+  return plot?.stage === "growing" && plot.growth < 4 && plot.wateredOn !== day && !rain &&
+    g.opening !== "sprout" && g.opening !== "planted";
+}
+
+
+/** The cells the sprinkler waters on `day`: exactly the plots that ask for water (`needsWater`), in cell order. */
+export function waterableCells(g: Garden, day: number, rain = false): number[] {
+  return g.plots.filter((plot) => needsWater(g, plot, day, rain)).map((plot) => plot.cell);
+}
+
+/**
+ * The sprinkler (step 22): every plot that asks for water (`needsWater`) gets `water`'s own transition: a covered plot is
+ * planted, a growing one is watered today. Hole and seeded plots, ripe plants, the opening plot while its scenes own the
+ * watering, and (with `rain`) growing plots, which the rain already waters, are left alone. The same object and a count
+ * of 0 when nothing changes. The caller checks ownership. Watering is never repeated on one day, so a plant cannot grow
+ * twice: `growPlots` still advances a plot at most once a day.
+ */
+export function waterAll(g: Garden, day: number, rain = false): { garden: Garden; count: number } {
+  const cells = waterableCells(g, day, rain);
+  if (cells.length === 0) return { garden: g, count: 0 };
+  const garden = cells.reduce((next, cell) => water(next, cell, day).garden, g);
+  return { garden, count: cells.length };
+}
+
+/**
+ * The trowel (step 22): a growing or ripe plant goes to an empty cell with every field but `cell`, so its stage, dates and
+ * watered state are untouched. Refused (false, nothing changed) without the trowel, for a plot that is not growing, onto
+ * the same, an occupied, a decorated or an out-of-range cell, and for the opening plot before it was delivered.
+ */
+export function move(p: Progress, from: number, to: number): boolean {
+  const g = p.garden;
+  const plot = plotAt(g, from);
+  if (!owns(p, "trowel") || plot?.stage !== "growing" || !inGrid(to) || to === from) return false;
+  if (plotAt(g, to) || p.placements.garden[to] !== undefined) return false;
+  if (from === g.openingCell && g.opening !== "delivered") return false;
+  const plots = g.plots.map((q) => (q === plot ? { ...plot, cell: to } : q)).sort((a, b) => a.cell - b.cell);
+  p.garden = { ...g, plots, openingCell: from === g.openingCell ? to : g.openingCell };
+  return true;
+}
+
+/** The empty, undecorated cells a plant could move to. */
+export const moveTargets = (p: Progress): number[] =>
+  Array.from({ length: gridCells }, (_, cell) => cell).filter((cell) => !plotAt(p.garden, cell) && p.placements.garden[cell] === undefined);
 
 const record = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const day = (v: unknown): boolean => Number.isSafeInteger(v);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cover, dig, gardenRain, growGarden, growPlots, openingPlot, plotAt, sow, water } from "./garden";
 import type { Garden, Growth, Plot } from "./garden";
-import { act, cellActions, growthLine, harvestLine, cellLocked, cellName, cellStatus, choosePacket, deliver, needsWater, pickerSeeds, stageLabel } from "./plot-board";
+import { act, cellActions, growthLine, harvestLine, cellLocked, cellName, cellStatus, choosePacket, deliver, fullBoardLine, moveButton, moveCopy, moveName, moveState, needsWater, pickerSeeds, stageLabel } from "./plot-board";
 import { finishScene, newProgress, promoteGarden, readSave, saveKey } from "./progress";
 import type { Progress } from "./progress";
 import { addSeeds, seedCount } from "./rewards";
@@ -390,5 +390,71 @@ describe("growth line (PD11)", () => {
     expect(plain(growthLine(1))).toBe("1つ 育ったよ！");
     expect(plain(growthLine(4))).toBe("4つ 育ったよ！");
     expect(growthLine(2)).toContain("<rt>そだ</rt>");
+  });
+});
+
+describe("the trowel's 「植え替える」 button and move mode (step 22)", () => {
+  const withTrowel = (g: Garden, tools: Progress["inventory"]["tools"] = ["trowel"]): Progress => {
+    const p = met();
+    p.inventory.tools = [...tools];
+    p.garden = g;
+    return p;
+  };
+  const full = (): Garden => board(...Array.from({ length: 12 }, (_, cell) => growing(cell, 1, D - 1)));
+
+  it("shows only with the trowel, on growing (watered or not) and ripe plots", () => {
+    const g = board(growing(0, 2, D - 1), growing(1, 1, D), growing(2, 4, D - 1), growing(3, 1, D - 1));
+    const p = withTrowel(g);
+    for (const cell of [0, 1, 2, 3]) expect(moveButton(p, cell)).toEqual({ action: "move", label: moveCopy.start, disabled: false });
+    expect(plain(moveCopy.start)).toBe("植え替える");
+    expect(moveButton(withTrowel(g, []), 0)).toBeNull();
+    expect(moveButton(withTrowel(g, ["sprinkler"]), 0)).toBeNull();
+    expect(moveButton(p, 7)).toBeNull();
+  });
+
+  it("is absent on a hole, seeded and covered plot", () => {
+    const hole = { ...growing(4, 0, null), stage: "hole", seed: null, plantedOn: null, grewOn: null } as Plot;
+    expect(moveButton(withTrowel(board(hole, { ...hole, cell: 5, stage: "seeded", seed: "flower" }, { ...hole, cell: 6, stage: "covered", seed: "flower" })), 4)).toBeNull();
+    for (const cell of [5, 6]) expect(moveButton(withTrowel(board(hole, { ...hole, cell: 5, stage: "seeded", seed: "flower" }, { ...hole, cell: 6, stage: "covered", seed: "flower" })), cell)).toBeNull();
+  });
+
+  it("is disabled on the opening plot until delivered, and when no cell is empty", () => {
+    for (const opening of ["planted", "sprout"] as const) {
+      const g = { ...board(growing(11, 1, D - 1)), opening };
+      expect(moveState(withTrowel(g), 11)).toBe("locked");
+      expect(moveButton(withTrowel(g), 11)?.disabled).toBe(true);
+    }
+    expect(moveState(withTrowel(board(growing(11, 1, D - 1))), 11)).toBe("ok");
+    expect(moveState(withTrowel(full()), 0)).toBe("full");
+    expect(moveButton(withTrowel(full()), 0)?.disabled).toBe(true);
+  });
+
+  it("counts a decorated cell as not empty", () => {
+    const p = withTrowel(board(...Array.from({ length: 11 }, (_, cell) => growing(cell, 1, D - 1))));
+    p.placements.garden = { 11: "scarecrow" };
+    expect(moveState(p, 0)).toBe("full");
+  });
+
+  it("says the board is full when a plant is selected on a full board, never otherwise", () => {
+    expect(plain(fullBoardLine(withTrowel(full()), 3)!)).toBe("空いている ところが ないよ。収穫 するか、こてで 動かそう。");
+    expect(fullBoardLine(withTrowel(board(growing(3, 1, D - 1))), 3)).toBeNull();
+    expect(fullBoardLine(withTrowel(full()), 12)).toBeNull();
+  });
+
+  it("names a target cell with the suffix for screen readers and leaves other names alone", () => {
+    const p = withTrowel(board(growing(2, 1, D - 1)));
+    expect(moveName(p, 5, D)).toBe("6番：空いている、ここに 移せる");
+    expect(moveName(p, 2, D)).toBe(cellName(p.garden, 2, D));
+  });
+});
+
+describe("tool copy (step 22): every kanji has furigana", () => {
+  const bare = (html: string): string => html.replace(/<ruby>.*?<\/ruby>/g, "").replace(/<[^>]+>/g, "");
+  it("wraps each kanji in ruby", () => {
+    for (const html of [moveCopy.start, moveCopy.prompt, moveCopy.quit, moveCopy.full, moveCopy.moved(4)]) {
+      expect(bare(html)).not.toMatch(/[一-鿿]/);
+    }
+    expect(plain(moveCopy.prompt)).toBe("どこに 移す？");
+    expect(plain(moveCopy.moved(4))).toBe("5番に 移したよ。");
   });
 });

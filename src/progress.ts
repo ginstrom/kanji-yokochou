@@ -515,7 +515,8 @@ function shownElsewhere(next: Progress, stored: Progress): boolean {
 export function isBehind(next: Progress, stored: Progress): boolean {
   if (Object.keys(stored.grants).some((id) => !(id in next.grants))) return true;
   // Inventory only ever grows (nothing is sold or consumed through step 23): a stored item this tab lacks is progress it
-  // would lose. Steps 22 and 23 must revisit this rule if a tool can be used up or an item given away.
+  // would lose. Step 22 checked it: the sprinkler and the trowel are never used up (garden.test.ts pins this). Step 23
+  // must revisit this rule if a decoration can be given away; 23b's toys leave the inventory and need their own rule.
   if (stored.inventory.tools.some((id) => !next.inventory.tools.includes(id))) return true;
   if (stored.inventory.decorations.some((id) => !next.inventory.decorations.includes(id))) return true;
   if (stored.wallet.earned > next.wallet.earned) return true;

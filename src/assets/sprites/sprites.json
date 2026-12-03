@@ -1381,6 +1381,37 @@
       16
     ]
   },
+  "sprinkler": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      1,
+      15,
+      14
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "sprinkler.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          1,
+          15,
+          14
+        ],
+        "file": "sprinkler.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
   "sprout_flower": {
     "anchor": [
       8,

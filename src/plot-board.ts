@@ -1,17 +1,18 @@
 import { catalog, seedIds } from "./catalog";
 import type { SeedId } from "./catalog";
-import { cover, dig, fill, harvest, plotAt, sow, water } from "./garden";
+import { cover, dig, fill, harvest, moveTargets, needsWater, plotAt, sow, water } from "./garden";
 import type { Garden, Plot, Seed } from "./garden";
 import { markAttempt } from "./progress";
 import type { Progress } from "./progress";
-import { grant, seedCount } from "./rewards";
+import { grant, owns, seedCount } from "./rewards";
 import { ruby } from "./scenes";
 
 // The plot board's rules (step 17, design §4.4), DOM-free: what each cell shows and offers, and the board actions.
 // Every action goes through a C14 function in garden.ts; the view persists once per action that changed something.
 
 export type BoardAction = "dig" | "fill" | "sow" | "cover" | "water" | "harvest";
-export interface ActionButton { action: BoardAction; label: string; disabled: boolean }
+export type ButtonAction = BoardAction | "move";
+export interface ActionButton { action: ButtonAction; label: string; disabled: boolean }
 /** "plantedOpening": the opening plant went in; the caller completes the `plant` scene. "puddle": the sprout scene's water. */
 export type Outcome = "dug" | "filled" | "sown" | "covered" | "float" | "planted" | "plantedOpening" | "watered" | "puddle" | "harvested" | "none";
 export type OpeningPacket = "flower" | "komatsuna";
@@ -42,19 +43,7 @@ export function stageLabel(plot: Plot | undefined): string {
   }
 }
 
-/**
- * While the opening is `planted` or `sprout`, the story scenes own the opening plant's watering and no growing plot asks.
- * A covered plot always asks for water (below). A growing plot not watered today asks for water, except on a rain day (`rain`, from `gardenRain` in garden.ts, or the
- * sprout day, whose note says watering is off): rain waters every growing plot (`growGarden`).
- */
-export function needsWater(g: Garden, plot: Plot | undefined, day: number, rain = false): boolean {
-  // A covered plot is planted only by watering (rain does not plant it): it always asks, except the opening cell while
-  // the opening is planted, where a badge would give away the answer to the note's reading test (review round 2, B1).
-  if (plot?.stage === "covered") return !(g.opening === "planting" && plot.cell === g.openingCell);
-  // A ripe plant has nothing left to drink: the board offers the harvest instead.
-  return plot?.stage === "growing" && plot.growth < 4 && plot.wateredOn !== day && !rain &&
-    g.opening !== "sprout" && g.opening !== "planted";
-}
+export { needsWater };
 
 /** 「{n}番：{状態}」 for the status line, n = cell + 1 (PD19), with ruby. */
 export function cellStatus(g: Garden, cell: number, day: number, rain = false): string {
@@ -177,4 +166,41 @@ export interface PickerSeed { id: SeedId; name: string; art: string; count: numb
 export function pickerSeeds(p: Progress): PickerSeed[] {
   return seedIds.filter((id) => seedCount(p, id) > 0)
     .map((id) => ({ id, name: catalog[id].name, art: catalog[id].art, count: seedCount(p, id) }));
+}
+
+// The trowel's move mode (step 22, design §4.5). The mode itself is view state; these are its rules.
+
+/** Copy: design §A.4 (provisional) plus the step 22 additions (C15): the cell-name suffix and the success line. */
+export const moveCopy = {
+  start: ruby("植", "う") + "え" + ruby("替", "か") + "える",
+  prompt: `どこに ${ruby("移", "うつ")}す？`,
+  quit: "やめる",
+  target: "、ここに 移せる",
+  full: `${ruby("空", "あ")}いている ところが ないよ。${ruby("収穫", "しゅうかく")} するか、こてで ${ruby("動", "うご")}かそう。`,
+  moved: (cell: number): string => `${cell + 1}${ruby("番", "ばん")}に ${ruby("移", "うつ")}したよ。`,
+};
+
+/** none: no trowel or no plant here; locked: the opening plot before it was delivered; full: no empty cell; ok. */
+export type MoveState = "none" | "locked" | "full" | "ok";
+
+export function moveState(p: Progress, cell: number): MoveState {
+  const { garden } = p;
+  if (!owns(p, "trowel") || plotAt(garden, cell)?.stage !== "growing" || cellLocked(garden, cell)) return "none";
+  if (cell === garden.openingCell && garden.opening !== "delivered") return "locked";
+  return moveTargets(p).length === 0 ? "full" : "ok";
+}
+
+/** 「植え替える」: null when the cell has nothing to move; disabled while locked or with no empty cell. */
+export function moveButton(p: Progress, cell: number): ActionButton | null {
+  const state = moveState(p, cell);
+  return state === "none" ? null : { action: "move", label: moveCopy.start, disabled: state !== "ok" };
+}
+
+/** The full-board line (design §4.4), shown when a plant is selected and no cell is free. */
+export const fullBoardLine = (p: Progress, cell: number): string | null =>
+  plotAt(p.garden, cell)?.stage === "growing" && moveTargets(p).length === 0 ? moveCopy.full : null;
+
+/** The cell's accessible name; in move mode an empty cell that can take the plant also says so. */
+export function moveName(p: Progress, cell: number, day: number, rain = false): string {
+  return cellName(p.garden, cell, day, rain) + (moveTargets(p).includes(cell) ? moveCopy.target : "");
 }

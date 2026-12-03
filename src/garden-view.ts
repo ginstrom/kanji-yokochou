@@ -7,16 +7,18 @@ import digFrameA from "./assets/sprites/pup_dig__a.png";
 import digFrameB from "./assets/sprites/pup_dig__b.png";
 import { choiceButtons } from "./choice-buttons";
 import { greetingCard } from "./dialogue";
-import { doorstepCells, gardenRain, gridCells, openingPlot, plotAt, shopOpen } from "./garden";
+import { catalog } from "./catalog";
+import { doorstepCells, gardenRain, gridCells, move, moveTargets, openingPlot, plotAt, shopOpen, waterAll, waterableCells } from "./garden";
 import { balancePop, gainHtml } from "./balance-view";
-import { balance, grant, takeBackPayNote } from "./rewards";
+import { balance, grant, owns, takeBackPayNote } from "./rewards";
 import { grantCardHtml, letterHtml } from "./grant-view";
 import { inventoryCopy } from "./inventory-view";
 import { shopCopy } from "./shop-view";
 import { plantSprite } from "./plant-art";
 import type { Garden, Plot, Seed } from "./garden";
 import {
-  act, cellActions, cellLocked, cellName, cellStatus, choosePacket, deliver, growthLine, harvestLine, needsWater, pickerSeeds, stageLabel,
+  act, cellActions, cellLocked, cellName, cellStatus, choosePacket, deliver, fullBoardLine, growthLine, harvestLine, moveButton, moveCopy, moveName,
+  moveState, needsWater, pickerSeeds, stageLabel,
 } from "./plot-board";
 import type { BoardAction, Outcome } from "./plot-board";
 import type { Progress } from "./progress";
@@ -61,6 +63,9 @@ export const boardCopy = {
   noSeeds: inventoryCopy.noSeeds,
   delivered: `むぎに ${ruby("苗", "なえ")}を ${ruby("一", "ひと")}つ ${ruby("届", "とど")}けたよ。${ruby("残", "のこ")}りは きみの ${ruby("畑", "はたけ")}で ${ruby("育", "そだ")}てようね。`,
   quit: "やめる",
+  // Step 22, design §A.4 (provisional).
+  sprinkler: `スプリンクラーで ${ruby("全部", "ぜんぶ")} ${ruby("水", "みず")}やり`,
+  sprinkled: (n: number): string => `${n}つの ${ruby("畑", "はたけ")}に ${ruby("水", "みず")}を あげたよ。`,
 };
 
 type OpeningPacket = keyof typeof packets;
@@ -95,6 +100,8 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
   /** True after a draw took the letter's flag from the save: the draw's caller persists it once. */
   let flagTaken = false;
   let picking = false;
+  /** Move mode (step 22): the cell whose plant the trowel holds. View state only: a reload, a new day or a leave ends it. */
+  let moving: number | null = null;
   /** Plants that grew on arrival (PD11): shown once, on the first garden render of that day. */
   let grown: { day: number; cells: readonly number[] } | null = null;
   /** Each action redraws the row under the finger: taps on actions, picks and やめる within 400 ms are ignored. */
@@ -118,9 +125,11 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     const locked = cellLocked(garden, index);
     const wet = garden.opening === "sprout" && index === garden.openingCell && progress.attempts.sprout?.retried === true;
     const watered = plot?.stage === "growing" && plot.wateredOn === day;
+    const target = moving !== null && moveTargets(progress).includes(index);
     const attributes = [
       `data-cell="${index}"`, `data-stage="${plot?.stage ?? "empty"}"`, `aria-pressed="${index === selected}"`,
-      `aria-label="${cellName(garden, index, day, rain)}"`, locked ? 'aria-disabled="true"' : "",
+      `aria-label="${moving !== null ? moveName(progress, index, day, rain) : cellName(garden, index, day, rain)}"`,
+      locked || (moving !== null && !target) ? 'aria-disabled="true"' : "", target ? "data-move-target" : "",
       doorstepCells.includes(index) ? "data-doorstep" : "", watered ? "data-watered" : "", wet ? "data-wet" : "",
     ].filter(Boolean).join(" ");
     const badge = needsWater(garden, plot, day, rain) ? `<img class="cell-badge" src="${waterBadge}" width="20" height="20" alt="">` : "";
@@ -131,6 +140,9 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
 
   function actionRow(progress: Progress, day: number): string {
     if (selected === null) return "";
+    if (moving !== null) {
+      return `<div class="choices board-actions"><button type="button" data-move-cancel>${moveCopy.quit}</button></div>`;
+    }
     if (picking) {
       const seeds = pickerSeeds(progress);
       const shop = shopOpen(progress.garden) ? `<br>${shopCopy.pickerLine}` : "";
@@ -140,7 +152,8 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       return `<div class="seed-sheet" role="group" aria-label="種を まく">${list}
         <button type="button" class="quiet-button" data-board-close>${boardCopy.quit}</button></div>`;
     }
-    const buttons = cellActions(progress.garden, selected, day);
+    const trowel = moveButton(progress, selected);
+    const buttons = [...cellActions(progress.garden, selected, day), ...(trowel ? [trowel] : [])];
     return `<div class="choices board-actions">${buttons.map(({ action, label, disabled }) =>
       `<button type="button" data-board="${action}" ${disabled ? "disabled" : ""}>${label}</button>`).join("")}</div>`;
   }
@@ -169,6 +182,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
 
     if (garden.opening === "choose") {
       selected = null;
+      moving = null;
       line = null;
       if (!progress.street.metMugi) {
         deps.setTitle(gardenTitle);
@@ -190,6 +204,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       selected = null;
       line = null;
       picking = false;
+      moving = null;
       letter = null;
     }
     if (progress.notes.backPay !== null) {
@@ -200,6 +215,9 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     // While planting, the opening cell is the only one that can act: keep it selected (also after a reload).
     if (garden.opening === "planting" && garden.openingCell !== null) selected = garden.openingCell;
     if (selected !== null && cellLocked(garden, selected)) selected = null;
+    // Move mode ends when its plant can no longer move (another tab's save was adopted, the trowel or the plant is gone).
+    if (moving !== null && moveState(progress, moving) !== "ok") moving = null;
+    if (moving !== null) selected = moving;
     selectedDay = day;
     deps.setTitle(title(progress));
     if (grown !== null && grown.day === day) {
@@ -211,10 +229,15 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
 
     const puddle = progress.attempts.sprout?.retried === true;
     const rain = gardenRain(progress, day);
-    const status = line ?? (selected !== null ? cellStatus(garden, selected, day, rain) : openingLine(garden, puddle));
+    const full = selected === null ? null : fullBoardLine(progress, selected);
+    const status = moving !== null ? moveCopy.prompt : line ?? (selected !== null
+      ? cellStatus(garden, selected, day, rain) + (full === null ? "" : ` ${full}`) : openingLine(garden, puddle));
     const hint = garden.opening === "planting" && garden.openingCell === null ? " hint-doorstep" : "";
-    const top = `${letter ?? ""}${garden.opening === "sprout" ? choiceButtons(scenes.sprout.actions) : ""}
-    <div class="board${hint}" role="group" aria-label="${garden.opening === "planting" ? "どこに 植える？" : "畑"}">
+    const sprinkler = moving === null && owns(progress, "sprinkler") && waterableCells(garden, day, rain).length > 0
+      ? `<button type="button" class="quiet-button sprinkler-button" data-sprinkler>
+        <img src="${catalog.sprinkler.art}" width="32" height="32" alt=""><span>${boardCopy.sprinkler}</span></button>` : "";
+    const top = `${letter ?? ""}${garden.opening === "sprout" ? choiceButtons(scenes.sprout.actions) : ""}${sprinkler}
+    <div class="board${hint}"${moving !== null ? " data-moving" : ""} role="group" aria-label="${garden.opening === "planting" ? "どこに 植える？" : "畑"}">
       ${Array.from({ length: gridCells }, (_, index) => cell(progress, index, day, rain)).join("")}
     </div>`;
     const shown = shopOpen(garden);
@@ -289,6 +312,10 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
   }
 
   function select(index: number): void {
+    if (moving !== null) {
+      putDown(index);
+      return;
+    }
     const progress = deps.current();
     if (cellLocked(progress.garden, index)) {
       setStatus(boardCopy.lock);
@@ -300,6 +327,57 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     picking = false;
     refresh();
     cellButton(index)?.focus({ preventScroll: true });
+  }
+
+  /** The trowel picked the selected plant up: the board shows where it can go, and only 「やめる」 acts. */
+  function pickUp(): void {
+    const progress = deps.current();
+    if (selected === null || moveState(progress, selected) !== "ok") return;
+    moving = selected;
+    picking = false;
+    line = null;
+    refresh();
+    actions.querySelector<HTMLButtonElement>("[data-move-cancel]")?.focus({ preventScroll: true });
+  }
+
+  /** 「やめる」 (or Escape): back to the plant's own buttons, nothing changed. */
+  function cancelMove(): void {
+    const from = moving;
+    moving = null;
+    refresh();
+    (actions.querySelector<HTMLButtonElement>('[data-board="move"]') ?? (from === null ? null : cellButton(from)))?.focus({ preventScroll: true });
+  }
+
+  /** A tap in move mode: an empty, undecorated cell takes the plant; anything else does nothing. */
+  function putDown(to: number): void {
+    const progress = deps.current();
+    const from = moving;
+    if (from === null || !moveTargets(progress).includes(to) || !guard.allow()) return;
+    if (!move(progress, from, to)) return;
+    moving = null;
+    selected = to;
+    line = moveCopy.moved(to);
+    deps.persist();
+    refresh();
+    cellButton(to)?.focus({ preventScroll: true });
+    animate(to, "bounce");
+  }
+
+  /** The sprinkler: one tap waters every plot that asks for water, one save. A second tap finds nothing left to water. */
+  function sprinkle(): void {
+    const progress = deps.current();
+    const day = deps.day();
+    if (moving !== null || !owns(progress, "sprinkler")) return;
+    const rain = gardenRain(progress, day);
+    const cells = waterableCells(progress.garden, day, rain);
+    const { garden, count } = waterAll(progress.garden, day, rain);
+    if (count === 0) return;
+    progress.garden = garden;
+    line = boardCopy.sprinkled(count);
+    deps.persist();
+    refresh();
+    (selected === null ? cellButton(cells[0]) : cellButton(selected))?.focus({ preventScroll: true });
+    for (const index of cells) animate(index, "water");
   }
 
   /** The sprout scene's water (the scene choice, or the opening cell's own 「水を やる」): the puddle retry. */
@@ -401,7 +479,20 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       select(Number(cell));
       return true;
     }
-    if ((board !== undefined || pick !== undefined || button.hasAttribute("data-board-close")) && !guard.allow()) return true;
+    const guarded = board !== undefined || pick !== undefined || ["data-board-close", "data-sprinkler", "data-move-cancel"].some((a) => button.hasAttribute(a));
+    if (guarded && !guard.allow()) return true;
+    if (button.hasAttribute("data-sprinkler")) {
+      sprinkle();
+      return true;
+    }
+    if (button.hasAttribute("data-move-cancel")) {
+      cancelMove();
+      return true;
+    }
+    if (board === "move") {
+      if (selected !== null && moveButton(progress, selected)?.disabled === false) pickUp();
+      return true;
+    }
     if (board !== undefined) {
       if (cellActions(progress.garden, selected ?? -1, deps.day()).some((b) => b.action === board && !b.disabled)) {
         boardAction(board as BoardAction);
@@ -428,7 +519,10 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
   }
 
   actions.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && picking) {
+    if (event.key === "Escape" && moving !== null) {
+      event.preventDefault();
+      cancelMove();
+    } else if (event.key === "Escape" && picking) {
       event.preventDefault();
       closePicker();
     }
@@ -453,7 +547,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
   actions.addEventListener("lostpointercapture", () => { soilSwipe = undefined; });
 
   return {
-    render, handle, refresh, leave() { letter = null; },
+    render, handle, refresh, leave() { letter = null; moving = null; },
     noteGrowth(day, cells) { if (cells.length > 0) grown = { day, cells }; },
   };
 }

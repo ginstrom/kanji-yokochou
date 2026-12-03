@@ -9,6 +9,7 @@ import daikonArt from "./assets/sprites/seed_daikon.png";
 import redFlowerArt from "./assets/sprites/seed_red_flower.png";
 import blueFlowerArt from "./assets/sprites/seed_blue_flower.png";
 import placeholderArt from "./assets/sprites/item_placeholder.png";
+import sprinklerArt from "./assets/sprites/sprinkler.png";
 import trowelArt from "./assets/sprites/trowel.png";
 import hanamaruArt from "./assets/sprites/lantern_hanamaru.png";
 
@@ -94,7 +95,7 @@ export const catalog: Record<CatalogId, CatalogEntry> = {
   "red-flower": seed("red-flower", "赤(あか)い 花(はな)", redFlowerArt, 15),
   "blue-flower": seed("blue-flower", "青(あお)い 花(はな)", blueFlowerArt, 15),
   daikon: seed("daikon", "大根(だいこん)", daikonArt, 20),
-  sprinkler: unique("sprinkler", "tool", "スプリンクラー", 120),
+  sprinkler: unique("sprinkler", "tool", "スプリンクラー", 120, sprinklerArt),
   trowel: unique("trowel", "tool", "こて", null, trowelArt),
   scarecrow: unique("scarecrow", "decoration", "かかし", 60),
   lantern: unique("lantern", "decoration", "ちょうちん", 40),
