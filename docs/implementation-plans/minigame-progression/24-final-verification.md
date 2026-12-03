@@ -128,13 +128,58 @@ Also run `node "$(git rev-parse --git-common-dir)/orchestrator/model-regressions
 
 ## 6. Completion criteria
 
-- [ ] `minigame-browser-qa.mjs` extended under the git common dir's `orchestrator/` and passing on Chromium and WebKit at 390×844 and 320×568, reduced motion on and off, furigana on and off where named; screenshots in `orchestrator/reports/minigame/`.
-- [ ] Unit-test audit done; any added tests pass.
-- [ ] All commands above ran via runlog with the expected exits (release-check non-zero), run IDs recorded.
-- [ ] v1–v4 fixtures load into v5 with no listed field lost (Vitest), and seeded browser saves load.
-- [ ] README playtest and development sections updated.
+- [x] `minigame-browser-qa.mjs` extended under the git common dir's `orchestrator/` and passing on Chromium and WebKit at 390×844 and 320×568, reduced motion on and off, furigana on and off where named; screenshots in `orchestrator/reports/minigame/`.
+- [x] Unit-test audit done; any added tests pass.
+- [x] All commands above ran via runlog with the expected exits (release-check non-zero), run IDs recorded.
+- [x] v1–v4 fixtures load into v5 with no listed field lost (Vitest), and seeded browser saves load.
+- [x] README playtest and development sections updated.
 - [ ] log.md has a dated entry with run IDs, the matrix summary, the provisional counts and the four pending-for-user items.
-- [ ] Any product fixes committed with their tests and listed as deviations.
+- [x] Any product fixes committed with their tests and listed as deviations.
 - [ ] Index row 24 set to `done` with the commit hash; commit `Step 24: Final verification, slices 2–4` (README, log.md, this file, index row, any fixes).
 
 ## 7. Execution record
+
+**Engineer/QA sonnet, 2026-12-04.** HEAD at start `206fddf` (code identical to `4c6e321`). No product code changed; no defects found. Every run below is a runlog ID (label "24 qa"); servers were my own `vite preview` on :4801 (stopped).
+
+**Commands (all on `206fddf`).** `npm test` #1310 (1133 passed), `npm run check` #1311, `npm run build` #1312, `npm run sprites:check` #1313, `npm run content:check` #1314 (80/80 guides registered, 12 served), `node scripts/kanjivg-import.mjs --check` #1315: all exit 0. `npm run content:release-check` #1316: exit 1 as expected, **108 served items** and **77 guides** unapproved. (Runs #1303–1309 exit 127: a quoting slip in my loop, no command ran.)
+
+**QA matrix (Pixel 7 Chromium, iPhone 13 WebKit via `awake.sh` after a blank-page sanity click; 390×844 and 320×568; motion on/off and furigana on/off where each script does them).** Final passing runs:
+
+| Script | Chromium | WebKit |
+| --- | --- | --- |
+| minigame-browser-qa (slice 1, AC6 served/credits, trace cap, v3 → v6, two tabs) | #1375 | #1376 |
+| step16 (v4 fixtures → v6, corrupt save) | #1353 | #1356 |
+| step17 (opening on the board, AC7) | #1357 | #1359 |
+| step18 (growth, harvest, もちもの, AC8) | #1344 | #1362 |
+| step19 (どんぐり earn, AC9) | #1360 | #1363 |
+| step20 (grants, back pay, AC9) | #1345 | #1365 |
+| step21 (むぎの 納屋, AC9) | #1346 | #1366 |
+| step22 (sprinkler, trowel, AC10) | #1347 | #1367 |
+| step23 (decorations, AC10) | #1361 | #1368 |
+| step23b (おたのしみ ぶくろ, toys, おもいで) | #1349 | #1370 |
+| step07c | #1351 | #1354 |
+| kanken10-browser-qa (updated) | #1364 | #1371 |
+| step24-fixtures-qa (new: v1–v5 fixtures → v6 in the browser) | #1372 | #1377 |
+| step14 | retired, see below | n/a |
+| model-regressions (Node, no browser) | #1326 | n/a |
+
+**Fixtures (AC11).** `step24-fixtures-qa.mjs` loads every fixture in `src/test-support/fixtures/saves.ts` (v1 choose/seeds/covered/planted, v2 five saves and the older one, v3 full/brushed/badged, v4 full and the six garden stages, v5 fresh/midPlanting/delivered) into localStorage, at both sizes on both engines, makes one saving action, and compares the stored save with the migration's own output: v6, all kept fields equal, brush sheets and character, trial run, srs cards, ranks (not lower), grants, inventory, wallet, placements, and the new `memories`, `grabSeed` and `inventory.toys`. A planted opening is allowed to be one stage on (the visit grew it). v1 `sprout` and `delivered` are rejected as unreadable (backup kept, no crash), as the Vitest suite already asserts. Vitest: #1310.
+
+**Script changes (scripts live in `.git/orchestrator/`, untracked; each was legitimately stale).**
+- `kanken10-browser-qa.mjs`: opening play-through now uses the board (cell, 穴を 掘る, 種を まく, 土を かぶせる, 水を やる; `garden.opening === "planted"`); "save keys are v3" → v6 key set; F10 expects 習字 open (step 08), plus `garden` and `shop` entries and the dot lit (steps 18, 21); `garden` and `shop` added to the tap-through landing table; the 雨・土・水 chip sweep removed (picker gone, step 05/08); the 習字 legend is now checked inside the collapsed 「ランクの 見方」 and again once opened; the homework-retry learning comparison ignores `SkillRecord.review` (dropped in v5). Original saved in the scratchpad.
+- `model-regressions.mjs`: coaching copy matched on text with ruby stripped (短く, not みじかく); the removed `brush.practice` ladder block (`recordBrushAttempt`, `rankProgress`, `brushCharacters`, `brushLessons`) rewritten on `ranks.ts` `recordRankScore` (five tiers per glyph, partial meter, the trace cap at C, sheets, valid saves).
+- `step16-qa.mjs`: version 5 → 6; the one-plot `#plot` opening loop is skipped (step17-qa runs the same flow on the board); v4 fixture check looks for `.cell`.
+- `step17-qa.mjs`: version 5 → 6. `step23-qa.mjs`: accepts version 5 or 6 (placement mode alone writes nothing).
+- `step18-qa.mjs`: the delivery grant (step 20) doubles each packet, so komatsuna is 2 after the first harvest; harvest lines gain `+3どんぐり` and the こて card (steps 19, 22), so `startsWith`; ripe flower offers 花を つむ then 植え替える (step 22); もちもの has four sections (step 23b) and lists こて.
+- `step19-qa.mjs`: no longer asserts `role="status"` on the balance chip (removed in step 20, `fb1f2d1`; the label is still asserted).
+- `minigame-browser-qa.mjs`: stored save v4 → v6; the toast may end with 「+1どんぐり」 (step 19); the 習字をのぞく fixture uses the v5+ garden shape (`grewOn` equals `plantedOn`).
+- `step14-qa.mjs` is **retired, not fixed** (#1352 fails at `#plot`): it recorded the old one-plot garden UI for a before/after diff of the step 14 split; step17-qa covers the same opening, reloads, sprout, puddle and delivery on the board.
+- New: `step24-fixtures-qa.mjs`.
+
+**Acceptance criteria.** AC6: content:check #1314, release-check #1316, minigame QA #1375/#1376 (80-cell wall with exactly the served kanji playable, served kanji written in model order clear D, credits from the wall footer and 手帳 with `noopener`). AC7: step16/17 and kanken10 first-route fixtures. AC8: step18. AC9: step19, 20, 21 (and the v3 back-pay in minigame QA). AC10: step22, 23. AC11: fixtures #1372/#1377, step16, Vitest. Plus the 23b grab bag: step23b.
+
+**Observations, not defects.** The balance chip no longer has `role="status"` (step 20), so the 「+n」 pop is not announced; the label and text remain. The first-harvest and trowel rule, back pay and the two-tab cases pass as scripted.
+
+**README.** New 「What a player can do」 section (おけいこ, wall, garden board, tools, どんぐり and shop, decorations, おたのしみ ぶくろ and 手帳 おもいで, もちもの); phone playtest rewritten with `http://` in Android Chrome, the Mac's hotspot address and `vite preview --host 0.0.0.0 --port 4173 --strictPort`, and steps for the board, shop and bag; Development lists `kanjivg:import`, `--check`, `--fetch` and that release-check also fails on unapproved guides.
+
+**Pending for the user (not done).** Real-device phone playtest (Android Chrome, iPhone Safari; design §7 questions, plus whether the toy scenes and the garden board feel right); handwriting calibration of the 77 derived guides; stroke-order review and `approvedGuides` / `servedKanji` widening; copy review of every new Japanese line (including 23b's, and the 一日 一つ ruby at 320) and the 77 write prompts. Release-check will stay red until then.
