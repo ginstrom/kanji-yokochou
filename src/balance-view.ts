@@ -6,11 +6,11 @@ import acorn from "./assets/sprites/acorn.png";
 
 export const balanceLabel = (n: number): string => `どんぐり ${n}`;
 
-/** The balance chip. `pop` is the rise since it was last shown (0 for none). */
+/** The balance chip. `pop` is the change to show: 「+n」 for a rise, 「−n」 for a purchase (step 21), 0 for none. */
 export function balanceHtml(n: number, pop = 0): string {
   return `<span class="balance" aria-label="${balanceLabel(n)}">`
     + `<img src="${acorn}" width="24" height="24" alt="" class="balance-icon">${balanceLabel(n)}`
-    + (pop > 0 ? `<span class="balance-pop" aria-hidden="true">+${pop}</span>` : "")
+    + (pop !== 0 ? `<span class="balance-pop" aria-hidden="true">${pop > 0 ? "+" : "−"}${Math.abs(pop)}</span>` : "")
     + `</span>`;
 }
 
@@ -21,7 +21,7 @@ export function balancePop(): { html(n: number): string } {
     html(n) {
       const rise = last === null ? 0 : n - last;
       last = n;
-      return balanceHtml(n, rise);
+      return balanceHtml(n, Math.max(rise, 0)); // only rises pop here; the shop shows its own 「−n」
     },
   };
 }

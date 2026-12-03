@@ -5,7 +5,9 @@ import type { PracticeRank } from "./ranks";
 import type { Progress } from "./progress";
 import flowerArt from "./assets/sprites/seed_flower.png";
 import komatsunaArt from "./assets/sprites/seed_komatsuna.png";
-import daikonArt from "./assets/sprites/daikon.png";
+import daikonArt from "./assets/sprites/seed_daikon.png";
+import redFlowerArt from "./assets/sprites/seed_red_flower.png";
+import blueFlowerArt from "./assets/sprites/seed_blue_flower.png";
 import placeholderArt from "./assets/sprites/item_placeholder.png";
 import trowelArt from "./assets/sprites/trowel.png";
 import hanamaruArt from "./assets/sprites/lantern_hanamaru.png";
@@ -85,12 +87,12 @@ const seed = (id: SeedId, name: string, art: string, price: number): CatalogEntr
 const unique = (id: ToolId | DecorationId, kind: "tool" | "decoration", name: string, price: number | null, art = placeholderArt): CatalogEntry =>
   ({ id, kind, name: rb(name), art, stackable: false, unique: true, price });
 
-// Prices: design 5.8. Entries without art use the labelled placeholder (PD15).
+// Prices: design 5.8. Seeds show their packet (step 21). Entries without art use the labelled placeholder (PD15) until steps 22–23.
 export const catalog: Record<CatalogId, CatalogEntry> = {
   flower: seed("flower", "花(はな)", flowerArt, 10),
   komatsuna: seed("komatsuna", "小松菜(こまつな)", komatsunaArt, 10),
-  "red-flower": seed("red-flower", "赤(あか)い 花(はな)", placeholderArt, 15),
-  "blue-flower": seed("blue-flower", "青(あお)い 花(はな)", placeholderArt, 15),
+  "red-flower": seed("red-flower", "赤(あか)い 花(はな)", redFlowerArt, 15),
+  "blue-flower": seed("blue-flower", "青(あお)い 花(はな)", blueFlowerArt, 15),
   daikon: seed("daikon", "大根(だいこん)", daikonArt, 20),
   sprinkler: unique("sprinkler", "tool", "スプリンクラー", 120),
   trowel: unique("trowel", "tool", "こて", null, trowelArt),

@@ -74,7 +74,7 @@
 | **Slice 4** | | **どんぐり, shop and rewards** | | | |
 | 19 | [19-donguri.md](19-donguri.md) | `earn`/`balance`, visit points, daily bonus, rank grants, harvest points, balance display and pop | 18 | sonnet | done (`462506a`, `6157361`, records in the next commit) |
 | 20 | [20-direct-grants.md](20-direct-grants.md) | Quest and badge grants (seeds, こて, はなまるの ちょうちん), back pay and Mugi's letter note | 19 | sonnet | done (`fb1f2d1`, `3b26349`) |
-| 21 | [21-shop.md](21-shop.md) | むぎの なや: `buy`, offers, confirm card, double-tap and two-tab safety, `shop` quest | 20 | opus | pending |
+| 21 | [21-shop.md](21-shop.md) | むぎの なや: `buy`, offers, confirm card, double-tap and two-tab safety, `shop` quest | 20 | opus | done (`Step 21: むぎの なや shop`) |
 | 22 | [22-tools.md](22-tools.md) | スプリンクラー `waterAll`, こて move mode | 21 | sonnet | pending |
 | 23 | [23-decorations.md](23-decorations.md) | Decorations: かざる/うごかす/しまう on grid and three house-front spots, scene art, sprites | 22 | sonnet | pending |
 | 23b | [23b-daily-grab-bag.md](23b-daily-grab-bag.md) | User request 2026-12-04: once-a-day free pick from 「おたのしみ ぶくろ」 at むぎの なや; toys (線香花火, シャボン玉, …) are played once in a short scene, then kept as a dated おもいで in 手帳; deterministic per day, no gacha feel; first item that leaves the inventory (rule 5a, memories as progress) | 21, 23 | opus | pending |
@@ -345,6 +345,8 @@ export function backPay(p: Progress, day: number): GrantId[];                   
 // rewards.ts (step 21)
 export const shopOffers: readonly CatalogId[];   // §4.5 order: seeds, sprinkler, decorations
 export function buy(p: Progress, id: CatalogId): boolean;   // balance and uniqueness checked; spent += price
+// progress.ts (step 21, additive): the shop's pre-buy catch-up; null when not behind, never throws
+export function storedAhead(storage: Storage, key: string, progress: Progress, day: number): Progress | null;
 // rewards.ts (step 23)
 export type FrontSpot = "door" | "post" | "fence";
 export type Spot = { cell: number } | { front: FrontSpot };
@@ -353,6 +355,8 @@ export function unplace(p: Progress, id: DecorationId): boolean;
 ```
 
 `rewards.ts` imports only types from `garden.ts` (no runtime cycle); `garden.ts` may import `rewards.ts`.
+
+As built (step 21): `src/shop-view.ts` holds the sheet (`shopHtml`, `shopCopy`, `boughtLine`, `canBuy`, `mountShop`) in a `<dialog id="shop">` that is a chrome-mask root and is emptied on close. `garden.ts` exports `shopOpen(g)` (opening `sprout` or `delivered`): the one rule for the もちもの and 納屋 buttons, the picker's shop line and the `shop` quest. Before every purchase the shop calls `storedAhead` and, when the stored save is ahead, adopts it and buys nothing (the child taps again): two tabs that each bought one item of equal price have equal `spent`, which `isBehind` cannot order. `isBehind` is unchanged. Sections are stacked `<section>`s, so step 23b can add 「おたのしみ ぶくろ」 as another section. `balanceHtml(n, pop)` shows 「−n」 for a negative `pop`; `balancePop` still pops rises only.
 
 ### C14. Garden v5 and save v5 (step 16) — `src/garden.ts`, `src/progress.ts`
 

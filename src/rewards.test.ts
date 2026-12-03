@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { isBehind, newProgress, readSave, saveUnlessBehind } from "./progress";
-import { addSeeds, backPay, balance, earn, grant, owns, seedCount, takeBackPayNote, takeSeed } from "./rewards";
+import { isBehind, newProgress, readSave, saveUnlessBehind, storedAhead } from "./progress";
+import type { Progress } from "./progress";
+import { addSeeds, backPay, balance, buy, earn, grant, owns, seedCount, shopOffers, takeBackPayNote, takeSeed } from "./rewards";
+import type { CatalogId } from "./catalog";
 import trialSource from "./trial.ts?raw";
 import { memoryStorage } from "./test-support/memory-storage";
 import { v3BadgedSave, v3BrushedSave, v5Saves } from "./test-support/fixtures/saves";
@@ -465,5 +467,192 @@ describe("v5 save before grants existed (step 20)", () => {
     expect(paid).toContain("rank:shuji:水:S");
     expect(a.inventory.tools).toEqual(["trowel"]);
     expect(backPay(a, 301)).toEqual([]);
+  });
+});
+
+describe("buy and shopOffers (step 21)", () => {
+  const rich = (earned: number, spent = 0): Progress => {
+    const a = p();
+    a.wallet.earned = earned;
+    a.wallet.spent = spent;
+    return a;
+  };
+
+  it("buys a かかし with exactly 60: balance 0, one かかし, spent 60", () => {
+    const a = rich(60);
+    expect(buy(a, "scarecrow")).toBe(true);
+    expect(balance(a)).toBe(0);
+    expect(a.wallet.spent).toBe(60);
+    expect(a.inventory.decorations).toEqual(["scarecrow"]);
+  });
+
+  it("never buys a unique item twice", () => {
+    const a = rich(200);
+    buy(a, "scarecrow");
+    const before = structuredClone(a);
+    expect(buy(a, "scarecrow")).toBe(false);
+    expect(a).toEqual(before);
+  });
+
+  it("refuses without enough どんぐり and changes nothing", () => {
+    const a = rich(59);
+    const before = structuredClone(a);
+    expect(buy(a, "scarecrow")).toBe(false);
+    expect(a).toEqual(before);
+    const b = rich(100, 41);
+    expect(buy(b, "scarecrow")).toBe(false);
+    expect(b.wallet.spent).toBe(41);
+  });
+
+  it("buys seeds any number of times", () => {
+    const a = rich(20);
+    addSeeds(a, "flower", 1);
+    expect(buy(a, "flower")).toBe(true);
+    expect(buy(a, "flower")).toBe(true);
+    expect(seedCount(a, "flower")).toBe(3);
+    expect(a.wallet.spent).toBe(20);
+    expect(buy(a, "flower")).toBe(false);
+  });
+
+  it("puts a tool in tools once", () => {
+    const a = rich(240);
+    expect(buy(a, "sprinkler")).toBe(true);
+    expect(a.inventory.tools).toEqual(["sprinkler"]);
+    expect(buy(a, "sprinkler")).toBe(false);
+    expect(a.wallet.spent).toBe(120);
+  });
+
+  it("refuses the trowel, the hanamaru lantern and unknown ids", () => {
+    for (const id of ["trowel", "lantern-hanamaru", "nope", "__proto__", "toString"]) {
+      const a = rich(1000);
+      const before = structuredClone(a);
+      expect(buy(a, id as CatalogId), id).toBe(false);
+      expect(a).toEqual(before);
+    }
+  });
+
+  it("refuses an item owned through a grant", () => {
+    const a = rich(1000);
+    a.inventory.decorations.push("lantern");
+    expect(buy(a, "lantern")).toBe(false);
+    expect(a.wallet.spent).toBe(0);
+  });
+
+  it("writes no grants and never touches earned or today's caps", () => {
+    const a = rich(300);
+    const { grants, wallet: { earned, today } } = structuredClone(a);
+    for (const id of shopOffers) buy(a, id);
+    expect(a.grants).toEqual(grants);
+    expect(a.wallet.earned).toBe(earned);
+    expect(a.wallet.today).toEqual(today);
+    expect(a.wallet.spent).toBe(10 + 10 + 15 + 15 + 20 + 120 + 60 + 40); // the たぬき (100) no longer fits
+    expect(a.inventory.decorations).toEqual(["scarecrow", "lantern"]);
+  });
+
+  it("offers seeds, then the sprinkler, then decorations, without the trowel or the hanamaru lantern", () => {
+    expect(shopOffers).toEqual(
+      ["flower", "komatsuna", "red-flower", "blue-flower", "daikon", "sprinkler", "scarecrow", "lantern", "tanuki"],
+    );
+  });
+});
+
+describe("purchases and two tabs (step 21)", () => {
+  /** Both tabs load the same stored save (earned 60, or `earned`). */
+  const tabs = (earned = 60) => {
+    const storage = memoryStorage();
+    const start = p();
+    start.wallet.earned = earned;
+    saveUnlessBehind(storage, "k", start, 10);
+    return { storage, a: readSave(storage, "k", 10).progress, b: readSave(storage, "k", 10).progress };
+  };
+  const stored = (storage: Storage) => readSave(storage, "k", 10).progress;
+
+  it("the same かかし in two tabs: storage holds one かかし and spent 60, whichever tab wins", () => {
+    const { storage, a, b } = tabs();
+    expect(buy(a, "scarecrow")).toBe(true);
+    expect(saveUnlessBehind(storage, "k", a, 10)).toBeNull();
+    expect(buy(b, "scarecrow")).toBe(true);
+    saveUnlessBehind(storage, "k", b, 10); // equal spent: isBehind alone lets this write through
+    expect(stored(storage).inventory.decorations).toEqual(["scarecrow"]);
+    expect(stored(storage).wallet.spent).toBe(60);
+  });
+
+  it("the shop checks storage before buying: a stale tab adopts the other tab's purchase and does not buy", () => {
+    const { storage, a, b } = tabs();
+    buy(a, "scarecrow");
+    saveUnlessBehind(storage, "k", a, 10);
+    const adopted = storedAhead(storage, "k", b, 10);
+    expect(adopted).not.toBeNull();
+    expect(adopted!.inventory.decorations).toEqual(["scarecrow"]);
+    expect(buy(adopted!, "scarecrow")).toBe(false);
+    expect(balance(adopted!)).toBe(0);
+  });
+
+  it("a stale tab is not ahead of a save it already holds", () => {
+    const { storage, a } = tabs();
+    expect(storedAhead(storage, "k", a, 10)).toBeNull();
+    buy(a, "lantern");
+    expect(storedAhead(storage, "k", a, 10)).toBeNull();
+    saveUnlessBehind(storage, "k", a, 10);
+    expect(storedAhead(storage, "k", a, 10)).toBeNull();
+  });
+
+  it("storedAhead never throws: no save, or an unreadable one, is not ahead", () => {
+    const storage = memoryStorage();
+    expect(storedAhead(storage, "k", p(), 10)).toBeNull();
+    storage.setItem("k", "{oops");
+    expect(storedAhead(storage, "k", p(), 10)).toBeNull();
+  });
+
+  it("different items at equal spent (ちょうちん 40 vs seeds): isBehind alone loses one; the pre-buy check keeps both", () => {
+    // Without the check: A buys the lantern, B (stale) buys four seeds one by one. B's first seed is behind A's spent
+    // 40, so B adopts instead of writing: nothing is lost.
+    {
+      const { storage, a, b } = tabs(100);
+      buy(a, "lantern");
+      saveUnlessBehind(storage, "k", a, 10);
+      buy(b, "flower");
+      expect(saveUnlessBehind(storage, "k", b, 10)).not.toBeNull();
+      expect(stored(storage).inventory.decorations).toEqual(["lantern"]);
+      expect(stored(storage).wallet.spent).toBe(40);
+    }
+    // Equal prices, different seeds (赤い花 15 vs 青い花 15): isBehind alone lets B's write replace A's purchase.
+    {
+      const { storage, a, b } = tabs(100);
+      buy(a, "red-flower");
+      saveUnlessBehind(storage, "k", a, 10);
+      buy(b, "blue-flower");
+      expect(saveUnlessBehind(storage, "k", b, 10)).toBeNull();
+      expect(stored(storage).inventory.seeds).toEqual({ "blue-flower": 1 }); // A's 赤い花 is lost: the known limit
+    }
+    // With the shop's pre-buy check, B adopts A's save first and then buys on top of it: both purchases are kept.
+    {
+      const { storage, a, b } = tabs(100);
+      buy(a, "red-flower");
+      saveUnlessBehind(storage, "k", a, 10);
+      const fresh = storedAhead(storage, "k", b, 10) ?? b;
+      expect(buy(fresh, "blue-flower")).toBe(true);
+      expect(saveUnlessBehind(storage, "k", fresh, 10)).toBeNull();
+      expect(stored(storage).inventory.seeds).toEqual({ "red-flower": 1, "blue-flower": 1 });
+      expect(stored(storage).wallet.spent).toBe(30);
+    }
+  });
+
+  it("a stale tab that did something else adopts a stored purchase rather than writing over it", () => {
+    const { storage, a, b } = tabs();
+    buy(a, "komatsuna");
+    saveUnlessBehind(storage, "k", a, 10);
+    addSeeds(b, "flower", 1); // any change in a tab that never saw A's purchase
+    expect(saveUnlessBehind(storage, "k", b, 10)?.wallet.spent).toBe(10);
+    expect(stored(storage).inventory.seeds).toEqual({ komatsuna: 1 });
+  });
+
+  it("can never overspend across tabs: the adopted save has 0 left and cannot buy", () => {
+    const { storage, a, b } = tabs();
+    buy(a, "scarecrow");
+    saveUnlessBehind(storage, "k", a, 10);
+    const fresh = storedAhead(storage, "k", b, 10)!;
+    expect(buy(fresh, "lantern")).toBe(false);
+    expect(fresh.wallet.spent).toBe(60);
   });
 });

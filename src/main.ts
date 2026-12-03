@@ -7,7 +7,8 @@ import type { Speaker } from "./dialogue";
 import { cueIfSound, makeDialogueSound } from "./dialogue-sound";
 import { gardenTitle, mountGarden } from "./garden-view";
 import { mountInventory } from "./inventory-view";
-import { gardenRain, openingPlot, waterGrowing } from "./garden";
+import { mountShop } from "./shop-view";
+import { gardenRain, openingPlot, shopOpen, waterGrowing } from "./garden";
 import { choiceButtons } from "./choice-buttons";
 import { recordSceneExposure } from "./learning";
 import { shuji } from "./minigames/shuji";
@@ -17,7 +18,7 @@ import { mountNeighborhood, rankLabel } from "./neighborhood";
 import { renderMailbox, renderOrder, renderStudioDoor } from "./paint";
 import {
   backupUnreadableSave, finishScene, markAttempt, newProgress, nextReview, playtestSaveKey, growOnVisit, readProgress, readSave, saveKey,
-  saveUnlessBehind, writeProgress, NewerSaveError, refuseNewerSave,
+  saveUnlessBehind, storedAhead, writeProgress, NewerSaveError, refuseNewerSave,
 } from "./progress";
 import type { Place, Progress } from "./progress";
 import { grantCardHtml } from "./grant-view";
@@ -110,6 +111,7 @@ const chapter = () => previewRank ? 9 : progress.chapter;
 // Step 06 (PD25): while a write answer is hidden, the masthead and toolbar show its kanji as kana (e.g. 「おと あり」).
 const chromeMask = createChromeMask(() => [
   document.querySelector(".masthead")!, toolbar, notebook, document.querySelector("#credits")!, document.querySelector("#inventory")!,
+  document.querySelector("#shop")!,
 ]);
 let chromeTarget: Kanji10 | null = null;
 /** Masks the chrome only while the desk is on screen, so leaving the desk restores it. */
@@ -159,6 +161,25 @@ const gardenView = mountGarden(actions, {
   complete: (id, message) => complete(id, message), retry: (id, message) => retry(id, message),
   render: () => render(), focusTitle: () => title.focus({ preventScroll: true }), renderNote: (id) => renderNote(id),
   openInventory: (opener) => { inventory.open(opener); maskChrome(); },
+  openShop: () => { shop.open(); maskChrome(); },
+});
+// むぎの 納屋 (step 21). Before a purchase the shop catches up with storage: two tabs that each bought one item of equal
+// price have equal `spent`, which `saveUnlessBehind` cannot order, so a stale tab adopts the stored save first.
+const shop = mountShop(document.querySelector<HTMLDialogElement>("#shop")!, {
+  current: () => progress,
+  catchUp: () => {
+    const newer = storedAhead(localStorage, progressKey, progress, day);
+    if (!newer) return false;
+    adopt(newer);
+    render();
+    return true;
+  },
+  persist: () => persist(),
+  changed: () => {
+    if (progress.place === "garden" && !progress.mapOpen) gardenView.refresh();
+    maskChrome();
+  },
+  opener: () => actions.querySelector<HTMLElement>("[data-shop]"),
 });
 let shownScene: SceneId | null = null;
 
@@ -743,6 +764,8 @@ window.addEventListener("storage", (event) => {
       if (loaded.trialReset) persistTrialReset();
       else if (resumed) persist();
       render();
+      if (progress.place === "garden" && !progress.mapOpen && shopOpen(progress.garden)) shop.refresh();
+      else shop.close();
     } catch {
       backupUnreadableSave(localStorage, progressKey);
       saveStatus.textContent = unreadableMessage;

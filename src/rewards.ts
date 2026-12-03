@@ -1,12 +1,12 @@
 import { catalog, grantSpec, rates, validGrantId } from "./catalog";
-import type { DecorationId, GrantId, GrantSpec, SeedId, ToolId } from "./catalog";
+import type { CatalogId, DecorationId, GrantId, GrantSpec, SeedId, ToolId } from "./catalog";
 import type { Kanji10, KanjiSkill } from "./curriculum";
 import type { Progress } from "./progress";
 import { practiceRanks } from "./ranks";
 
 export type { FrontSpot } from "./catalog";
 
-// The only writer of wallet.earned, inventory and grants (design 5.7). Mutates in place; the caller persists once.
+// The only writer of wallet.earned, wallet.spent, inventory and grants (design 5.7). Mutates in place; the caller persists once.
 // Nothing here imports the trial: rewards never feed evidence.
 
 export const seedCount = (p: Progress, seed: SeedId): number => p.inventory.seeds[seed] ?? 0;
@@ -127,4 +127,25 @@ export function earn(p: Progress, reason: EarnReason, day: number): number {
   } else paid = rates.harvest;
   w.earned += paid;
   return paid;
+}
+
+/** Mugi's shed (design 4.5): seeds, then the sprinkler, then decorations. The trowel and the hanamaru lantern are never sold. */
+export const shopOffers: readonly CatalogId[] =
+  ["flower", "komatsuna", "red-flower", "blue-flower", "daikon", "sprinkler", "scarecrow", "lantern", "tanuki"];
+
+/**
+ * Buys one of `id` for its price (design 5.7): the only writer of `wallet.spent`. False, with nothing changed, for an
+ * id not on offer, a unique item already held, or a price above the balance. A purchase is not a grant: `grants` and
+ * `earned` are never touched. Items are only ever added, so `isBehind`'s inventory rule (step 20) still holds.
+ */
+export function buy(p: Progress, id: CatalogId): boolean {
+  if (!shopOffers.includes(id)) return false;
+  const entry = catalog[id];
+  if (entry.price === null || balance(p) < entry.price) return false;
+  if (entry.kind !== "seed" && owns(p, id as ToolId | DecorationId)) return false;
+  p.wallet.spent += entry.price;
+  if (entry.kind === "seed") addSeeds(p, id as SeedId, 1);
+  else if (entry.kind === "tool") p.inventory.tools.push(id as ToolId);
+  else p.inventory.decorations.push(id as DecorationId);
+  return true;
 }

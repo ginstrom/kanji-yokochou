@@ -356,7 +356,7 @@ describe("targets and invariants", () => {
   const expected: Record<QuestId, unknown> = {
     mugi: { place: "garden" }, plant: { place: "garden" }, sprout: { place: "garden" }, park: { place: "park" },
     paint: { place: "paint" }, brush: { brush: "study" }, memo: { place: "review" }, trial: { trial: "run" },
-    homework: { trial: "errand" }, studio: { place: "studio" }, garden: { place: "garden" },
+    homework: { trial: "errand" }, studio: { place: "studio" }, garden: { place: "garden" }, shop: { place: "garden" },
   };
 
   it("every new or doing entry has the table's target; others have none", () => {
@@ -412,7 +412,7 @@ describe("targets and invariants", () => {
 
   it("questPriority is the specified order", () => {
     expect(questPriority).toEqual(
-      ["mugi", "plant", "sprout", "homework", "trial", "studio", "park", "paint", "memo", "brush", "garden"],
+      ["mugi", "plant", "sprout", "homework", "trial", "studio", "park", "paint", "memo", "brush", "garden", "shop"],
     );
   });
 });
@@ -444,7 +444,7 @@ describe("copy", () => {
     mugi: "むぎに あいさつ", plant: "たねを うえよう", sprout: "畑の ようす", park: "公園の お知らせ",
     paint: "ペンキやさんの おねがい", brush: "習字の おけいこ", memo: "言葉の メモ",
     trial: "まちの おためし（10級）", homework: "せんせいの しゅくだい", studio: "ペンキ工房で 戸を ぬろう",
-    garden: "畑の 世話",
+    garden: "畑の 世話", shop: "むぎの 納屋",
   };
   const states: [QuestId, QuestState, () => Progress, number, string][] = [
     ["mugi", "new", () => newProgress(), D, "畑で むぎが まってるよ"],
@@ -481,6 +481,10 @@ describe("copy", () => {
     care.garden = { ...care.garden, plots: [{ cell: 2, stage: "growing", seed: "komatsuna", plantedOn: D - 5, wateredOn: D - 1, grewOn: D - 1, growth: 1 }] };
     expect(plain(find(quests(care, D + 4), "garden")!.title)).toBe(titles.garden);
     seen.add("garden");
+    const shop = fixtures.F10.p();
+    shop.wallet.earned = 10;
+    expect(plain(find(quests(shop, D), "shop")!.title)).toBe(titles.shop);
+    seen.add("shop");
     expect([...seen].sort()).toEqual([...questPriority].sort());
   });
 
@@ -567,10 +571,64 @@ describe("garden quest (step 18)", () => {
   });
 
   it("is ordered after brush and lights the 手帳 dot", () => {
-    expect(questPriority.slice(-2)).toEqual(["brush", "garden"]);
+    expect(questPriority.slice(-3)).toEqual(["brush", "garden", "shop"]); // step 21 appends shop
     const p = withPlots(plot(2, 1, T - 1));
     expect(hasNewQuest(p, T)).toBe(true);
     const list = summary(open(quests(p, T)));
     expect(list.indexOf("garden:new")).toBeGreaterThan(list.indexOf("brush:new"));
+  });
+});
+
+describe("shop quest (step 21)", () => {
+  const T = 200;
+  const delivered = (earned: number, spent = 0): Progress => {
+    const p = planted();
+    p.garden = openingGarden("delivered", "flower", T - 20);
+    p.wallet.earned = earned;
+    p.wallet.spent = spent;
+    return p;
+  };
+  const shop = (p: Progress): QuestEntry | undefined => find(quests(p, T), "shop");
+
+  it("is hidden below the cheapest offer", () => {
+    expect(shop(delivered(9))).toBeUndefined();
+    expect(shop(delivered(0))).toBeUndefined();
+  });
+
+  it("is new at 10 どんぐり with nothing bought, pointing at the garden", () => {
+    const entry = shop(delivered(10));
+    expect(entry?.state).toBe("new");
+    expect(plain(entry!.title)).toBe("むぎの 納屋");
+    expect(plain(entry!.status)).toBe("むぎの 納屋で 買い物 できるよ");
+    expect(entry!.target).toEqual({ place: "garden" });
+    expect(hasNewQuest(delivered(10), T)).toBe(true);
+  });
+
+  it("is done after the first purchase, whatever the balance", () => {
+    for (const p of [delivered(60, 60), delivered(100, 10)]) {
+      const entry = shop(p);
+      expect(entry?.state).toBe("done");
+      expect(plain(entry!.status)).toBe("初めての 買い物");
+      expect(entry!.target).toBeNull();
+    }
+  });
+
+  it("stays hidden until the shop button exists (the garden shows it once the opening plant has sprouted)", () => {
+    const p = planted();
+    p.wallet.earned = 50;
+    expect(shop(p)).toBeUndefined();
+    p.garden = openingGarden("sprout", "flower", T - 2);
+    expect(shop(p)?.state).toBe("new");
+  });
+
+  it("sorts after garden among new entries and puts ruby on every kanji", () => {
+    const p = delivered(10);
+    p.garden.plots = [{ cell: 2, stage: "growing", seed: "komatsuna", plantedOn: T - 9, wateredOn: T - 9, grewOn: T - 9, growth: 4 }];
+    const ids = open(quests(p, T)).map((e) => e.id);
+    expect(ids.indexOf("shop")).toBeGreaterThan(ids.indexOf("garden"));
+    const entry = shop(p)!;
+    expect(entry.status.replace(/<ruby>.*?<\/ruby>/g, "")).not.toMatch(/[一-鿿]/);
+    expect(entry.title.replace(/<ruby>.*?<\/ruby>/g, "")).not.toMatch(/[一-鿿]/);
+    expect(plain(shop(delivered(20, 10))!.status.replace(/<ruby>.*?<\/ruby>/g, ""))).not.toMatch(/[一-鿿]/);
   });
 });

@@ -1,16 +1,19 @@
 import type { BrushMode } from "./brush";
 import type { Kanji10 } from "./curriculum";
-import { gardenRain, openingPlot } from "./garden";
+import { catalog } from "./catalog";
+import type { DecorationId, ToolId } from "./catalog";
+import { gardenRain, openingPlot, shopOpen } from "./garden";
 import { shujiFilter } from "./minigames/shuji-content";
 import { needsWater } from "./plot-board";
 import { nextReview } from "./progress";
+import { balance, owns, shopOffers } from "./rewards";
 import type { Place, Progress } from "./progress";
 import { remainingToday } from "./scheduler";
 import { reviewGroups, ruby } from "./scenes";
 import { isStreetOpen, parkScene } from "./street";
 import { answeredCount, collarBadge, retryUnlocked, trialId, trialReady } from "./trial";
 
-export type QuestId = "mugi" | "plant" | "sprout" | "park" | "paint" | "brush" | "memo" | "trial" | "homework" | "studio" | "garden";
+export type QuestId = "mugi" | "plant" | "sprout" | "park" | "paint" | "brush" | "memo" | "trial" | "homework" | "studio" | "garden" | "shop";
 export type QuestState = "new" | "doing" | "tomorrow" | "done";
 export type QuestTarget = { place: Place } | { brush: "study" } | { brush: { focus: Kanji10; mode?: BrushMode } }
   | { trial: "run" } | { trial: "errand" };
@@ -21,7 +24,7 @@ export interface QuestEntry {
 
 /** Story order, earliest beat first. Open entries sort by it within a state; done entries use it reversed. */
 export const questPriority: readonly QuestId[] =
-  ["mugi", "plant", "sprout", "homework", "trial", "studio", "park", "paint", "memo", "brush", "garden"];
+  ["mugi", "plant", "sprout", "homework", "trial", "studio", "park", "paint", "memo", "brush", "garden", "shop"];
 
 // Copy from the content appendix (手帳 quest log copy, provisional). Titles and statuses are HTML with ruby.
 const r = {
@@ -54,11 +57,12 @@ const titles: Record<QuestId, string> = {
   homework: "せんせいの しゅくだい",
   studio: `ペンキ${ruby("工房", "こうぼう")}で ${r.to}を ぬろう`,
   garden: `${r.hatake}の ${ruby("世話", "せわ")}`,
+  shop: `むぎの ${ruby("納屋", "なや")}`,
 };
 
 const icons: Record<QuestId, QuestIcon> = {
   mugi: "garden", plant: "garden", sprout: "garden", park: "park", paint: "paint", brush: "brush", memo: "letter",
-  trial: "teacher", homework: "teacher", studio: "studio", garden: "garden",
+  trial: "teacher", homework: "teacher", studio: "studio", garden: "garden", shop: "garden",
 };
 
 const dash = "";
@@ -82,6 +86,10 @@ const statuses: Record<Exclude<QuestId, "homework">, Record<QuestState, string>>
   },
   studio: { new: "となりに ペンキやさんが きたよ", doing: dash, tomorrow: dash, done: `おうちの ${r.to}を ぬった` },
   garden: { new: dash, doing: dash, tomorrow: dash, done: dash },
+  shop: {
+    new: `むぎの ${ruby("納屋", "なや")}で ${ruby("買", "か")}い${ruby("物", "もの")} できるよ`, doing: dash, tomorrow: dash,
+    done: `${ruby("初", "はじ")}めての ${ruby("買", "か")}い${ruby("物", "もの")}`,
+  },
 };
 const gardenWater = (n: number): string => `${ruby("水", "みず")}が ほしい ${r.hatake}が ${n}つ`;
 const gardenRipe = `とれごろの ${r.hatake}が あるよ`;
@@ -95,6 +103,7 @@ const targets: Record<QuestId, QuestTarget | null> = {
   mugi: { place: "garden" }, plant: { place: "garden" }, sprout: { place: "garden" }, park: { place: "park" },
   paint: { place: "paint" }, brush: { brush: "study" }, memo: { place: "review" }, trial: { trial: "run" },
   homework: { trial: "errand" }, studio: { place: "studio" }, garden: { place: "garden" },
+  shop: { place: "garden" },
 };
 
 function entry(id: QuestId, state: QuestState, status: string): QuestEntry {
@@ -184,6 +193,17 @@ function gardenCare(p: Progress, day: number): Rule {
   return ripe ? { state: "new", status: gardenRipe } : null;
 }
 
+/**
+ * 「むぎの 納屋」 (step 21): done once anything was bought; new while nothing was and the balance reaches the cheapest
+ * offer not yet held (seeds are never held for good, so in practice 10); hidden before the garden shows the shop button.
+ */
+function shop(p: Progress): Rule {
+  if (!shopOpen(p.garden)) return null;
+  if (p.wallet.spent > 0) return { state: "done" };
+  const unowned = shopOffers.filter((id) => catalog[id].kind === "seed" || !owns(p, id as ToolId | DecorationId));
+  return unowned.some((id) => balance(p) >= (catalog[id].price ?? Infinity)) ? { state: "new" } : null;
+}
+
 function studio(p: Progress): Rule {
   if (p.chapter > 9 || !p.badges[collarBadge]) return null;
   return { state: p.homeDoor !== null ? "done" : "new" };
@@ -209,7 +229,7 @@ export function quests(p: Progress, day: number): QuestEntry[] {
   const rules: [Exclude<QuestId, "homework">, Rule][] = [
     ["mugi", mugi(p)], ["plant", plant(p)], ["sprout", sprout(p, day)], ["park", park(p, day)],
     ["paint", paint(p)], ["brush", brush(p, day)], ["garden", gardenCare(p, day)], ["memo", memo(p, day)],
-    ["trial", trial(p, day)], ["studio", studio(p)],
+    ["trial", trial(p, day)], ["studio", studio(p)], ["shop", shop(p)],
   ];
   const list: QuestEntry[] = [];
   for (const [id, rule] of rules) {

@@ -560,6 +560,22 @@ function errandBehind(next: Progress, stored: Progress): boolean {
   });
 }
 
+/**
+ * The stored save, when this tab is behind it (`isBehind`); otherwise null. Never writes and never throws: an absent or
+ * unreadable save is not "ahead" (the next `saveUnlessBehind` deals with it). The shop calls this before a purchase
+ * (step 21): two tabs that each bought one item of equal price have equal `spent`, which `isBehind` cannot order, so a
+ * stale tab must catch up before it buys rather than after.
+ */
+export function storedAhead(storage: Storage, key: string, progress: Progress, day: number): Progress | null {
+  try {
+    if (storage.getItem(key) === null) return null;
+    const stored = readSave(storage, key, day).progress;
+    return isBehind(progress, stored) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The save version this code writes. A stored save with a higher version came from newer code. */
 export const saveVersion = 5;
 

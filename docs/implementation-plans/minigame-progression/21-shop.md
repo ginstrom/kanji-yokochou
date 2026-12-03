@@ -179,12 +179,62 @@ $R run --label "21 engineer" -- npm run content:check
 
 ## 6. Completion criteria
 
-- [ ] `shopOffers` and `buy` exported exactly as in C13. `buy` is the only writer of `spent`.
-- [ ] Shop sheet, rows, confirm card, unique and repeatable behaviour, 「あと {n}」 and the こて hint match §4.5 and the §A.4 copy.
-- [ ] The seed picker shows 「むぎの 納屋でも 買えるよ。」. The `shop` quest is derived as specified.
-- [ ] The new seed packet sprites are in the pipeline, or placeholders are recorded. `sprites:check` passes.
-- [ ] Unit, two-tab and quest tests pass. `npm test`, `npm run check`, `npm run build`, `npm run sprites:check` and `npm run content:check` pass, with their runlog IDs recorded.
-- [ ] Browser check passes on Chromium and WebKit at both sizes, with reduced motion on and off, including the double tap and two tabs.
-- [ ] Index row 21 set to `done` with the commit hash. Commit `Step 21: むぎの なや shop`.
+- [x] `shopOffers` and `buy` exported exactly as in C13. `buy` is the only writer of `spent`.
+- [x] Shop sheet, rows, confirm card, unique and repeatable behaviour, 「あと {n}」 and the こて hint match §4.5 and the §A.4 copy.
+- [x] The seed picker shows 「むぎの 納屋でも 買えるよ。」. The `shop` quest is derived as specified.
+- [x] The new seed packet sprites are in the pipeline, or placeholders are recorded. `sprites:check` passes.
+- [x] Unit, two-tab and quest tests pass. `npm test`, `npm run check`, `npm run build`, `npm run sprites:check` and `npm run content:check` pass, with their runlog IDs recorded.
+- [x] Browser check passes on Chromium and WebKit at both sizes, with reduced motion on and off, including the double tap and two tabs.
+- [x] Index row 21 set to `done` with the commit hash. Commit `Step 21: むぎの なや shop`.
 
 ## 7. Execution record
+
+**Engineer (opus), 2026-12-03/04.** Built on `f4c34a7`, rebased in place onto `c2e7df8` (coordinator's 23b plan commit; index.md was restored by the coordinator and row 21 reapplied).
+
+Built:
+- `rewards.ts`: `shopOffers` and `buy` as in C13 (the only writer of `spent`; no `grants` and no `earned` writes; items are only added, so rule 5a and C14 are unchanged).
+- `progress.ts`: `storedAhead` (additive, see deviations).
+- `garden.ts`: `shopOpen`.
+- `src/shop-view.ts` (new): the sheet in `<dialog id="shop">`, rows, the confirm card, Mugi's lines, the 「−n」 pop and the tap guard.
+- `garden-view.ts`: the 「むぎの 納屋」 button next to 持ち物 and the picker's 「むぎの 納屋でも 買えるよ。」.
+- `main.ts`: wiring, the chrome-mask root, and a refresh or close when the `storage` event adopts.
+- `quests.ts`: `shop`.
+- `balance-view.ts`: 「−n」.
+- CSS.
+- Packet sprites `seed_red_flower`, `seed_blue_flower` and `seed_daikon`. The catalog uses them, so seeds use no placeholders. The sprinkler, scarecrow, lantern and tanuki still use `item_placeholder` (steps 22–23).
+
+Commands (runlog):
+- Baseline #1091: 984 tests.
+- Red runs: #1092 (`buy`, 16 failing), quest tests (6 failing), shop-view (module missing).
+- Final:
+  - #1117 `npm test`: 1016 passed.
+  - #1118 check: 0.
+  - #1119 build: 0.
+  - #1120 sprites:check: 0.
+  - #1121 content:check: 0.
+- Browser, `.git/orchestrator/step21-qa.mjs` against my own preview on port 4821 (stopped afterwards):
+  - Chromium #1110: ALL PASSED.
+  - WebKit via awake.sh #1111: ALL PASSED. The blank-page sanity click passed.
+  - Earlier failing runs #1108 and #1109 were script bugs: an invalid seeded evidence variant, text joins, and an off-screen tap at 320 px.
+- Screenshots: `/private/tmp/claude-501/s/214708789849/scratchpad/step21/`.
+
+Two-tab findings (unit tests in `rewards.test.ts` and browser section 7):
+- **Same item, equal `spent`.** `isBehind` lets the stale write through, and the stored result is still one かかし and spent 60. Without more checks, though, the stale tab would show 「まいど！」 for a purchase it never made.
+- **Different items, equal price (赤い 花 vs 青い 花).** With `isBehind` alone, the stale write replaces the other tab's purchase, so one purchase is silently lost (a test pins this). Lantern 40 against seeds is not affected: the stale tab's first seed has a lower `spent`, so it adopts.
+- **Fix, without changing `isBehind`.** The shop calls `storedAhead` when the sheet opens and again on confirm, before `buy`. A tab that is behind adopts the stored save, shows it, buys nothing and shows no thanks; the child taps again. This catches every case, because any stored purchase raises `spent` above this tab's pre-buy value. It never adopts when this tab is not behind, so it cannot drop real progress (the step 20 bug). Both orders and the equal-price seeds pass in both engines.
+- **Remaining race.** Two tabs that confirm within the same few milliseconds, between the check and the write. The equal-price outcome is then the same as above. Accepted as negligible.
+
+Deviations and decisions:
+- `storedAhead` is a new additive export, not in C13. It is recorded in the index.
+- The shop button, the picker's shop line and the `shop` quest all appear only when `shopOpen` (opening `sprout` or `delivered`) is true, the same rule as もちもの. That way the quest never points to a missing button.
+- After a purchase Mugi's line replaces her greeting, wrapped as むぎ「…」.
+- The confirm card is pinned to the bottom of the sheet. Its 買う is on the left and やめる on the right, and focus goes to やめる. The list is `inert` while the card is open. Escape closes the card first, then the sheet. All 買う, 買う-in-card and やめる taps share one 400 ms guard, and confirm disables itself synchronously.
+- The sheet is emptied on close, so no item names stay in the DOM. It is also a chrome-mask root, and all kanji in it are in ruby.
+- Disabled rows say 「あと {n}」 with `aria-label` 「{item} どんぐり あと {n}」. No other copy was added.
+- `saveVersion` stays 5: no field was added to the save, so an older v5 build reads it unchanged.
+- Step 18's quest test `slice(-2)` now checks `slice(-3)`, with `shop` appended. The targets and titles tables gained `shop`.
+
+For later steps:
+- Step 22 and 23 replace the placeholder icons through `catalog` art.
+- Step 23b can add 「おたのしみ ぶくろ」 as a fourth `<section>` in `shopHtml`.
+- Step 23b removes items, so it must revisit rule 5a (already noted in the 23b row).

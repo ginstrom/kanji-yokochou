@@ -1226,6 +1226,68 @@
       16
     ]
   },
+  "seed_blue_flower": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      1,
+      10,
+      14
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "seed_blue_flower.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          1,
+          10,
+          14
+        ],
+        "file": "seed_blue_flower.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "seed_daikon": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      1,
+      10,
+      14
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "seed_daikon.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          1,
+          10,
+          14
+        ],
+        "file": "seed_daikon.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
   "seed_flower": {
     "anchor": [
       8,
@@ -1281,6 +1343,37 @@
           14
         ],
         "file": "seed_komatsuna.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "seed_red_flower": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      3,
+      1,
+      10,
+      14
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "seed_red_flower.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          3,
+          1,
+          10,
+          14
+        ],
+        "file": "seed_red_flower.png"
       }
     },
     "size": [

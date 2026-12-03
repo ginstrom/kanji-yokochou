@@ -7,11 +7,12 @@ import digFrameA from "./assets/sprites/pup_dig__a.png";
 import digFrameB from "./assets/sprites/pup_dig__b.png";
 import { choiceButtons } from "./choice-buttons";
 import { greetingCard } from "./dialogue";
-import { doorstepCells, gardenRain, gridCells, openingPlot, plotAt } from "./garden";
+import { doorstepCells, gardenRain, gridCells, openingPlot, plotAt, shopOpen } from "./garden";
 import { balancePop, gainHtml } from "./balance-view";
 import { balance, grant, takeBackPayNote } from "./rewards";
 import { grantCardHtml, letterHtml } from "./grant-view";
 import { inventoryCopy } from "./inventory-view";
+import { shopCopy } from "./shop-view";
 import { plantSprite } from "./plant-art";
 import type { Garden, Plot, Seed } from "./garden";
 import {
@@ -31,6 +32,8 @@ export interface GardenViewDeps {
   complete: (id: SceneId, message: string) => void; retry: (id: SceneId, message: string) => void;
   render: () => void; focusTitle: () => void; renderNote: (id: SceneId) => void;
   openInventory: (opener: HTMLElement) => void;
+  /** Step 21: opens むぎの 納屋 over the garden. */
+  openShop: (opener: HTMLElement) => void;
 }
 /**
  * `refresh` renders the garden in place, title included, without re-rendering the rest of the page. `noteGrowth` records,
@@ -130,7 +133,8 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     if (selected === null) return "";
     if (picking) {
       const seeds = pickerSeeds(progress);
-      const list = seeds.length === 0 ? `<p class="picker-empty">${boardCopy.noSeeds}</p>`
+      const shop = shopOpen(progress.garden) ? `<br>${shopCopy.pickerLine}` : "";
+      const list = seeds.length === 0 ? `<p class="picker-empty">${boardCopy.noSeeds}${shop}</p>`
         : seeds.map((seed) => `<button type="button" class="seed-pick" data-pick="${seed.id}">
           <img src="${seed.art}" width="32" height="32" alt=""><span>${seed.name} ×${seed.count}</span></button>`).join("");
       return `<div class="seed-sheet" role="group" aria-label="種を まく">${list}
@@ -213,10 +217,11 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     <div class="board${hint}" role="group" aria-label="${garden.opening === "planting" ? "どこに 植える？" : "畑"}">
       ${Array.from({ length: gridCells }, (_, index) => cell(progress, index, day, rain)).join("")}
     </div>`;
-    const shown = garden.opening === "sprout" || garden.opening === "delivered";
+    const shown = shopOpen(garden);
     const coins = shown || progress.wallet.earned > 0 ? coin.html(balance(progress)) : "";
     const inventory = shown || coins
-      ? `<div class="garden-tools">${shown ? `<button type="button" class="quiet-button inventory-button" data-inventory>${inventoryCopy.title}</button>` : ""}${coins}</div>` : "";
+      ? `<div class="garden-tools">${shown ? `<button type="button" class="quiet-button inventory-button" data-inventory>${inventoryCopy.title}</button>`
+        + `<button type="button" class="quiet-button inventory-button shop-button" data-shop>${shopCopy.title}</button>` : ""}${coins}</div>` : "";
     const bottom = `${actionRow(progress, day)}${inventory}
     ${garden.opening === "planted" ? `<div class="teacher-invite">
       <p>せんせい「あら。${ruby("雨", "あめ")}の${ruby("字", "じ")}に、ほんとの${ruby("雨", "あめ")}。」</p>
@@ -386,6 +391,10 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     if (progress.garden.opening === "choose") return false;
     if (button.hasAttribute("data-inventory")) {
       deps.openInventory(button);
+      return true;
+    }
+    if (button.hasAttribute("data-shop")) {
+      if (shopOpen(progress.garden)) deps.openShop(button);
       return true;
     }
     if (cell !== undefined) {

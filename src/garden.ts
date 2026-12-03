@@ -29,6 +29,8 @@ export function newGarden(): Garden {
 
 export const plotAt = (g: Garden, cell: number): Plot | undefined => g.plots.find((plot) => plot.cell === cell);
 export const openingPlot = (g: Garden): Plot | undefined => (g.openingCell === null ? undefined : plotAt(g, g.openingCell));
+/** The garden shows もちもの, the shop and the balance once the opening plant has sprouted (steps 18 and 21). */
+export const shopOpen = (g: Garden): boolean => g.opening === "sprout" || g.opening === "delivered";
 
 const inGrid = (cell: unknown): cell is number => Number.isInteger(cell) && (cell as number) >= 0 && (cell as number) < gridCells;
 const withPlot = (g: Garden, plot: Plot): Garden => ({ ...g, plots: g.plots.map((p) => (p.cell === plot.cell ? plot : p)) });
