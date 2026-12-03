@@ -34,7 +34,7 @@
 | 05 | [05-name-sheet.md](05-name-sheet.md) | Pure `src/onboarding.ts` (`onboardingStep`, `commitName`, `commitStart`); `src/onboarding-view.ts` name sheet (new mode, IME-safe validation, focus); `#onboarding` section; `main.ts` shows it before the move-in; slots N1 and N2 | 04 | **yes** (onboarding state machine, IME input) | done (`7d6e483`) |
 | 06 | [06-name-slots-rename.md](06-name-slots-rename.md) | Slots N3 (nameplate) and N4 (手帳 heading); 名前を 変える in 思い出 opens the sheet in rename mode as a `<dialog>` with やめる; renamed status line; masking of a kanji name during a write card | 05 | no | done (`8f4c670`) |
 | **Slice 3** | | **starting 級** | | | |
-| 07 | [07-start-grade-picker.md](07-start-grade-picker.md) | 級 picker view (`pickerHtml`), wired for the `"grade"` step; `?playtest&picker` layout preview with a fixture registry that saves nothing | 06 | no | done (`HASH`) |
+| 07 | [07-start-grade-picker.md](07-start-grade-picker.md) | 級 picker view (`pickerHtml`), wired for the `"grade"` step; `?playtest&picker` layout preview with a fixture registry that saves nothing | 06 | no | done (`1fc5193`) |
 | **Slice 4** | | **copy pass** | | | |
 | 08 | [08-copy-pass-a.md](08-copy-pass-a.md) | `src/copy-check.test.ts` (hiragana-run check with allow-list); appendix B header (carried review items) and rows for `trial-view.ts`, `main.ts`, `quests.ts`; those files rewritten | 07 | no | pending |
 | 09 | [09-copy-pass-b.md](09-copy-pass-b.md) | Appendix B rows and rewrites for `index.html`, `reading.ts`, `neighborhood.ts`, `paint.ts` and the ≈70-line sweep of the remaining modules; all §4.3 files under the copy check | 08 | no | pending |
