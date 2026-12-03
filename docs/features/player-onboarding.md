@@ -3,7 +3,8 @@
 ## State
 
 - Status. Phase 4 Implement (started 2026-12-04). Size medium; architecture skipped. Work on `main`; after each clean step review with `npm test`/`npm run check` green, the coordinator pushes `main` (standing authorization). Plan [index](../implementation-plans/player-onboarding/index.md) `772deae`, 10 steps, defaults PD1–PD17 accepted (PD2: registry lands in step 04 with v7).
-- Next action. Step 01 engineer (opus), wait id `player-onboarding-01-engineer-1`.
+- Next action. Step 02 engineer (opus), wait id `player-onboarding-02-engineer-1`.
+- Gates. Step 01 `d7780a1`..`4623871` clean r1 opus/opus (report 01-reviewer-1.md, runs #1421–1425, 1122 tests).
 - Coordinator default 2026-12-04: no skip button on the name sheet (three one-tap suggested names cover it); こいぬ stays only as a safety-net fallback. Revisit if the user asks.
 - Decisions 2026-12-04 (user). Design `ebaa1ee` approved. Saves: no backward compatibility; drop the v6→v7 migration and make simplifying the save logic (strip the migration chain) the first plan step (user note moved from `docs/feedback.md`, verbatim: "Save format does not need to be backward-compatible yet. Please simplify the save logic with this in mind."). Release: a free 10級-only beta first, then the 10級+9級 launch. Naming defaults accepted: kanji names with a reading, fallback こいぬ, suggestions ハナ / コロ / タロウ (provisional).
 - Status thread. `C0CMCLX2G8G`, ts `"1796329556.178409"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796329556178409
