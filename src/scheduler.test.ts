@@ -277,10 +277,12 @@ describe("nextCard", () => {
   it("counts focus-style introductions toward the daily limit", () => {
     const six: Kanji10[] = ["一", "右", "雨", "円", "王", "音"];
     const srs = emptySrs(1);
+    // As play.ts commits a graded focus visit: introduce the kanji and grade its card together.
     introduce(srs, "音", 1);
+    srs.cards["音:order"] = gradeCard(undefined, "good", 1, inSession);
     const day1 = play(srs, emptyLearning(), 1, filterOf(six, [], ["order"]), emptySession());
-    // 音 holds one of today's 5 slots; with no card yet the save has not studied, so 雨 is still first.
-    expect(day1.map((o) => o.skill)).toEqual(["雨:order", "一:order", "右:order", "円:order"]);
+    // 音 holds one of today's 5 slots and has a card, so the save has studied and 雨 is no longer put first.
+    expect(day1.map((o) => o.skill)).toEqual(["一:order", "右:order", "雨:order", "円:order"]);
   });
 
   it("puts 雨 first while the save has no cards, whatever the intro list holds", () => {

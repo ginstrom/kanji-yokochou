@@ -271,3 +271,11 @@ Engineer (opus), 2026-12-03, base `5d1158f`.
   - Red: #342, 6 failures. Four `play.test.ts` tests failed on introduction at open or on 雨 not being first after a skip; two `scheduler.test.ts` tests failed on 雨-first with a non-empty intro.
   - Green: #343 `npm test` (493 passed).
   - Final: #344 `npm run check`, #345 `npm run build`, #346 `npm test` (493 passed), all exit 0.
+
+**Review round 2:** clean, after the reviewer re-ran #351–354. Its one note, N7, is fixed in `Step 04: review follow-ups`.
+
+- The test "counts focus-style introductions toward the daily limit" in `src/scheduler.test.ts` now grades `音:order` alongside the `introduce` call. That is the only state `play.ts` can produce.
+- With a card present, the original order (一, 右, 雨, 円) holds again, so the round 1 change to that test's expectation is reverted.
+- Runs: #355 `npm test` (493 passed) and #356 `npm run check`, both exit 0.
+
+**Outcome:** two review rounds (round 1: 1 blocking finding and 6 non-blocking notes, N1–N6, all resolved; round 2: clean).
