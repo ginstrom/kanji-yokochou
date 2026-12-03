@@ -3,7 +3,7 @@ import { maskValue, restoreValue } from "./chrome-mask";
 
 describe("chrome mask rules (step 06, PD25)", () => {
   it("masks text and any attribute value holding the target to plain kana, and leaves the rest alone", () => {
-    expect(maskValue("雨", "雨")).toBe("あめ");                       // a 手帳 chip's text or data-brush
+    expect(maskValue("雨", "雨")).toBe("あめ");                       // any chrome text or attribute holding the target
     expect(maskValue("雨・土・水、ぜんぶ S！", "土")).toBe("雨・つち・水、ぜんぶ S！");
     expect(maskValue("新しい おやくそくが ある 手帳", "手")).toBe("新しい おやくそくが ある て帳");
     expect(maskValue("おと あり", "音")).toBeNull();

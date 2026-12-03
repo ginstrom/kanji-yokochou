@@ -16,21 +16,15 @@ import type { CardSource, QueueFilter } from "../scheduler";
 import { ruby } from "../scenes";
 import { writeAcceptScore } from "../trial";
 import type { Visit } from "../visit";
+import { content, shujiFilter, tasks } from "./shuji-content";
 import type { Minigame, MinigameDeps, MinigameTarget, MinigameView } from "./types";
 
 // 習字 as a minigame (contract C6, design §4.1): おけいこ picks the card, the player writes, つぎへ commits one grade.
 // `createOkeiko` is the desk's logic without the DOM; `shuji.mount` renders it through `mountDesk`.
 
 const game: MinigameId = "shuji";
-const tasks: readonly Task[] = ["order", "write"];
-
-function content(kanji: Kanji10, task: Task): boolean {
-  if (task === "order") return hasGuide(kanji);
-  return task === "write" && hasGuide(kanji) && !!practiceWriteItem(kanji);
-}
-
-/** The おけいこ queue: `order` and `write` cards for every kanji 習字 can play (step 06). */
-export const queueFilter: QueueFilter = { tasks, playable: (k, t) => content(k, t) };
+/** The おけいこ queue filter (defined DOM-free in `shuji-content.ts`, which the 手帳 quest also reads). */
+export const queueFilter: QueueFilter = shujiFilter;
 
 /** A rest card after every this many cards closed by つぎへ in one session (design §4.1). */
 export const restEvery = 10;

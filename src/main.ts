@@ -132,7 +132,7 @@ const trialView = mountTrial(trialSection, {
   },
   day: () => day,
   soundOn: () => soundEnabled,
-  brush: (character, mode) => { goTo("brush", { focus: character, mode }); },
+  brush: (character, mode) => { follow({ brush: { focus: character, mode } }); },
 });
 const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, follow, talkToMugi, () => day, testEnabled);
 // The 手帳 re-renders when it opens (and its playtest map when toggled): mask it again while a write answer is hidden
@@ -476,12 +476,12 @@ function goTo(place: Place, target: MinigameTarget = "study"): void {
   window.scrollTo(0, 0);
 }
 
-/** Opens the 手帳 quest targets: a place, a brush character, the trial intro or active run, or the errand's practice. */
+/** Opens the 手帳 quest targets: a place, the 習字 desk (おけいこ or えらんだ 字), the trial intro or run, or the errand's practice. */
 function follow(target: QuestTarget): void {
   if ("place" in target) {
     goTo(target.place);
   } else if ("brush" in target) {
-    goTo("brush", { focus: target.brush });
+    goTo("brush", target.brush === "study" ? "study" : target.brush);
   } else if (target.trial === "run") {
     if (!canVisit("trial", progress, chapter())) return;
     goTo("trial");

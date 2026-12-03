@@ -26,7 +26,6 @@ import sproutKomatsuna from "./assets/sprites/sprout_komatsuna.png";
 import flower from "./assets/sprites/gift_flower.png";
 import komatsuna from "./assets/sprites/gift_komatsuna.png";
 import teacherArt from "./assets/sprites/brush_teacher.png";
-import type { BrushCharacter } from "./brush";
 import { coverage, kanji10, ledger, tasks } from "./curriculum";
 import type { Task } from "./curriculum";
 import { paintInk } from "./ink-pad";
@@ -225,13 +224,7 @@ export function mountNeighborhood(
     garden: image(gardenPin), park: image(parkPin), paint: image(paintPin), brush: image(brushPin), studio: image(studioPin),
     teacher: image(teacherArt), letter: '<span class="quest-letter"></span>',
   };
-  const brushNames: Partial<Record<BrushCharacter, string>> = { 雨: "雨", 土: "土", 水: "水" };
   let shown: QuestEntry[] = [];
-  /** Each chip's kanji as rendered: the chrome mask (step 06, PD25) may rewrite `data-brush` while a write answer is hidden. */
-  let chipKanji = new WeakMap<Element, BrushCharacter>();
-  const chipOf = (element: HTMLElement): BrushCharacter => chipKanji.get(element) ?? element.dataset.brush as BrushCharacter;
-  const noteChips = (root: Element) => root.querySelectorAll<HTMLElement>("[data-brush]")
-    .forEach((chip) => chipKanji.set(chip, chip.dataset.brush as BrushCharacter));
 
   function questRow(entry: QuestEntry): string {
     const index = shown.push(entry) - 1;
@@ -239,9 +232,7 @@ export function mountNeighborhood(
       + `<span class="quest-status">${entry.status}</span></span>`;
     const icon = `<span class="quest-icon" aria-hidden="true">${questIcons[entry.icon]}</span>`;
     if (entry.state === "new" || entry.state === "doing") {
-      const chips = entry.chips ? `<span class="quest-chips">${entry.chips.map((chip) =>
-        `<button type="button" class="brush-chip" data-brush="${chip.character}">${brushNames[chip.character]}<small>${chip.next === "S" ? "S！" : `つぎは ${chip.next}`}</small></button>`).join("")}</span>` : "";
-      return `<li class="quest" data-id="${entry.id}" data-state="${entry.state}"><button type="button" class="quest-row" data-quest="${index}">${icon}${text}<span class="quest-go" aria-hidden="true">›</span></button>${chips}</li>`;
+      return `<li class="quest" data-id="${entry.id}" data-state="${entry.state}"><button type="button" class="quest-row" data-quest="${index}">${icon}${text}<span class="quest-go" aria-hidden="true">›</span></button></li>`;
     }
     const mark = entry.state === "done" ? image(hanamaru, "quest-stamp") : '<span class="quest-moon" aria-hidden="true">☾</span>';
     return `<li class="quest" data-id="${entry.id}" data-state="${entry.state}"><div class="quest-row">${icon}${text}${mark}</div></li>`;
@@ -279,13 +270,7 @@ export function mountNeighborhood(
     const item = active.closest<HTMLElement>("li.quest[data-id]");
     if (!item) return null;
     const id = item.dataset.id!;
-    const brush = active.dataset.brush === undefined ? undefined : chipOf(active);
-    return () => {
-      const li = notebook.querySelector<HTMLElement>(`li.quest[data-id="${id}"]`);
-      if (!li) return null;
-      return (brush ? li.querySelector<HTMLElement>(`[data-brush="${brush}"]`) : null)
-        ?? li.querySelector<HTMLElement>("button.quest-row");
-    };
+    return () => notebook.querySelector<HTMLElement>(`li.quest[data-id="${id}"] button.quest-row`);
   }
 
   function renderNotebook(): void {
@@ -308,8 +293,6 @@ export function mountNeighborhood(
     found.parentElement!.hidden = state.street.discoveries.length === 0;
     coverageButton.hidden = !playtest;
     if (!coverageMap.hidden) coverageMap.innerHTML = coverageGrid();
-    chipKanji = new WeakMap();
-    noteChips(notebook);
     restore?.()?.focus({ preventScroll: true });
   }
 
@@ -333,10 +316,8 @@ export function mountNeighborhood(
   notebook.querySelector("#notebook-promise")!.innerHTML = `「${promise}」`;
   notebook.addEventListener("click", (event) => {
     const target = event.target as Element;
-    const chip = target.closest<HTMLElement>("[data-brush]");
     const row = target.closest<HTMLElement>("[data-quest]");
-    const go: QuestTarget | null = chip ? { brush: chipOf(chip) }
-      : row ? shown[Number(row.dataset.quest)]?.target ?? null : null;
+    const go: QuestTarget | null = row ? shown[Number(row.dataset.quest)]?.target ?? null : null;
     if (go) {
       notebook.close();
       follow(go);

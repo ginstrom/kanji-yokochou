@@ -3,7 +3,7 @@ import { maskTarget, plainText } from "./minigames/mask";
 
 // Step 06 (PD25): while a `write` card's answer is hidden, its kanji appears nowhere on the page, including the
 // persistent chrome outside the desk: the masthead, the place toolbar (「音 あり」 on the 音 card) and the 手帳
-// (its brush quest chips). The mask is reversible: `apply(null)` puts back every node and attribute it changed that
+// (its quest rows). The mask is reversible: `apply(null)` puts back every node and attribute it changed that
 // still holds what the mask wrote (the page may have rewritten it meanwhile).
 
 /** The masked text or attribute value (plain kana for the target), or null when `value` does not hold the target. */
@@ -46,7 +46,7 @@ export function createChromeMask(roots: () => readonly Element[]): (target: Kanj
         if (back !== null) text.data = back;
       });
     }
-    // Every attribute: labels, titles and data-* such as the 手帳 chips' data-brush.
+    // Every attribute: labels, titles and data-* on any chrome.
     for (const element of [root, ...root.querySelectorAll("*")]) {
       for (const { name, value: original } of [...element.attributes]) {
         const masked = maskValue(original, target);

@@ -681,23 +681,6 @@ button.quest-row:active { transform: translateY(2px); box-shadow: none; }
 .quest-go { color: #8e6447; font-size: 1.2rem; }
 .quest-stamp { width: 24px; height: 24px; image-rendering: pixelated; }
 .quest-moon { color: #8e6447; }
-.quest-chips { display: flex; gap: 6px; margin-top: 4px; }
-.brush-chip {
-  flex: 1;
-  display: grid;
-  min-height: 44px;
-  place-items: center;
-  padding: 2px 4px;
-  border: 1px solid #b49367;
-  border-radius: 5px;
-  background: #fff8e5;
-  color: #4e4037;
-  font: inherit;
-  font-size: .95rem;
-  font-weight: 750;
-  line-height: 1.2;
-}
-.brush-chip small { font-size: .72rem; font-weight: 600; color: #68574a; }
 .notebook-fold { margin-top: 10px; }
 .notebook-fold > summary { min-height: 44px; display: flex; align-items: center; font-weight: 750; font-size: .92rem; cursor: pointer; }
 .notebook-fold .choices { margin-top: 8px; }

@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
 import { handCharacters } from "./brush";
+import { describe, expect, it } from "vitest";
+import { kanji10 } from "./curriculum";
+import { remainingToday } from "./scheduler";
+import { servedKanji } from "./strokes/served";
+import { shujiFilter } from "./minigames/shuji-content";
 import type { Errand } from "./trial";
 import { collarBadge, startRun, trialId } from "./trial";
 import { newProgress, readSave, saveKey } from "./progress";
@@ -91,7 +95,7 @@ const fixtures: Record<string, { p: () => Progress; day: number; open: string[];
       p.homeDoor = "red";
       return p;
     },
-    day: D + 5, open: [], done: ["brush", "paint", "park", "studio", "trial", "sprout", "plant", "mugi"], dot: false,
+    day: D + 5, open: ["brush"], done: ["paint", "park", "studio", "trial", "sprout", "plant", "mugi"], dot: true,
   },
 };
 
@@ -243,55 +247,97 @@ describe("memo", () => {
   });
 });
 
+const queued = (p: Progress, day: number, due: number): Progress => {
+  // 5 kanji introduced today (no new allowance) and `due` order cards due today.
+  p.srs.intro = { day, kanji: ["雨", "土", "水", "一", "右"] };
+  const card = { due: day, interval: 0, ease: 2.5, reps: 0, lapses: 1, lastDay: day };   // lapsed today: due, no `write` card unlocked
+  for (const k of servedKanji.slice(0, due)) p.srs.cards[`${k}:order`] = { ...card };
+  return p;
+};
+const waiting = (p: Progress, day: number) => remainingToday(p, day, shujiFilter);
+const streetOpen = (): Progress => planted();
+
 describe("brush", () => {
-  it("shows chips and targets the lowest-ranked character", () => {
-    const p = planted();
-    p.ranks.shuji = { 雨: { cleared: 1, best: 60 }, 土: { cleared: 0, best: 0 }, 水: { cleared: 5, best: 95 } };
+  it("AC5: is new with 「今日は あと 3枚」 while 3 cards are due, and targets おけいこ", () => {
+    const p = queued(streetOpen(), D, 3);
+    expect(waiting(p, D)).toEqual({ due: 3, fresh: 0 });
     const brush = find(quests(p, D), "brush")!;
-    expect(brush.state).toBe("doing");
-    expect(brush.chips).toEqual([
-      { character: "雨", next: "C" }, { character: "土", next: "D" }, { character: "水", next: "S" },
-    ]);
-    expect(brush.target).toEqual({ brush: "土" });
+    expect(brush.state).toBe("new");
+    expect(plain(brush.status)).toBe("今日は あと 3枚");
+    expect(brush.target).toEqual({ brush: "study" });
   });
 
-  it("reads ranks migrated from a v3 save's brush.practice", () => {
-    const p = readSave(memoryStorage({ [saveKey]: JSON.stringify(v3BrushedSave()) }), saveKey, fixtureDay).progress;
-    const brush = find(quests(p, fixtureDay), "brush")!;
-    expect(brush.state).toBe("doing");
-    expect(brush.chips).toEqual([
-      { character: "雨", next: "A" }, { character: "土", next: "C" }, { character: "水", next: "D" },
-    ]);
-    expect(brush.target).toEqual({ brush: "水" });
+  it("is tomorrow once every due card is pushed to the next day, with no link", () => {
+    const p = queued(streetOpen(), D, 3);
+    for (const card of Object.values(p.srs.cards)) card!.due = D + 1;
+    const brush = find(quests(p, D), "brush")!;
+    expect(brush.state).toBe("tomorrow");
+    expect(plain(brush.status)).toBe("今日の おけいこは おしまい。明日も あるよ");
+    expect(brush.target).toBeNull();
   });
 
-  it("is doing once any rank record exists", () => {
-    const p = planted();
-    p.ranks.shuji = { 土: { cleared: 0, best: 20 } };
-    expect(find(quests(p, D), "brush")!.state).toBe("doing");
+  it("counts due plus fresh for a save that has planted and has no cards", () => {
+    const p = streetOpen();
+    const { due, fresh } = waiting(p, D);
+    expect(fresh).toBeGreaterThan(0);
+    const brush = find(quests(p, D), "brush")!;
+    expect(brush.state).toBe("new");
+    expect(plain(brush.status)).toBe(`今日は あと ${due + fresh}枚`);
   });
 
-  it("is new with D chips and ties go to the first character; sheets make it doing", () => {
-    const p = planted();
-    const fresh = find(quests(p, D), "brush")!;
-    expect(fresh.state).toBe("new");
-    expect(fresh.chips!.map((c) => c.next)).toEqual(["D", "D", "D"]);
-    expect(fresh.target).toEqual({ brush: "雨" });
+  it("does not count a due card of an unserved kanji", () => {
+    const p = queued(streetOpen(), D, 0);
+    const unserved = kanji10.find((k) => !servedKanji.includes(k))!;
+    p.srs.cards[`${unserved}:order`] = { due: D, interval: 1, ease: 2.5, reps: 1, lapses: 0, lastDay: D - 1 };
+    expect(waiting(p, D)).toEqual({ due: 0, fresh: 0 });
+    expect(find(quests(p, D), "brush")!.state).toBe("tomorrow");
+  });
+
+  it("has no entry until the street is open", () => {
+    const p = newProgress();
+    p.street.metMugi = true;
+    expect(find(quests(p, D), "brush")).toBeUndefined();
+  });
+
+  it("never has chips and is never done or doing, even with every kanji at S", () => {
+    const p = streetOpen();
+    for (const k of kanji10) p.ranks.shuji[k] = { cleared: 5, best: 95 };
     p.brush.sheets = [{ id: 1, ink: [], character: "雨" }];
-    expect(find(quests(p, D), "brush")!.state).toBe("doing");
+    p.ranks.shuji = { 雨: { cleared: 5, best: 95 } };
+    for (const fx of Object.values(fixtures)) {
+      for (const entry of quests(fx.p(), fx.day)) expect("chips" in entry).toBe(false);
+    }
+    const brush = find(quests(p, D), "brush")!;
+    expect(["new", "tomorrow"]).toContain(brush.state);
   });
 
-  it("has no chips once done", () => {
-    const entry = find(quests(fixtures.F10.p(), D), "brush")!;
-    expect(entry.state).toBe("done");
-    expect(entry.chips).toBeUndefined();
+  it("title is 「習字の おけいこ」 and its text never names a served kanji (the write answer stays hidden)", () => {
+    for (const p of [streetOpen(), (() => { const q = queued(streetOpen(), D, 3); for (const c of Object.values(q.srs.cards)) c!.due = D + 1; return q; })()]) {
+      const brush = find(quests(p, D), "brush")!;
+      expect(plain(brush.title)).toBe("習字の おけいこ");
+      for (const k of servedKanji) {
+        expect(plain(brush.title + brush.status)).not.toContain(k);
+        expect(JSON.stringify(brush.target)).not.toContain(`"${k}"`);
+      }
+    }
+  });
+
+  it("hasNewQuest follows the brush entry", () => {
+    const p = queued(streetOpen(), D, 3);
+    p.evidence.paint = { variant: "paint", day: D, hinted: false, retried: false } as never;
+    p.evidence.parkClosed = { variant: "parkClosed", day: D, hinted: false, retried: false } as never;
+    ranTrial(p);
+    expect(hasNewQuest(p, D)).toBe(true);
+    for (const card of Object.values(p.srs.cards)) card!.due = D + 1;
+    expect(find(quests(p, D), "brush")!.state).toBe("tomorrow");
+    expect(hasNewQuest(p, D)).toBe(false);
   });
 });
 
 describe("targets and invariants", () => {
   const expected: Record<QuestId, unknown> = {
     mugi: { place: "garden" }, plant: { place: "garden" }, sprout: { place: "garden" }, park: { place: "park" },
-    paint: { place: "paint" }, brush: { brush: "雨" }, memo: { place: "review" }, trial: { trial: "run" },
+    paint: { place: "paint" }, brush: { brush: "study" }, memo: { place: "review" }, trial: { trial: "run" },
     homework: { trial: "errand" }, studio: { place: "studio" },
   };
 
@@ -330,7 +376,8 @@ describe("targets and invariants", () => {
     p.evidence.parkClosed = { variant: "parkClosed", day: D, hinted: false, retried: false } as never;
     p.evidence.paint = { variant: "paint", day: D, hinted: false, retried: false } as never;
     p.raincoat.earned = false;
-    for (const c of handCharacters) p.ranks.shuji[c] = { cleared: 5, best: 95 };
+    queued(p, D, 2);
+    for (const card of Object.values(p.srs.cards)) card!.due = D + 1;
     ranTrial(p);
     p.errand = errand();
     p.errand.done = false;
@@ -341,7 +388,7 @@ describe("targets and invariants", () => {
     p.badges[collarBadge] = { day: D, run: 1 };
     p.chapter = 9;
     p.homeDoor = "red";
-    expect(summary(open(quests(p, D)))).toEqual(["sprout:tomorrow", "park:tomorrow"]);
+    expect(summary(open(quests(p, D)))).toEqual(["sprout:tomorrow", "park:tomorrow", "brush:tomorrow"]);
     expect(hasNewQuest(p, D)).toBe(false);
   });
 
@@ -377,7 +424,7 @@ describe("parkScene", () => {
 describe("copy", () => {
   const titles: Record<QuestId, string> = {
     mugi: "むぎに あいさつ", plant: "たねを うえよう", sprout: "畑の ようす", park: "公園の お知らせ",
-    paint: "ペンキやさんの おねがい", brush: "習字の れんしゅう", memo: "言葉の メモ",
+    paint: "ペンキやさんの おねがい", brush: "習字の おけいこ", memo: "言葉の メモ",
     trial: "まちの おためし（10級）", homework: "せんせいの しゅくだい", studio: "ペンキ工房で 戸を ぬろう",
   };
   const states: [QuestId, QuestState, () => Progress, number, string][] = [
@@ -393,8 +440,8 @@ describe("copy", () => {
     ["park", "done", () => fixtures.F10.p(), D, "きいろい レインコートを もらった"],
     ["paint", "new", () => fixtures.F3.p(), D, "おねがいの メモが とどいたよ"],
     ["paint", "done", () => fixtures.F10.p(), D, "ポストを ぬれるように なった"],
-    ["brush", "new", () => fixtures.F3.p(), D, "せんせいが 字を おしえてくれるよ"],
-    ["brush", "done", () => fixtures.F10.p(), D, "雨・土・水、ぜんぶ S！"],
+    ["brush", "new", () => queued(planted(), D, 3), D, "今日は あと 3枚"],
+    ["brush", "tomorrow", () => queued(planted(), D, 0), D, "今日の おけいこは おしまい。明日も あるよ"],
     ["trial", "done", () => fixtures.F9.p(), D, "10級の しるしを もらった！"],
     ["homework", "done", () => fixtures.F8.p(), D, "しゅくだい できた"],
     ["studio", "new", () => fixtures.F9.p(), D, "となりに ペンキやさんが きたよ"],

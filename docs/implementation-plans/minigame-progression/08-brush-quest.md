@@ -124,3 +124,27 @@ $R run --label "08 engineer" -- npm run build
 - [ ] Index row 08 set to `done` with the commit hash; commit `Step 08: Daily brush quest and focus targets`.
 
 ## 7. Execution record
+
+**Result.** The 手帳 `brush` quest is a daily entry from `remainingToday`; the chips, `brushNames` and the `data-brush` click branch are gone; the trial errand's 「習字で なぞる」 and the 手帳 row both go through `follow`.
+
+**Changes.**
+- `src/minigames/shuji-content.ts` (new, DOM-free): `tasks`, `content`, `shujiFilter`. `shuji.ts` imports them and keeps exporting `queueFilter` (same object), so `quests.ts` imports no DOM or asset module (the choice the task asked to record).
+- `src/quests.ts`: C8 `QuestTarget`; `chips`, `brushChips`, `lowestBrush`, `cleared` removed; `brush(p, day)` rule; title 「習字の おけいこ」; `tomorrow` status; target `{ brush: "study" }` while `new`, `null` for `tomorrow` (the shared `entry` rule); `entry` no longer takes `p`.
+- `src/neighborhood.ts`, `src/neighborhood.css`: brush chips, `.quest-chips`, `.brush-chip`, `chipKanji`/`chipOf`/`noteChips`, focus-restore of a chip removed (focus returns to the row button).
+- `src/main.ts`: `follow` opens `goTo("brush", "study")` or `goTo("brush", { focus, mode })`; the trial view's `brush` callback calls `follow({ brush: { focus, mode } })` (replaces the PD8 interim, which already called `goTo` with the same target).
+- `src/chrome-mask.ts` and its test: comments no longer name the 手帳 chips.
+
+**Copy (provisional, §A.1).** Title `習字(しゅうじ)の おけいこ`; new `今日(きょう)は あと {n}枚(まい)`; tomorrow `今日(きょう)の おけいこは おしまい。明日(あした)も あるよ`.
+
+**Changed fixture expectations (`src/quests.test.ts`).**
+- F10 (every hand character at S): `brush` was `done`; it is now `new` (nothing is ever done, and a save with no cards has new kanji to introduce). Open `["brush"]`, done list loses `brush`, dot `true` (was `false`). The `brush` entry in F3-F9 keeps its place and state (`new`); every non-`brush` entry is unchanged in every fixture.
+- "hasNewQuest ignores tomorrow entries": its brush is now made `tomorrow` (cards due next day, 5 introduced today) and the final open list gains `brush:tomorrow`.
+- `targets` table: `brush` is `{ brush: "study" }`; copy table: the brush title and its new/tomorrow statuses replace the old `new`/`done` lines; the old chips tests are replaced by the new `brush` block (AC5, tomorrow, fresh count, unserved kanji, no street, no chips and never done/doing, no served kanji in the row's text or target, `hasNewQuest`).
+- The step 06 QA script's 手帳 chip probe (section 9) is rewritten in `step06-qa-08.mjs` (no chips, brush row present and works, no 雨 in the 手帳 over a hidden 雨 write card).
+
+**Write-target leak.** The brush row's title, status and target carry no kanji of any served write answer (unit-tested for all 12 served kanji); the old chips (`data-brush`, text) were the only quest-UI leak and are removed. The chrome mask still covers the 手帳 (the homework row's `errand.line` can name a kanji), and the QA probe S4 shows the 手帳 over a hidden 雨 write card holds no 雨.
+
+**Verification.** Red `npx vitest run src/quests.test.ts` #676 (missing `shuji-content`); green `npm test` #682 (735 passed); `npm run check` #686, `npm run build` #687, `npm run content:check` #688. Browser, against `npm run preview` (the preview server was stopped): `step08-qa.mjs` (new) 320/320 on Pixel 7 Chromium and iPhone 13 WebKit, 390x844 and 320x568, reduced motion on/off, furigana on/off (due count with no chips, row opens おけいこ, empty queue 「今日の おけいこは おしまい。明日も あるよ」 with no link, errand 「習字で なぞる」 opens えらんだ 字 on 土 in なぞり with the wall's return buttons and 「‹ 壁に 戻る」 returns to the wall, no 雨 in the 手帳 over a hidden 雨 write card, no overflow). Regression: `step06-qa-08.mjs` (step 06 copy with section 9 rewritten for the removed chips) #689 1008/1008; `step07-qa-07b.mjs` #690 624/624; `step07b-qa.mjs` #691 504/512: the 8 failures are all iPhone 13 WebKit, where the first real-mouse stroke on the desk does not register (`#check-sheet` stays disabled). Chromium 252/256 sections pass in full. The same failure reproduces identically on an unmodified `HEAD` (900735e) build in a scratch worktree, so it is not caused by this step; it is the pointer problem noted under 07b, now also hit by the script's priming. Step 07b's own record shows a pass on WebKit earlier, so it looks environmental (WebKit build) or flaky; not investigated.
+
+**For later steps.** Steps 18 and 21 append `garden`, `shop` to `questPriority`, `QuestId` and `rules` as before; `brush(p, day)` is the model for a daily entry. Step 12 edits `neighborhood.ts` and `main.ts`: the chip code it might have expected is gone.
+
