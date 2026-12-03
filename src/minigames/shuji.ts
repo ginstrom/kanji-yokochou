@@ -1,13 +1,14 @@
-import { brushScore, hasGuide } from "../brush";
+import { brushScore, clearDraft, hasGuide } from "../brush";
 import type { BrushCharacter, BrushMode, Ink } from "../brush";
 import { mountDesk } from "../brush-desk";
-import type { Kanji10, Task } from "../curriculum";
+import type { Kanji10, KanjiSkill, Task } from "../curriculum";
 import { practiceWriteItem } from "../curriculum-items";
 import { createSession } from "../play";
 import type { AttemptResult, CommitResult } from "../play";
-import { rankOf, traceCapped } from "../ranks";
+import { practiceRanks, rankOf, traceCapped } from "../ranks";
 import type { MinigameId, PracticeRank } from "../ranks";
-import type { CardSource, QueueFilter } from "../scheduler";
+import type { Progress } from "../progress";
+import type { Card, CardSource, QueueFilter } from "../scheduler";
 import { ruby } from "../scenes";
 import type { Visit } from "../visit";
 import type { Minigame, MinigameDeps, MinigameTarget, MinigameView } from "./types";
@@ -80,6 +81,15 @@ export interface Okeiko {
 
 const kanjiOf = (visit: Visit): Kanji10 => visit.card.split(":")[0] as Kanji10;
 
+/**
+ * 習字 cards graded on `day`, read from the save so 「{n}まい かいたね」 survives a reload (coordinator override of PD9,
+ * step 05 review). A card graded twice today counts once.
+ */
+export function gradedToday(p: Progress, day: number): number {
+  return (Object.entries(p.srs.cards) as [KanjiSkill, Card][])
+    .filter(([skill, card]) => tasks.includes(skill.split(":")[1] as Task) && card.lastDay === day).length;
+}
+
 export function createOkeiko(deps: MinigameDeps,
   opts: { score?: (kanji: BrushCharacter, ink: Ink) => number | null } = {}): Okeiko {
   const score = opts.score ?? brushScore;
@@ -104,11 +114,21 @@ export function createOkeiko(deps: MinigameDeps,
   const brush = () => deps.current().brush;
   /** Order cards offer おてほん and なぞり only: the legacy じぶんで mode reads as おてほん. */
   const orderMode = () => { if (brush().mode === "recall") brush().mode = "model"; };
-  const freshCard = () => { clearLine = null; capped = false; };
+  /** A new visit starts on a blank, unchecked sheet (review B1): a parked sheet from an earlier visit is dropped. */
+  const freshCard = () => {
+    clearLine = null;
+    capped = false;
+    if (session().current()) clearDraft(brush());
+  };
 
   function openNext(): void {
-    freshCard();
-    if (session().next()) orderMode();
+    if (session().next()) {
+      freshCard();
+      orderMode();
+    } else {
+      clearLine = null;
+      capped = false;
+    }
   }
 
   return {
@@ -118,7 +138,13 @@ export function createOkeiko(deps: MinigameDeps,
       resting = false;
       toast = null;
       if (typeof target === "object" && content(target.focus, target.task ?? "order")) {
+        const skill: KanjiSkill = `${target.focus}:${target.task ?? "order"}`;
         const before = session().current();
+        if (before && before.card !== skill) {
+          // The replaced visit closes as つぎへ would close it: graded with its toast, or skipped without one.
+          const result = session().commit();
+          toast = result ? toastFor(result, deps.day()) : null;
+        }
         const visit = session().focus(target.focus, target.task ?? "order");
         if (visit !== before) freshCard();
         if (target.mode) brush().mode = target.mode;
@@ -171,7 +197,8 @@ export function createOkeiko(deps: MinigameDeps,
       if (had) closed++;
       if (had && closed % restEvery === 0) {
         resting = true;
-        freshCard();
+        clearLine = null;
+        capped = false;
       } else openNext();
       deps.persist();
     },
@@ -188,9 +215,10 @@ export function createOkeiko(deps: MinigameDeps,
       if (!visit) return false;
       const b = brush();
       const rank = rankOf(deps.current().ranks, game, kanjiOf(visit));
+      if (rank.cleared >= practiceRanks.length) return false;   // at S nothing is left to clear
       return (capped && b.checked) || traceCapped(rank, b.mode === "trace" || !!b.traced);
     },
-    today: () => session().today(),
+    today: () => ({ cards: gradedToday(deps.current(), deps.day()), cleared: session().today().cleared }),
     remaining: () => session().remaining(),
   };
 }

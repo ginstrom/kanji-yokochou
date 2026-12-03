@@ -8,6 +8,8 @@
 
 **Coordinator decision that departs from the design (step 04 review B1, 2026-12-03; for the user to review).** A kanji counts as introduced (uses one of today's 5 new slots) only when a visit for it is **graded**, not when its card is opened. This covers queue cards and kanji opened from the wall, a quest or the errand (focus). Opening, browsing or skipping uses no slot and leaves scheduler state byte-identical, and 雨 stays the first card while the save has no cards. `play.ts` `commit` calls `introduce` (C1, C5). Design §4.2 "A kanji opened from the wall that has no card yet is introduced now" and R6 "introduced now" are superseded.
 
+**Coordinator decisions from the step 05 review (2026-12-03).** (1) When the queue has nothing left but cards skipped this session, they are offered again in skip order before 「おしまい」; today's counts and the new-kanji limit are unchanged, so 「きょう あと Nまい」 agrees with what is offered (C1 `QueueSession.skipped`, `nextCard` fallback). (2) PD9 is overridden for the card count (see PD9 below). (3) Every newly opened visit starts on a blank, unchecked sheet.
+
 **Progress log.** [log.md](log.md) holds run histories, measurements and review summaries.
 
 ## Shared constraints (every step)
@@ -85,13 +87,17 @@ export function practiceGrade(result: { outcome: Outcome; hinted: boolean; retri
 //   correct & !hinted & !retried → good; correct otherwise → hard; incorrect → again; unclear → null
 export function cardFromReview(review: Review): Card;   // v4 migration: interval by streak 0→1,1→1,2→3,3→7; reps = streak
 export interface QueueFilter { tasks: readonly Task[]; playable: (kanji: Kanji10, task: Task) => boolean }
-export interface QueueSession { shown: KanjiSkill[]; relearn: { skill: KanjiSkill; after: number }[]; count: number }
+export interface QueueSession { shown: KanjiSkill[]; relearn: { skill: KanjiSkill; after: number }[]; count: number;
+  skipped: KanjiSkill[] }   // step 05 review B2: skills closed ungraded this session, in skip order
 export function emptySession(): QueueSession;
 export function noteShown(session: QueueSession, skill: KanjiSkill, grade: Grade | null): void;
 //   count++ and shown.push for any visit; decrements every relearn `after`; pushes { skill, after: relearnAfter } on "again"
+//   a null grade moves the skill to the end of `skipped`; any grade removes it from `skipped` (step 05 review B2)
 export type CardSource = "queue" | "new" | "focus";
 export function nextCard(state: { srs: SrsState; learning: LearningState }, day: number, filter: QueueFilter,
   session: QueueSession): { skill: KanjiSkill; source: "queue" | "new" } | null;
+//   order: ready relearn, due/eligible-write cards, new kanji (allowance), earliest relearn, then `skipped` in skip order
+//   while still due or still allowed as new (step 05 review B2); null only when remainingToday is 0 (or only held graded cards)
 export function introduce(srs: SrsState, kanji: Kanji10, day: number): void;   // resets intro when intro.day !== day; idempotent per kanji
 export function newAllowance(srs: SrsState, day: number): number;              // newPerDay − kanji introduced today, ≥ 0
 export function remainingToday(state: { srs: SrsState; learning: LearningState }, day: number,
@@ -401,7 +407,7 @@ None blocks. Each step proceeds on the stated default unless the coordinator dec
 | PD6 | `notes.backPay` (§5.7) is in no save version in §5.11. | Add `notes: { backPay: number \| null }` with `placements` in v5, so slice 4 needs no v6. | 16, 20 |
 | PD7 | v4 inventory seed IDs before the slice 3 catalog exists. | Step 02 defines all catalog IDs (C3); step 15 adds entries; `Seed` in `garden.ts` becomes `SeedId` in step 16. | 02, 15, 16 |
 | PD8 | Before step 07, the trial errand's 「習字で なぞる」 needs a focused visit. | Step 05 routes it to `session.focus(k)` in なぞり with つぎへ; step 08 switches it to `{ brush: { focus, mode: "trace" } }` with the wall's return buttons. | 05, 08 |
-| PD9 | 「きょう あがった ランク」 in the empty state has no saved source. | In-memory `Session.today()` for this page load; a reload shows only the card count from this load. | 04, 05 |
+| PD9 | 「きょう あがった ランク」 in the empty state has no saved source. | In-memory `Session.today()` for this page load. **Overridden in part by the coordinator (step 05 review, 2026-12-03):** 「{n}まい かいたね」 counts the save's 習字 cards graded today (`lastDay === day`), so it survives a reload; the rank line stays in memory and shows only when its list is not empty. | 04, 05 |
 | PD10 | Chip for a `write` card's first appearance (it is not a new kanji, A1). | 「ふくしゅう」; 「あたらしい 字」 only for a `"new"` visit (a kanji with no card offered by the queue; it is introduced when graded). | 05, 06 |
 | PD11 | 「{n}つ そだったよ！」 "on the first garden render of a day" has no saved flag. | In-memory per page load and day: shown on the first garden render after `growPlots` reports growth. | 18 |
 | PD12 | When the collar lantern grant (`badge:collar-10`) fires, given `trial.ts` must not import rewards. | `backPay` runs on load, on day change and when leaving the trial view; a new pass is granted there and shown with the teacher's line on the next map or garden render. | 20 |

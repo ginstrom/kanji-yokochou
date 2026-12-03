@@ -371,3 +371,164 @@ describe("なぞり cap (C2, PD3, N5, N6)", () => {
     expect(desk.capHint()).toBe(true);
   });
 });
+
+describe("step 05 review round 1", () => {
+  it("brings an again card back after the others on a blank, unchecked sheet, and grades it at つぎへ (B1, AC2)", () => {
+    const { state, deps } = harness();
+    let checks = 0;
+    const desk = createOkeiko(deps, { score: () => (checks++ === 0 ? null : 55) });   // the first check is unscorable
+    desk.open("study");
+    const seen: string[] = [];
+    for (let n = 0; n < 3; n++) {
+      seen.push(state.p.brush.study!.card);
+      draw(state.p, guide(state.p.brush.character));
+      desk.check();
+      desk.next();
+    }
+    expect(seen).toEqual(["雨:order", "水:order", "土:order"]);
+    expect(desk.screen()).toBe("card");
+    expect(state.p.brush.study).toMatchObject({ card: "雨:order", checks: 0 });
+    expect(state.p.brush.draft).toEqual([]);
+    expect(state.p.brush.checked).toBe(false);
+    expect(state.p.brush.passedRank).toBeNull();
+    draw(state.p, guide("雨"));
+    expect(desk.check()).not.toBeNull();
+    const done = state.p.srs.done;
+    desk.next();
+    expect(state.p.srs.done).toBe(done + 1);
+    expect(desk.toast()).toBe("あした また");
+  });
+
+  it("opens a next-day review on a blank sheet, not yesterday's checked one (B1)", () => {
+    let today = day;
+    const { state, deps } = harness(planted(), () => today);
+    const desk = createOkeiko(deps, { score: () => 55 });
+    desk.open("study");
+    draw(state.p, guide("雨"));
+    desk.check();
+    desk.next();
+    expect(state.p.brush.study?.card).not.toBe("雨:order");
+    today = day + 1;
+    desk.open({ focus: "雨" });
+    expect(state.p.brush.study?.card).toBe("雨:order");
+    expect(state.p.brush.draft).toEqual([]);
+    expect(state.p.brush.checked).toBe(false);
+  });
+
+  it("keeps the sheet when the open visit is resumed", () => {
+    const { state, deps } = harness();
+    const desk = createOkeiko(deps, { score: () => 55 });
+    desk.open("study");
+    draw(state.p, guide("雨"));
+    desk.check();
+    desk.open("study");
+    desk.open({ focus: "雨" });
+    expect(state.p.brush.draft.length).toBe(guide("雨").length);
+    expect(state.p.brush.checked).toBe(true);
+  });
+
+  it("offers skipped cards again in skip order before おしまい, also after leaving to the map (B2)", () => {
+    const { state, deps } = harness();
+    const desk = createOkeiko(deps, { score: () => 55 });
+    desk.open("study");
+    draw(state.p, guide("雨"));
+    desk.check();
+    desk.next();
+    const skipped = [state.p.brush.study!.card];
+    desk.next();
+    skipped.push(state.p.brush.study!.card);
+    desk.next();
+    expect(desk.screen()).toBe("card");
+    expect(state.p.brush.study).toMatchObject({ card: skipped[0], source: "new" });
+    expect(desk.remaining()).toEqual({ due: 0, fresh: 2 });
+    desk.open("study");   // back from the map: the same card
+    expect(state.p.brush.study?.card).toBe(skipped[0]);
+    desk.next();
+    expect(state.p.brush.study?.card).toBe(skipped[1]);
+    draw(state.p, guide(state.p.brush.character));
+    desk.check();
+    desk.next();
+    expect(state.p.brush.study?.card).toBe(skipped[0]);
+    desk.next();
+    expect(desk.screen()).toBe("card");
+  });
+
+  it("never shows おしまい while the queue line still counts cards (B2)", () => {
+    const { state, deps } = harness();
+    const desk = createOkeiko(deps, { score: () => 55 });
+    desk.open("study");
+    for (let n = 0; n < 12; n++) {
+      if (desk.screen() === "empty") break;
+      if (n % 2 === 0) {
+        draw(state.p, guide(state.p.brush.character));
+        desk.check();
+      }
+      desk.next();
+      const { due, fresh } = desk.remaining();
+      if (desk.screen() === "empty") expect(due + fresh).toBe(0);
+    }
+    expect(desk.screen()).toBe("empty");
+  });
+
+  it("counts today's cards from the save, so おしまい survives a reload (PD9 override)", () => {
+    const { state, deps } = harness();
+    const desk = createOkeiko(deps, { score: () => 55 });
+    desk.open("study");
+    for (let n = 0; n < 3; n++) {
+      draw(state.p, guide(state.p.brush.character));
+      desk.check();
+      desk.next();
+    }
+    const reloaded = harness(structuredClone(state.p));
+    const again = createOkeiko(reloaded.deps);
+    again.show();
+    expect(again.screen()).toBe("empty");
+    expect(again.today()).toEqual({ cards: 3, cleared: [] });
+    expect(clearedLine(again.today().cleared)).toBeNull();
+  });
+
+  it("hides the なぞり cap hint at S, where nothing is left to clear", () => {
+    const p = planted();
+    p.ranks.shuji.土 = { cleared: 5, best: 0 };
+    const { state, deps } = harness(p);
+    const desk = createOkeiko(deps, { score: () => 95 });
+    desk.open({ focus: "土", mode: "trace" });
+    expect(desk.capHint()).toBe(false);
+    draw(state.p, guide("土"));
+    expect(desk.check()).toEqual({ cleared: null, capped: true });
+    expect(desk.capHint()).toBe(false);
+  });
+
+  it("toasts like つぎへ when a focus grades the checked visit it replaces", () => {
+    const { state, deps } = harness();
+    const desk = createOkeiko(deps, { score: () => 55 });
+    desk.open("study");
+    draw(state.p, guide("雨"));
+    desk.check();
+    desk.open({ focus: "土" });
+    expect(desk.toast()).toBe("あした また");
+    desk.open({ focus: "水" });   // unchecked 土: a skip, no toast
+    expect(desk.toast()).toBeNull();
+  });
+
+  it("never writes brush.practice", () => {
+    const p = planted();
+    const { state, deps } = harness(p);
+    const desk = createOkeiko(deps, { score: () => 95 });
+    desk.open("study");
+    draw(state.p, guide("雨"));
+    desk.check();
+    desk.next();
+    expect(state.p.brush.practice).toBeUndefined();
+
+    const legacy = planted();
+    legacy.brush.practice = { 雨: { cleared: 2, best: 30 } };
+    const old = harness(legacy);
+    const oldDesk = createOkeiko(old.deps, { score: () => 95 });
+    oldDesk.open("study");
+    draw(old.state.p, guide("雨"));
+    oldDesk.check();
+    oldDesk.next();
+    expect(old.state.p.brush.practice).toEqual({ 雨: { cleared: 2, best: 30 } });
+  });
+});

@@ -85,10 +85,13 @@ export function cardFromReview(review: Review): Card {
 }
 
 export interface QueueFilter { tasks: readonly Task[]; playable: (kanji: Kanji10, task: Task) => boolean }
-export interface QueueSession { shown: KanjiSkill[]; relearn: { skill: KanjiSkill; after: number }[]; count: number }
+/** One session's in-memory queue state. `skipped`: skills closed with no grade, in skip order (step 05 review B2). */
+export interface QueueSession {
+  shown: KanjiSkill[]; relearn: { skill: KanjiSkill; after: number }[]; count: number; skipped: KanjiSkill[];
+}
 
 export function emptySession(): QueueSession {
-  return { shown: [], relearn: [], count: 0 };
+  return { shown: [], relearn: [], count: 0, skipped: [] };
 }
 
 export function noteShown(session: QueueSession, skill: KanjiSkill, grade: Grade | null): void {
@@ -97,6 +100,8 @@ export function noteShown(session: QueueSession, skill: KanjiSkill, grade: Grade
   for (const entry of session.relearn) entry.after = Math.max(0, entry.after - 1);
   session.relearn = session.relearn.filter((entry) => entry.skill !== skill);
   if (grade === "again") session.relearn.push({ skill, after: relearnAfter });
+  session.skipped = session.skipped.filter((entry) => entry !== skill);
+  if (grade === null) session.skipped.push(skill);
 }
 
 export type CardSource = "queue" | "new" | "focus";
@@ -167,7 +172,15 @@ export function nextCard(state: QueueState, day: number, filter: QueueFilter,
   }
 
   // "Or next, if fewer remain": nothing else to show, so the earliest relearn card comes back now.
-  return relearn[0] ? { skill: relearn[0].skill, source: "queue" } : null;
+  if (relearn[0]) return { skill: relearn[0].skill, source: "queue" };
+
+  // Then the cards skipped this session, in skip order, while they are still due or still allowed as new.
+  const open = new Set<KanjiSkill>([...dueSkills(state.srs, day, filter), ...eligibleWrites(state.srs, day, filter)]);
+  const fresh = newAllowance(state.srs, day) > 0
+    ? new Set<KanjiSkill>(newKanji(state, day, filter).map((k) => `${k}:order` as const)) : new Set<KanjiSkill>();
+  const skip = session.skipped.find((skill) => open.has(skill) || fresh.has(skill));
+  if (!skip) return null;
+  return { skill: skip, source: open.has(skip) ? "queue" : "new" };
 }
 
 export function introduce(srs: SrsState, kanji: Kanji10, day: number): void {

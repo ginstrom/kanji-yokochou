@@ -60,7 +60,7 @@ describe("constants and empty state", () => {
 
   it("builds an empty srs and session", () => {
     expect(emptySrs(7)).toEqual({ cards: {}, intro: { day: 7, kanji: [] }, done: 0 });
-    expect(emptySession()).toEqual({ shown: [], relearn: [], count: 0 });
+    expect(emptySession()).toEqual({ shown: [], relearn: [], count: 0, skipped: [] });
   });
 });
 
@@ -301,7 +301,7 @@ describe("nextCard", () => {
       const day1 = play(srs, emptyLearning(), 1, filter, emptySession());
       expect(day1.map((o) => o.skill)).toEqual(["雨:order"]);
       expect(nextCard({ srs, learning: emptyLearning() }, 2, filter, emptySession())?.skill).toBe("雨:order");
-      expect(nextCard({ srs, learning: emptyLearning() }, 2, filter, { shown: ["雨:order"], relearn: [], count: 1 }))
+      expect(nextCard({ srs, learning: emptyLearning() }, 2, filter, { shown: ["雨:order"], relearn: [], count: 1, skipped: [] }))
         .toEqual({ skill: "雨:write", source: "queue" });
       // Reviewing the order card today sets lastDay = today, so write waits for a day the order card is not reviewed.
       expect(play(srs, emptyLearning(), 2, filter, emptySession()).map((o) => o.skill)).toEqual(["雨:order"]);
@@ -371,12 +371,83 @@ describe("nextCard", () => {
   });
 });
 
+describe("skipped cards come back before the queue ends (step 05 review B2)", () => {
+  it("keeps skips in skip order: a re-skip moves to the end, a grade removes it", () => {
+    const session = emptySession();
+    noteShown(session, "一:order", null);
+    noteShown(session, "右:order", null);
+    noteShown(session, "雨:order", null);
+    expect(session.skipped).toEqual(["一:order", "右:order", "雨:order"]);
+    noteShown(session, "一:order", null);
+    expect(session.skipped).toEqual(["右:order", "雨:order", "一:order"]);
+    noteShown(session, "右:order", "good");
+    noteShown(session, "雨:order", "again");
+    expect(session.skipped).toEqual(["一:order"]);
+  });
+
+  it("offers skipped cards in skip order once nothing else is left, with their sources", () => {
+    const srs = srsWith({ "水:order": card(2) }, 2);
+    const filter = filterOf(["一", "右", "水"], [], ["order"]);
+    const state = { srs, learning: emptyLearning() };
+    const session = emptySession();
+    const order: string[] = [];
+    for (let next = nextCard(state, 2, filter, session); next; next = nextCard(state, 2, filter, session)) {
+      if (order.length >= 3) break;
+      order.push(next.skill);
+      noteShown(session, next.skill, null);
+    }
+    expect(order).toEqual(["水:order", "一:order", "右:order"]);
+    expect(nextCard(state, 2, filter, session)).toEqual({ skill: "水:order", source: "queue" });
+    noteShown(session, "水:order", null);
+    expect(nextCard(state, 2, filter, session)).toEqual({ skill: "一:order", source: "new" });
+  });
+
+  it("offers relearn cards first, then skips", () => {
+    const filter = filterOf(["一", "右"], [], ["order"]);
+    const srs = emptySrs(2);
+    const session = emptySession();
+    noteShown(session, "一:order", null);
+    srs.cards["右:order"] = card(2, { lastDay: 2, reps: 0, interval: 0 });
+    introduce(srs, "右", 2);
+    noteShown(session, "右:order", "again");
+    expect(nextCard({ srs, learning: emptyLearning() }, 2, filter, session)?.skill).toBe("右:order");
+  });
+
+  it("does not offer a skipped new kanji once today's new allowance is used", () => {
+    const six = ["一", "右", "雨", "円", "王", "音"] as const;
+    const filter = filterOf(six, [], ["order"]);
+    const srs = emptySrs(2);
+    const session = emptySession();
+    noteShown(session, "一:order", null);
+    for (const k of six.slice(1)) {
+      introduce(srs, k, 2);
+      srs.cards[`${k}:order`] = card(3, { lastDay: 2 });
+      noteShown(session, `${k}:order`, "good");
+    }
+    expect(newAllowance(srs, 2)).toBe(0);
+    expect(nextCard({ srs, learning: emptyLearning() }, 2, filter, session)).toBeNull();
+    expect(remainingToday({ srs, learning: emptyLearning() }, 2, filter)).toEqual({ due: 0, fresh: 0 });
+  });
+
+  it("does not offer a skip that is no longer due or playable", () => {
+    const srs = srsWith({ "水:order": card(2) }, 2);
+    const session = emptySession();
+    noteShown(session, "水:order", null);
+    srs.cards["水:order"] = card(5, { lastDay: 2 });
+    expect(nextCard({ srs, learning: emptyLearning() }, 2, filterOf(["水"], [], ["order"]), session)).toBeNull();
+    srs.cards["水:order"] = card(2);
+    expect(nextCard({ srs, learning: emptyLearning() }, 2, filterOf([], [], ["order"]), session)).toBeNull();
+  });
+});
+
 describe("noteShown", () => {
   it("counts every visit, decrements relearn counters and queues an again", () => {
     const session = emptySession();
     noteShown(session, "一:order", "again");
     noteShown(session, "右:order", null);
-    expect(session).toEqual({ shown: ["一:order", "右:order"], relearn: [{ skill: "一:order", after: 2 }], count: 2 });
+    expect(session).toEqual({
+      shown: ["一:order", "右:order"], relearn: [{ skill: "一:order", after: 2 }], count: 2, skipped: ["右:order"],
+    });
     noteShown(session, "雨:order", "good");
     noteShown(session, "円:order", "hard");
     noteShown(session, "王:order", "easy");

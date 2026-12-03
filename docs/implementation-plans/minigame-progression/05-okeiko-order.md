@@ -98,6 +98,7 @@ In this step 「字の かべを 見る」 is hidden (step 07 adds it); 「地�
 - **Cap hint copy (step 04 review N6).** `AttemptResult.capped` is true for any traced check at `cleared >= 2`, whether or not the score reached the next goal. The cap hint (C15) must not imply the score was good enough for the next rank; show only the C15 line, no 「とどいた」-style praise tied to `capped`.
 - **PD8.** Before step 07, the trial errand's 「習字で なぞる」 opens `session.focus(k)` in なぞり with the normal つぎへ (commit, then the next queue card). Step 08 switches it to `{ brush: { focus, mode: "trace" } }` with the wall's return buttons.
 - **PD9.** 「きょう あがった ランク」 and 「{n}まい」 come from the in-memory `Session.today()` for this page load; after a reload they count only from the reload.
+  - **Overridden for the count (coordinator, step 05 review, 2026-12-03):** 「{n}まい かいたね」 counts the save's 習字 cards graded today (`lastDay === day`, `gradedToday` in `shuji.ts`), so it survives a reload. The rank line stays in memory and shows only when its list is not empty. This is a deviation from PD9.
 - **PD10.** Chip 「あたらしい 字」 only for a new kanji offered by the queue (`source === "new"`; it is introduced when the visit is graded, so a skipped one is offered again later); due cards show 「ふくしゅう」; focused visits show 「えらんだ 字」.
 - **PD18.** 習字 orchestration leaves `main.ts` in this step.
 
@@ -123,13 +124,17 @@ export function practiceGrade(result: { outcome: Outcome; hinted: boolean; retri
 //   correct & !hinted & !retried → good; correct otherwise → hard; incorrect → again; unclear → null
 export function cardFromReview(review: Review): Card;   // v4 migration: interval by streak 0→1,1→1,2→3,3→7; reps = streak
 export interface QueueFilter { tasks: readonly Task[]; playable: (kanji: Kanji10, task: Task) => boolean }
-export interface QueueSession { shown: KanjiSkill[]; relearn: { skill: KanjiSkill; after: number }[]; count: number }
+export interface QueueSession { shown: KanjiSkill[]; relearn: { skill: KanjiSkill; after: number }[]; count: number;
+  skipped: KanjiSkill[] }   // step 05 review B2: skills closed ungraded this session, in skip order
 export function emptySession(): QueueSession;
 export function noteShown(session: QueueSession, skill: KanjiSkill, grade: Grade | null): void;
 //   count++ and shown.push for any visit; decrements every relearn `after`; pushes { skill, after: relearnAfter } on "again"
+//   a null grade moves the skill to the end of `skipped`; any grade removes it from `skipped` (step 05 review B2)
 export type CardSource = "queue" | "new" | "focus";
 export function nextCard(state: { srs: SrsState; learning: LearningState }, day: number, filter: QueueFilter,
   session: QueueSession): { skill: KanjiSkill; source: "queue" | "new" } | null;
+//   order: ready relearn, due/eligible-write cards, new kanji (allowance), earliest relearn, then `skipped` in skip order
+//   while still due or still allowed as new (step 05 review B2); null only when remainingToday is 0 (or only held graded cards)
 export function introduce(srs: SrsState, kanji: Kanji10, day: number): void;   // resets intro when intro.day !== day; idempotent per kanji
 export function newAllowance(srs: SrsState, day: number): number;              // newPerDay − kanji introduced today, ≥ 0
 export function remainingToday(state: { srs: SrsState; learning: LearningState }, day: number,
@@ -313,3 +318,16 @@ $R run --label "05 engineer" -- npm run content:check
 - QA found that 「きょう あがった ランク」 is empty after a reload that follows the clear (PD9, as designed).
 
 **For later steps.** `createOkeiko` is the place for step 06's `write` card (widen `orderFilter.tasks`), step 07's "wall" target and buttons (the empty state has no 字の かべ button yet), and step 07b's panel (it replaces the inline `#okeiko-clear` line). `kanken10-browser-qa.mjs` and `model-regressions.mjs` were not run or edited; their 習字-picker checks are expected to fail now.
+
+### Review round 1 (engineer, 2026-12-03)
+
+Report: `.git/orchestrator/reports/05-reviewer-1.md`. All findings fixed in `Step 05: review fixes`; none disputed.
+
+- **B1 (fixed).** A newly opened visit (`next`, `resume`, a focus on another card) calls `clearDraft`, so a returning card (relearn or next-day review) opens on a blank, unchecked sheet and つぎへ grades it. Resuming the open visit keeps its sheet. Tests: "brings an again card back…", "opens a next-day review on a blank sheet…", "keeps the sheet when the open visit is resumed".
+- **B2 (fixed in the scheduler, C1 changed).** `QueueSession.skipped` records skills closed ungraded, in skip order (a re-skip moves to the end, a grade removes it). `nextCard` falls back to them after the relearn fallback, only while each is still due/eligible or still allowed as new. Counts and the new-kanji limit are unchanged, so `remainingToday` agrees. C1 is updated in the index and in this file (01, 02, 04 are done and their copies stay as history). The play test that expected `null` after skipping everything now expects 雨 again (coordinator decision).
+- **PD9 override.** `Okeiko.today().cards` comes from `gradedToday(p, day)` (習字 `order`/`write` cards with `lastDay === day`). Note: a trial or errand `write` answer graded today also sets a `write` card's `lastDay` and so counts.
+- **Cap hint at S** is hidden (`cleared >= 5`).
+- **Focus over a checked visit** commits it in the adapter first and shows the same toast as つぎへ (a skip shows none).
+- **brush.practice** test restored in `shuji.test.ts` ("never writes brush.practice").
+- **Browser.** `minigame-step05-qa.mjs` now also covers B1 (unscorable 雨 → また すぐ でるよ, the other two cards, then 雨 on a blank sheet; check + つぎへ grades it), B2 (skip → the skipped card returns, queue line agrees, map pin re-entry keeps it) and the save-based count after a reload. With only 雨・土・水 playable, the again card returns after the 2 other cards ("or next, if fewer remain"), not 3.
+- **Runs (label "05 engineer r2").** Red #379 (12 failing). Green: `npm test` #381 (533 passed), `npm run check` #382, `npm run build` #383, `npm run content:check` #384. Browser #385 from the repo root: 480/480 checks (Chromium Pixel 7, WebKit iPhone 13, 390×844 and 320×568, reduced motion off and on); preview server stopped.

@@ -189,7 +189,7 @@ describe("commit", () => {
     expect(JSON.stringify(p.learning)).toBe(learning);
     expect(JSON.stringify(p.ranks)).toBe(ranks);
     expect(p.brush.study).toBeNull();
-    expect(session).toEqual({ shown: ["雨:order"], relearn: [], count: 1 });
+    expect(session).toEqual({ shown: ["雨:order"], relearn: [], count: 1, skipped: ["雨:order"] });
   });
 
   it("introduces a kanji when its first visit is graded, counting toward today's 5", () => {
@@ -374,7 +374,10 @@ describe("createSession", () => {
       expect(s.next()?.source).toBe("new");
       s.commit();
     }
-    expect(s.next()).toBeNull();                            // this page load has shown everything
+    // Step 05 review B2: with nothing else left, the skipped cards come back in skip order (雨 first).
+    expect(s.next()).toMatchObject({ card: "雨:order", source: "new" });
+    expect(s.commit()).toBeNull();
+    expect(JSON.stringify(p.srs)).toBe(srs);
 
     expect(sessionOver(p).next()).toMatchObject({ card: "雨:order", source: "new" });
     p.brush.study = null;
