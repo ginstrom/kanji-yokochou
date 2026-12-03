@@ -139,12 +139,30 @@ export function mountShop(dialog: HTMLDialogElement, deps: ShopDeps): ShopView {
   /** Buy, confirm, やめる and the bag's buttons share one quiet period: the second tap of a double tap does nothing. */
   const guard = createTapGuard(() => performance.now());
 
+  /**
+   * Redraws the sheet. `focus` names the control to focus afterwards; when the redraw removed it (another tab's save
+   * took the pick, or closed the card), the sheet's title takes focus, so it never falls to <body>.
+   */
   function draw(focus: string | null): void {
     if (state.grab === "ask" && grabTaken(deps.current(), deps.day())) state.grab = null;
     dialog.innerHTML = shopHtml(deps.current(), state, deps.day());
     state.pop = 0;
     if (state.confirm !== null && !dialog.querySelector(".shop-confirm")) state.confirm = null;
-    if (focus) dialog.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
+    if (focus === null) return;
+    const target = dialog.querySelector<HTMLElement>(focus) ?? dialog.querySelector<HTMLElement>("#shop-title");
+    target?.focus({ preventScroll: true });
+  }
+
+  /** A selector for the control focused in the sheet (its id or first data attribute), to find it again after a redraw. */
+  function focusedSelector(): string | null {
+    const active = dialog.querySelector<HTMLElement>(":focus");
+    if (!active) return null;
+    const id = active.getAttribute("id");
+    if (id) return `#${id}`;
+    const name = active.getAttributeNames().find((n) => n.startsWith("data-"));
+    if (!name) return null;
+    const value = active.getAttribute(name) ?? "";
+    return value === "" ? `[${name}]` : `[${name}="${value}"]`;
   }
 
   function cancel(): void {
@@ -289,7 +307,9 @@ export function mountShop(dialog: HTMLDialogElement, deps: ShopDeps): ShopView {
     refresh() {
       if (!dialog.open || !stillHere()) return;
       state.line = null;
-      draw(state.confirm === null && state.grab === null ? null : ".shop-no");
+      // innerHTML replaces every control, so focus is put back: the same control if the redraw kept it, else the title.
+      const card = state.confirm !== null || state.grab !== null;
+      draw(focusedSelector() ?? (card ? ".shop-no" : "#shop-title"));
     },
     close() { if (dialog.open) dialog.close(); },
     isOpen: () => dialog.open,

@@ -152,6 +152,7 @@ function fakeDialog() {
     contains: () => true,
     querySelector(selector: string) {
       if (selector === ".shop-confirm") return dialog.innerHTML.includes('class="shop-confirm"') ? {} : null;
+      if (selector === ":focus") return null; // nothing in the sheet is focused in these tests
       return dialog.innerHTML === "" ? null : { focus: () => focused.push(selector) };
     },
     /** Dispatches a click on a button with these data attributes. */

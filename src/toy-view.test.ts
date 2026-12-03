@@ -77,10 +77,22 @@ describe("おたのしみ ぶくろ in the shop", () => {
   });
 });
 
+/** Whether `html` holds an element `selector` (#id, .class, [data-x] or [data-x="v"]) would match. */
+function holds(html: string, selector: string): boolean {
+  const attr = /^\[([a-z-]+)(?:="([^"]*)")?\]$/.exec(selector);
+  if (attr) return attr[2] === undefined ? new RegExp(`\\s${attr[1]}[\\s=>]`).test(html) : html.includes(`${attr[1]}="${attr[2]}"`);
+  if (selector.startsWith("#")) return html.includes(`id="${selector.slice(1)}"`);
+  if (selector.startsWith(".")) return new RegExp(`class="[^"]*\\b${selector.slice(1)}\\b`).test(html);
+  return true;
+}
+
 function fakeDialog() {
   const listeners: Record<string, ((event: unknown) => void)[]> = {};
   const focused: string[] = [];
+  /** The focused control inside the sheet, by its attributes (null: none). */
+  let active: Record<string, string> | null = null;
   const dialog = {
+    focusOn(attributes: Record<string, string> | null) { active = attributes; },
     open: false,
     innerHTML: "",
     dataset: {} as Record<string, string>,
@@ -94,7 +106,12 @@ function fakeDialog() {
     contains: () => true,
     querySelector(selector: string) {
       if (selector === ".shop-confirm") return dialog.innerHTML.includes('class="shop-confirm') ? {} : null;
-      return dialog.innerHTML === "" ? null : { focus: () => focused.push(selector), setAttribute() {}, textContent: "" };
+      if (selector === ":focus") {
+        const a = active;
+        return a ? { getAttributeNames: () => Object.keys(a), getAttribute: (n: string) => a[n] ?? null } : null;
+      }
+      if (dialog.innerHTML === "" || !holds(dialog.innerHTML, selector)) return null;
+      return { focus: () => focused.push(selector), setAttribute() {}, textContent: "" };
     },
     tap(data: Record<string, string>, attribute?: string) {
       const button = { dataset: data, disabled: false, hasAttribute: (name: string) => name === attribute };
@@ -231,6 +248,67 @@ describe("mountShop: the bag (step 23b)", () => {
     t.dialog.tap({ grabPick: "" });
     expect(t.dialog.open).toBe(false);
     expect(t.dialog.innerHTML).toBe("");
+  });
+
+  describe("another tab's save is adopted while the sheet is open (refresh): focus stays in the sheet", () => {
+    const pickedElsewhere = (t: ReturnType<typeof setup>): void => {
+      const other = structuredClone(t.get());
+      pickGrab(other, day);
+      t.adopt(other);
+    };
+
+    it("the ask card is open and the other tab took today's pick: focus goes to the sheet's title", () => {
+      const t = setup();
+      t.dialog.tap({ grabOpen: "" });
+      t.dialog.focusOn({ "data-grab-pick": "" });
+      pickedElsewhere(t);
+      const n = t.focused.length;
+      t.view.refresh();
+      expect(t.dialog.innerHTML).not.toContain("grab-card");
+      expect(t.focused.slice(n)).toEqual(["#shop-title"]);
+    });
+
+    it("the ask card is open and the other tab only earned: focus stays on the same button", () => {
+      const t = setup();
+      t.dialog.tap({ grabOpen: "" });
+      t.dialog.focusOn({ "data-grab-pick": "" });
+      const other = structuredClone(t.get());
+      other.wallet.earned += 5;
+      t.adopt(other);
+      const n = t.focused.length;
+      t.view.refresh();
+      expect(t.dialog.innerHTML).toContain("grab-card");
+      expect(t.focused.slice(n)).toEqual(["[data-grab-pick]"]);
+    });
+
+    it("focus on あける and the other tab took today's pick: focus goes to the sheet's title", () => {
+      const t = setup();
+      t.dialog.focusOn({ "data-grab-open": "", type: "button" });
+      pickedElsewhere(t);
+      const n = t.focused.length;
+      t.view.refresh();
+      expect(t.dialog.innerHTML).not.toContain("data-grab-open");
+      expect(t.focused.slice(n)).toEqual(["#shop-title"]);
+    });
+
+    it("focus on a 買う button: the redrawn sheet focuses the same 買う button", () => {
+      const t = setup();
+      t.dialog.focusOn({ "data-shop-buy": "flower", type: "button" });
+      const other = structuredClone(t.get());
+      other.wallet.earned += 50; // enough どんぐり that 花 has its 買う button
+      t.adopt(other);
+      const n = t.focused.length;
+      t.view.refresh();
+      expect(t.focused.slice(n)).toEqual(['[data-shop-buy="flower"]']);
+    });
+
+    it("nothing in the sheet focused: the redrawn sheet focuses its title", () => {
+      const t = setup();
+      t.dialog.focusOn(null);
+      const n = t.focused.length;
+      t.view.refresh();
+      expect(t.focused.slice(n)).toEqual(["#shop-title"]);
+    });
   });
 
   it("やめる and Escape close the card first, then the sheet", () => {

@@ -769,6 +769,7 @@ function refreshDay(): void {
   neighborhood.speak("");
   if (resumeVisit()) persist();
   render();
+  if (shop.isOpen()) shop.refresh(); // a new day: the open sheet offers the bag again (step 23b review N3)
 }
 
 backToMap.addEventListener("click", showMap);
