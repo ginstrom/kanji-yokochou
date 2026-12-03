@@ -56,8 +56,13 @@ describe("newProgress", () => {
 
   it("starts at the current version with empty trial fields", () => {
     expect(newProgress()).toMatchObject({
-      version: saveVersion, studyGrade: 10, learning: emptyLearning(), trial: null, trials: {}, badges: {}, errand: null,
+      version: saveVersion, studyGrade: "10", learning: emptyLearning(), trial: null, trials: {}, badges: {}, errand: null,
     });
+  });
+
+  it("is a v7 save with no pup, no start and 10級 (contract C6)", () => {
+    expect(saveVersion).toBe(7);
+    expect(newProgress()).toMatchObject({ version: 7, pup: null, start: null, chapter: "10", studyGrade: "10" });
   });
 
   it("starts with the srs, wallet and inventory defaults on the given day", () => {
@@ -75,18 +80,18 @@ describe("newProgress", () => {
   it("is the value the old upgrade chain built, for a fixed day and seed", () => {
     const blank = { door: null, flower: null, count: null };
     expect(newProgress(fixtureDay, 7)).toEqual({
-      version: 6,
+      version: 7,
       garden: { opening: "choose", openingSeed: null, openingCell: null, plantedOn: null, plots: [], sown: 0, harvested: 0 },
-      place: "garden", mapOpen: true, introSeen: false, chapter: 10, attempts: {}, evidence: {}, reviews: {},
+      place: "garden", mapOpen: true, introSeen: false, chapter: "10", attempts: {}, evidence: {}, reviews: {},
       raincoat: { earned: false, wearing: false }, paint: blank, reviewPaint: blank, mailbox: { body: "white", flower: null },
       homeDoor: null, painterPreview: false, activeReview: null, lastReviewDay: null,
       brush: { mode: "model", character: "雨", draft: [], checked: false, passedRank: null, drafts: {}, sheets: [], hanging: null, study: null },
       street: { metMugi: false, greetingLine: null, discoveries: [] },
-      studyGrade: 10, learning: { skills: {}, items: {} }, trial: null, trials: {}, badges: {}, errand: null,
+      studyGrade: "10", learning: { skills: {}, items: {} }, trial: null, trials: {}, badges: {}, errand: null,
       srs: { cards: {}, intro: { day: 200, kanji: [] }, done: 0 }, ranks: { shuji: {} }, grants: {},
       wallet: { earned: 0, spent: 0, today: { day: 200, cards: [], bonus: false } },
       inventory: { seeds: {}, tools: [], decorations: [], toys: {} }, placements: { garden: {}, front: {} },
-      notes: { backPay: null }, memories: [], grabSeed: 7,
+      notes: { backPay: null }, memories: [], grabSeed: 7, pup: null, start: null,
     });
   });
 
@@ -110,7 +115,7 @@ describe("save fixtures (contract C2)", () => {
     for (const opening of openings) expect(currentSaves.garden(opening).garden.opening).toBe(opening);
     const collared = currentSaves.collared();
     expect(collared.badges["collar-10"]).toBeDefined();
-    expect(collared.chapter).toBe(9);
+    expect(collared.chapter).toBe("9");
     expect(collared.inventory.decorations).toContain("lantern-hanamaru");
     const active = currentSaves.activeTrial();
     expect(active.trial?.kind).toBe("trial");
@@ -133,6 +138,12 @@ describe("save fixtures (contract C2)", () => {
   });
 });
 
+/** A v6 save of the same state: numeric chapter and studyGrade, no pup or start (built from a current fixture). */
+const v6Save = (p: Progress): Record<string, unknown> => {
+  const { pup: _pup, start: _start, ...rest } = p;
+  return { ...rest, version: 6, chapter: Number(p.chapter), studyGrade: 10 };
+};
+
 /** Stored values that are not a usable current save: each resets to a fresh game. */
 const resetRows = (): [string, string][] => {
   const json = (value: unknown) => JSON.stringify(value);
@@ -149,10 +160,14 @@ const resetRows = (): [string, string][] => {
     ["a string version", '{"version":"6"}'],
     ["version 1", '{"version":1,"stage":"choose"}'],
     ["version 5", json({ ...rich, version: 5 })],
-    ["version 6 without introSeen", json(without("introSeen"))],
-    ["version 6 without street", json(without("street"))],
-    ["version 6 without grabSeed", json(without("grabSeed"))],
-    ["version 6 with a bad place", json({ ...rich, place: "moon" })],
+    ["version 6, rich", json(v6Save(rich))],
+    ["version 6, collared", json(v6Save(currentSaves.collared()))],
+    ["version 6, fresh", json(v6Save(currentSaves.fresh()))],
+    ["a full save with no version", json(without("version"))],
+    ["current version without introSeen", json(without("introSeen"))],
+    ["current version without street", json(without("street"))],
+    ["current version without grabSeed", json(without("grabSeed"))],
+    ["current version with a bad place", json({ ...rich, place: "moon" })],
   ];
 };
 
@@ -178,9 +193,10 @@ describe("readSave (design §5.0)", () => {
 
   describe("refuses a save from newer code", () => {
     for (const [name, raw] of [
-      ["version 7", '{"version":7}'],
+      ["version 8", '{"version":8}'],
+      ["version 8 with one key", '{"version":8,"x":1}'],
       ["version 99", '{"version":99,"x":1}'],
-      ["a full save marked version 7", JSON.stringify({ ...currentSaves.rich(), version: 7 })],
+      ["a full save marked version 8", JSON.stringify({ ...currentSaves.rich(), version: 8 })],
     ]) {
       it(name, () => {
         const storage = memoryStorage({ [saveKey]: raw });
@@ -225,6 +241,31 @@ describe("readSave (design §5.0)", () => {
     expect(load({ ...currentSaves.collared(), place: "trial", trial: null }).progress.place).toBe("trial");
   });
 
+  it("round-trips a named pup and a chosen start (contract C6)", () => {
+    for (const pup of [{ name: "ハナ", reading: null }, { name: "花子", reading: "はなこ" }, { name: "Pochi", reading: null }]) {
+      const save = { ...currentSaves.rich(), pup, start: "10" as const };
+      const storage = memoryStorage();
+      writeProgress(storage, saveKey, save);
+      expect(readSave(storage, saveKey, fixtureDay), pup.name).toEqual({ progress: save, trialReset: false, reset: false });
+    }
+  });
+
+  it("accepts every GradeId in chapter, studyGrade and start (R11)", () => {
+    for (const g of ["10", "9", "8", "準2", "準1", "1"] as const) {
+      expect(load({ ...currentSaves.rich(), chapter: g, studyGrade: g, start: g }).reset, g).toBe(false);
+    }
+  });
+
+  it("replaces a v6 save on the first write after the reset", () => {
+    const raw = JSON.stringify(v6Save(currentSaves.collared()));
+    const storage = memoryStorage({ [saveKey]: raw });
+    const { progress, reset } = readSave(storage, saveKey, fixtureDay);
+    expect(reset).toBe(true);
+    expect(progress).toEqual(newProgress(fixtureDay));
+    expect(saveUnlessBehind(storage, saveKey, progress, fixtureDay)).toBeNull();
+    expect(JSON.parse(storage.getItem(saveKey)!)).toMatchObject({ version: 7, chapter: "10", studyGrade: "10", pup: null, start: null });
+  });
+
   it("keeps unknown top-level keys (PD6)", () => {
     expect(load({ ...currentSaves.rich(), later: 1 }).progress).toMatchObject({ later: 1 });
   });
@@ -264,8 +305,22 @@ describe("readSave (design §5.0)", () => {
       ["missing brush.study", { ...rich, brush: (({ study: _s, ...brush }) => brush)(rich.brush) }],
       ["missing inventory.toys", { ...rich, inventory: (({ toys: _t, ...inventory }) => inventory)(rich.inventory) }],
       ["bad place", { ...rich, place: "moon" }],
-      ["chapter 8", { ...rich, chapter: 8 }],
-      ["bad studyGrade", { ...rich, studyGrade: 9 }],
+      ["missing pup", without("pup")],
+      ["missing start", without("start")],
+      ["numeric chapter 9", { ...rich, chapter: 9 }],
+      ["numeric chapter 10", { ...rich, chapter: 10 }],
+      ["chapter 準3", { ...rich, chapter: "準3" }],
+      ["numeric studyGrade", { ...rich, studyGrade: 10 }],
+      ["studyGrade 準3", { ...rich, studyGrade: "準3" }],
+      ["pup with a kanji name and no reading", { ...rich, pup: { name: "花子", reading: null } }],
+      ["pup with a digit", { ...rich, pup: { name: "ポチ2", reading: null } }],
+      ["pup with a reading on a kana name", { ...rich, pup: { name: "ハナ", reading: "はな" } }],
+      ["pup with katakana reading (not the validated value)", { ...rich, pup: { name: "花子", reading: "ハナコ" } }],
+      ["pup with surrounding spaces (not the validated value)", { ...rich, pup: { name: " ハナ", reading: null } }],
+      ["pup as a string", { ...rich, pup: "ハナ" }],
+      ["pup with no reading key", { ...rich, pup: { name: "ハナ" } }],
+      ["numeric start", { ...rich, start: 10 }],
+      ["start 準3", { ...rich, start: "準3" }],
       ["bad badge key", { ...rich, badges: { "collar-9": { day: 1, run: 1 } } }],
       ["current out of range", { ...active, trial: { ...run, current: run.order.length } }],
       ["invalid ink in pending.draft", { ...active, trial: { ...run, pending: { ...run.pending, draft: [[{ x: -1, y: 0 }]] } } }],
@@ -472,7 +527,7 @@ describe("validCurrent", () => {
   it("accepts only the current version", () => {
     const save = currentSaves.rich();
     expect(validCurrent(save)).toBe(true);
-    for (const version of [5, 7, "6", undefined]) expect(validCurrent({ ...save, version }), String(version)).toBe(false);
+    for (const version of [6, 8, "7", undefined]) expect(validCurrent({ ...save, version }), String(version)).toBe(false);
     for (const value of [null, [], "x", 6]) expect(validCurrent(value)).toBe(false);
   });
 });
@@ -527,8 +582,9 @@ describe("saveUnlessBehind", () => {
   // Step 16 review N1: a save written by newer code is never overwritten by this tab.
   describe("a stored save from a newer version", () => {
     for (const [name, raw] of [
-      ["version 7", JSON.stringify({ ...currentSaves.rich(), version: 7, garden: { future: true } })],
-      ["version 7 with nothing else", '{"version":7}'],
+      ["version 8", JSON.stringify({ ...currentSaves.rich(), version: 8, garden: { future: true } })],
+      ["version 8 with nothing else", '{"version":8}'],
+      ["version 8 with one key", '{"version":8,"x":1}'],
       ["version 99", '{"version":99,"x":1}'],
     ] as const) {
       it(`refuses to write over ${name} and leaves it in place`, () => {
@@ -540,17 +596,17 @@ describe("saveUnlessBehind", () => {
     }
 
     it("refuses under the playtest key too", () => {
-      const storage = memoryStorage({ [playtestSaveKey]: '{"version":7}' });
+      const storage = memoryStorage({ [playtestSaveKey]: '{"version":8}' });
       expect(() => saveUnlessBehind(storage, playtestSaveKey, currentSaves.rich(), fixtureDay)).toThrow(NewerSaveError);
-      expect(storage.getItem(playtestSaveKey)).toBe('{"version":7}');
+      expect(storage.getItem(playtestSaveKey)).toBe('{"version":8}');
     });
 
     it("refuseNewerSave lets this version, older versions, unreadable strings and an empty key through", () => {
-      for (const raw of [null, '{"version":6}', '{"version":5}', '{"version":4}', "{broken", '"just a string"', '{"version":"7"}']) {
+      for (const raw of [null, '{"version":7}', '{"version":6}', '{"version":5}', "{broken", '"just a string"', '{"version":"8"}']) {
         const storage = memoryStorage(raw === null ? {} : { [saveKey]: raw });
         expect(() => refuseNewerSave(storage, saveKey), String(raw)).not.toThrow();
       }
-      expect(saveVersion).toBe(6);
+      expect(saveVersion).toBe(7);
     });
   });
 
@@ -572,7 +628,7 @@ describe("storedAhead", () => {
   });
 
   it("is null for a save from newer code, and never throws", () => {
-    for (const raw of ['{"version":7}', JSON.stringify({ ...currentSaves.rich(), version: 99 })]) {
+    for (const raw of ['{"version":8}', '{"version":8,"x":1}', JSON.stringify({ ...currentSaves.rich(), version: 99 })]) {
       expect(storedAhead(memoryStorage({ [saveKey]: raw }), saveKey, currentSaves.fresh(), fixtureDay)).toBeNull();
     }
   });
@@ -650,8 +706,27 @@ describe("isBehind field rules", () => {
 
   it("is true when the stored save opened a later chapter", () => {
     const stored = base();
-    stored.chapter = 9;
+    stored.chapter = "9";
     expect(isBehind(base(), stored)).toBe(true);
+  });
+
+  it("compares chapters by gradeIndex: equal is not behind, nor is a tab further along", () => {
+    const stored = base();
+    expect(isBehind(base(), copy(stored))).toBe(false);
+    const nine = base();
+    nine.chapter = "9";
+    stored.chapter = "9";
+    expect(isBehind(nine, stored)).toBe(false);
+    expect(isBehind(nine, base())).toBe(false);
+  });
+
+  it("ignores pup and start: they are not progress", () => {
+    const stored = base();
+    stored.pup = { name: "ハナ", reading: null };
+    stored.start = "10";
+    expect(isBehind(base(), stored)).toBe(false);
+    expect(isBehind(stored, base())).toBe(false);
+    expect(storedAhead(memoryStorage({ [saveKey]: JSON.stringify(stored) }), saveKey, base(), fixtureDay)).toBeNull();
   });
 
   it("is true when the stored save holds a tool, a decoration or more memories this tab lacks", () => {

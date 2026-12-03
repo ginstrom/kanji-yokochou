@@ -39,7 +39,7 @@ const errand = (over: Partial<Errand> = {}): Errand => ({
 });
 const withBadge = (p: Progress): Progress => {
   p.badges[collarBadge] = { day: D, run: 1 };
-  p.chapter = 9;
+  p.chapter = "9";
   return p;
 };
 const ranTrial = (p: Progress, passedOn: number | null = null, finished = D): void => {
@@ -225,8 +225,19 @@ describe("states of single entries", () => {
 
   it("studio is hidden before the collar and does not show on chapter 9 without the badge", () => {
     const p = planted();
-    p.chapter = 9;
+    p.chapter = "9";
     expect(find(quests(p, D), "studio")).toBeUndefined();
+  });
+
+  it("studio shows with the badge at 9級 and any later chapter, never at 10級", () => {
+    for (const chapter of ["9", "8", "準2", "1"] as const) {
+      const p = withBadge(planted());
+      p.chapter = chapter;
+      expect(find(quests(p, D), "studio"), chapter).toBeDefined();
+    }
+    const ten = withBadge(planted());
+    ten.chapter = "10";
+    expect(find(quests(ten, D), "studio")).toBeUndefined();
   });
 
   it("the trial entry is hidden until the street opens", () => {
@@ -382,7 +393,7 @@ describe("targets and invariants", () => {
   it("takes only progress and day, and ignores any preview of a later chapter", () => {
     expect(quests.length).toBe(2);
     const p = planted();
-    p.chapter = 9;
+    p.chapter = "9";
     expect(find(quests(p, D), "studio")).toBeUndefined();
     p.painterPreview = true;
     expect(find(quests(p, D), "studio")).toBeUndefined();
@@ -403,7 +414,7 @@ describe("targets and invariants", () => {
     p.errand = null;
     p.trials = {};
     p.badges[collarBadge] = { day: D, run: 1 };
-    p.chapter = 9;
+    p.chapter = "9";
     p.homeDoor = "red";
     expect(summary(open(quests(p, D)))).toEqual(["sprout:tomorrow", "park:tomorrow", "brush:tomorrow"]);
     expect(hasNewQuest(p, D)).toBe(false);

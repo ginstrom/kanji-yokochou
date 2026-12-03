@@ -1,6 +1,7 @@
 import type { BrushMode } from "./brush";
 import type { Kanji10 } from "./curriculum";
 import { catalog } from "./catalog";
+import { atLeast } from "./chapters";
 import type { DecorationId, ToolId } from "./catalog";
 import { gardenRain, openingPlot, shopOpen } from "./garden";
 import { shujiFilter } from "./minigames/shuji-content";
@@ -205,7 +206,7 @@ function shop(p: Progress): Rule {
 }
 
 function studio(p: Progress): Rule {
-  if (p.chapter > 9 || !p.badges[collarBadge]) return null;
+  if (!atLeast(p.chapter, "9") || !p.badges[collarBadge]) return null;
   return { state: p.homeDoor !== null ? "done" : "new" };
 }
 

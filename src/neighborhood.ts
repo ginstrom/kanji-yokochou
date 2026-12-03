@@ -41,9 +41,10 @@ import { kanjivgHeader } from "./strokes";
 import { ruby } from "./scenes";
 import { canVisit, studioIsNew } from "./street";
 import { memoriesHtml } from "./toy-view";
-import type { Chapter, Discovery } from "./street";
+import type { Discovery } from "./street";
+import { gradeLabel } from "./chapters";
+import type { GradeId } from "./chapters";
 
-export const rankLabel = (number: Chapter) => `${number}${ruby("級", "きゅう")}`;
 export const promise = `いつか、${ruby("漢検", "かんけん")}１${ruby("級", "きゅう")}に${ruby("合格", "ごうかく")}する。`;
 export const classroom = ruby("習字教室", "しゅうじきょうしつ");
 
@@ -81,7 +82,7 @@ function portrait(speaker: Speaker, resting: string, talking: string, overlay = 
 
 export function mountNeighborhood(
   current: () => Progress,
-  chapter: () => Chapter,
+  chapter: () => GradeId,
   persist: () => void,
   visit: (place: Place) => void,
   follow: (target: QuestTarget) => void,
@@ -129,7 +130,7 @@ export function mountNeighborhood(
 
   function renderMap(preview: boolean, rainy: boolean): void {
     const state = current();
-    rank.innerHTML = `${preview ? '<span class="map-test">テスト</span>' : ""}${rankLabel(chapter())}`;
+    rank.innerHTML = `${preview ? '<span class="map-test">テスト</span>' : ""}${gradeLabel(chapter())}`;
     map.dataset.weather = rainy ? "rain" : "clear";
     for (const button of buttons) {
       const place = button.dataset.place as Pin;
@@ -317,7 +318,7 @@ export function mountNeighborhood(
   function renderNotebook(): void {
     const restore = notebook.open ? focusSpot() : null;
     const state = current();
-    notebookRank.innerHTML = rankLabel(state.chapter);
+    notebookRank.innerHTML = gradeLabel(state.chapter);
     notebookStamp.innerHTML = state.badges["collar-10"] ? collarStamp() : "";
     shown = [];
     const { visible, more, done } = splitQuests(quests(state, day()));

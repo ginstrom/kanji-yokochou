@@ -87,7 +87,7 @@ function garden(opening: Opening): Progress {
 export function passTrial(p: Progress, day: number): Progress {
   must(startRun(p, day), "startRun");
   while (p.trial) answer(p, day);
-  must(!!p.badges["collar-10"] && p.chapter === 9, "passing the trial");
+  must(!!p.badges["collar-10"] && p.chapter === "9", "passing the trial");
   return p;
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newProgress } from "./progress";
-import { isStreetOpen, studioIsNew } from "./street";
+import { canVisit, isStreetOpen, studioIsNew } from "./street";
 import { openingGarden } from "./test-support/fixtures/gardens";
 
 describe("isStreetOpen (v5 opening)", () => {
@@ -20,7 +20,7 @@ describe("studioIsNew", () => {
   it("is true while the badge is held and the door is unpainted", () => {
     const p = newProgress();
     p.badges["collar-10"] = { day: 200, run: 1 };
-    p.chapter = 9;
+    p.chapter = "9";
     expect(studioIsNew(p)).toBe(true);
   });
 
@@ -33,7 +33,17 @@ describe("studioIsNew", () => {
 
   it("is false for a chapter 9 save with no badge", () => {
     const p = newProgress();
-    p.chapter = 9;
+    p.chapter = "9";
     expect(studioIsNew(p)).toBe(false);
+  });
+});
+
+describe("canVisit studio", () => {
+  it("opens at 9級 and later, never at 10級", () => {
+    const p = newProgress();
+    expect(canVisit("studio", p, "10")).toBe(false);
+    expect(canVisit("studio", p, "9")).toBe(true);
+    expect(canVisit("studio", p, "8")).toBe(true);
+    expect(canVisit("studio", p, "1")).toBe(true);
   });
 });

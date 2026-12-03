@@ -304,7 +304,7 @@ export function finishRun(p: Progress, day: number): void {
 export function grantCollar(p: Progress, day: number, run: number): void {
   if (p.badges[collarBadge]) return;
   p.badges[collarBadge] = { day, run };
-  p.chapter = 9;
+  p.chapter = "9";
 }
 
 // ---------------------------------------------------------------- Suggestion and errand (design §4.3, §5.4, §5.5)

@@ -251,11 +251,11 @@ describe("toys and two tabs (rule 5a stays for tools and decorations)", () => {
   });
 });
 
-describe("save v6 (step 23b)", () => {
-  it("a new save is v6 with no toys, no memories and the given seed", () => {
+describe("toys in the current save (step 23b)", () => {
+  it("a new save is the current version with no toys, no memories and the given seed", () => {
     const a = newProgress(day, 1234);
-    expect(a.version).toBe(6);
-    expect(saveVersion).toBe(6);
+    expect(a.version).toBe(7);
+    expect(saveVersion).toBe(7);
     expect(a.inventory.toys).toEqual({});
     expect(a.memories).toEqual([]);
     expect(a.grabSeed).toBe(1234);
@@ -263,7 +263,7 @@ describe("save v6 (step 23b)", () => {
     expect(newProgress(day).grabSeed).toBe(newProgress(day).grabSeed);
   });
 
-  it("a v6 save round-trips its toys, memories and seed", () => {
+  it("a current save round-trips its toys, memories and seed", () => {
     const storage = memoryStorage();
     const a = p(99);
     a.inventory.toys = { balloon: 2 };
@@ -306,12 +306,12 @@ describe("save v6 (step 23b)", () => {
     }
   });
 
-  it("a stored v7 save is never overwritten", () => {
+  it("a stored v8 save is never overwritten", () => {
     const storage = memoryStorage();
-    storage.setItem("k", JSON.stringify({ version: 7 }));
+    storage.setItem("k", JSON.stringify({ version: 8 }));
     expect(() => refuseNewerSave(storage, "k")).toThrow(NewerSaveError);
     expect(() => saveUnlessBehind(storage, "k", p(), day)).toThrow(NewerSaveError);
-    storage.setItem("k", JSON.stringify({ ...p(), version: 6 }));
+    storage.setItem("k", JSON.stringify({ ...p(), version: 7 }));
     expect(() => refuseNewerSave(storage, "k")).not.toThrow();
   });
 });

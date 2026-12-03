@@ -1,11 +1,11 @@
+import { atLeast } from "./chapters";
+import type { GradeId } from "./chapters";
 import type { Garden } from "./garden";
 import type { Place, Progress } from "./progress";
 import type { SceneId } from "./scenes";
 
 export const discoveries = ["daikon", "frog"] as const;
 export type Discovery = (typeof discoveries)[number];
-
-export type Chapter = 10 | 9;
 
 export interface Street {
   metMugi: boolean;
@@ -17,7 +17,7 @@ export function isStreetOpen(garden: Garden): boolean {
   return garden.opening === "planted" || garden.opening === "sprout" || garden.opening === "delivered";
 }
 
-export function canVisit(place: Place, progress: Progress, chapter: Chapter): boolean {
+export function canVisit(place: Place, progress: Progress, chapter: GradeId): boolean {
   switch (place) {
     case "garden":
     case "review":
@@ -25,7 +25,7 @@ export function canVisit(place: Place, progress: Progress, chapter: Chapter): bo
     case "pond":
       return progress.raincoat.earned;
     case "studio":
-      return chapter <= 9;
+      return atLeast(chapter, "9");
     case "trial":
       return isStreetOpen(progress.garden) && (!!progress.trial || !progress.badges["collar-10"] || !!progress.errand);
     default:

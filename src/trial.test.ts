@@ -557,7 +557,7 @@ describe("trial rules", () => {
     it("grants once on a pass: badge, chapter 9, run closed, lastRun and record set", () => {
       const { p } = finishedPass();
       expect(p.badges).toEqual({ [collarBadge]: { day: day0, run: 1 } });
-      expect(p.chapter).toBe(9);
+      expect(p.chapter).toBe("9");
       expect(p.trial).toBeNull();
       expect(p.errand).toBeNull();
       const record = p.trials[trialId]!;
@@ -579,7 +579,7 @@ describe("trial rules", () => {
       // A second tab holding the pre-finish state finishes too: whichever save wins holds exactly one badge.
       answerItem(preFinish, last.id, good(last), day0);
       expect(preFinish.badges).toEqual(p.badges);
-      expect(preFinish.chapter).toBe(9);
+      expect(preFinish.chapter).toBe("9");
       expect(answerItem(preFinish, last.id, good(last), day0)).toBe("ignored");
       expect(preFinish.badges).toEqual({ [collarBadge]: { day: day0, run: 1 } });
     });
@@ -593,14 +593,14 @@ describe("trial rules", () => {
 
     it("ignores studyGrade and the existing chapter value", () => {
       const p = started();
-      (p as { studyGrade: number }).studyGrade = 9;
-      p.chapter = 9;
+      p.studyGrade = "9";
+      p.chapter = "9";
       play(p, day0);
       expect(p.badges[collarBadge]).toEqual({ day: day0, run: 1 });
-      expect(p.chapter).toBe(9);
+      expect(p.chapter).toBe("9");
       const q = planted();
       grantCollar(q, day0, 1);
-      expect(q.chapter).toBe(9);
+      expect(q.chapter).toBe("9");
     });
   });
 
@@ -706,12 +706,12 @@ describe("trial rules", () => {
       const open = planted();
       expect(canVisit("trial", open, open.chapter)).toBe(true);
       open.badges[collarBadge] = { day: 1, run: 1 };
-      expect(canVisit("trial", open, 9)).toBe(false);
+      expect(canVisit("trial", open, "9")).toBe(false);
       open.errand = errand();
-      expect(canVisit("trial", open, 9)).toBe(true);
+      expect(canVisit("trial", open, "9")).toBe(true);
       open.errand = null;
       open.trial = run();
-      expect(canVisit("trial", open, 9)).toBe(true);
+      expect(canVisit("trial", open, "9")).toBe(true);
     });
   });
 });

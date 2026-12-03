@@ -15,7 +15,9 @@ import { recordSceneExposure } from "./learning";
 import { shuji } from "./minigames/shuji";
 import type { MinigameTarget } from "./minigames/types";
 import type { Kanji10 } from "./curriculum";
-import { mountNeighborhood, rankLabel } from "./neighborhood";
+import { mountNeighborhood } from "./neighborhood";
+import { atLeast, gradeLabel } from "./chapters";
+import type { GradeId } from "./chapters";
 import { renderMailbox, renderOrder, renderStudioDoor } from "./paint";
 import {
   finishScene, markAttempt, newProgress, nextReview, playtestSaveKey, randomSeed, growOnVisit, readSave, saveKey,
@@ -106,7 +108,7 @@ try {
   // The default stays available when the browser blocks storage.
 }
 
-const chapter = () => previewRank ? 9 : progress.chapter;
+const chapter = (): GradeId => previewRank ? "9" : progress.chapter;
 // Step 06 (PD25): while a write answer is hidden, the masthead and toolbar show its kanji as kana (e.g. 「おと あり」).
 const chromeMask = createChromeMask(() => [
   document.querySelector(".masthead")!, toolbar, notebook, document.querySelector("#credits")!, document.querySelector("#inventory")!,
@@ -370,7 +372,7 @@ function renderPark(id: SceneId | null): string {
 function renderPaint(id: SceneId | null): string {
   if (id === "paint") return renderOrder(progress.paint);
 
-  if (chapter() <= 9) {
+  if (atLeast(chapter(), "9")) {
     title.innerHTML = `${ruby("家", "うち")}のポスト`;
     const { body, flower } = progress.mailbox;
     return `<p class="intro">おうちの ポストを すきな いろに ぬろう。</p>
@@ -435,8 +437,8 @@ function renderView(): void {
   toolbarNotebook.hidden = conversationReplay;
   restart.hidden = opening || conversationReplay || !progress.street.metMugi || brushing || trialing;
   advanceDay.hidden = opening || conversationReplay || !testEnabled;
-  previewChapter.hidden = opening || conversationReplay || !testEnabled || progress.chapter === 9;
-  previewChapter.innerHTML = `テスト：${rankLabel(previewRank ? 10 : 9)}の${ruby("地図", "ちず")}`;
+  previewChapter.hidden = opening || conversationReplay || !testEnabled || progress.chapter === "9";
+  previewChapter.innerHTML = `テスト：${gradeLabel(previewRank ? "10" : "9")}の${ruby("地図", "ちず")}`;
 
   if (opening) {
     continueMoveIn.innerHTML = replayingMoveIn ? `${ruby("戻", "もど")}る` : `${gardenTitle}へ`;

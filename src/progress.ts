@@ -8,7 +8,11 @@ import type { PaintColor, ReviewSceneId, SceneId } from "./scenes";
 import { emptyBrush, validBrush } from "./brush";
 import type { BrushProgress } from "./brush";
 import { discoveries } from "./street";
-import type { Chapter, Street } from "./street";
+import type { Street } from "./street";
+import { gradeIndex, isGradeId } from "./chapters";
+import type { GradeId } from "./chapters";
+import { validateName } from "./pup-name";
+import type { PupName } from "./pup-name";
 import { emptyLearning, validLearning } from "./learning";
 import type { LearningState } from "./learning";
 import { itemById } from "./curriculum-items";
@@ -47,12 +51,12 @@ export interface Placements {
 }
 
 export interface Progress {
-  version: 6;
+  version: 7;
   garden: Garden;
   place: Place;
   mapOpen: boolean;
   introSeen: boolean;
-  chapter: Chapter;
+  chapter: GradeId;
   attempts: Partial<Record<SceneId, ReadingAttempt>>;
   evidence: Partial<Record<SceneId, ReadingEvidence>>;
   reviews: Partial<Record<Skill, Review>>;
@@ -66,7 +70,7 @@ export interface Progress {
   lastReviewDay: number | null;
   brush: BrushProgress;
   street: Street;
-  studyGrade: 10;
+  studyGrade: GradeId;
   learning: LearningState;
   trial: TrialRun | null;
   trials: Partial<Record<TrialId, TrialRecord>>;
@@ -87,6 +91,10 @@ export interface Progress {
   memories: Memory[];
   /** The stable per-save seed of the daily おたのしみ ぶくろ (step 23b, v6): an unsigned 32-bit integer, never changed. */
   grabSeed: number;
+  /** The pup's name (player-onboarding v7); null until the player names it. Not progress: `isBehind` ignores it. */
+  pup: PupName | null;
+  /** The 級 the player started at (v7); null until onboarding is finished. Not progress: `isBehind` ignores it. */
+  start: GradeId | null;
 }
 
 /**
@@ -101,7 +109,7 @@ export function newProgress(day = 0, seed = seedFrom(`new:${day}`)): Progress {
     place: "garden",
     mapOpen: true,
     introSeen: false,
-    chapter: 10,
+    chapter: "10",
     attempts: {},
     evidence: {},
     reviews: {},
@@ -115,7 +123,7 @@ export function newProgress(day = 0, seed = seedFrom(`new:${day}`)): Progress {
     lastReviewDay: null,
     brush: emptyBrush(),
     street: { metMugi: false, greetingLine: null, discoveries: [] },
-    studyGrade: 10,
+    studyGrade: "10",
     learning: emptyLearning(),
     trial: null,
     trials: {},
@@ -130,6 +138,8 @@ export function newProgress(day = 0, seed = seedFrom(`new:${day}`)): Progress {
     notes: { backPay: null },
     memories: [],
     grabSeed: seed >>> 0,
+    pup: null,
+    start: null,
   };
 }
 
@@ -232,7 +242,7 @@ function validScenes(value: Record<string, unknown>): boolean {
   const { place, mapOpen, introSeen, chapter, attempts, evidence, reviews, raincoat, paint, reviewPaint, mailbox,
     homeDoor, painterPreview, activeReview, lastReviewDay, brush, street } = value;
   return places.some((entry) => entry === place) && typeof mapOpen === "boolean" && typeof introSeen === "boolean" &&
-    (chapter === 10 || chapter === 9) &&
+    isGradeId(chapter) &&
     record(attempts) && Object.entries(attempts).every(([key, attempt]) =>
       Object.hasOwn(scenes, key) && validAttempt(attempt)) &&
     record(evidence) && Object.entries(evidence).every(([key, item]) =>
@@ -273,6 +283,14 @@ const validNotes = (value: unknown): boolean => record(value) && (value.backPay 
 
 const validSeed = (value: unknown): boolean => Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 0xffffffff;
 
+/** Null, or a name exactly as `validateName` leaves it (so a stored name is always one the sheet could have saved). */
+function validPup(value: unknown): boolean {
+  if (value === null) return true;
+  if (!record(value) || typeof value.name !== "string" || !(value.reading === null || typeof value.reading === "string")) return false;
+  const result = validateName(value.name, value.reading ?? "");
+  return result.ok && result.value.name === value.name && result.value.reading === value.reading;
+}
+
 /**
  * The current save's full validation (player-onboarding PD6): every field `Progress` declares as required is present and
  * valid; only `daily` and `notes.backPayIds` may be absent. Unknown top-level keys are tolerated (and kept).
@@ -280,7 +298,8 @@ const validSeed = (value: unknown): boolean => Number.isSafeInteger(value) && (v
 export function validCurrent(value: unknown): boolean {
   if (!record(value) || value.version !== saveVersion) return false;
   const { inventory } = value;
-  return validScenes(value) && value.studyGrade === 10 && validLearning(value.learning) &&
+  return validScenes(value) && isGradeId(value.studyGrade) && validPup(value.pup) &&
+    (value.start === null || isGradeId(value.start)) && validLearning(value.learning) &&
     validTrialState(value.trial) && validTrialRecords(value.trials) && validBadges(value.badges) && validErrand(value.errand) &&
     validSrs(value.srs) && validRanks(value.ranks) && validGrants(value.grants) && validWallet(value.wallet) &&
     validInventory(inventory) && record(inventory) && validToys(inventory.toys) &&
@@ -412,7 +431,7 @@ export function isBehind(next: Progress, stored: Progress): boolean {
   if (stored.garden.sown > next.garden.sown) return true;
   if (stored.garden.harvested > next.garden.harvested) return true;
   if (Object.keys(stored.badges).some((badge) => !(badge in next.badges))) return true;
-  if (stored.chapter < next.chapter) return true;
+  if (gradeIndex(stored.chapter) > gradeIndex(next.chapter)) return true;
   const runs = (p: Progress) => p.trials[trialId]?.runs ?? 0;
   if (runs(stored) !== runs(next)) return runs(stored) > runs(next);
   // Equal finished counts: a stored trial-kind run is ahead unless this tab is in that same run. A trial-kind run
@@ -465,7 +484,7 @@ export function storedAhead(storage: Storage, key: string, progress: Progress, d
 }
 
 /** The save version this code writes. A stored save with a higher version came from newer code. */
-export const saveVersion = 6;
+export const saveVersion = 7;
 
 /** Thrown instead of overwriting a save written by newer code (step 16 review N1). */
 export class NewerSaveError extends Error {
