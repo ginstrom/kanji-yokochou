@@ -281,7 +281,7 @@ Record per-engine pass/fail and screenshots of the sheet at 320 × 568 (furigana
 
 ## 7. Execution record
 
-**Engineer, 2026-12-04, on `main` from `1569ff7`; commit `49f2f8e`.**
+**Engineer, 2026-12-04, on `main` from `1569ff7`; commit `7d6e483`.**
 
 Built: `src/onboarding.ts` (C7), `src/onboarding-view.ts` (`nameSheetHtml`, `nameErrorText`, `moveInLine` (N1), `moveInStageLabel` (N2), `mountOnboarding` with `render("name" | "grade")`), `#onboarding` and `#move-in-line` in `index.html`, the sheet styles in `src/neighborhood.css`, and the `main.ts` wiring (the sheet is drawn only when its step starts; N1 and N2 are set on every move-in render, including the 手帳 replay; はじめから focuses the sheet heading; `#onboarding-title` added to `visibleHeading()`).
 
@@ -313,3 +313,13 @@ Evidence: `.git/orchestrator/reports/player-onboarding/step05-qa.json` and `step
 **§A.6 strings added (all `provisional`, for the user's review):** はじめまして; この 子犬の 名前は？; 名前; ひらがな・カタカナ・漢字・ローマ字で 8文字まで; 名前の れい (hidden heading); 読み方（ひらがな）; 漢字の 名前には 読み方も 入れてね; the seven errors (名前を 入れてね, 8文字までに してね, 空白は 入れないでね, 使えない 文字が あるよ, 読み方も 入れてね, 読み方は ひらがなで 入れてね, 読み方は 12文字までに してね); 決める; N1 {名前}、一級を めざす。; N2 はちまきを した {名前}が 荷物を 運んでくる.
 
 **For later steps.** Step 06: `nameSheetHtml` already takes `mode: "rename"` and renders `#pup-cancel`; `mountOnboarding`'s listeners are delegated on the section, so a rename dialog can mount its own instance or reuse the handlers. `commitName` on a started save changes only `pup`. Older QA scripts that expect a fresh save to open on the move-in now see the sheet, as the index predicts.
+
+**Review round 1 (opus): clean, three notes** (`.git/orchestrator/reports/05-reviewer-1.md`, reruns #1475–1481). The coordinator rewrote the step's commits without trailers: code `7d6e483`, records `15da2d7` (hashes above updated). Each note got a browser case in `onboarding-step05-qa.mjs` first, because `mountOnboarding` has no DOM under Vitest. The red run is #1482 (Chromium) and #1486 (both engines).
+
+| Note | Red | Fix |
+| --- | --- | --- |
+| N1: `#pup-error` (a live region) was rewritten on every keystroke | 3 mutations for 3 inputs keeping the same error (#1482) | `showError` writes only when the error changes (`shownError`, reset on render). 0 mutations |
+| N2: two scripted clicks on 決める saved twice | 2 save writes (#1482) | `submit()` returns when the section is hidden. 1 write |
+| N3: the reading field and 決める are low at 320×568 | WebKit 320×568: after `focus()` the reading field ends at 582 px in a 568 px viewport (#1486); Chromium already scrolled it | `focusin` on a field calls `scrollIntoView({ block: "center" })`. The on-screen keyboard's overlap can't be reproduced headless, so it **stays on the user's real-phone check** (iOS and Android Japanese keyboards) |
+
+Reruns after the fixes: `npm test` #1487 (1250 passed), `check` #1488, `build` #1489, browser QA #1490 (424/424, Chromium and WebKit, WebKit preflight passed).

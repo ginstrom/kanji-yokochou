@@ -93,13 +93,17 @@ export function mountOnboarding(section: HTMLElement, deps: OnboardingDeps): Onb
   let composing = false;
   /** Fields the player has typed into: an emptied one may say so, an untouched one stays quiet. */
   const touched = new Set<string>();
+  /** The error `#pup-error` shows. The live region is written only when it changes, so it is not re-announced per key. */
+  let shownError: NameError | null = null;
 
   const field = (id: string) => section.querySelector<HTMLInputElement>(`#${id}`);
   const nameValue = () => field("pup-name")?.value ?? "";
   const readingValue = () => field("pup-reading")?.value ?? "";
   const showError = (error: NameError | null) => {
     const line = section.querySelector<HTMLElement>("#pup-error");
-    if (line) line.innerHTML = error ? errorText[error] : "";
+    if (!line || error === shownError) return;
+    shownError = error;
+    line.innerHTML = error ? errorText[error] : "";
   };
 
   /** Recomputes the sheet from the fields. `submitting` shows any error, else only those of a touched, non-empty field. */
@@ -125,6 +129,8 @@ export function mountOnboarding(section: HTMLElement, deps: OnboardingDeps): Onb
   }
 
   function submit() {
+    // Once committed, main hides the section: a second (scripted) click on the detached button must not save again.
+    if (section.hidden) return;
     const result = refresh(true);
     if (!result) return;
     if (!result.ok) {
@@ -138,6 +144,11 @@ export function mountOnboarding(section: HTMLElement, deps: OnboardingDeps): Onb
     deps.done();
   }
 
+  // Review N3: on a short screen the reading field and 決める sit low; WebKit's focus() leaves a field partly below
+  // the fold. Centre the focused field (the on-screen keyboard's overlap is checked on a real phone).
+  section.addEventListener("focusin", (event) => {
+    if (event.target instanceof HTMLInputElement) event.target.scrollIntoView({ block: "center" });
+  });
   section.addEventListener("compositionstart", () => { composing = true; });
   section.addEventListener("compositionend", (event) => {
     composing = false;
@@ -178,6 +189,7 @@ export function mountOnboarding(section: HTMLElement, deps: OnboardingDeps): Onb
     render(step) {
       composing = false;
       touched.clear();
+      shownError = null;
       if (step === "grade") {
         // The 級 picker is step 07; with the shipped registry this step is never reached.
         section.innerHTML = "";
