@@ -95,7 +95,7 @@ Classroom improvements include a comparison light table, scroll mounts, a seal c
 
 # Rewards and authorship
 
-Rank opens a new relationship and craft. Ordinary favors unlock particular seeds, pigments, garments, and materials. One plot can feed the greengrocer or supply flowers for the station. Let players move, repaint, and replant freely. Plants advance with visits and keep their progress during absences. The street should reveal its owner’s taste even when two players have the same rank.
+Rank opens a new relationship and craft. Ordinary favors unlock particular seeds, pigments, garments, and materials. One plot can feed the greengrocer or supply flowers for the station. Let players move, repaint, and replant freely. Plants advance with visits and keep their progress during absences. The street should reveal its owner’s taste even when two players have the same rank. The street should feel alive and fun, so players care about the cosmetics and prizes they earn to improve their surroundings.
 
 # Japanese text and LLM variations
 
