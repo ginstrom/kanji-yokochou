@@ -3,6 +3,7 @@ import {
   cover, dig, doorstepCells, fill, gardenRain, gridCells, growGarden, growPlots, harvest, lastRainBefore, newGarden, openingPlot,
   plotAt, sow, validGarden, water, waterGrowing,
 } from "./garden";
+import { shopAvailable } from "./garden";
 import type { Garden, Growth, Plot } from "./garden";
 import { newProgress } from "./progress";
 import type { Progress } from "./progress";
@@ -426,5 +427,24 @@ describe("a wet review counts as rain, lazily", () => {
     const next = growGarden(p, D + 1);
     expect(plotAt(next.garden, 2)).toMatchObject({ growth: 2, grewOn: D + 1, wateredOn: D - 3 });
     expect(growGarden(p, D).grew).toBe(0); // the day itself never grows
+  });
+});
+
+describe("shopAvailable (step 21 review B1)", () => {
+  const at = (opening: Garden["opening"], over: Partial<Progress> = {}): Progress => {
+    const p = newProgress(10);
+    p.garden = { ...p.garden, opening };
+    p.place = "garden";
+    p.mapOpen = false;
+    return Object.assign(p, over);
+  };
+
+  it("is true only in the garden, map closed, once the opening plant has sprouted", () => {
+    expect(shopAvailable(at("delivered"))).toBe(true);
+    expect(shopAvailable(at("sprout"))).toBe(true);
+    expect(shopAvailable(at("planted"))).toBe(false);
+    expect(shopAvailable(at("delivered", { place: "park" }))).toBe(false);
+    expect(shopAvailable(at("delivered", { place: "brush" }))).toBe(false);
+    expect(shopAvailable(at("delivered", { mapOpen: true }))).toBe(false);
   });
 });

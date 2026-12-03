@@ -346,7 +346,7 @@ export function backPay(p: Progress, day: number): GrantId[];                   
 export const shopOffers: readonly CatalogId[];   // §4.5 order: seeds, sprinkler, decorations
 export function buy(p: Progress, id: CatalogId): boolean;   // balance and uniqueness checked; spent += price
 // progress.ts (step 21, additive): the shop's pre-buy catch-up; null when not behind, never throws
-export function storedAhead(storage: Storage, key: string, progress: Progress, day: number): Progress | null;
+export function storedAhead(storage: Storage, key: string, progress: Progress, day: number): { progress: Progress; trialReset: boolean } | null;   // r1: readSave's result
 // rewards.ts (step 23)
 export type FrontSpot = "door" | "post" | "fence";
 export type Spot = { cell: number } | { front: FrontSpot };
@@ -356,7 +356,7 @@ export function unplace(p: Progress, id: DecorationId): boolean;
 
 `rewards.ts` imports only types from `garden.ts` (no runtime cycle); `garden.ts` may import `rewards.ts`.
 
-As built (step 21): `src/shop-view.ts` holds the sheet (`shopHtml`, `shopCopy`, `boughtLine`, `canBuy`, `mountShop`) in a `<dialog id="shop">` that is a chrome-mask root and is emptied on close. `garden.ts` exports `shopOpen(g)` (opening `sprout` or `delivered`): the one rule for the もちもの and 納屋 buttons, the picker's shop line and the `shop` quest. Before every purchase the shop calls `storedAhead` and, when the stored save is ahead, adopts it and buys nothing (the child taps again): two tabs that each bought one item of equal price have equal `spent`, which `isBehind` cannot order. `isBehind` is unchanged. Sections are stacked `<section>`s, so step 23b can add 「おたのしみ ぶくろ」 as another section. `balanceHtml(n, pop)` shows 「−n」 for a negative `pop`; `balancePop` still pops rises only.
+As built (step 21): `src/shop-view.ts` holds the sheet (`shopHtml`, `shopCopy`, `boughtLine`, `canBuy`, `mountShop`) in a `<dialog id="shop">` that is a chrome-mask root and is emptied on close. `garden.ts` exports `shopOpen(g)` (opening `sprout` or `delivered`): the one rule for the もちもの and 納屋 buttons, the picker's shop line and the `shop` quest. Review round 1: `shopAvailable(p)` (garden, map closed, `shopOpen`) is the one rule for the sheet being on screen; `mountShop` takes `available` and closes itself whenever a catch-up, a purchase's save or a `storage` event adopts a save elsewhere (a hidden write card's answer must never show over the desk). `main.ts` `adoptStored` is the single adopt path for the `storage` event and the shop's catch-up (resume, `trialReset` save and message, render). Before every purchase the shop calls `storedAhead` and, when the stored save is ahead, adopts it and buys nothing (the child taps again): two tabs that each bought one item of equal price have equal `spent`, which `isBehind` cannot order. `isBehind` is unchanged. Sections are stacked `<section>`s, so step 23b can add 「おたのしみ ぶくろ」 as another section. `balanceHtml(n, pop)` shows 「−n」 for a negative `pop`; `balancePop` still pops rises only.
 
 ### C14. Garden v5 and save v5 (step 16) — `src/garden.ts`, `src/progress.ts`
 

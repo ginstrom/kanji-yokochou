@@ -31,6 +31,8 @@ export const plotAt = (g: Garden, cell: number): Plot | undefined => g.plots.fin
 export const openingPlot = (g: Garden): Plot | undefined => (g.openingCell === null ? undefined : plotAt(g, g.openingCell));
 /** The garden shows もちもの, the shop and the balance once the opening plant has sprouted (steps 18 and 21). */
 export const shopOpen = (g: Garden): boolean => g.opening === "sprout" || g.opening === "delivered";
+/** The shop sheet may be on screen: in the garden, map closed, shop open (step 21 review B1). Anywhere else it closes. */
+export const shopAvailable = (p: Progress): boolean => p.place === "garden" && !p.mapOpen && shopOpen(p.garden);
 
 const inGrid = (cell: unknown): cell is number => Number.isInteger(cell) && (cell as number) >= 0 && (cell as number) < gridCells;
 const withPlot = (g: Garden, plot: Plot): Garden => ({ ...g, plots: g.plots.map((p) => (p.cell === plot.cell ? plot : p)) });

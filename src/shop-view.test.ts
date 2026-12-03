@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { balanceHtml } from "./balance-view";
 import { newProgress } from "./progress";
 import type { Progress } from "./progress";
 import { buy, shopOffers } from "./rewards";
-import { boughtLine, shopCopy, shopHtml } from "./shop-view";
+import { boughtLine, mountShop, shopCopy, shopHtml } from "./shop-view";
+import type { ShopDeps } from "./shop-view";
 import type { ShopState } from "./shop-view";
 
 /** Visible text, with a space where elements meet (ruby bases stay joined to their word). */
@@ -131,5 +132,138 @@ describe("むぎの 納屋 sheet (step 21)", () => {
     expect(plain(shopCopy.trowelHint)).toBe("初めて 収穫 すると もらえるよ");
     expect(plain(shopCopy.owned)).toBe("持っている");
     expect(plain(shopCopy.short(3))).toBe("あと 3");
+  });
+});
+
+/** A stand-in for the `<dialog>` (tests run without a DOM): enough for `mountShop`'s open, draw, clicks and close. */
+function fakeDialog() {
+  const listeners: Record<string, ((event: unknown) => void)[]> = {};
+  const focused: string[] = [];
+  const dialog = {
+    open: false,
+    innerHTML: "",
+    addEventListener(type: string, fn: (event: unknown) => void) { (listeners[type] ??= []).push(fn); },
+    showModal() { dialog.open = true; },
+    close() {
+      if (!dialog.open) return;
+      dialog.open = false;
+      for (const fn of listeners.close ?? []) fn({});
+    },
+    contains: () => true,
+    querySelector(selector: string) {
+      if (selector === ".shop-confirm") return dialog.innerHTML.includes('class="shop-confirm"') ? {} : null;
+      return dialog.innerHTML === "" ? null : { focus: () => focused.push(selector) };
+    },
+    /** Dispatches a click on a button with these data attributes. */
+    tap(data: Record<string, string>, attribute?: string) {
+      const button = { dataset: data, disabled: false, hasAttribute: (name: string) => name === attribute };
+      for (const fn of listeners.click ?? []) fn({ target: { closest: () => button } });
+    },
+  };
+  return { dialog, focused };
+}
+
+describe("mountShop leaves with the garden (step 21 review B1)", () => {
+  let clock = 0;
+  beforeEach(() => {
+    clock = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => (clock += 1000)); // every tap is past the 400 ms guard
+    vi.useFakeTimers({ toFake: ["setTimeout"] }); // performance.now stays the spy above
+  });
+  afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
+  /** A tab in the garden with 60 どんぐり. `other` is what another tab saved: catching up adopts it when set. */
+  function setup(other: Progress | null = null) {
+    let progress = rich(60);
+    progress.garden = { ...progress.garden, opening: "delivered" };
+    progress.place = "garden";
+    progress.mapOpen = false;
+    const { dialog, focused } = fakeDialog();
+    const fallback = { focus: vi.fn() };
+    const shopButton = { focus: vi.fn() };
+    const calls = { changed: 0, persist: 0 };
+    let onPersist: (() => void) | null = null;
+    const deps: ShopDeps = {
+      current: () => progress,
+      catchUp: () => {
+        if (!other) return false;
+        progress = other;
+        other = null;
+        return true;
+      },
+      persist: () => { calls.persist++; onPersist?.(); return true; },
+      changed: () => { calls.changed++; },
+      available: () => progress.place === "garden" && !progress.mapOpen && progress.garden.opening === "delivered",
+      opener: () => (progress.place === "garden" ? shopButton as unknown as HTMLElement : fallback as unknown as HTMLElement),
+    };
+    const view = mountShop(dialog as unknown as HTMLDialogElement, deps);
+    return { view, dialog, focused, fallback, shopButton, calls, setOther: (o: Progress) => { other = o; }, set: (p: Progress) => { progress = p; },
+      persistAdopts: (p: Progress) => { onPersist = () => { progress = p; }; } };
+  }
+  /** Another tab's save: on a 花 write card at the desk (or elsewhere), and ahead. */
+  const elsewhere = (place: Progress["place"]): Progress => {
+    const p = rich(80);
+    p.garden = { ...p.garden, opening: "delivered" };
+    p.place = place;
+    p.mapOpen = false;
+    return p;
+  };
+
+  it("does not open when catching up moved this tab out of the garden; focus goes to the page", () => {
+    const t = setup(elsewhere("park"));
+    t.view.open();
+    expect(t.dialog.open).toBe(false);
+    expect(t.dialog.innerHTML).toBe("");
+    expect(t.fallback.focus).toHaveBeenCalled();
+  });
+
+  it("closes and empties itself when confirm's catch-up adopts a save at the desk: no 花 left in the page", () => {
+    const t = setup();
+    t.view.open();
+    t.dialog.tap({ shopBuy: "scarecrow" });
+    expect(t.dialog.innerHTML).toContain("shop-confirm");
+    t.setOther(elsewhere("brush"));
+    t.dialog.tap({ shopConfirm: "scarecrow" });
+    expect(t.dialog.open).toBe(false);
+    expect(t.dialog.innerHTML).toBe("");
+    expect(t.calls.persist).toBe(0);
+    vi.runAllTimers();
+    expect(t.fallback.focus).toHaveBeenCalled();
+  });
+
+  it("stays open and redraws, then re-masks, when the adopted save is still in the garden", () => {
+    const t = setup();
+    t.view.open();
+    t.dialog.tap({ shopBuy: "scarecrow" });
+    const other = elsewhere("garden");
+    other.inventory.decorations.push("scarecrow");
+    t.setOther(other);
+    t.dialog.tap({ shopConfirm: "scarecrow" });
+    expect(t.dialog.open).toBe(true);
+    expect(t.dialog.innerHTML).toContain("持っている");
+    expect(t.dialog.innerHTML).not.toContain("まいど");
+    expect(t.calls.changed).toBe(1);
+    expect(t.calls.persist).toBe(0);
+  });
+
+  it("closes when the save it adopts while saving the purchase is elsewhere", () => {
+    const t = setup();
+    t.view.open();
+    t.dialog.tap({ shopBuy: "lantern" });
+    t.persistAdopts(elsewhere("brush"));
+    t.dialog.tap({ shopConfirm: "lantern" }); // buys, then persist adopts another tab's newer save at the desk
+    expect(t.calls.persist).toBe(1);
+    expect(t.dialog.open).toBe(false);
+    expect(t.dialog.innerHTML).toBe("");
+  });
+
+  it("refresh closes the sheet when a storage event moved this tab away, and redraws it otherwise", () => {
+    const t = setup();
+    t.view.open();
+    t.view.refresh();
+    expect(t.dialog.open).toBe(true);
+    t.set(elsewhere("paint"));
+    t.view.refresh();
+    expect(t.dialog.open).toBe(false);
   });
 });

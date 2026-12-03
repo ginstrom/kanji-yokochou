@@ -107,8 +107,10 @@ export interface ShopDeps {
   persist: () => boolean;
   /** After a purchase: redraw the page under the sheet (the garden's balance, the picker) and re-apply the chrome mask. */
   changed: () => void;
-  /** The 「むぎの 納屋」 button to return focus to; it may have been redrawn since the sheet opened. */
+  /** Where focus goes when the sheet closes: the 「むぎの 納屋」 button, or the page's heading once this tab left the garden. */
   opener: () => HTMLElement | null;
+  /** True while the sheet may be shown (`shopAvailable`). After adopting another tab's save elsewhere it closes. */
+  available: () => boolean;
 }
 
 export interface ShopView {
@@ -142,9 +144,12 @@ export function mountShop(dialog: HTMLDialogElement, deps: ShopDeps): ShopView {
     button.disabled = true; // synchronously: a repeat activation finds it disabled before anything else runs
     state.confirm = null;
     if (deps.catchUp()) {
-      // Another tab saved first: this tab now shows that save and buys nothing.
+      // Another tab saved first: this tab now shows that save and buys nothing. If that save is somewhere else (a write
+      // card, the park), the sheet closes: drawn over a masked page it would show a hidden answer (review B1).
       state = { confirm: null, line: null, pop: 0 };
+      if (!stillHere()) return;
       draw("#shop-title");
+      deps.changed();
       return;
     }
     const progress = deps.current();
@@ -157,8 +162,16 @@ export function mountShop(dialog: HTMLDialogElement, deps: ShopDeps): ShopView {
     const adopted = deps.current() !== progress;
     // An adopted save means the purchase did not land in this tab: no thanks, and the sheet shows the stored save.
     state = adopted || !saved ? { confirm: null, line: null, pop: 0 } : { confirm: null, line: boughtLine(id), pop: balance(progress) - before };
-    deps.changed();
+    if (!stillHere()) return;
     draw("#shop-title");
+    deps.changed(); // after the draw, so the chrome mask sees the sheet as drawn
+  }
+
+  /** Closes the sheet unless it may stay (`available`); true when it stays. */
+  function stillHere(): boolean {
+    if (deps.available()) return true;
+    if (dialog.open) dialog.close();
+    return false;
   }
 
   dialog.addEventListener("click", (event) => {
@@ -194,13 +207,18 @@ export function mountShop(dialog: HTMLDialogElement, deps: ShopDeps): ShopView {
     open() {
       if (dialog.open) return;
       deps.catchUp(); // a tab that missed another tab's save shows the stored balance and items
+      if (!deps.available()) {
+        // That save is somewhere else: the page now shows it, so the sheet stays shut and focus goes to the page.
+        deps.opener()?.focus({ preventScroll: true });
+        return;
+      }
       state = { confirm: null, line: null, pop: 0 };
       draw(null);
       dialog.showModal();
       dialog.querySelector<HTMLElement>("#shop-title")!.focus({ preventScroll: true });
     },
     refresh() {
-      if (!dialog.open) return;
+      if (!dialog.open || !stillHere()) return;
       state.line = null;
       draw(state.confirm === null ? null : ".shop-no");
     },

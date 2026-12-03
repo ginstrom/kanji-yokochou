@@ -238,3 +238,31 @@ For later steps:
 - Step 22 and 23 replace the placeholder icons through `catalog` art.
 - Step 23b can add 「おたのしみ ぶくろ」 as a fourth `<section>` in `shopHtml`.
 - Step 23b removes items, so it must revisit rule 5a (already noted in the 23b row).
+
+**Review round 1 (engineer opus, 2026-12-04).** Report: `.git/orchestrator/reports/21-step21-reviewer-1.md`.
+
+- **B1 (fixed).** A stale tab that adopted another tab's save on a write card, or in the park, left the shop drawn over that page.
+  - New `garden.ts` `shopAvailable(p)` (garden, map closed, `shopOpen`).
+  - `mountShop` takes `available` and closes itself (and empties) when:
+    - `open()`'s catch-up lands elsewhere (it never opens, and focus goes to the page);
+    - confirm's catch-up lands elsewhere;
+    - the purchase's `persist()` adopts a save elsewhere;
+    - `refresh()` runs after a `storage` event.
+  - When the sheet stays, it redraws and then calls `changed()` (re-mask).
+  - `main.ts` focus fallback: the first visible of the 「むぎの 納屋」 button, `#card-heading`, `#brush-title`, `#trial-title`, `#errand-title` or `#map-title`, in that priority order. The hidden garden button no longer wins, so focus is never left on `<body>`.
+  - Tests: five fake-dialog `mountShop` tests in `shop-view.test.ts`. All five fail against the round-0 `shop-view.ts` (run with the old file swapped in) and pass now. `shopAvailable` has tests in `garden.test.ts`.
+  - QA section 8 on both engines: confirm → 花 write card, and open → park. The sheet is closed and empty, nothing is bought, no 花 is visible, and focus is on `#card-heading` or `#errand-title`, including after Escape.
+- **N2 (fixed).** `storedAhead` now returns `readSave`'s `{ progress, trialReset }`. `main.ts` `adoptStored` is shared by the `storage` handler and `catchUp`: resume, save the sanitized run with its message, then render. Unit test in `rewards.test.ts`.
+- **N3 (fixed).** `.shop-name` uses `word-break: keep-all` with a `minmax(min-content, 1fr)` name column. At ≤ 360 px the row padding and gaps are tighter and the name is 0.92rem. QA checks that スプリンクラー is on one line and that no name overlaps its price, at 320 and 390. There is no horizontal scroll.
+- **N1 (no change).** Two confirms dispatched truly at once in two tabs can drop one of the two purchases. The dropped purchase is never charged, so nothing is overspent or duplicated (reviewer #1131 P4).
+
+Runs (label `21 engineer r2`):
+- #1149 `npm test`: 1023 passed.
+- #1150 check: 0.
+- #1151 build: 0.
+- #1152 sprites:check: 0.
+- #1153 content:check: 0.
+- step21-qa at 320 and 390, reduced motion on and off, on my own preview at port 4822 (stopped afterwards):
+  - Chromium #1147: ALL PASSED.
+  - WebKit via awake.sh #1148: ALL PASSED.
+- #1145 and #1143 failed on the focus fallback while I fixed it (document order, then the hidden garden button).

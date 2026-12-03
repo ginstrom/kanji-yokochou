@@ -461,13 +461,19 @@ h2 {
 #shop h3 { margin: 12px 0 6px; font-size: 0.95rem; }
 .shop-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .shop-row {
-  display: grid; grid-template-columns: 32px minmax(0, 1fr) auto 5.2em; align-items: center; gap: 4px 8px;
+  display: grid; grid-template-columns: 32px minmax(min-content, 1fr) auto 5.2em; align-items: center; gap: 4px 8px;
   min-height: 56px; padding: 4px 8px; border: 1px solid #d8c9a6; border-radius: 6px; background: #f6ecda; font-weight: 650;
 }
 .shop-info { grid-template-columns: 32px minmax(0, 1fr); }
 .shop-info .shop-note { grid-column: 2; font-size: 0.86rem; font-weight: 600; color: #68574a; }
 .shop-art { image-rendering: pixelated; }
-.shop-name { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+/* Names wrap only at their spaces (たぬきの / 置物), never inside a word such as スプリンクラー (review N3). */
+.shop-name { word-break: keep-all; overflow-wrap: normal; line-height: 1.5; }
+@media (max-width: 360px) {
+  .shop-body { padding-inline: 8px; }
+  .shop-row { gap: 4px 6px; padding: 4px 6px; }
+  .shop-name { font-size: 0.92rem; }
+}
 .shop-price { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
 .shop-price img { image-rendering: pixelated; }
 .shop-buy { min-height: 44px; min-width: 44px; padding: 0 6px; font-size: 0.92rem; white-space: nowrap; }

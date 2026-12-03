@@ -8,7 +8,7 @@ import { cueIfSound, makeDialogueSound } from "./dialogue-sound";
 import { gardenTitle, mountGarden } from "./garden-view";
 import { mountInventory } from "./inventory-view";
 import { mountShop } from "./shop-view";
-import { gardenRain, openingPlot, shopOpen, waterGrowing } from "./garden";
+import { gardenRain, openingPlot, shopAvailable, waterGrowing } from "./garden";
 import { choiceButtons } from "./choice-buttons";
 import { recordSceneExposure } from "./learning";
 import { shuji } from "./minigames/shuji";
@@ -170,8 +170,7 @@ const shop = mountShop(document.querySelector<HTMLDialogElement>("#shop")!, {
   catchUp: () => {
     const newer = storedAhead(localStorage, progressKey, progress, day);
     if (!newer) return false;
-    adopt(newer);
-    render();
+    adoptStored(newer);
     return true;
   },
   persist: () => persist(),
@@ -179,7 +178,11 @@ const shop = mountShop(document.querySelector<HTMLDialogElement>("#shop")!, {
     if (progress.place === "garden" && !progress.mapOpen) gardenView.refresh();
     maskChrome();
   },
-  opener: () => actions.querySelector<HTMLElement>("[data-shop]"),
+  // The shop button, or, once an adopted save left the garden, the heading that page shows (never <body>).
+  // The garden's button stays in #actions while the desk covers it, so only a visible candidate counts.
+  opener: () => ["#actions [data-shop]", "#card-heading", "#brush-title", "#trial-title", "#errand-title", "#map-title"]
+    .map((selector) => document.querySelector<HTMLElement>(selector)).find((e) => !!e && e.getClientRects().length > 0) ?? null,
+  available: () => shopAvailable(progress),
 });
 let shownScene: SceneId | null = null;
 
@@ -232,6 +235,18 @@ function persist(force = false): boolean {
     saveStatus.textContent = error instanceof NewerSaveError ? unreadableMessage : "きろく できなかったよ。";
     return false;
   }
+}
+
+/**
+ * Adopts another tab's save read from storage (the `storage` event, or the shop's catch-up): resumes a visit, saves a
+ * sanitized trial run once with its message, and re-renders the page (which re-applies the chrome mask).
+ */
+function adoptStored(loaded: { progress: Progress; trialReset: boolean }): void {
+  adopt(loaded.progress);
+  const resumed = resumeVisit();
+  if (loaded.trialReset) persistTrialReset();
+  else if (resumed) persist();
+  render();
 }
 
 /** Replaces this tab's progress with a save read from storage and clears transient messages. */
@@ -758,14 +773,8 @@ window.addEventListener("storage", (event) => {
   } else if (event.key === progressKey) {
     try {
       day = clock.today();
-      const loaded = readSave(localStorage, progressKey, day);
-      adopt(loaded.progress);
-      const resumed = resumeVisit();
-      if (loaded.trialReset) persistTrialReset();
-      else if (resumed) persist();
-      render();
-      if (progress.place === "garden" && !progress.mapOpen && shopOpen(progress.garden)) shop.refresh();
-      else shop.close();
+      adoptStored(readSave(localStorage, progressKey, day));
+      shop.refresh(); // redraws in the garden; anywhere else the sheet closes
     } catch {
       backupUnreadableSave(localStorage, progressKey);
       saveStatus.textContent = unreadableMessage;

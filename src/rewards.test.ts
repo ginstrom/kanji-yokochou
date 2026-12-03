@@ -5,7 +5,7 @@ import { addSeeds, backPay, balance, buy, earn, grant, owns, seedCount, shopOffe
 import type { CatalogId } from "./catalog";
 import trialSource from "./trial.ts?raw";
 import { memoryStorage } from "./test-support/memory-storage";
-import { v3BadgedSave, v3BrushedSave, v5Saves } from "./test-support/fixtures/saves";
+import { fixtureDay, v3BadgedSave, v3BrushedSave, v3Save, v5Saves } from "./test-support/fixtures/saves";
 
 const p = () => newProgress(10);
 
@@ -581,8 +581,8 @@ describe("purchases and two tabs (step 21)", () => {
     const { storage, a, b } = tabs();
     buy(a, "scarecrow");
     saveUnlessBehind(storage, "k", a, 10);
-    const adopted = storedAhead(storage, "k", b, 10);
-    expect(adopted).not.toBeNull();
+    const adopted = storedAhead(storage, "k", b, 10)?.progress;
+    expect(adopted).toBeDefined();
     expect(adopted!.inventory.decorations).toEqual(["scarecrow"]);
     expect(buy(adopted!, "scarecrow")).toBe(false);
     expect(balance(adopted!)).toBe(0);
@@ -602,6 +602,20 @@ describe("purchases and two tabs (step 21)", () => {
     expect(storedAhead(storage, "k", p(), 10)).toBeNull();
     storage.setItem("k", "{oops");
     expect(storedAhead(storage, "k", p(), 10)).toBeNull();
+  });
+
+  it("storedAhead passes on readSave's trialReset, so the caller saves the sanitized run and shows the message (review N2)", () => {
+    const storage = memoryStorage();
+    const save = v3Save();
+    storage.setItem("k", JSON.stringify({ ...save, trial: { ...save.trial, order: [...save.trial.order.slice(0, 7), "t10-order-gone-01"] } }));
+    const ahead = storedAhead(storage, "k", newProgress(fixtureDay), fixtureDay);
+    expect(ahead).not.toBeNull();
+    expect(ahead!.trialReset).toBe(true);
+    expect(ahead!.progress.trial).toBeNull();
+    const { storage: s2, a } = tabs();
+    buy(a, "flower");
+    saveUnlessBehind(s2, "k", a, 10);
+    expect(storedAhead(s2, "k", p(), 10)?.trialReset).toBe(false);
   });
 
   it("different items at equal spent (ちょうちん 40 vs seeds): isBehind alone loses one; the pre-buy check keeps both", () => {
@@ -630,7 +644,7 @@ describe("purchases and two tabs (step 21)", () => {
       const { storage, a, b } = tabs(100);
       buy(a, "red-flower");
       saveUnlessBehind(storage, "k", a, 10);
-      const fresh = storedAhead(storage, "k", b, 10) ?? b;
+      const fresh = storedAhead(storage, "k", b, 10)?.progress ?? b;
       expect(buy(fresh, "blue-flower")).toBe(true);
       expect(saveUnlessBehind(storage, "k", fresh, 10)).toBeNull();
       expect(stored(storage).inventory.seeds).toEqual({ "red-flower": 1, "blue-flower": 1 });
@@ -651,7 +665,7 @@ describe("purchases and two tabs (step 21)", () => {
     const { storage, a, b } = tabs();
     buy(a, "scarecrow");
     saveUnlessBehind(storage, "k", a, 10);
-    const fresh = storedAhead(storage, "k", b, 10)!;
+    const fresh = storedAhead(storage, "k", b, 10)!.progress;
     expect(buy(fresh, "lantern")).toBe(false);
     expect(fresh.wallet.spent).toBe(60);
   });
