@@ -11,6 +11,7 @@ import type { Kanji10 } from "./curriculum";
 import { attachInkInput, drawInk, paintInk } from "./ink-pad";
 import type { MinigameDeps, MinigameView } from "./minigames/types";
 import type { Okeiko } from "./minigames/shuji";
+import { balancePop } from "./balance-view";
 import { chipFor, clearedLine, emptyLine, queueLine } from "./minigames/shuji";
 import { writeCopy, writePrompt } from "./minigames/write-card";
 import { maskTarget, plainText } from "./minigames/mask";
@@ -231,6 +232,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
   modelCtx.scale(model.width / plane, model.height / plane);
 
   const queue = $("#okeiko-queue");
+  const balance = balancePop();
   const card = $("#okeiko-card");
   const chip = $("#card-chip");
   const characterLabel = $("#brush-character");
@@ -537,7 +539,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
     tabButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.tab === tab)));
     wallHost.hidden = !onWall;
     queue.hidden = onWall;
-    put(queue, queueLine(okeiko.remaining()));
+    put(queue, `${queueLine(okeiko.remaining())} ${balance.html(okeiko.balance())}`);
     put(toast, !onWall || wallToast ? okeiko.toast() ?? "" : "");
     card.hidden = onWall || screen !== "card";
     rest.hidden = onWall || screen !== "rest";

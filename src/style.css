@@ -414,6 +414,23 @@ h2 {
 .seed-sheet .quiet-button { min-height: 48px; }
 .picker-empty { color: var(--muted); font-size: 0.92rem; line-height: 1.6; }
 .inventory-button { display: block; width: 100%; min-height: 48px; margin-top: 10px; }
+.garden-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.garden-tools .inventory-button { flex: 1 1 140px; width: auto; }
+
+/* どんぐり balance and 「+n」 (step 19) */
+.balance { position: relative; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-weight: 800; }
+.balance-icon { image-rendering: pixelated; flex: none; }
+.garden-tools .balance { margin-top: 10px; color: #4a3b2c; }
+.toast-points { margin-left: 4px; color: #8a4a1c; font-weight: 800; white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.balance-pop { display: none; position: absolute; left: 100%; top: -2px; margin-left: 4px; color: #8a4a1c; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .balance-pop { display: inline-block; animation: balance-pop 1.4s ease-out forwards; }
+}
+@keyframes balance-pop {
+  from { opacity: 1; transform: translateY(2px); }
+  to { opacity: 0; transform: translateY(-12px); }
+}
 
 /* もちもの (step 18) */
 #inventory {

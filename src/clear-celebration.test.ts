@@ -10,21 +10,21 @@ const shown = { kanji: true };
 
 describe("celebration (CN0, CN5)", () => {
   it("is null unless a tier was cleared, and a capped check is not a clear", () => {
-    expect(celebration({ cleared: null, capped: false }, visit("queue"), shown)).toBeNull();
-    expect(celebration({ cleared: null, capped: true }, visit("queue"), shown)).toBeNull();
+    expect(celebration({ cleared: null, capped: false, acorns: 0 }, visit("queue"), shown)).toBeNull();
+    expect(celebration({ cleared: null, capped: true, acorns: 0 }, visit("queue"), shown)).toBeNull();
   });
   it("names the tier, the kanji and picks the buttons by where the visit came from", () => {
     for (const source of ["queue", "new"] as const) {
-      expect(celebration({ cleared: "C", capped: false }, visit(source), shown))
+      expect(celebration({ cleared: "C", capped: false, acorns: 0 }, visit(source), shown))
         .toEqual({ kanji: "雨", rank: "C", showKanji: true, wall: "wall", next: "next" });
     }
-    expect(celebration({ cleared: "D", capped: false }, visit("focus"), shown))
+    expect(celebration({ cleared: "D", capped: false, acorns: 0 }, visit("focus"), shown))
       .toEqual({ kanji: "雨", rank: "D", showKanji: true, wall: "back", next: "return" });
   });
   it("shows the kanji on a write card only once the desk shows it", () => {
     const write = visit("queue", "雨:write");
-    expect(celebration({ cleared: "D", capped: false }, write, { kanji: false })?.showKanji).toBe(false);
-    expect(celebration({ cleared: "D", capped: false }, write, { kanji: true })?.showKanji).toBe(true);
+    expect(celebration({ cleared: "D", capped: false, acorns: 0 }, write, { kanji: false })?.showKanji).toBe(false);
+    expect(celebration({ cleared: "D", capped: false, acorns: 0 }, write, { kanji: true })?.showKanji).toBe(true);
   });
 });
 
@@ -54,7 +54,7 @@ describe("celebration copy and confetti (CN1, CN4)", () => {
 
 describe("panelContent (review round 2, finding 1)", () => {
   it("names the kanji only while shown, and holds nothing when hidden", () => {
-    const c = celebration({ cleared: "D", capped: false }, visit("queue"), shown)!;
+    const c = celebration({ cleared: "D", capped: false, acorns: 0 }, visit("queue"), shown)!;
     const open = panelContent(c);
     expect(open.label).toContain("雨");
     expect(open.heading).toContain("雨");

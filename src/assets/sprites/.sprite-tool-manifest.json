@@ -1,6 +1,7 @@
 {
   "targets": {
     "frames:sprites": [
+      "acorn.png",
       "badge_water.png",
       "brush_teacher.png",
       "bud_blue_flower.png",

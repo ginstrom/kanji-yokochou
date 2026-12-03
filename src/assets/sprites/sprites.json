@@ -1,4 +1,35 @@
 {
+  "acorn": {
+    "anchor": [
+      6,
+      6
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      0,
+      10,
+      12
+    ],
+    "canvas": "mini",
+    "display_scale": 2,
+    "file": "acorn.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          0,
+          10,
+          12
+        ],
+        "file": "acorn.png"
+      }
+    },
+    "size": [
+      12,
+      12
+    ]
+  },
   "badge_water": {
     "anchor": [
       8,

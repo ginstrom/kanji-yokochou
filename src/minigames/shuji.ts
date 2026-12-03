@@ -7,6 +7,7 @@ import { celebration } from "../clear-celebration";
 import type { ClearCelebration } from "../clear-celebration";
 import { createSession, gradedToday, peek, reveal } from "../play";
 import type { AttemptResult, CommitResult } from "../play";
+import { gainHtml } from "../balance-view";
 import { barChange, firstAttemptLine, isFirstAttempt, praiseLine } from "../rank-bar";
 import type { BarChange } from "../rank-bar";
 import { practiceRanks, rankOf, traceCapped } from "../ranks";
@@ -49,9 +50,11 @@ function dayCount(n: number): string {
 
 export function toastFor(result: CommitResult, day: number): string {
   const days = result.due - day;
-  if (days <= 0) return `また すぐ ${appears}`;
-  if (days === 1) return `${ruby("明日", "あした")} また ${appears}`;
-  return `${dayCount(days)}${ruby("後", "ご")}に また ${appears}`;
+  const when = days <= 0 ? `また すぐ ${appears}`
+    : days === 1 ? `${ruby("明日", "あした")} また ${appears}`
+    : `${dayCount(days)}${ruby("後", "ご")}に また ${appears}`;
+  // 「+n」 only when the commit paid: once per card per day, plus the daily bonus when it emptied the queue.
+  return result.points > 0 ? `${when} ${gainHtml(result.points)}` : when;
 }
 
 export function queueLine({ due, fresh }: { due: number; fresh: number }): string {
@@ -128,6 +131,8 @@ export interface Okeiko {
   hiddenTarget(): Kanji10 | null;
   today(): { cards: number; cleared: { kanji: Kanji10; rank: PracticeRank }[] };
   remaining(): { due: number; fresh: number };
+  /** どんぐり earned − spent (step 19). */
+  balance(): number;
 }
 
 const kanjiOf = (visit: Visit): Kanji10 => visit.card.split(":")[0] as Kanji10;
@@ -247,7 +252,7 @@ export function createOkeiko(deps: MinigameDeps,
       capped = result.capped;
       if (result.cleared) {
         b.passedRank = result.cleared;
-        clearLine = `${kanjiRuby(kanji)} ${result.cleared} クリア！`;
+        clearLine = `${kanjiRuby(kanji)} ${result.cleared} クリア！${result.acorns > 0 ? ` ${gainHtml(result.acorns)}` : ""}`;
       }
       const first = isFirstAttempt(entry, scored, welcomed.has(kanji));
       change = barChange(before, rankOf(deps.current().ranks, game, kanji), result, okeiko.capHint(), game, first);
@@ -350,6 +355,7 @@ export function createOkeiko(deps: MinigameDeps,
     },
     today: () => ({ cards: gradedToday(deps.current(), game, deps.day()), cleared: session().today().cleared }),
     remaining: () => session().remaining(),
+    balance: () => session().balance(),
   };
 
   // The chrome outside the desk (toolbar, masthead) masks the same target (PD25): report it after every change.

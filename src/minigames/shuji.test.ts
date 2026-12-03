@@ -20,6 +20,7 @@ import { newAllowance } from "../scheduler";
 import { recordAnswer } from "../learning";
 import { items } from "../curriculum-items";
 import { ruby } from "../scenes";
+import { gainHtml } from "../balance-view";
 import type { MinigameDeps } from "./types";
 
 const day = 300;
@@ -80,6 +81,8 @@ describe("shuji adapter (C6)", () => {
   });
 });
 
+const tomorrowText = `${ruby("明日", "あした")} また ${ruby("出", "で")}るよ`;
+
 describe("copy helpers (§A.1, revised 2026-12-03)", () => {
   it("maps the returning day to the toast", () => {
     const result = (due: number) => ({ grade: "good" as const, due, points: 0, skill: "雨:order" as const });
@@ -88,6 +91,13 @@ describe("copy helpers (§A.1, revised 2026-12-03)", () => {
     expect(toastFor(result(day + 3), day)).toBe(`${ruby("3日", "みっか")}${ruby("後", "ご")}に また ${ruby("出", "で")}るよ`);
     expect(toastFor(result(day + 3), day)).toContain("<ruby>3日<rt>みっか</rt></ruby>");
     expect(toastFor(result(day + 11), day)).toBe(`11${ruby("日", "にち")}${ruby("後", "ご")}に また ${ruby("出", "で")}るよ`);
+  });
+
+  it("adds 「+n」 beside the toast only when the commit paid", () => {
+    const paid = { grade: "good" as const, due: day + 1, points: 1, skill: "雨:order" as const };
+    expect(toastFor(paid, day)).toBe(`${tomorrowText} ${gainHtml(1)}`);
+    expect(toastFor({ ...paid, points: 6 }, day)).toContain(gainHtml(6));
+    expect(toastFor({ ...paid, points: 0 }, day)).toBe(tomorrowText);
   });
 
   it("reads day counts with their counting reading, and にち otherwise", () => {
@@ -147,13 +157,13 @@ describe("おけいこ flow (AC1, AC2)", () => {
     desk.open("study");
     draw(state.p, guide("雨"));
     expect(desk.check()).toMatchObject({ cleared: "D", capped: false });
-    expect(desk.clearLine()).toBe(`${ruby("雨", "あめ")} D クリア！`);
+    expect(desk.clearLine()).toBe(`${ruby("雨", "あめ")} D クリア！ ${gainHtml(3)}`);
     const writes = state.writes;
     desk.next();
     expect(state.writes).toBe(writes + 1);
     expect(state.p.srs.done).toBe(1);
     expect(state.p.srs.cards["雨:order"]).toMatchObject({ due: day + 1, reps: 1, lastDay: day });
-    expect(desk.toast()).toBe(tomorrow);
+    expect(desk.toast()).toBe(`${tomorrow} ${gainHtml(1)}`);
     expect(desk.clearLine()).toBeNull();
     expect(state.p.brush.study?.card).not.toBe("雨:order");
     expect(state.p.brush.study?.source).toBe("new");
@@ -368,7 +378,7 @@ describe("なぞり cap (C2, PD3, N5, N6)", () => {
     draw(model.state.p, guide("土"));
     expect(model.desk.check()).toMatchObject({ cleared: "B", capped: false });
     expect(model.state.p.ranks.shuji.土).toMatchObject({ cleared: 3 });
-    expect(model.desk.clearLine()).toBe(`${ruby("土", "つち")} B クリア！`);
+    expect(model.desk.clearLine()).toBe(`${ruby("土", "つち")} B クリア！ ${gainHtml(8)}`);
   });
 
   it("keeps the cap after switching to おてほん on a sheet drawn in なぞり, until あたらしい かみ", () => {
@@ -447,7 +457,7 @@ describe("step 05 review round 1", () => {
     const done = state.p.srs.done;
     desk.next();
     expect(state.p.srs.done).toBe(done + 1);
-    expect(desk.toast()).toBe(tomorrow);
+    expect(desk.toast()).toBe(`${tomorrow} ${gainHtml(5)}`);   // the card paid earlier today: only the bonus lands
   });
 
   it("opens a next-day review on a blank sheet, not yesterday's checked one (B1)", () => {
@@ -584,7 +594,7 @@ describe("step 05 review round 1", () => {
     draw(state.p, guide("雨"));
     desk.check();
     desk.open({ focus: "土" });
-    expect(desk.toast()).toBe(tomorrow);
+    expect(desk.toast()).toBe(`${tomorrow} ${gainHtml(1)}`);
     desk.open({ focus: "水" });   // unchecked 土: a skip, no toast
     expect(desk.toast()).toBeNull();
   });
@@ -643,7 +653,7 @@ describe("write cards (step 06)", () => {
     expect(desk.answerHidden()).toBe(false);
     expect(desk.hiddenTarget()).toBeNull();
     expect(desk.canPeek()).toBe(false);
-    expect(desk.clearLine()).toBe(`${ruby("雨", "あめ")} D クリア！`);
+    expect(desk.clearLine()).toBe(`${ruby("雨", "あめ")} D クリア！ ${gainHtml(3)}`);
     desk.next();
     expect(state.p.srs.cards["雨:write"]).toMatchObject({ reps: 1, lastDay: day });
     expect(state.p.learning.skills["雨:write"]).toMatchObject({ unaided: 1, hinted: 0, missed: 0 });
@@ -841,7 +851,7 @@ describe("えらんだ 字 from the wall (step 07)", () => {
     const writes = state.writes;
     desk.leaveToWall();
     expect(state.writes).toBe(writes + 1);
-    expect(desk.toast()).toBe(tomorrow);
+    expect(desk.toast()).toBe(`${tomorrow} ${gainHtml(1)}`);
     expect(state.p.srs.cards["土:order"]).toMatchObject({ lastDay: day });
     expect(state.p.brush.study).toBeNull();
     desk.open({ focus: "水" });

@@ -3,7 +3,7 @@ import { animateValue, barChange, barMs, isFirstAttempt, praiseFloor, praiseLine
 import type { Frames } from "./rank-bar";
 import type { RankProgress } from "./ranks";
 
-const none = { cleared: null, capped: false } as const;
+const none = { cleared: null, capped: false, acorns: 0 } as const;
 const p = (cleared: number, best: number): RankProgress => ({ cleared, best });
 
 describe("rankBar (PF0)", () => {
@@ -28,21 +28,21 @@ describe("barChange (PF0, PF3, PF4)", () => {
 
   it("stays the same for a lower or equal score, a capped check, a locked sheet and an unscorable check", () => {
     expect(barChange(p(0, 40), p(0, 40), none, false).kind).toBe("same");
-    expect(barChange(p(0, 40), p(0, 40), { cleared: null, capped: true }, false).kind).toBe("same");
+    expect(barChange(p(0, 40), p(0, 40), { cleared: null, capped: true, acorns: 0 }, false).kind).toBe("same");
     expect(barChange(p(0, 40), p(0, 44), none, true).kind).toBe("same");   // locked, even if best differs
-    const same = barChange(p(2, 10), p(2, 10), { cleared: null, capped: true }, true);
+    const same = barChange(p(2, 10), p(2, 10), { cleared: null, capped: true, acorns: 0 }, true);
     expect(same).toMatchObject({ kind: "same", praise: false, then: null });
     expect(same.from).toEqual(same.to);
   });
 
   it("fills to 100 on a clear, then shows the next tier at 0%, with no praise", () => {
-    const change = barChange(p(0, 40), p(1, 0), { cleared: "D", capped: false }, false);
+    const change = barChange(p(0, 40), p(1, 0), { cleared: "D", capped: false, acorns: 0 }, false);
     expect(change.kind).toBe("cleared");
     expect(change.from).toEqual({ target: "D", best: 40, goal: 50, percent: 80 });
     expect(change.to).toEqual({ target: "D", best: 50, goal: 50, percent: 100 });
     expect(change.then).toEqual({ target: "C", best: 0, goal: 62, percent: 0 });
     expect(change.praise).toBe(false);
-    expect(barChange(p(4, 80), p(5, 0), { cleared: "S", capped: false }, false).then)
+    expect(barChange(p(4, 80), p(5, 0), { cleared: "S", capped: false, acorns: 0 }, false).then)
       .toEqual({ target: null, best: 0, goal: null, percent: 100 });
   });
 
@@ -52,12 +52,12 @@ describe("barChange (PF0, PF3, PF4)", () => {
       expect(change).toMatchObject({ kind: "improved", first: true, praise: false });
     }
     expect(barChange(p(0, 0), p(0, 30), none, false, "shuji", true).praise).toBe(false);   // not the rotation
-    expect(barChange(p(0, 0), p(1, 0), { cleared: "D", capped: false }, false, "shuji", true).first).toBe(false);
+    expect(barChange(p(0, 0), p(1, 0), { cleared: "D", capped: false, acorns: 0 }, false, "shuji", true).first).toBe(false);
     expect(barChange(p(0, 0), p(0, 0), none, false, "shuji", false).first).toBe(false);
   });
 
   it("keeps a locked or capped first check still, and still welcomes it", () => {
-    const change = barChange(p(0, 0), p(0, 0), { cleared: null, capped: true }, true, "shuji", true);
+    const change = barChange(p(0, 0), p(0, 0), { cleared: null, capped: true, acorns: 0 }, true, "shuji", true);
     expect(change).toMatchObject({ kind: "same", first: true });
     expect(change.from).toEqual(change.to);
   });

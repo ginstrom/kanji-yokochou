@@ -8,6 +8,8 @@ import digFrameB from "./assets/sprites/pup_dig__b.png";
 import { choiceButtons } from "./choice-buttons";
 import { greetingCard } from "./dialogue";
 import { doorstepCells, gardenRain, gridCells, openingPlot, plotAt } from "./garden";
+import { balancePop, gainHtml } from "./balance-view";
+import { balance } from "./rewards";
 import { inventoryCopy } from "./inventory-view";
 import { plantSprite } from "./plant-art";
 import type { Garden, Plot, Seed } from "./garden";
@@ -81,6 +83,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
   let selected: number | null = null;
   let selectedDay: number | null = null;
   let line: string | null = null;
+  const coin = balancePop();
   let picking = false;
   /** Plants that grew on arrival (PD11): shown once, on the first garden render of that day. */
   let grown: { day: number; cells: readonly number[] } | null = null;
@@ -188,8 +191,10 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     <div class="board${hint}" role="group" aria-label="${garden.opening === "planting" ? "どこに 植える？" : "畑"}">
       ${Array.from({ length: gridCells }, (_, index) => cell(progress, index, day, rain)).join("")}
     </div>`;
-    const inventory = garden.opening === "sprout" || garden.opening === "delivered"
-      ? `<button type="button" class="quiet-button inventory-button" data-inventory>${inventoryCopy.title}</button>` : "";
+    const shown = garden.opening === "sprout" || garden.opening === "delivered";
+    const coins = shown || progress.wallet.earned > 0 ? coin.html(balance(progress)) : "";
+    const inventory = shown || coins
+      ? `<div class="garden-tools">${shown ? `<button type="button" class="quiet-button inventory-button" data-inventory>${inventoryCopy.title}</button>` : ""}${coins}</div>` : "";
     const bottom = `${actionRow(progress, day)}${inventory}
     ${garden.opening === "planted" ? `<div class="teacher-invite">
       <p>せんせい「あら。${ruby("雨", "あめ")}の${ruby("字", "じ")}に、ほんとの${ruby("雨", "あめ")}。」</p>
@@ -299,6 +304,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       return;
     }
     const picked = plotAt(progress.garden, cell)?.seed ?? null;
+    const before = balance(progress);
     const outcome = act(progress, cell, action, day, seed);
     if (outcome === "none") {
       if (action === "sow" && seed === undefined) {
@@ -319,7 +325,9 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       animate(cell, "water");
       return;
     }
-    line = outcome === "harvested" && picked !== null ? harvestLine(picked) : lines[outcome] ?? null;
+    const gained = balance(progress) - before;
+    line = outcome === "harvested" && picked !== null
+      ? harvestLine(picked) + (gained > 0 ? ` ${gainHtml(gained)}` : "") : lines[outcome] ?? null;
     deps.persist();
     if (outcome === "harvested" && cell === progress.garden.openingCell) deps.render(); // the scene's crop was this plant
     else refresh();

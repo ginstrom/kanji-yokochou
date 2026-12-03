@@ -7,6 +7,12 @@ anchor = [8, 8]
 display_scale = 2
 outline = ["k"]
 
+[canvas.mini]
+size = [12, 12]
+anchor = [6, 6]
+display_scale = 2
+outline = ["k"]
+
 [canvas.resident]
 size = [24, 24]
 anchor = [12, 22]
