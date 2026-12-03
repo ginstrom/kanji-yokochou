@@ -17,14 +17,20 @@ describe("typeCoaching", () => {
     ["㇄a", 8, `8${kakume}は、${r("曲", "ま")}がる ところを ${r("確", "たし")}かめよう。`],
     ["㇚", 9, `9${kakume}は、${r("終", "お")}わりで はねよう。`],
     ["㇟a/㇏", 10, `10${kakume}は、${r("終", "お")}わりで はねよう。`],
-    ["㇜", 11, `11${kakume}を お${r("手本", "てほん")}と ${r("比", "くら")}べてみよう。`],
+    ["㇓", 11, `11${kakume}は、${r("左下", "ひだりした")}へ はらおう。`],
+    ["㇈a", 12, `12${kakume}は、${r("曲", "ま")}がる ところを ${r("確", "たし")}かめよう。`],
+    ["㇛", 13, `13${kakume}は、${r("曲", "ま")}がる ところを ${r("確", "たし")}かめよう。`],
+    ["㇜", 14, `14${kakume}は、${r("曲", "ま")}がる ところを ${r("確", "たし")}かめよう。`],
+    ["㇀", 15, `15${kakume}は、${r("右上", "みぎうえ")}へ はね${r("上", "あ")}げよう。`],
+    ["㇀/㇐", 16, `16${kakume}は、${r("右上", "みぎうえ")}へ はね${r("上", "あ")}げよう。`],
+    ["㇃", 11, `11${kakume}を お${r("手本", "てほん")}と ${r("比", "くら")}べてみよう。`],
     ["", 12, `12${kakume}を お${r("手本", "てほん")}と ${r("比", "くら")}べてみよう。`],
   ])("%s, stroke %i", (type, n, line) => {
     expect(typeCoaching(type, n)).toBe(line);
   });
 
-  it("covers every turn and hook listed in §4.3", () => {
-    for (const turn of "㇕㇆㇗㇙㇇㇖㇄㇅") expect(typeCoaching(turn, 1)).toContain("ところを");
+  it("covers every turn and hook listed in §4.3, including the follow-up rows ㇈ ㇛ ㇜", () => {
+    for (const turn of "㇕㇆㇗㇙㇇㇖㇄㇅㇈㇛㇜") expect(typeCoaching(turn, 1)).toContain("ところを");
     for (const hook of "㇚㇟㇁") expect(typeCoaching(hook, 1)).toContain("はねよう");
   });
 });

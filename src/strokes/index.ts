@@ -7,15 +7,25 @@ import type { KanjivgHeader } from "./kanjivg";
 import { approvedGuides } from "./served";
 import type { StrokeGuide } from "./types";
 
-const registry = new Map<Kanji10, StrokeGuide>();
+let registry = new Map<Kanji10, StrokeGuide>();
 
-/** The one merge point. A hand guide always wins over a derived one; `null` removes a guide (tests only). */
-function register(guides: Partial<Record<Kanji10, StrokeGuide | null>>, { overHand = false } = {}): void {
+/**
+ * The one merge point (pure): `current` plus `guides`. A hand guide in `current` always wins over an incoming guide;
+ * `overHand` (tests only) lifts that, and `null` removes a guide (tests only).
+ */
+export function mergeGuides(current: ReadonlyMap<Kanji10, StrokeGuide>, guides: Partial<Record<Kanji10, StrokeGuide | null>>,
+  { overHand = false } = {}): Map<Kanji10, StrokeGuide> {
+  const merged = new Map(current);
   for (const [kanji, guide] of Object.entries(guides) as [Kanji10, StrokeGuide | null][]) {
-    if (!overHand && registry.get(kanji)?.source === "hand") continue;
-    if (guide) registry.set(kanji, guide);
-    else registry.delete(kanji);
+    if (!overHand && merged.get(kanji)?.source === "hand") continue;
+    if (guide) merged.set(kanji, guide);
+    else merged.delete(kanji);
   }
+  return merged;
+}
+
+function register(guides: Partial<Record<Kanji10, StrokeGuide | null>>, options: { overHand?: boolean } = {}): void {
+  registry = mergeGuides(registry, guides, options);
 }
 
 register(handGuides);
@@ -45,11 +55,10 @@ export function guidedKanji(): Kanji10[] {
 
 /** Test-only: registers, replaces (even a hand guide) or, with `null`, removes guides; returns a function that restores the registry. */
 export function registerGuidesForTest(guides: Partial<Record<Kanji10, StrokeGuide | null>>): () => void {
-  const before = new Map(registry);
+  const before = registry;
   register(guides, { overHand: true });
   return () => {
-    registry.clear();
-    for (const [kanji, guide] of before) registry.set(kanji, guide);
+    registry = before;
   };
 }
 

@@ -94,6 +94,18 @@ describe("flattenPath and simplify", () => {
     expect(out.some(({ x, y }) => Math.abs(x - 265) <= 2 && Math.abs(y - 100) <= 2)).toBe(true);
   });
 
+  it("drops a tiny tail segment, keeping the true end point (review N1, 七 stroke 2)", () => {
+    const points = [
+      ...Array.from({ length: 50 }, (_, i) => ({ x: 120, y: 60 + i * 4.2 })),
+      ...Array.from({ length: 40 }, (_, i) => ({ x: 120 + i * 4, y: 270 })),
+      { x: 277, y: 271 },
+    ];
+    const out = simplify(points);
+    expect(out[0]).toEqual({ x: 120, y: 60 });
+    expect(out.at(-1)).toEqual({ x: 277, y: 271 });
+    for (let k = 1; k < out.length; k++) expect(Math.hypot(out[k].x - out[k - 1].x, out[k].y - out[k - 1].y)).toBeGreaterThanOrEqual(3);
+  });
+
   it("reduces a long smooth curve to at most 8 points and keeps 2 for a dot", () => {
     const arc = Array.from({ length: 200 }, (_, i) => ({ x: 200 + 140 * Math.cos(i / 63), y: 200 + 140 * Math.sin(i / 63) }));
     expect(simplify(arc).length).toBeLessThanOrEqual(8);
@@ -165,11 +177,51 @@ describe("convertSvg", () => {
   });
 });
 
+describe("turn detection (review N1, N2)", () => {
+  const one = (type: string, d: string) => svg(
+    `<path id="kvg:04e8c-s1" kvg:type="${type}" d="${d}"/>\n\t<path id="kvg:04e8c-s2" kvg:type="㇐" d="M20,60L70,60"/>`,
+    `<text transform="matrix(1 0 0 1 15 30)">1</text><text transform="matrix(1 0 0 1 15 60)">2</text>`,
+  );
+
+  it("records the corner of a turn that ends in a hook, not the hook tip (円 stroke 2)", () => {
+    const guide = convertSvg(one("㇆a", "M20,30L80,30L80,90L73,83"), "二", 2);
+    const corner = guide.strokes[0][guide.turns[0]];
+    expect(corner).toEqual([271, 131]);
+  });
+
+  it("still records the hook of a hook stroke", () => {
+    const guide = convertSvg(one("㇚", "M50,20L50,90L42,83"), "二", 2);
+    expect(guide.strokes[0][guide.turns[0]]).toEqual([187, 299]);
+  });
+
+  it.each(["㇈", "㇛", "㇜"])("records a turn for %s", (type) => {
+    const guide = convertSvg(one(type, "M20,30L80,30L80,90"), "二", 2);
+    expect(guide.turns).toEqual({ 0: 1 });
+  });
+});
+
 describe("the committed conversion", () => {
   it("is deterministic and equals src/strokes/kanjivg-k10.json byte for byte", () => {
     expect(Object.keys(vendored)).toHaveLength(77);
     const first = convertAll(read, curriculum);
     expect(convertAll(read, curriculum)).toBe(first);
     expect(committed).toBe(first);
+  });
+
+  it("has no segment shorter than 3 plane units and puts 円's turn on the top-right corner", () => {
+    const { guides } = JSON.parse(committed) as { guides: Record<string, { strokes: [number, number][][]; turns: Record<string, number> }> };
+    const short: string[] = [];
+    for (const [kanji, { strokes }] of Object.entries(guides)) {
+      strokes.forEach((stroke, i) => {
+        if (stroke.length === 2) return;
+        for (let k = 1; k < stroke.length; k++) {
+          if (Math.hypot(stroke[k][0] - stroke[k - 1][0], stroke[k][1] - stroke[k - 1][1]) < 3) short.push(`${kanji} s${i + 1}`);
+        }
+      });
+    }
+    expect(short).toEqual([]);
+    const [x, y] = guides.円.strokes[1][guides.円.turns[1]];
+    expect(x).toBeGreaterThan(270);
+    expect(y).toBeLessThan(110);
   });
 });

@@ -47,7 +47,14 @@ const cornerWindow = 6;
 const maxPoints = 8;
 /** Ramer–Douglas–Peucker fills the remaining slots while some point is further than this (plane units) from the line. */
 const tolerance = 1;
-const turnTypes = new Set([..."㇕㇆㇗㇙㇇㇖㇄㇅"]);
+/** After rounding, a point closer than this (plane units) to the previous kept point is dropped (the end point is kept). */
+const minSegment = 3;
+/** A turn's bend is the sharpest corner with at least this much stroke (plane units of arc) on each side, so a hook at
+ * the end of a turn (㇆ ㇈) does not take the bend; when no corner turns more than `cornerAngle` with such legs, the
+ * sharpest point anywhere is used. */
+const minLeg = 30;
+/** Must list every turn in src/strokes/coaching.ts, so that the coaching never names a bend the scorer does not measure. */
+const turnTypes = new Set([..."㇕㇆㇗㇙㇇㇖㇄㇅㇈㇛㇜"]);
 const hookTypes = new Set([..."㇚㇟㇁"]);
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -177,10 +184,15 @@ const degrees = (a, b) => {
 };
 const minus = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
 
-/** Turn angle at each interior point, measured `cornerWindow` units of arc back and forward. */
-function turnAngles(points) {
+const arcLengths = (points) => {
   const arc = [0];
   for (let k = 1; k < points.length; k++) arc.push(arc[k - 1] + Math.hypot(points[k].x - points[k - 1].x, points[k].y - points[k - 1].y));
+  return arc;
+};
+
+/** Turn angle at each interior point, measured `cornerWindow` units of arc back and forward. */
+function turnAngles(points) {
+  const arc = arcLengths(points);
   return points.map((p, k) => {
     if (k === 0 || k === points.length - 1) return 0;
     let back = k - 1;
@@ -193,8 +205,7 @@ function turnAngles(points) {
 
 function corners(points) {
   const angles = turnAngles(points);
-  const arc = [0];
-  for (let k = 1; k < points.length; k++) arc.push(arc[k - 1] + Math.hypot(points[k].x - points[k - 1].x, points[k].y - points[k - 1].y));
+  const arc = arcLengths(points);
   const candidates = angles.map((angle, k) => ({ angle, k })).filter(({ angle }) => angle > cornerAngle)
     .sort((a, b) => b.angle - a.angle || a.k - b.k);
   const kept = [];
@@ -208,7 +219,10 @@ function distanceToSegment(p, a, b) {
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
-/** At most 8 integer points: both ends, the corners (sharpest first), then Ramer–Douglas–Peucker. */
+/**
+ * At most 8 integer points: both ends, the corners (sharpest first), then Ramer–Douglas–Peucker. After rounding, points
+ * closer than `minSegment` to the previous kept point are dropped; a near-duplicate before the end gives way to the end.
+ */
 export function simplify(points) {
   const keep = new Set([0, points.length - 1]);
   for (const { k } of corners(points).slice(0, maxPoints - 2)) keep.add(k);
@@ -225,22 +239,27 @@ export function simplify(points) {
     keep.add(worst.k);
   }
   const rounded = [...keep].sort((a, b) => a - b).map((k) => ({ x: Math.round(points[k].x), y: Math.round(points[k].y) }));
-  const out = rounded.filter((p, k) => k === 0 || p.x !== rounded[k - 1].x || p.y !== rounded[k - 1].y);
-  return out.length >= 2 ? out : [out[0], { ...out[0] }];
+  const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < minSegment;
+  const out = [rounded[0]];
+  for (const p of rounded.slice(1, -1)) if (!near(p, out.at(-1))) out.push(p);
+  const end = rounded.at(-1);
+  if (out.length > 1 && near(end, out.at(-1))) out[out.length - 1] = end;
+  else out.push(end);
+  return out;
 }
 
-/** Index of the sharpest interior point of a simplified stroke, or undefined when it has none. */
-function sharpest(stroke) {
-  let best;
-  let bestAngle = -1;
-  for (let k = 1; k < stroke.length - 1; k++) {
-    const angle = degrees(minus(stroke[k], stroke[k - 1]), minus(stroke[k + 1], stroke[k]));
-    if (angle > bestAngle) {
-      bestAngle = angle;
-      best = k;
-    }
-  }
-  return best;
+/**
+ * Index of the bend of a simplified stroke, or undefined when it has no interior point: the sharpest interior point
+ * (turn angle over `cornerWindow`, as for corners). For a turn, only corners sharper than `cornerAngle` with `minLeg` of
+ * stroke on each side count, when there is one.
+ */
+function bend(stroke, turn) {
+  const angles = turnAngles(stroke);
+  const arc = arcLengths(stroke);
+  const interior = angles.map((angle, k) => ({ angle, k })).slice(1, -1);
+  const legs = interior.filter(({ angle, k }) => angle > cornerAngle && arc[k] >= minLeg && arc.at(-1) - arc[k] >= minLeg);
+  const pool = turn && legs.length ? legs : interior;
+  return pool.reduce((best, c) => (best === undefined || c.angle > best.angle ? c : best), undefined)?.k;
 }
 
 // --- SVG ----------------------------------------------------------------------------------------------------------------
@@ -282,8 +301,8 @@ export function convertSvg(svg, kanji, ledgerStrokes) {
     types.push(type);
     const first = [...type][0];
     if (turnTypes.has(first) || hookTypes.has(first)) {
-      const bend = sharpest(stroke);
-      if (bend !== undefined) turns[i] = bend;
+      const at = bend(stroke, turnTypes.has(first));
+      if (at !== undefined) turns[i] = at;
     }
   });
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { kanji10 } from "../curriculum";
 import { unapprovedGuides } from "../content-check";
 import { handGuides } from "./hand";
-import { guideFor, guidedKanji, kanjivgHeader, registerGuidesForTest } from "./index";
+import { guideFor, guidedKanji, kanjivgHeader, mergeGuides, registerGuidesForTest } from "./index";
 import data from "./kanjivg-k10.json";
 import { readKanjivg } from "./kanjivg";
 
@@ -84,5 +84,29 @@ describe("the registry after the import", () => {
     expect(guidedKanji()).toEqual([...kanji10]);
     for (const k of kanji10) expect(guideFor(k)?.source).toBe(k in handGuides ? "hand" : "kanjivg");
     expect(guideFor("水")).toBe(handGuides.水);
+  });
+});
+
+describe("mergeGuides (the registry's one merge point)", () => {
+  const derived = readKanjivg(data, [], { strict: true }).guides;
+  const derivedTsuchi = { ...derived.王!, source: "kanjivg" as const };
+
+  it("keeps a hand guide when a derived guide arrives for the same kanji (review N5)", () => {
+    const merged = mergeGuides(new Map([["土", handGuides.土]]), { 土: derivedTsuchi, 王: derived.王 });
+    expect(merged.get("土")).toBe(handGuides.土);
+    expect(merged.get("王")).toBe(derived.王);
+  });
+
+  it("lets a derived guide replace another derived one, and only the test path override a hand guide", () => {
+    const merged = mergeGuides(new Map([["王", derived.王!]]), { 王: derived.一 });
+    expect(merged.get("王")).toBe(derived.一);
+    expect(mergeGuides(new Map([["土", handGuides.土]]), { 土: derivedTsuchi }, { overHand: true }).get("土")).toBe(derivedTsuchi);
+    expect(mergeGuides(new Map([["土", handGuides.土]]), { 土: null }, { overHand: true }).has("土")).toBe(false);
+  });
+
+  it("does not change the map it is given", () => {
+    const base = new Map([["土", handGuides.土]] as const);
+    mergeGuides(base, { 王: derived.王 });
+    expect([...base.keys()]).toEqual(["土"]);
   });
 });
