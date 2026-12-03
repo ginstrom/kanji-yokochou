@@ -16,8 +16,8 @@ import { answeredCount, trialId, validBadges, validErrand, validTrialRecords, va
 import type { BadgeId, Errand, TrialId, TrialRecord, TrialRun } from "./trial";
 import { cardFromReview, emptySrs, validSrs } from "./scheduler";
 import type { SrsState } from "./scheduler";
-import { emptyRanks, validRanks } from "./ranks";
-import type { Ranks } from "./ranks";
+import { emptyRanks, minigames, validRanks } from "./ranks";
+import type { MinigameId, Ranks } from "./ranks";
 import {
   emptyInventory, emptyWallet, knownDecoration, knownSeed, knownTool, validGrantId, validGrants, validInventory, validWallet,
 } from "./catalog";
@@ -35,6 +35,9 @@ export interface Painting {
   flower: PaintColor | null;
   count: 1 | 2 | null;
 }
+
+/** Visits graded by one minigame on `day` (C16). */
+export interface DailyCount { day: number; graded: number }
 
 export interface Progress {
   version: 4;
@@ -68,9 +71,11 @@ export interface Progress {
   grants: Partial<Record<GrantId, number>>;
   wallet: Wallet;
   inventory: Inventory;
+  /** Per-minigame count of visits graded today (C16); absent = no counts yet. Written only by `play.ts`. */
+  daily?: Partial<Record<MinigameId, DailyCount>>;
 }
 
-type V4Field = "srs" | "ranks" | "grants" | "wallet" | "inventory";
+type V4Field = "srs" | "ranks" | "grants" | "wallet" | "inventory" | "daily";
 type V3Field = "studyGrade" | "learning" | "trial" | "trials" | "badges" | "errand";
 /** The v3 save shape, before `upgradeToV4`: its brush may still hold the legacy `practice` ranks. */
 export type ProgressV3 = Omit<Progress, "version" | V4Field> & { version: 3 };
@@ -293,7 +298,23 @@ function sanitize(progress: Progress): boolean {
     tools: tools.filter(knownTool),
     decorations: decorations.filter(knownDecoration),
   };
+  sanitizeDaily(progress);
   return trialReset;
+}
+
+const validCount = (value: unknown): boolean => record(value) && Number.isSafeInteger(value.day) &&
+  Number.isSafeInteger(value.graded) && (value.graded as number) >= 0;
+
+/** Keeps only valid counts for known minigames; an invalid `daily` never makes the save unreadable (C16). */
+function sanitizeDaily(progress: Progress): void {
+  if (!("daily" in progress)) return;
+  const daily: unknown = progress.daily;
+  if (!record(daily)) {
+    delete progress.daily;
+    return;
+  }
+  progress.daily = Object.fromEntries(Object.entries(daily).filter(([game, count]) =>
+    (minigames as readonly string[]).includes(game) && validCount(count))) as Progress["daily"];
 }
 
 /**

@@ -484,6 +484,7 @@ h2 {
 
 #brush-desk {
   padding: 10px clamp(8px, 3vw, 15px) 14px;
+  overflow-x: clip;   /* the card slide starts 32px right; never widen the page (WebKit) */
   border: 1px solid #bbaa91;
   border-radius: 8px;
   background: #eadcc4;

@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { hasGuide } from "./brush";
 import type { Kanji10, KanjiSkill } from "./curriculum";
 import { practiceWriteItem } from "./curriculum-items";
-import { attempt, commit, createSession, openVisit, reveal, visitGrade } from "./play";
+import { attempt, commit, createSession, gradedToday, noteGraded, openVisit, reveal, visitGrade } from "./play";
 import type { AttemptInput } from "./play";
-import { recordSceneExposure } from "./learning";
+import { recordAnswer, recordSceneExposure } from "./learning";
+import { items } from "./curriculum-items";
 import { newProgress } from "./progress";
 import type { Progress } from "./progress";
 import { emptySession, newAllowance } from "./scheduler";
@@ -491,5 +492,78 @@ describe("createSession", () => {
     s.commit();
     expect(s.remaining()).toEqual({ due: 0, fresh: 2 });
     expect(s.balance()).toBe(0);
+  });
+});
+
+describe("per-minigame daily counts (C16)", () => {
+  it("noteGraded starts, adds to and restarts the day's count; gradedToday reads only today's", () => {
+    const p = newProgress(day);
+    expect(gradedToday(p, "shuji", day)).toBe(0);
+    noteGraded(p, "shuji", day);
+    expect(p.daily).toEqual({ shuji: { day: 10, graded: 1 } });
+    noteGraded(p, "shuji", day);
+    expect(p.daily?.shuji).toEqual({ day: 10, graded: 2 });
+    noteGraded(p, "shuji", day + 1);
+    expect(p.daily?.shuji).toEqual({ day: 11, graded: 1 });
+    p.daily = { shuji: { day: 10, graded: 4 } };
+    expect(gradedToday(p, "shuji", 11)).toBe(0);
+    expect(gradedToday(p, "shuji", 10)).toBe(4);
+  });
+
+  it("counts a graded commit and not a skip, which leaves daily byte-identical", () => {
+    const p = newProgress(day);
+    const s = sessionOver(p);
+    s.next();
+    s.commit();   // skip
+    expect(p.daily).toBeUndefined();
+    s.next();
+    s.attempt(model(60));
+    s.commit();
+    expect(gradedToday(p, "shuji", day)).toBe(1);
+    const before = JSON.stringify(p.daily);
+    s.next();
+    s.commit();   // skip
+    expect(JSON.stringify(p.daily)).toBe(before);
+  });
+
+  it("counts an again card graded twice in one session twice", () => {
+    const p = newProgress(day);
+    const s = sessionOver(p, orderOnly(["雨"]));
+    expect(s.next()?.card).toBe("雨:order");
+    s.attempt(model(null));
+    expect(s.commit()?.grade).toBe("again");
+    expect(s.next()?.card).toBe("雨:order");
+    s.attempt(model(60));
+    s.commit();
+    expect(gradedToday(p, "shuji", day)).toBe(2);
+    expect(Object.keys(p.srs.cards)).toEqual(["雨:order"]);
+  });
+
+  it("counts a focus that commits a checked visit once, and the commit's day", () => {
+    let today = day;
+    const p = newProgress(day);
+    const s = sessionOver(p, filter, () => today);
+    s.next();
+    s.attempt(model(60));
+    s.focus("土");
+    expect(p.daily?.shuji).toEqual({ day, graded: 1 });
+    s.attempt(model(60));
+    today = day + 1;
+    s.commit();
+    expect(p.daily?.shuji).toEqual({ day: day + 1, graded: 1 });
+  });
+
+  it("is never written by trial or errand grading, even of a 習字 write card", () => {
+    const p = newProgress(day);
+    const s = sessionOver(p);
+    s.next();
+    s.attempt(model(60));
+    s.commit();
+    p.srs.cards["雨:write"] = { reps: 1, interval: 1, ease: 2.5, lapses: 0, due: day, lastDay: day - 1 };
+    const before = JSON.stringify(p.daily);
+    recordAnswer(p.learning, items["t10-write-ame-01"], { outcome: "correct", hinted: false, retried: false }, day, p.srs);
+    expect(p.srs.cards["雨:write"]?.lastDay).toBe(day);
+    expect(JSON.stringify(p.daily)).toBe(before);
+    expect(gradedToday(p, "shuji", day)).toBe(1);
   });
 });

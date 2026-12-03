@@ -1,14 +1,14 @@
 import { brushScore, clearDraft, hasGuide } from "../brush";
 import type { BrushCharacter, BrushMode, Ink } from "../brush";
 import { mountDesk } from "../brush-desk";
+import { kanjiReading } from "../curriculum";
 import type { Kanji10, KanjiSkill, Task } from "../curriculum";
 import { practiceWriteItem } from "../curriculum-items";
-import { createSession } from "../play";
+import { createSession, gradedToday } from "../play";
 import type { AttemptResult, CommitResult } from "../play";
 import { practiceRanks, rankOf, traceCapped } from "../ranks";
 import type { MinigameId, PracticeRank } from "../ranks";
-import type { Progress } from "../progress";
-import type { Card, CardSource, QueueFilter } from "../scheduler";
+import type { CardSource, QueueFilter } from "../scheduler";
 import { ruby } from "../scenes";
 import type { Visit } from "../visit";
 import type { Minigame, MinigameDeps, MinigameTarget, MinigameView } from "./types";
@@ -30,30 +30,55 @@ export const orderFilter: QueueFilter = { tasks: ["order"], playable: (k, t) => 
 /** A rest card after every this many cards closed by つぎへ in one session (design §4.1). */
 export const restEvery = 10;
 
-// Copy: design §A.1, provisional.
+// Copy: design §A.1 (revised 2026-12-03), provisional. Kanji carry ruby under the global furigana setting.
+const appears = `${ruby("出", "で")}るよ`;
+const today = ruby("今日", "きょう");
+const kanjiRuby = (kanji: Kanji10): string => ruby(kanji, kanjiReading(kanji));
+
+const dayReadings: Partial<Record<number, string>> = {
+  2: "ふつか", 3: "みっか", 4: "よっか", 5: "いつか", 6: "むいか", 7: "なのか", 8: "ようか", 9: "ここのか", 10: "とおか",
+  14: "じゅうよっか", 20: "はつか", 24: "にじゅうよっか",
+};
+
+/** The counting reading of 「{n}日」 (ふつか, みっか…), or null when it reads {n}にち. */
+export const dayReading = (n: number): string | null => dayReadings[n] ?? null;
+
+/** 〔{n}日〕: the whole of 「{n}日」 under its counting reading, or bare digits with にち over 日. */
+function dayCount(n: number): string {
+  const reading = dayReading(n);
+  return reading ? ruby(`${n}日`, reading) : `${n}${ruby("日", "にち")}`;
+}
+
 export function toastFor(result: CommitResult, day: number): string {
   const days = result.due - day;
-  if (days <= 0) return "また すぐ でるよ";
-  return days === 1 ? "あした また" : `${days}${ruby("日", "にち")}ご に また`;
+  if (days <= 0) return `また すぐ ${appears}`;
+  if (days === 1) return `${ruby("明日", "あした")} また ${appears}`;
+  return `${dayCount(days)}${ruby("後", "ご")}に また ${appears}`;
 }
 
 export function queueLine({ due, fresh }: { due: number; fresh: number }): string {
-  return `きょう あと ${due + fresh}まい${fresh > 0 ? ` ・ あたらしい ${fresh}` : ""}`;
+  const left = `${today}は あと ${due + fresh}${ruby("枚", "まい")}`;
+  return fresh > 0 ? `${left} ・ ${ruby("新", "あたら")}しい ${ruby("字", "じ")} ${fresh}` : left;
 }
 
 export function chipFor(source: CardSource): string {
-  if (source === "queue") return "ふくしゅう";
-  return `${source === "new" ? "あたらしい" : "えらんだ"} ${ruby("字", "じ")}`;
+  if (source === "queue") return ruby("復習", "ふくしゅう");
+  return `${source === "new" ? `${ruby("新", "あたら")}しい` : `${ruby("選", "えら")}んだ`} ${ruby("字", "じ")}`;
 }
 
-export const emptyLine = (cards: number): string => `せんせい「きょうの おけいこは おしまい！ ${cards}まい かいたね。」`;
+/** The teacher's line; with no 習字 visit graded today it drops the count sentence (C16). */
+export function emptyLine(cards: number): string {
+  const count = cards > 0 ? ` ${cards}${ruby("枚", "まい")} ${ruby("書", "か")}いたね。` : "";
+  return `${ruby("先生", "せんせい")}「${today}の おけいこは おしまい！${count}」`;
+}
 
-/** 「きょう あがった ランク」 with each kanji once, at the highest tier it reached today; null when none. */
+/** 「今日 上がった ランク」 with each kanji once, at the highest tier it reached today; null when none. */
 export function clearedLine(cleared: readonly { kanji: Kanji10; rank: PracticeRank }[]): string | null {
   const best = new Map<Kanji10, PracticeRank>();
   for (const { kanji, rank } of cleared) best.set(kanji, rank);   // tiers clear in order, so the last is the highest
   if (best.size === 0) return null;
-  return `きょう あがった ランク: ${[...best].map(([kanji, rank]) => `${kanji} ${rank}`).join(" ・ ")}`;
+  const list = [...best].map(([kanji, rank]) => `${kanjiRuby(kanji)} ${rank}`).join(" ・ ");
+  return `${today} ${ruby("上", "あ")}がった ランク： ${list}`;
 }
 
 export type OkeikoScreen = "card" | "rest" | "empty";
@@ -80,15 +105,6 @@ export interface Okeiko {
 }
 
 const kanjiOf = (visit: Visit): Kanji10 => visit.card.split(":")[0] as Kanji10;
-
-/**
- * 習字 cards graded on `day`, read from the save so 「{n}まい かいたね」 survives a reload (coordinator override of PD9,
- * step 05 review). A card graded twice today counts once.
- */
-export function gradedToday(p: Progress, day: number): number {
-  return (Object.entries(p.srs.cards) as [KanjiSkill, Card][])
-    .filter(([skill, card]) => tasks.includes(skill.split(":")[1] as Task) && card.lastDay === day).length;
-}
 
 export function createOkeiko(deps: MinigameDeps,
   opts: { score?: (kanji: BrushCharacter, ink: Ink) => number | null } = {}): Okeiko {
@@ -180,7 +196,7 @@ export function createOkeiko(deps: MinigameDeps,
       capped = result.capped;
       if (result.cleared) {
         b.passedRank = result.cleared;
-        clearLine = `${kanjiOf(visit)} ${result.cleared} クリア！`;
+        clearLine = `${kanjiRuby(kanjiOf(visit))} ${result.cleared} クリア！`;
       }
       deps.persist();
       return result;
@@ -218,7 +234,7 @@ export function createOkeiko(deps: MinigameDeps,
       if (rank.cleared >= practiceRanks.length) return false;   // at S nothing is left to clear
       return (capped && b.checked) || traceCapped(rank, b.mode === "trace" || !!b.traced);
     },
-    today: () => ({ cards: gradedToday(deps.current(), deps.day()), cleared: session().today().cleared }),
+    today: () => ({ cards: gradedToday(deps.current(), game, deps.day()), cleared: session().today().cleared }),
     remaining: () => session().remaining(),
   };
 }

@@ -8,7 +8,11 @@ import { newProgress, readSave, saveKey, writeProgress } from "../progress";
 import type { Progress } from "../progress";
 import { memoryStorage } from "../test-support/memory-storage";
 import { smallInk } from "../test-support/fixtures/saves";
-import { chipFor, clearedLine, createOkeiko, emptyLine, orderFilter, queueLine, restEvery, shuji, toastFor } from "./shuji";
+import { chipFor, clearedLine, createOkeiko, dayReading, emptyLine, orderFilter, queueLine, restEvery, shuji, toastFor } from "./shuji";
+import { gradedToday } from "../play";
+import { recordAnswer } from "../learning";
+import { items } from "../curriculum-items";
+import { ruby } from "../scenes";
 import type { MinigameDeps } from "./types";
 
 const day = 300;
@@ -38,6 +42,7 @@ function draw(p: Progress, ink: Ink): void {
 }
 
 const guide = (k: BrushCharacter): Ink => structuredClone(brushLessons[k].guide);
+const tomorrow = `${ruby("明日", "あした")} また ${ruby("出", "で")}るよ`;
 
 describe("shuji adapter (C6)", () => {
   it("plays order for every guided kanji and write only where a practice write item is served", () => {
@@ -59,30 +64,47 @@ describe("shuji adapter (C6)", () => {
   });
 });
 
-describe("copy helpers (§A.1)", () => {
+describe("copy helpers (§A.1, revised 2026-12-03)", () => {
   it("maps the returning day to the toast", () => {
     const result = (due: number) => ({ grade: "good" as const, due, points: 0, skill: "雨:order" as const });
-    expect(toastFor(result(day), day)).toBe("また すぐ でるよ");
-    expect(toastFor(result(day + 1), day)).toBe("あした また");
-    expect(toastFor(result(day + 3), day)).toBe("3<ruby>日<rt>にち</rt></ruby>ご に また");
+    expect(toastFor(result(day), day)).toBe(`また すぐ ${ruby("出", "で")}るよ`);
+    expect(toastFor(result(day + 1), day)).toBe(`${ruby("明日", "あした")} また ${ruby("出", "で")}るよ`);
+    expect(toastFor(result(day + 3), day)).toBe(`${ruby("3日", "みっか")}${ruby("後", "ご")}に また ${ruby("出", "で")}るよ`);
+    expect(toastFor(result(day + 3), day)).toContain("<ruby>3日<rt>みっか</rt></ruby>");
+    expect(toastFor(result(day + 11), day)).toBe(`11${ruby("日", "にち")}${ruby("後", "ご")}に また ${ruby("出", "で")}るよ`);
+  });
+
+  it("reads day counts with their counting reading, and にち otherwise", () => {
+    expect(dayReading(2)).toBe("ふつか");
+    expect(dayReading(3)).toBe("みっか");
+    expect(dayReading(7)).toBe("なのか");
+    expect(dayReading(10)).toBe("とおか");
+    expect(dayReading(11)).toBeNull();
+    expect(dayReading(14)).toBe("じゅうよっか");
+    expect(dayReading(20)).toBe("はつか");
+    expect(dayReading(24)).toBe("にじゅうよっか");
   });
 
   it("writes the queue line, adding the new count only when there is one", () => {
-    expect(queueLine({ due: 3, fresh: 1 })).toBe("きょう あと 4まい ・ あたらしい 1");
-    expect(queueLine({ due: 2, fresh: 0 })).toBe("きょう あと 2まい");
+    const left = `${ruby("今日", "きょう")}は あと`;
+    expect(queueLine({ due: 3, fresh: 1 })).toBe(`${left} 4${ruby("枚", "まい")} ・ ${ruby("新", "あたら")}しい ${ruby("字", "じ")} 1`);
+    expect(queueLine({ due: 2, fresh: 0 })).toBe(`${left} 2${ruby("枚", "まい")}`);
   });
 
   it("names each card source with its chip", () => {
-    expect(chipFor("queue")).toBe("ふくしゅう");
-    expect(chipFor("new")).toBe("あたらしい <ruby>字<rt>じ</rt></ruby>");
-    expect(chipFor("focus")).toBe("えらんだ <ruby>字<rt>じ</rt></ruby>");
+    expect(chipFor("queue")).toBe(ruby("復習", "ふくしゅう"));
+    expect(chipFor("new")).toBe(`${ruby("新", "あたら")}しい ${ruby("字", "じ")}`);
+    expect(chipFor("focus")).toBe(`${ruby("選", "えら")}んだ ${ruby("字", "じ")}`);
   });
 
-  it("writes the empty-state lines, keeping each kanji's highest rank today", () => {
-    expect(emptyLine(2)).toBe("せんせい「きょうの おけいこは おしまい！ 2まい かいたね。」");
+  it("writes the empty-state lines, dropping the count at 0 and keeping each kanji's highest rank today", () => {
+    const done = `${ruby("先生", "せんせい")}「${ruby("今日", "きょう")}の おけいこは おしまい！`;
+    expect(emptyLine(2)).toBe(`${done} 2${ruby("枚", "まい")} ${ruby("書", "か")}いたね。」`);
+    expect(emptyLine(1)).toContain("1<ruby>枚<rt>まい</rt></ruby>");
+    expect(emptyLine(0)).toBe(`${done}」`);
     expect(clearedLine([])).toBeNull();
     expect(clearedLine([{ kanji: "土", rank: "D" }, { kanji: "水", rank: "D" }, { kanji: "土", rank: "C" }]))
-      .toBe("きょう あがった ランク: 土 C ・ 水 D");
+      .toBe(`${ruby("今日", "きょう")} ${ruby("上", "あ")}がった ランク： ${ruby("土", "つち")} C ・ ${ruby("水", "みず")} D`);
   });
 });
 
@@ -103,13 +125,13 @@ describe("おけいこ flow (AC1, AC2)", () => {
     desk.open("study");
     draw(state.p, guide("雨"));
     expect(desk.check()).toEqual({ cleared: "D", capped: false });
-    expect(desk.clearLine()).toBe("雨 D クリア！");
+    expect(desk.clearLine()).toBe(`${ruby("雨", "あめ")} D クリア！`);
     const writes = state.writes;
     desk.next();
     expect(state.writes).toBe(writes + 1);
     expect(state.p.srs.done).toBe(1);
     expect(state.p.srs.cards["雨:order"]).toMatchObject({ due: day + 1, reps: 1, lastDay: day });
-    expect(desk.toast()).toBe("あした また");
+    expect(desk.toast()).toBe(tomorrow);
     expect(desk.clearLine()).toBeNull();
     expect(state.p.brush.study?.card).not.toBe("雨:order");
     expect(state.p.brush.study?.source).toBe("new");
@@ -220,7 +242,8 @@ describe("おけいこ flow (AC1, AC2)", () => {
     expect(desk.screen()).toBe("empty");
     expect(state.p.brush.study).toBeNull();
     expect(desk.today().cards).toBe(3);
-    expect(clearedLine(desk.today().cleared)).toBe("きょう あがった ランク: 雨 D ・ 水 D ・ 土 D");
+    expect(clearedLine(desk.today().cleared)).toBe(
+      `${ruby("今日", "きょう")} ${ruby("上", "あ")}がった ランク： ${ruby("雨", "あめ")} D ・ ${ruby("水", "みず")} D ・ ${ruby("土", "つち")} D`);
     expect(desk.remaining()).toEqual({ due: 0, fresh: 0 });
   });
 
@@ -229,7 +252,7 @@ describe("おけいこ flow (AC1, AC2)", () => {
     const desk = createOkeiko(deps);
     desk.open({ focus: "水", mode: "trace" });
     expect(state.p.brush.study).toMatchObject({ card: "水:order", source: "focus" });
-    expect(chipFor(state.p.brush.study!.source)).toBe("えらんだ <ruby>字<rt>じ</rt></ruby>");
+    expect(chipFor(state.p.brush.study!.source)).toBe(`${ruby("選", "えら")}んだ ${ruby("字", "じ")}`);
     expect(state.p.brush.mode).toBe("trace");
     expect(state.p.brush.character).toBe("水");
     expect(state.writes).toBe(1);
@@ -323,7 +346,7 @@ describe("なぞり cap (C2, PD3, N5, N6)", () => {
     draw(model.state.p, guide("土"));
     expect(model.desk.check()).toEqual({ cleared: "B", capped: false });
     expect(model.state.p.ranks.shuji.土).toMatchObject({ cleared: 3 });
-    expect(model.desk.clearLine()).toBe("土 B クリア！");
+    expect(model.desk.clearLine()).toBe(`${ruby("土", "つち")} B クリア！`);
   });
 
   it("keeps the cap after switching to おてほん on a sheet drawn in なぞり, until あたらしい かみ", () => {
@@ -396,7 +419,7 @@ describe("step 05 review round 1", () => {
     const done = state.p.srs.done;
     desk.next();
     expect(state.p.srs.done).toBe(done + 1);
-    expect(desk.toast()).toBe("あした また");
+    expect(desk.toast()).toBe(tomorrow);
   });
 
   it("opens a next-day review on a blank sheet, not yesterday's checked one (B1)", () => {
@@ -470,21 +493,48 @@ describe("step 05 review round 1", () => {
     expect(desk.screen()).toBe("empty");
   });
 
-  it("counts today's cards from the save, so おしまい survives a reload (PD9 override)", () => {
+  it("counts today's 習字 visits from daily.shuji, so おしまい survives a reload (C16)", () => {
     const { state, deps } = harness();
     const desk = createOkeiko(deps, { score: () => 55 });
     desk.open("study");
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < 2; n++) {
       draw(state.p, guide(state.p.brush.character));
       desk.check();
       desk.next();
     }
-    const reloaded = harness(structuredClone(state.p));
-    const again = createOkeiko(reloaded.deps);
+    const storage = memoryStorage();
+    writeProgress(storage, saveKey, state.p);
+    const reloaded = harness(readSave(storage, saveKey, day).progress);
+    const again = createOkeiko(reloaded.deps, { score: () => 55 });
     again.show();
+    draw(reloaded.state.p, guide(reloaded.state.p.brush.character));
+    again.check();
+    again.next();
     expect(again.screen()).toBe("empty");
-    expect(again.today()).toEqual({ cards: 3, cleared: [] });
-    expect(clearedLine(again.today().cleared)).toBeNull();
+    expect(again.today().cards).toBe(3);
+    expect(again.today().cleared).toHaveLength(1);   // the rank line stays in memory (PD9)
+  });
+
+  it("counts only 習字 visits: not trial or errand grades, and a second visit to the same card again", () => {
+    const { state, deps } = harness();
+    const desk = createOkeiko(deps, { score: () => 55 });
+    desk.open("study");
+    draw(state.p, guide("雨"));
+    desk.check();
+    desk.next();
+    expect(desk.today().cards).toBe(1);
+    // A trial or errand write answer for 雨 today grades the 習字 write card but not the 習字 count.
+    state.p.srs.cards["雨:write"] = { reps: 1, interval: 1, ease: 2.5, lapses: 0, due: day, lastDay: day - 1 };
+    recordAnswer(state.p.learning, items["t10-write-ame-01"], { outcome: "correct", hinted: false, retried: false }, day, state.p.srs);
+    expect(state.p.srs.cards["雨:write"]?.lastDay).toBe(day);
+    expect(desk.today().cards).toBe(1);
+    // A second graded visit to 雨 the same day counts again.
+    desk.open({ focus: "雨" });
+    draw(state.p, guide("雨"));
+    desk.check();
+    desk.next();
+    expect(desk.today().cards).toBe(2);
+    expect(gradedToday(state.p, "shuji", day)).toBe(2);
   });
 
   it("hides the なぞり cap hint at S, where nothing is left to clear", () => {
@@ -506,7 +556,7 @@ describe("step 05 review round 1", () => {
     draw(state.p, guide("雨"));
     desk.check();
     desk.open({ focus: "土" });
-    expect(desk.toast()).toBe("あした また");
+    expect(desk.toast()).toBe(tomorrow);
     desk.open({ focus: "水" });   // unchecked 土: a skip, no toast
     expect(desk.toast()).toBeNull();
   });

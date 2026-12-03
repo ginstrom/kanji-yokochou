@@ -13,12 +13,19 @@ import { chipFor, clearedLine, emptyLine, queueLine } from "./minigames/shuji";
 import { rankOf } from "./ranks";
 import { ruby } from "./scenes";
 
-/** Step 02 (Q1): tracing clears D and C only. Plan copy, provisional. */
-export const traceCapHint = "B からは、なぞらずに かいてみよう。";
+/** Step 02 (Q1): tracing clears D and C only. Plan copy (C15), provisional. */
+export const traceCapHint = `B からは、なぞらずに ${ruby("書", "か")}いてみよう。`;
 
+// Copy: design §A.1 and the step 05 addendum C (revised 2026-12-03), provisional; kanji carry ruby.
 // The おけいこ desk (design §4.1): one `order` card at a time, driven by the 習字 adapter's `Okeiko`.
 // Order cards offer おてほん and なぞり only; recall writing is the `write` card (step 06).
-const modes: [BrushMode, string][] = [["model", "おてほん"], ["trace", "なぞり"]];
+const modelWord = `お${ruby("手本", "てほん")}`;
+const write = ruby("書", "か");
+const paper = ruby("紙", "かみ");
+const keepWriting = `${write}き${ruby("続", "つづ")}ける`;
+const showTeacher = `${ruby("先生", "せんせい")}に ${ruby("見", "み")}せる`;
+const line = ruby("線", "せん");
+const modes: [BrushMode, string][] = [["model", modelWord], ["trace", "なぞり"]];
 
 function drawGuide(context: CanvasRenderingContext2D, character: BrushCharacter, guideColor: string): void {
   const { guide } = brushLessons[character];
@@ -55,16 +62,16 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
       <p id="okeiko-clear" class="okeiko-clear" role="status"></p>
       <p id="cap-hint" class="cap-hint" hidden>${traceCapHint}</p>
       <details class="practice-ladder">
-        <summary>ランクの みかた</summary>
+        <summary>ランクの ${ruby("見方", "みかた")}</summary>
         <div class="practice-tiers">
           ${practiceRanks.map((rank) => `<div class="practice-tier" data-rank="${rank}">
-            <span class="rank-medal">${rank}</span><progress value="0" max="100" aria-label="${rank} レベルの すすみぐあい"></progress>
+            <span class="rank-medal">${rank}</span><progress value="0" max="100" aria-label="${rank} ランクまでの 進み具合"></progress>
           </div>`).join("")}
         </div>
-        <p class="ladder-legend">D→C→B→A→S の じゅんに うまく なるよ。</p>
+        <p class="ladder-legend">D→C→B→A→S の ${ruby("順", "じゅん")}に ${ruby("上手", "じょうず")}に なるよ。</p>
       </details>
-      <h3 id="card-heading" class="card-heading">おてほんを ${ruby("見", "み")}て かこう</h3>
-      <div class="brush-modes" aria-label="かきかた" role="group">
+      <h3 id="card-heading" class="card-heading">${modelWord}を ${ruby("見", "み")}て ${write}こう</h3>
+      <div class="brush-modes" aria-label="書き方" role="group">
         ${modes.map(([id, label]) => `<button type="button" data-mode="${id}" aria-pressed="false">${label}</button>`).join("")}
       </div>
       <div class="desk-work">
@@ -73,25 +80,25 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
       </div>
       <div id="brush-feedback" class="brush-feedback" role="status" hidden>
         <p id="brush-correction"></p>
-        <p id="brush-example">うすい てんせんが おてほんだよ。</p>
-        <p id="brush-confidence" hidden>うすい せんが おてほんだよ。かたちを くらべてみよう。</p>
+        <p id="brush-example">${ruby("薄", "うす")}い ${ruby("点線", "てんせん")}が ${modelWord}だよ。</p>
+        <p id="brush-confidence" hidden>${ruby("薄", "うす")}い ${ruby("線", "せん")}が ${modelWord}だよ。${ruby("形", "かたち")}を ${ruby("比", "くら")}べてみよう。</p>
         <p id="brush-count" hidden></p>
       </div>
       <div class="choices brush-controls">
-        <button type="button" id="undo-stroke">ひとつ もどす</button>
-        <button type="button" id="check-sheet">せんせいに みせる</button>
-        <button type="button" id="clear-sheet">あたらしい かみ</button>
-        <button type="button" id="save-sheet" aria-label="これで よし。この かみを のこす">これで よし</button>
+        <button type="button" id="undo-stroke">${ruby("一", "ひと")}つ ${ruby("戻", "もど")}す</button>
+        <button type="button" id="check-sheet">${showTeacher}</button>
+        <button type="button" id="clear-sheet">${ruby("新", "あたら")}しい ${paper}</button>
+        <button type="button" id="save-sheet" aria-label="これで よし。この 紙を 残す">これで よし</button>
       </div>
-      <button type="button" id="okeiko-next" class="okeiko-next">つぎへ<span aria-hidden="true"> ›</span></button>
+      <button type="button" id="okeiko-next" class="okeiko-next">${ruby("次", "つぎ")}へ<span aria-hidden="true"> ›</span></button>
       <p id="brush-status" class="feedback" role="status"></p>
     </section>
     <p id="okeiko-toast" class="okeiko-toast" role="status"></p>
     <div id="okeiko-rest" class="okeiko-panel" hidden>
-      <p>ここで ひとやすみ できるよ。</p>
+      <p>ここで ひと${ruby("休", "やす")}み できるよ。</p>
       <div class="choices">
-        <button type="button" id="okeiko-resume">つづける</button>
-        <button type="button" id="okeiko-rest-leave">${ruby("地図", "ちず")}へ もどる</button>
+        <button type="button" id="okeiko-resume">${ruby("続", "つづ")}ける</button>
+        <button type="button" id="okeiko-rest-leave">${ruby("地図", "ちず")}へ ${ruby("戻", "もど")}る</button>
       </div>
     </div>
     <div id="okeiko-empty" class="okeiko-panel" hidden>
@@ -102,7 +109,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
       </div>
     </div>
     <section id="sheet-gallery" class="sheet-gallery" aria-labelledby="sheet-gallery-title" hidden>
-      <h3 id="sheet-gallery-title">のこした かみ</h3>
+      <h3 id="sheet-gallery-title">${ruby("残", "のこ")}した ${paper}</h3>
       <div id="saved-sheets" class="saved-sheets"></div>
     </section>`;
 
@@ -188,10 +195,10 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
     const shown = target ?? "S";
     nextMedal.textContent = shown;
     nextMedal.dataset.rank = shown;
-    nextLabel.textContent = target ? `つぎは ${target}` : "";
+    nextLabel.innerHTML = target ? `${ruby("次", "つぎ")}は ${target}` : "";
     nextMedal.setAttribute("aria-hidden", String(!!target));
     meter.value = target ? percent : 100;
-    meter.setAttribute("aria-label", `${shown} レベルの すすみぐあい`);
+    meter.setAttribute("aria-label", `${shown} ランクまでの 進み具合`);
     tiers.forEach((tier, index) => {
       const completed = index < progress.cleared;
       tier.dataset.status = completed ? "cleared" : index === progress.cleared ? "target" : "upcoming";
@@ -206,8 +213,8 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
     const kanji = visit.card.split(":")[0] as Kanji10;
     if (character !== displayedCharacter) {
       const { guide } = brushLessons[character];
-      model.setAttribute("aria-label", `${character}の おてほん`);
-      sheet.setAttribute("aria-label", `${character}を かく かみ`);
+      model.setAttribute("aria-label", `${character}の お手本`);
+      sheet.setAttribute("aria-label", `${character}を 書く 紙`);
       modelCtx.clearRect(0, 0, plane, plane);
       drawInk(modelCtx, guide, "#292623", 10);
       displayedCharacter = character;
@@ -216,7 +223,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
     chip.dataset.source = visit.source;
     characterLabel.innerHTML = ruby(kanji, kanjiReading(kanji));
     renderRank(kanji);
-    clearLine.textContent = okeiko.clearLine() ?? "";
+    clearLine.innerHTML = okeiko.clearLine() ?? "";
     capHint.hidden = !okeiko.capHint();
 
     const score = brush.checked ? brushScore(character, brush.draft) : null;
@@ -231,13 +238,15 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
     clear.disabled = !hasInk;
     save.disabled = !hasInk;
     check.disabled = !hasInk;
-    check.textContent = brush.checked ? "かきつづける" : "せんせいに みせる";
+    check.innerHTML = brush.checked ? keepWriting : showTeacher;
     feedback.hidden = !brush.checked;
     confidence.hidden = !lowConfidence || mismatch !== null;
     countHint.hidden = mismatch === null;
-    if (mismatch !== null) countHint.textContent = `せんの かずが ちがうみたい。おてほんは ${mismatch}かくだよ。`;
+    if (mismatch !== null) {
+      countHint.innerHTML = `${line}の ${ruby("数", "かず")}が ${ruby("違", "ちが")}うみたい。${modelWord}は ${mismatch}${ruby("画", "かく")}だよ。`;
+    }
     example.hidden = lowConfidence || strongShape;
-    correction.textContent = strongShape ? "せんが きれいに そろったね。" : coaching?.message ?? "";
+    correction.innerHTML = strongShape ? `${line}が きれいに そろったね。` : coaching?.message ?? "";
     correction.classList.toggle("brush-praise", strongShape);
     modeButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.mode === brush.mode)));
     draw();
@@ -252,7 +261,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
 
   function render(): void {
     const screen = okeiko.screen();
-    queue.textContent = queueLine(okeiko.remaining());
+    queue.innerHTML = queueLine(okeiko.remaining());
     toast.innerHTML = okeiko.toast() ?? "";
     card.hidden = screen !== "card";
     rest.hidden = screen !== "rest";
@@ -267,10 +276,10 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
     }
     if (screen === "empty") {
       const today = okeiko.today();
-      emptyText.textContent = emptyLine(today.cards);
+      emptyText.innerHTML = emptyLine(today.cards);
       const ranks = clearedLine(today.cleared);
       emptyRanks.hidden = ranks === null;
-      emptyRanks.textContent = ranks ?? "";
+      emptyRanks.innerHTML = ranks ?? "";
     }
   }
 
@@ -285,12 +294,12 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
       thumbnail.width = 160;
       thumbnail.height = 160;
       thumbnail.setAttribute("role", "img");
-      thumbnail.setAttribute("aria-label", `${saved.character}の かみ ${saved.id}`);
+      thumbnail.setAttribute("aria-label", `${saved.character}の 紙 ${saved.id}`);
       paintInk(thumbnail, saved.ink);
       const button = document.createElement("button");
       button.type = "button";
       button.setAttribute("aria-pressed", String(hanging === saved.id));
-      button.textContent = hanging === saved.id ? "かざっている" : "かざる";
+      button.innerHTML = hanging === saved.id ? `${ruby("飾", "かざ")}っている` : `${ruby("飾", "かざ")}る`;
       button.addEventListener("click", () => {
         brushOf().hanging = brushOf().hanging === saved.id ? null : saved.id;
         deps.persist();
@@ -311,7 +320,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
 
   const pad = attachInkInput(sheet, {
     canDraw: () => okeiko.screen() === "card" && !brushOf().checked,
-    onBlocked: () => { status.textContent = "かきつづける を おすと、また かけるよ。"; },
+    onBlocked: () => { status.innerHTML = `「${keepWriting}」を ${ruby("押", "お")}すと、また ${write}けるよ。`; },
     onRedraw: (stroke) => {
       if (stroke && !active) status.textContent = "";
       active = stroke;
@@ -344,7 +353,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
     deps.persist();
     render();
     renderGallery();
-    status.textContent = "この かみを のこしたよ。";
+    status.innerHTML = `この ${paper}を ${ruby("残", "のこ")}したよ。`;
     galleryList.querySelector<HTMLButtonElement>(".sheet-card:last-child button")?.focus({ preventScroll: true });
   });
   clear.addEventListener("click", () => {
@@ -354,7 +363,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
     clearDraft(brushOf());
     deps.persist();
     render();
-    status.textContent = "あたらしい かみを だしたよ。";
+    status.innerHTML = `${ruby("新", "あたら")}しい ${paper}を ${ruby("出", "だ")}したよ。`;
     $("#brush-title").focus({ preventScroll: true });
   });
   modeButtons.forEach((button) => button.addEventListener("click", () => {

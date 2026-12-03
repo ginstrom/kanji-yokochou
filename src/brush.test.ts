@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  appendStroke, brushCharacters, brushLessons, brushScore, chooseBrushCharacter, clearDraft, emptyBrush, hasGuide, plane,
+  appendStroke, brushCharacters, brushLessons, coachBrush, brushScore, chooseBrushCharacter, clearDraft, emptyBrush, hasGuide, plane,
   practicePercent, practiceRanks, rainGuide, readBrush, saveSheet, shapeScore, strokeCountMismatch, validBrush,
 } from "./brush";
 import type { Ink, Stroke } from "./brush";
@@ -232,5 +232,36 @@ describe("sheet trace flag (PD3, step 04 review N5)", () => {
 describe("hasGuide", () => {
   it("is true for 雨・土・水 only in slice 1", () => {
     expect(kanji10.filter((k) => hasGuide(k))).toEqual(["雨", "水", "土"]);
+  });
+});
+
+describe("hand coaching copy (step 05 addendum C)", () => {
+  const r = (base: string, reading: string) => `<ruby>${base}<rt>${reading}</rt></ruby>`;
+
+  it("writes the 土 and 水 lines in kanji with ruby", () => {
+    expect(brushLessons.土.coaching).toEqual([
+      `${r("上", "うえ")}の ${r("横線", "よこせん")}は、${r("少", "すこ")}し ${r("短", "みじか")}く。`,
+      `${r("真", "ま")}ん${r("中", "なか")}の ${r("線", "せん")}を、まっすぐ ${r("下", "した")}へ。`,
+      `${r("下", "した")}の ${r("横線", "よこせん")}を、${r("上", "うえ")}より ${r("長", "なが")}く。`,
+    ]);
+    expect(brushLessons.水.coaching).toEqual([
+      `${r("真", "ま")}ん${r("中", "なか")}を ${r("下", "した")}へ。${r("終", "お")}わりで、${r("左", "ひだり")}に はねよう。`,
+      `${r("左", "ひだり")}の ${r("線", "せん")}は、${r("曲", "ま")}がってから ${r("下", "した")}へ。`,
+      `${r("右上", "みぎうえ")}から、${r("真", "ま")}ん${r("中", "なか")}に ${r("向", "む")}かって はらおう。`,
+      `${r("真", "ま")}ん${r("中", "なか")}から、${r("右下", "みぎした")}へ はらおう。`,
+    ]);
+  });
+
+  it("writes the 雨 lines in kanji with ruby", () => {
+    const reversed = structuredClone(brushLessons.雨.guide);
+    reversed[0] = [...reversed[0]].reverse();
+    expect(coachBrush("雨", reversed).message).toBe(`${r("左", "ひだり")}から ${r("右", "みぎ")}へ、${r("横", "よこ")}に ${r("書", "か")}こう。`);
+    const messages = new Set<string>();
+    for (let i = 0; i < 8; i++) {
+      const ink = structuredClone(brushLessons.雨.guide);
+      ink[i] = ink[i].map(({ x, y }) => ({ x: x + 40, y: y + 25 }));
+      messages.add(coachBrush("雨", ink).message);
+    }
+    for (const message of messages) expect(message).toContain("<ruby>");
   });
 });

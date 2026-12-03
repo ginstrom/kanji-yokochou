@@ -1,6 +1,7 @@
 import type { Kanji10 } from "./curriculum";
 import { practicePercent, practiceRanks, validRankProgress } from "./ranks";
 import type { PracticeRank, RankProgress } from "./ranks";
+import { ruby } from "./scenes";
 import { validVisit } from "./visit";
 import type { Visit } from "./visit";
 
@@ -63,6 +64,20 @@ export const rainGuide: Ink = [
   [{ x: 237, y: 244 }, { x: 279, y: 272 }],
 ];
 
+// Hand coaching for 雨・土・水 (step 05 addendum C): natural kanji with ruby under the furigana setting.
+const ue = ruby("上", "うえ");
+const shita = ruby("下", "した");
+const hidari = ruby("左", "ひだり");
+const sen = ruby("線", "せん");
+const ten = ruby("点", "てん");
+const yoko = ruby("横", "よこ");
+const yokosen = ruby("横線", "よこせん");
+const sukoshi = ruby("少", "すこ");
+const naga = ruby("長", "なが");
+const bent = ruby("曲", "ま");
+const mannaka = `${ruby("真", "ま")}ん${ruby("中", "なか")}`;
+const kakou = `${ruby("書", "か")}こう`;
+
 export const brushLessons: Record<BrushCharacter, {
   reading: string;
   guide: Ink;
@@ -79,9 +94,9 @@ export const brushLessons: Record<BrushCharacter, {
     ],
     turns: {},
     coaching: [
-      "うえの よこせんは、すこし みじかく。",
-      "まんなかの せんを、まっすぐ したへ。",
-      "したの よこせんを、うえより ながく。",
+      `${ue}の ${yokosen}は、${sukoshi}し ${ruby("短", "みじか")}く。`,
+      `${mannaka}の ${sen}を、まっすぐ ${shita}へ。`,
+      `${shita}の ${yokosen}を、${ue}より ${naga}く。`,
     ],
   },
   水: {
@@ -94,10 +109,10 @@ export const brushLessons: Record<BrushCharacter, {
     ],
     turns: { 0: 2, 1: 1 },
     coaching: [
-      "まんなかを したへ。おわりで、ひだりに はねよう。",
-      "ひだりの せんは、まがってから したへ。",
-      "みぎうえから、まんなかに むかって はらおう。",
-      "まんなかから、みぎしたへ はらおう。",
+      `${mannaka}を ${shita}へ。${ruby("終", "お")}わりで、${hidari}に はねよう。`,
+      `${hidari}の ${sen}は、${bent}がってから ${shita}へ。`,
+      `${ruby("右上", "みぎうえ")}から、${mannaka}に ${ruby("向", "む")}かって はらおう。`,
+      `${mannaka}から、${ruby("右下", "みぎした")}へ はらおう。`,
     ],
   },
 };
@@ -227,10 +242,10 @@ export function coachRain(ink: Ink): { stroke: Stroke; guide: Stroke; message: s
   }
 
   let message = [
-    "この せんは、よこに かこう。",
-    "ここから、まっすぐ したへ おろそう。",
-    "よこに すすんで、みぎで まがって したへ。",
-    "まんなかの せんを、まっすぐ したへ。",
+    `この ${sen}は、${yoko}に ${kakou}。`,
+    `ここから、まっすぐ ${shita}へ おろそう。`,
+    `${yoko}に ${ruby("進", "すす")}んで、${ruby("右", "みぎ")}で ${bent}がって ${shita}へ。`,
+    `${mannaka}の ${sen}を、まっすぐ ${shita}へ。`,
   ][index];
 
   if (index === 0 && errors[index] >= 0.09) {
@@ -239,10 +254,10 @@ export function coachRain(ink: Ink): { stroke: Stroke; guide: Stroke; message: s
     const modelWidth = sample[0][1].x - sample[0][0].x;
     const delta = end.x - start.x - modelWidth;
     if (end.x < start.x) {
-      message = "ひだりから みぎへ、よこに かこう。";
+      message = `${hidari}から ${ruby("右", "みぎ")}へ、${yoko}に ${kakou}。`;
     } else if (Math.abs(end.y - start.y) < 0.14) {
-      if (delta > 0.08) message = "この よこの せんを、もう すこし みじかく。";
-      else if (delta < -0.08) message = "この よこの せんを、もう すこし ながく。";
+      if (delta > 0.08) message = `この ${yoko}の ${sen}を、もう ${sukoshi}し ${ruby("短", "みじか")}く。`;
+      else if (delta < -0.08) message = `この ${yoko}の ${sen}を、もう ${sukoshi}し ${naga}く。`;
     }
   }
 
@@ -250,10 +265,10 @@ export function coachRain(ink: Ink): { stroke: Stroke; guide: Stroke; message: s
     index = Math.max(4, index);
     const delta = midpoint(normalized[index]).x - midpoint(sample[index]).x;
     message = delta > 0.06
-      ? "この てんを、もう すこし ひだりに。"
+      ? `この ${ten}を、もう ${sukoshi}し ${hidari}に。`
       : delta < -0.06
-        ? "この てんを、もう すこし みぎに。"
-        : "この てんと、となりの てんの あいだを たしかめよう。";
+        ? `この ${ten}を、もう ${sukoshi}し ${ruby("右", "みぎ")}に。`
+        : `この ${ten}と、となりの ${ten}の ${ruby("間", "あいだ")}を ${ruby("確", "たし")}かめよう。`;
   }
   const { left, top, width, height } = bounds(ink);
   const guide = sample[index].map(({ x, y }) => ({ x: left + x * width, y: top + y * height }));

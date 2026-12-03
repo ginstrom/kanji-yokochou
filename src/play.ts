@@ -107,6 +107,18 @@ export function commit(p: Progress, day: number, session: QueueSession): CommitR
   return { grade, due: card.due, points: 0, skill };
 }
 
+/** Visits `game` graded on `day` (C16): 0 when its saved count is from another day or absent. */
+export function gradedToday(p: Progress, game: MinigameId, day: number): number {
+  const count = p.daily?.[game];
+  return count?.day === day ? count.graded : 0;
+}
+
+/** Counts one graded visit for `game` on `day` (C16); only `Session.commit()` calls it. */
+export function noteGraded(p: Progress, game: MinigameId, day: number): void {
+  const count = p.daily?.[game];
+  p.daily = { ...p.daily, [game]: count?.day === day ? { day, graded: count.graded + 1 } : { day, graded: 1 } };
+}
+
 export interface Session {
   current(): Visit | null;
   next(): Visit | null;                               // opens the next card (or null = empty state); commits nothing
@@ -124,9 +136,15 @@ export function createSession(deps: { current: () => Progress; day: () => number
   let cards = 0;
   const cleared: { kanji: Kanji10; rank: PracticeRank }[] = [];
 
+  /** Every graded visit of this minigame commits here, so it also counts toward `daily` (C16). */
   const commitOpen = (): CommitResult | null => {
-    const result = commit(deps.current(), deps.day(), queue);
-    if (result) cards++;
+    const p = deps.current();
+    const day = deps.day();
+    const result = commit(p, day, queue);
+    if (result) {
+      cards++;
+      noteGraded(p, deps.game, day);
+    }
     return result;
   };
 

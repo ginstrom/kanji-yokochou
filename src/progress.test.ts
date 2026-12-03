@@ -622,6 +622,61 @@ describe("save v4 (step 02)", () => {
       expect(progress.inventory).toEqual(save.inventory);
     });
 
+    describe("per-minigame daily counts (C16)", () => {
+      it("loads and round-trips a v4 save without daily, adding nothing", () => {
+        const save = v4FullSave();
+        const storage = memoryStorage({ [saveKey]: JSON.stringify(save) });
+        const progress = readProgress(storage, saveKey, day);
+        expect("daily" in progress).toBe(false);
+        writeProgress(storage, saveKey, progress);
+        expect(JSON.parse(storage.getItem(saveKey)!)).toEqual(save);
+      });
+
+      it("round-trips a saved count", () => {
+        const save = { ...v4FullSave(), daily: { shuji: { day: 3, graded: 2 } } };
+        expect(load(save).progress.daily).toEqual({ shuji: { day: 3, graded: 2 } });
+        const storage = memoryStorage();
+        writeProgress(storage, saveKey, load(save).progress);
+        expect(readProgress(storage, saveKey, day).daily).toEqual({ shuji: { day: 3, graded: 2 } });
+      });
+
+      it("drops unknown games and invalid entries without making the save unreadable", () => {
+        const bad = [
+          { chess: { day: 3, graded: 1 }, shuji: { day: "x", graded: 1 } },
+          { shuji: { day: 3, graded: -1 } },
+          { shuji: { day: 3.5, graded: 1 } },
+          { shuji: { day: 3, graded: 1.5 } },
+          { shuji: null },
+        ];
+        for (const daily of bad) {
+          const storage = memoryStorage({ [saveKey]: JSON.stringify({ ...v4FullSave(), daily }) });
+          const { progress, trialReset } = readSave(storage, saveKey, day);
+          expect(trialReset).toBe(false);
+          expect(progress.daily).toEqual({});
+          expect(storage.getItem(saveKey + unreadableSuffix)).toBeNull();
+        }
+        for (const daily of ["x", 3, null, []]) {
+          expect("daily" in load({ ...v4FullSave(), daily }).progress).toBe(false);
+        }
+        expect(load({ ...v4FullSave(), daily: { chess: {}, shuji: { day: 4, graded: 0 } } }).progress.daily)
+          .toEqual({ shuji: { day: 4, graded: 0 } });
+      });
+
+      it("upgrades a v3 save with no daily", () => {
+        for (const fixture of Object.values(v3Fixtures)) expect("daily" in load(fixture()).progress).toBe(false);
+      });
+
+      it("a stale tab with fewer graded commits adopts the stored save and its count", () => {
+        const stored = { ...load(v4FullSave()).progress, daily: { shuji: { day, graded: 2 } } };
+        stored.srs.done = 9;
+        const storage = memoryStorage({ [saveKey]: JSON.stringify(stored) });
+        const stale = load(v4FullSave()).progress;
+        const adopted = saveUnlessBehind(storage, saveKey, stale, day);
+        expect(adopted?.daily).toEqual({ shuji: { day, graded: 2 } });
+        expect(JSON.parse(storage.getItem(saveKey)!).daily).toEqual({ shuji: { day, graded: 2 } });
+      });
+    });
+
     describe("rejects invalid v4 fields", () => {
       const save = v4FullSave();
       const card = save.srs.cards["雨:read"];
