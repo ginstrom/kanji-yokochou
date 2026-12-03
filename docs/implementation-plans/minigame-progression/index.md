@@ -54,7 +54,7 @@
 | 03 | [03-items-grade-cards.md](03-items-grade-cards.md) | Trial and errand items grade cards instead of writing `review`; trial-isolation test | 02 | sonnet | done (`0df124b`) |
 | 04 | [04-play-session.md](04-play-session.md) | Pure `play.ts`: visit grade, `attempt`, `commit`, `createSession` (queue, relearn, focus) | 02, 03 | opus | done (`149ea19`, follow-up `Step 04: introduce on commit, not open`) |
 | 05 | [05-okeiko-order.md](05-okeiko-order.md) | 習字 adapter `minigames/shuji.ts`; おけいこ desk for `order` cards (queue line, つぎへ, toasts, rest, empty, resume); picker removed; 習字 wiring leaves `main.ts` | 04 | opus | done (`6bd8870`, `a89d634`, round 3 `f3c6255`) |
-| 06 | [06-write-cards.md](06-write-cards.md) | `write` cards: kana prompt, no target in DOM (target masked in every desk string), peek, reveal, correct view | 05, 13 | opus | done (`e263c2d`, follow-ups `01ca0e0`, `Step 06: review round 2 (notebook and saved-sheet leaks)`) |
+| 06 | [06-write-cards.md](06-write-cards.md) | `write` cards: kana prompt, no target in DOM (target masked in every desk string), peek, reveal, correct view | 05, 13 | opus | done (`e263c2d`, `01ca0e0`, `62b6f18`) |
 | 07 | [07-kanji-wall.md](07-kanji-wall.md) | 字の かべ tab, `wallCells`, えらんだ 字 with toggle and return buttons, playtest line | 06 | sonnet | pending |
 | 07b | [07b-clear-celebration.md](07b-clear-celebration.md) | Clear celebration and progress feedback (user notes, `docs/feedback.md`): confetti, sound through the existing setting, flashing rank frame with its letter, then 字の かべ / もうすこし れんしゅう / つぎへ; plus the desk's bar toward the next rank (best since the last clear over the next goal) animating after each check, and a new personal best without a clear shows a rotating 「いいぞ！」 line and a taiko cue; no scheduling or rank change | 07 | sonnet | pending |
 | 08 | [08-brush-quest.md](08-brush-quest.md) | Daily `brush` quest, new `QuestTarget`, errand 「習字で なぞる」 → えらんだ 字 in なぞり | 07b | sonnet | pending |
@@ -63,7 +63,7 @@
 | 10 | [10-guide-registry-scorer.md](10-guide-registry-scorer.md) | `src/strokes/` guide registry, served allow-list `servedKanji`, `BrushCharacter = Kanji10`, aspect-aware size check and normalisation, guide content checks | 05 (with its fix-round addendum) | sonnet | done (`06db151`) |
 | 11 | [11-kanjivg-import.md](11-kanjivg-import.md) | Pinned KanjiVG vendoring, reproducible importer, 77 derived guides (9 of them served), type-based coaching, calibration gate, release check | 10 | opus | done (`a432afa` vendor, `840e039` import, `05d6fe5` follow-ups) |
 | 12 | [12-credits.md](12-credits.md) | このゲームについて credits panel, wall footer link, README and `docs/assets.md` third-party section | 08, 11 | sonnet | pending |
-| 13 | [13-write-prompts.md](13-write-prompts.md) | 77 provisional `p10-write-*` items; `write` cards for every served kanji | 10 | sonnet | done (`fc2adfd`, follow-ups `Step 13: review follow-ups`) |
+| 13 | [13-write-prompts.md](13-write-prompts.md) | 77 provisional `p10-write-*` items; `write` cards for every served kanji | 10 | sonnet | done (`fc2adfd`, follow-ups `c4949d3`) |
 | **Slice 3** | | **garden plots** | | | |
 | 14 | [14-garden-view-extract.md](14-garden-view-extract.md) | `main.ts` split: garden rendering and handlers move to `garden-view.ts`, no behaviour change | 09 | sonnet | pending |
 | 15 | [15-catalog-rewards.md](15-catalog-rewards.md) | `catalog.ts` entries and `rewards.ts` grant/inventory core (idempotent grants, seed counts) | 02 | sonnet | pending |
