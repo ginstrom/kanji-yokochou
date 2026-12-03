@@ -191,12 +191,43 @@ Cases (seed `localStorage` before the page script runs, via `addInitScript` or a
 
 ## 6. Completion criteria
 
-- [ ] C1 and C2 implemented exactly as written; `saveVersion` is still 6.
-- [ ] Every removed symbol in C1 is gone from `src/progress.ts`; the first-phone-preview copy is gone from `main.ts`.
-- [ ] Red run recorded, then `npm test`, `npm run check`, `npm run build`, `npm run content:check` green (runlog IDs recorded).
-- [ ] Browser QA passes on Chromium and WebKit (or WebKit aborted by the preflight, recorded and rerun with the display awake).
-- [ ] Commit `Step 01: Save reader reset` on `main` (not pushed).
-- [ ] Index row 01 set to `done` with the commit hash; a line added to [log.md](log.md).
-- [ ] Execution record lists: removed tests (by suite) and why, any test rewritten from an old fixture, how non-`NewerSaveError` throws on load are handled, and any compatibility export left for step 02.
+- [x] C1 and C2 implemented exactly as written; `saveVersion` is still 6.
+- [x] Every removed symbol in C1 is gone from `src/progress.ts`; the first-phone-preview copy is gone from `main.ts`.
+- [x] Red run recorded, then `npm test`, `npm run check`, `npm run build`, `npm run content:check` green (runlog IDs recorded).
+- [x] Browser QA passes on Chromium and WebKit (or WebKit aborted by the preflight, recorded and rerun with the display awake).
+- [x] Commit `Step 01: Save reader reset` on `main` (not pushed).
+- [x] Index row 01 set to `done` with the commit hash; a line added to [log.md](log.md).
+- [x] Execution record lists: removed tests (by suite) and why, any test rewritten from an old fixture, how non-`NewerSaveError` throws on load are handled, and any compatibility export left for step 02.
 
 ## 7. Execution record
+
+**Engineer, 2026-12-04.** Code commit `d7780a1` (`Step 01: Save reader reset`) on `main`, not pushed.
+
+Commands (runlog IDs):
+
+| Run | Command | Result |
+| --- | --- | --- |
+| #1414 | `npm test` (baseline at `9f2766e`) | 1139 passed |
+| #1415 | `npx vitest run src/progress.test.ts` (red, new suite before the reader) | 92 failed, 71 passed: `validCurrent` missing, no `reset` field, unparsable and older saves threw |
+| #1416 | `npm test` | 1122 passed (50 files) |
+| #1417 | `npm run check` | pass |
+| #1418 | `npm run build` | pass |
+| #1419 | `npm run content:check` | ok |
+| #1420 | `awake.sh node .git/orchestrator/onboarding-step01-qa.mjs` against `npm run preview` | 232/232 passed: Chromium (Pixel 7) and WebKit (iPhone 13), 390×844 and 320×568, furigana on and off, reduced motion; WebKit preflight passed |
+
+Browser evidence: `.git/orchestrator/reports/player-onboarding/step01-qa.json` and `step01-*.png` (the reset line on the move-in at each size and engine). Cases: v5, versionless, invalid v6 (no `street`) and non-JSON saves each show the move-in and the reset line (3 `rt`, all `aria-hidden`), leave storage untouched until 「むぎの畑へ」, then hold a v6 save, with no `:unreadable` key; `{"version":7,"x":1}` shows the newer-save message and stays byte-identical after the tap; a save played to the garden in the browser resumes with no reset line; the planted fixture resumes with 「つづきから あそべるよ。」; `?playtest` resets the playtest key and leaves the real key byte-identical; two tabs: B adopts A's move-in through the storage event, and B ignores an older value another page writes (PD5) and replaces it on its next write; no horizontal scroll at 320 px.
+
+Tests: 1139 → 1122. `progress.test.ts` went from 127 to 163 cases.
+
+- Removed (migration or backup only): `progress.test.ts` suites `backupUnreadableSave`, `save v3` v1 and v2 loaders, `upgradeToV3`, the v3 → v4 and v4 → v5 suites (`upgradeToV4`, `upgradeToV5`, the §5.11 garden table, cards from reviews, ranks from `practice`), "migrated plants grow, but never at once", "a stored, unmigrated v4 save does not hold back a v5 tab", the stray `practice` / `review` strip test, every `:unreadable` backup test and "a second unreadable save"; `toys.test.ts` "migrates every v5 fixture to v6", "the migrated seed is stable", "v1 to v4 saves still load".
+- Kept and rebuilt on `currentSaves`: the readSave rejection lists (now reset cases, plus PD6's newly required fields), sanitizing, daily counts, save size, `saveUnlessBehind`, newer-save refusal, `isBehind` (every rule, a positive and a negative case, the stale tab made by a real action on a copy), the errand two-tab suite, `promoteGarden`; `plot-board.test.ts` "migrated v4 saves on the board" became "a saved opening on the board" (`garden("planting")`, `garden("sprout")`); `kanji-wall.test.ts` fixture uses `rich()`; `trial.test.ts` uses `activeTrial().trial`, `collared().trials`, `openErrand().errand` and `rich()`; `rewards.test.ts` back-pay tests use a built `owedSave()` (komatsuna count 1, not the migration's 2) and `badgedWithoutLantern()`, and "v5 save before grants existed" became "a played save with no grants recorded" (`rich()` with grants cleared); `toys.test.ts` malformed-toy cases now expect a reset instead of a throw.
+- Added: the `readSave` table (every row, both keys, storage byte-identical), `storedAhead` (absent, reset, newer, ahead), round trips for every builder and opening, fixture checks, the `newProgress` pin (captured from the old chain before deletion), `validCurrent`, and the source scan of `progress.ts`.
+
+Decisions and deviations:
+
+- Non-`NewerSaveError` throws on load and in the `storage` listener: shown as 「きろく できなかったよ。」 (the existing save-error line) rather than swallowed; `readSave` itself no longer throws for any unreadable save, so only a storage failure can reach it.
+- `validStreet` now requires `greetingLine` (null or a line index), per PD6.
+- A v6 save with a stray `brush.practice` or `SkillRecord.review` now loads with the key kept (it is ignored by the validators); `stripLegacyKeys` is gone as listed.
+- `readSave` returns the exported `LoadedSave` type (`{ progress, trialReset, reset }`); `storedAhead` returns `LoadedSave | null`.
+- Fixtures set `introSeen`, `mapOpen` and `street.metMugi` directly, as `main.ts` does (no exported action). `currentSaves` also exports `openings` (every `Opening` in story order).
+- Left for step 02, unused by `progress.ts`: `migrateLearning`, `LegacyLearningState`, `cardFromReview`, `readBrush`, `LegacyBrush`, the `legacy` parameters of `validBrush` / `validLearning`, `backPay`'s migration branches, and `readClockOffset` in `clock.ts` (now unused by `main.ts`). Comments in `brush.ts` and `learning.ts` still mention `readSave` stripping legacy keys.
