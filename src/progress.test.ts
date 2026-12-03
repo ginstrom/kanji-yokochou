@@ -1201,3 +1201,22 @@ describe("save v5 (step 16)", () => {
     });
   });
 });
+
+describe("reloading on a rain day (step 17 rain rule)", () => {
+  it("leaves the stored save byte-identical", async () => {
+    const { openingGarden } = await import("./test-support/fixtures/gardens");
+    const { readSave: read, promoteGarden: promote, saveKey: key, newProgress: fresh } = await import("./progress");
+    const { memoryStorage: memory } = await import("./test-support/memory-storage");
+    const p = fresh(70);
+    p.street.metMugi = true;
+    p.garden = { ...openingGarden("sprout", "flower", 70), plots: [
+      ...openingGarden("sprout", "flower", 70).plots,
+      { cell: 3, stage: "growing", seed: "komatsuna", plantedOn: 70, wateredOn: 70, grewOn: 71, growth: 1 },
+    ] };
+    p.evidence.plant = { variant: "mugi-plant-01", day: 70, hinted: false, retried: false };
+    const stored = JSON.stringify(p);
+    const loaded = read(memory({ [key]: stored }), key, 72).progress;
+    expect(promote(loaded, 72)).toBe(false);
+    expect(JSON.stringify(loaded)).toBe(stored);
+  });
+});

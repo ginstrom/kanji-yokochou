@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  cover, dig, doorstepCells, fill, gridCells, growPlots, harvest, newGarden, openingPlot, plotAt, sow, validGarden, water,
+  cover, dig, doorstepCells, fill, gardenRain, gridCells, growGarden, growPlots, harvest, lastRainBefore, newGarden, openingPlot,
+  plotAt, sow, validGarden, water,
 } from "./garden";
 import type { Garden, Growth, Plot } from "./garden";
 import { newProgress } from "./progress";
@@ -248,4 +249,77 @@ describe("validGarden", () => {
       expect(validGarden(value)).toBe(false);
     });
   }
+});
+
+// Step 17, coordinator decision after review round 1: rain waters every growing plot that day, applied lazily when
+// growth is computed (nothing is written on load).
+describe("rain waters every growing plot", () => {
+  const park = (day: number) => ({ variant: "park-closed-01", day, hinted: false, retried: false });
+  /** Delivered opening in cell 8 (planted on P, delivered P + 1) and a second plant in cell 2 that grew on day D. */
+  const garden = (D: number, cell2: Partial<Plot>): Progress => {
+    const p = newProgress(P);
+    p.garden = {
+      ...withPlots(growing(2, { growth: 1, plantedOn: P, wateredOn: P, grewOn: D, ...cell2 }), growing(8, { growth: 1, wateredOn: P + 1, grewOn: P + 1 })),
+      opening: "delivered", openingSeed: "flower", openingCell: 8, plantedOn: P,
+    };
+    p.evidence.plant = { variant: "mugi-plant-01", day: P, hinted: false, retried: false };
+    p.evidence.sprout = { variant: "mugi-rain-01", day: P + 1, hinted: false, retried: false };
+    return p;
+  };
+  const D = P + 5;
+
+  it("knows the rain days: planting day, sprout days to delivery, the park's rain days", () => {
+    const p = garden(D, {});
+    expect([P - 1, P, P + 1, P + 2].map((d) => gardenRain(p, d))).toEqual([false, true, true, false]);
+    p.evidence.parkClosed = park(D);
+    expect(gardenRain(p, D)).toBe(true);
+    expect(lastRainBefore(p, D)).toBe(P + 1);
+    expect(lastRainBefore(p, D + 1)).toBe(D);
+    expect(lastRainBefore(p, P)).toBeNull();
+  });
+
+  it("while the sprout scene waits, every day since planting is rain", () => {
+    const p = garden(D, {});
+    p.garden = { ...p.garden, opening: "sprout" };
+    delete p.evidence.sprout;
+    expect(gardenRain(p, D)).toBe(true);
+    expect(lastRainBefore(p, D)).toBe(D - 1);
+  });
+
+  it("an unwatered plot on a rain day grows the next day", () => {
+    const p = garden(D, {});
+    p.evidence.parkClosed = park(D);
+    const next = growGarden(p, D + 1);
+    expect(plotAt(next.garden, 2)).toMatchObject({ growth: 2, grewOn: D + 1, wateredOn: P });
+    expect(next.grew).toBe(2); // the opening plot too: it was watered on its delivery day
+  });
+
+  it("an unwatered plot on a dry day does not grow", () => {
+    const p = garden(D, {});
+    expect(plotAt(growGarden(p, D + 1).garden, 2)!.growth).toBe(1);
+  });
+
+  it("rain never skips a stage or ripens early", () => {
+    const p = garden(D, { growth: 3 });
+    p.evidence.parkClosed = park(D);
+    p.evidence.parkInside = { variant: "park-inside-01", day: D + 1, hinted: false, retried: false };
+    const once = growGarden(p, D + 2);
+    expect(plotAt(once.garden, 2)).toMatchObject({ growth: 4, grewOn: D + 2 });
+    p.garden = once.garden;
+    expect(growGarden(p, D + 2).grew).toBe(0); // same day again: nothing
+    expect(plotAt(growGarden(p, D + 3).garden, 2)!.growth).toBe(4); // ripe is the end
+    const young = garden(D, { growth: 0 });
+    young.evidence.parkClosed = park(D);
+    young.garden = growGarden(young, D + 1).garden;
+    expect(plotAt(young.garden, 2)!.growth).toBe(1);
+    expect(harvest(young, 2, D + 1)).toBeNull();
+  });
+
+  it("rain before a plot was planted does not count", () => {
+    const p = garden(D, { plantedOn: D, wateredOn: D, grewOn: D, growth: 0 });
+    p.evidence.parkClosed = park(D - 2);
+    expect(plotAt(growGarden(p, D + 1).garden, 2)!.growth).toBe(1); // watered on its planting day
+    p.garden = growGarden(p, D + 1).garden;
+    expect(plotAt(growGarden(p, D + 2).garden, 2)!.growth).toBe(1);
+  });
 });

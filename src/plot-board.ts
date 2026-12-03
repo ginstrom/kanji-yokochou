@@ -40,18 +40,8 @@ export function stageLabel(plot: Plot | undefined): string {
 }
 
 /**
- * The garden's own rain days, the day-based part of the scene's rainy rule (design §5.6): the opening's planting day,
- * its sprout day, the day the seedling was delivered, and the park's rain days.
- */
-export function gardenRain(p: Progress, day: number): boolean {
-  const { garden, evidence } = p;
-  return garden.opening === "sprout" || (garden.opening === "planted" && garden.plantedOn === day) ||
-    evidence.sprout?.day === day || evidence.parkClosed?.day === day || evidence.parkInside?.day === day;
-}
-
-/**
- * A growing plot not watered today asks for water, except on a rain day (`rain`, or the sprout day, whose note says
- * watering is off). Display only: watering still works and only watering counts for growth.
+ * A growing plot not watered today asks for water, except on a rain day (`rain`, from `gardenRain` in garden.ts, or the
+ * sprout day, whose note says watering is off): rain waters every growing plot (`growGarden`).
  */
 export function needsWater(g: Garden, plot: Plot | undefined, day: number, rain = false): boolean {
   return plot?.stage === "growing" && plot.wateredOn !== day && !rain && g.opening !== "sprout";

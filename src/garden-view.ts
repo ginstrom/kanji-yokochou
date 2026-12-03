@@ -11,10 +11,10 @@ import digFrameA from "./assets/sprites/pup_dig__a.png";
 import digFrameB from "./assets/sprites/pup_dig__b.png";
 import { choiceButtons } from "./choice-buttons";
 import { greetingCard } from "./dialogue";
-import { doorstepCells, gridCells, openingPlot, plotAt } from "./garden";
+import { doorstepCells, gardenRain, gridCells, openingPlot, plotAt } from "./garden";
 import type { Garden, Plot, Seed } from "./garden";
 import {
-  act, cellActions, cellLocked, cellName, cellStatus, choosePacket, deliver, gardenRain, needsWater, pickerSeeds, stageLabel,
+  act, cellActions, cellLocked, cellName, cellStatus, choosePacket, deliver, needsWater, pickerSeeds, stageLabel,
 } from "./plot-board";
 import type { BoardAction, Outcome } from "./plot-board";
 import type { Progress } from "./progress";

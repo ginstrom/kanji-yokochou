@@ -1,4 +1,4 @@
-import { growPlots, newGarden, validGarden } from "./garden";
+import { growGarden, newGarden, validGarden } from "./garden";
 import type { Garden, Plot, Seed } from "./garden";
 import { mugiGreeting } from "./dialogue";
 import { scheduleReview, skillIds } from "./reading";
@@ -257,7 +257,8 @@ export function promoteGarden(progress: Progress, day: number): boolean {
   const { garden } = progress;
   if (garden.opening !== "planted" || garden.plantedOn === null || day <= garden.plantedOn) return false;
 
-  progress.garden = growPlots({ ...garden, opening: "sprout" }, day).garden;
+  progress.garden = { ...garden, opening: "sprout" };
+  progress.garden = growGarden(progress, day).garden;
   progress.place = "garden";
   return true;
 }

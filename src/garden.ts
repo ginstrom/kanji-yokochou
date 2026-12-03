@@ -83,11 +83,15 @@ export function water(g: Garden, cell: number, day: number): { garden: Garden; r
   }
 }
 
-/** A growing plot watered after it last grew, on an earlier day, advances one stage; at most one per day, never past 4. */
-export function growPlots(g: Garden, day: number): { garden: Garden; grew: number } {
+/**
+ * A growing plot watered after it last grew, on an earlier day, advances one stage; at most one per day, never past 4.
+ * `lastRain` is the latest rain day before `day` (`lastRainBefore`): rain counts as watering every growing plot.
+ */
+export function growPlots(g: Garden, day: number, lastRain: number | null = null): { garden: Garden; grew: number } {
   let grew = 0;
   const plots = g.plots.map((plot) => {
-    const { stage, growth, wateredOn, grewOn } = plot;
+    const { stage, growth, grewOn } = plot;
+    const wateredOn = lastRain !== null && lastRain < day && lastRain > (plot.wateredOn ?? -Infinity) ? lastRain : plot.wateredOn;
     if (stage !== "growing" || growth >= ripe || wateredOn === null || wateredOn >= day || grewOn === null || wateredOn < grewOn) {
       return plot;
     }
@@ -105,6 +109,45 @@ export function harvest(p: Progress, cell: number, _day: number): Seed | null {
   addSeeds(p, plot.seed, 1);
   return plot.seed;
 }
+
+// Rain (step 17, coordinator decision): the garden's rain days are derived from the opening and scene evidence already
+// saved, so rain is applied lazily when growth is computed and nothing is written just because a page was opened.
+
+/** The opening plant's day: `plantedOn`, or the plant scene's day for migrated saves (which have no `plantedOn`). */
+function plantingDay(p: Progress): number | null {
+  const { opening, plantedOn } = p.garden;
+  if (opening !== "planted" && opening !== "sprout" && opening !== "delivered") return null;
+  return plantedOn ?? p.evidence.plant?.day ?? null;
+}
+
+/**
+ * The garden's rain days, the day-based part of the scene's rainy rule (design §5.6): the opening's planting day, every
+ * day from then while the sprout scene waits (to the delivery day once delivered), and the park's rain days.
+ */
+export function gardenRain(p: Progress, day: number): boolean {
+  const { opening } = p.garden;
+  const planted = plantingDay(p);
+  const { sprout, parkClosed, parkInside } = p.evidence;
+  if (parkClosed?.day === day || parkInside?.day === day || sprout?.day === day) return true;
+  if (opening === "sprout") return planted === null || day >= planted;
+  if (planted === null) return false;
+  return day === planted || (opening === "delivered" && sprout !== undefined && day > planted && day <= sprout.day);
+}
+
+/** The latest rain day before `day`, or null. */
+export function lastRainBefore(p: Progress, day: number): number | null {
+  const { opening } = p.garden;
+  const planted = plantingDay(p);
+  const { sprout, parkClosed, parkInside } = p.evidence;
+  const days = [parkClosed?.day, parkInside?.day, sprout?.day, planted ?? undefined];
+  if (opening === "sprout" && planted !== null) days.push(day - 1);
+  const before = days.filter((d): d is number => d !== undefined && d < day && gardenRain(p, d));
+  return before.length === 0 ? null : Math.max(...before);
+}
+
+/** Growth for a visit on `day`, with the rain rule. */
+export const growGarden = (p: Progress, day: number): { garden: Garden; grew: number } =>
+  growPlots(p.garden, day, lastRainBefore(p, day));
 
 // waterAll and move (sprinkler, trowel) land in step 22.
 

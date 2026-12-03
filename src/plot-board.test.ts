@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { cover, dig, growPlots, openingPlot, plotAt, sow, water } from "./garden";
+import { cover, dig, gardenRain, growGarden, growPlots, openingPlot, plotAt, sow, water } from "./garden";
 import type { Garden, Growth, Plot } from "./garden";
-import { act, cellActions, cellLocked, cellName, cellStatus, choosePacket, deliver, gardenRain, needsWater, pickerSeeds, stageLabel } from "./plot-board";
+import { act, cellActions, cellLocked, cellName, cellStatus, choosePacket, deliver, needsWater, pickerSeeds, stageLabel } from "./plot-board";
 import { finishScene, newProgress, promoteGarden, readSave, saveKey } from "./progress";
 import type { Progress } from "./progress";
 import { addSeeds, seedCount } from "./rewards";
@@ -81,8 +81,8 @@ describe("cell names", () => {
     expect(needsWater(g, plotAt(g, 10), D)).toBe(false);
   });
 
-  // Review round 1, N2 (coordinator): on a rain day nothing asks for water. Display only: 水を やる is still offered,
-  // and only watering sets wateredOn (design §4.4/§5.6 growth needs a watered day).
+  // Review round 1, N2, and the coordinator's rain decision: rain waters every growing plot, so nothing asks for water.
+  // 水を やる stays offered and is harmless: growth is still at most one stage a day (see the next describe).
   it("does not ask for water on a rain day, but still offers 水を やる", () => {
     const g = board(growing(2, 2, D - 1));
     expect(cellName(g, 2, D, true)).toBe("3番：小松菜、葉っぱ");
@@ -260,6 +260,18 @@ describe("migrated v4 saves on the board", () => {
 });
 
 describe("rain on the garden (the scene's rain, design §5.6 rainy-scene rule)", () => {
+  it("watering on a rain day is harmless: one stage the next day, as with rain alone", () => {
+    const p = met();
+    p.garden = board(growing(2, 1, D - 3));
+    p.garden = { ...p.garden, plots: [{ ...p.garden.plots[0], grewOn: D - 1 }] };
+    p.evidence.parkClosed = { variant: "park-closed-01", day: D, hinted: false, retried: false };
+    const rainOnly = growGarden(p, D + 1).garden;
+    expect(act(p, 2, "water", D)).toBe("watered");
+    const watered = plotAt(growGarden(p, D + 1).garden, 2)!;
+    expect([watered.growth, watered.grewOn]).toEqual([plotAt(rainOnly, 2)!.growth, plotAt(rainOnly, 2)!.grewOn]);
+    expect(plotAt(rainOnly, 2)!.growth).toBe(2);
+  });
+
   it("rains on the planting day, the sprout day, the delivery day and the park's rain days", () => {
     const p = met();
     expect(gardenRain(p, D)).toBe(false);
