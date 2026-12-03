@@ -69,7 +69,7 @@
 | 14 | [14-garden-view-extract.md](14-garden-view-extract.md) | `main.ts` split: garden rendering and handlers move to `garden-view.ts`, no behaviour change | 09 | sonnet | done (`3504951`) |
 | 15 | [15-catalog-rewards.md](15-catalog-rewards.md) | `catalog.ts` entries and `rewards.ts` grant/inventory core (idempotent grants, seed counts) | 02 | sonnet | done (`c1220d0`) |
 | 16 | [16-garden-v5.md](16-garden-v5.md) | Garden v5 model and pure actions, save v5 migration (drops legacy fields), `isBehind` sown/harvested, opening rules; existing opening UI still plays | 14, 15 | opus | done (`6dfe13f`, follow-ups `4de9902`) |
-| 17 | [17-plot-board.md](17-plot-board.md) | 4×3 board, selection, dig/sow/cover/water/fill, seed picker, opening flow §4.4, plot sprites | 16 | opus | pending |
+| 17 | [17-plot-board.md](17-plot-board.md) | 4×3 board, selection, dig/sow/cover/water/fill, seed picker, opening flow §4.4, plot sprites | 16 | opus | done (`8b4e41e`) |
 | 18 | [18-growth-harvest-inventory.md](18-growth-harvest-inventory.md) | Growth on visit days, harvest, もちもの dialog and 手帳 row, `garden` quest, review scenes water plots, growth sprites | 17 | sonnet | pending |
 | **Slice 4** | | **どんぐり, shop and rewards** | | | |
 | 19 | [19-donguri.md](19-donguri.md) | `earn`/`balance`, visit points, daily bonus, rank grants, harvest points, balance display and pop | 18 | sonnet | pending |
