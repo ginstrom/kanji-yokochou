@@ -5,6 +5,7 @@ import type { BrushCharacter, Ink } from "../brush";
 import { kanji10 } from "../curriculum";
 import type { Kanji10 } from "../curriculum";
 import { practiceWriteItem } from "../curriculum-items";
+import { servedKanji } from "../strokes/served";
 import { newProgress, readSave, saveKey, writeProgress } from "../progress";
 import type { Progress } from "../progress";
 import { memoryStorage } from "../test-support/memory-storage";
@@ -55,6 +56,9 @@ describe("shuji adapter (C6)", () => {
     for (const k of ["雨", "土", "水"] as const) expect(shuji.content(k, "order")).toBe(true);
     expect(shuji.content("火", "order")).toBe(true);    // step 11: served and guided
     expect(shuji.content("森", "order")).toBe(false);   // guided, not served
+    for (const k of servedKanji) expect(shuji.content(k, "write")).toBe(true);
+    expect(shuji.content("森", "write")).toBe(false);   // has a prompt and a guide, not served
+    expect(practiceWriteItem("森")).toBeDefined();
     for (const k of kanji10) {
       expect(shuji.content(k, "write")).toBe(hasGuide(k) && !!practiceWriteItem(k));
       expect(shuji.content(k, "read")).toBe(false);

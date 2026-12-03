@@ -1,6 +1,6 @@
 import { coverageSummary, kanji10, ledger, sceneKanji, tasks, type ReviewStatus } from "./curriculum";
 import type { Kanji10 } from "./curriculum";
-import { items as shippedItems, served, trialPrompts, trialSlots as shippedSlots, type Item, type ItemId, type TrialSlot } from "./curriculum-items";
+import { items as shippedItems, served, trialPrompts, trialSlots as shippedSlots, type Item, type ItemId, type TrialSlot, type WriteItem } from "./curriculum-items";
 import { brushScore, plane, strokeErrors } from "./brush";
 import type { Ink } from "./brush";
 import { guideFor, guidedKanji, kanjivgHeader, kanjivgLoadProblems } from "./strokes";
@@ -89,6 +89,37 @@ function itemProblems(item: Item): string[] {
   return problems;
 }
 
+const plain = (text: string) => stripRuby(text);
+
+/** The practice write items, which are the kana prompts of the `write` card. */
+function practicePrompts(list: Item[]): WriteItem[] {
+  return list.filter((item): item is WriteItem => item.pool === "practice" && item.task === "write");
+}
+
+/** Every 10級 kanji has exactly one practice write item, and each ID is p10-write-{romaji}[-{on}]-01. */
+function promptProblems(list: Item[]): string[] {
+  const problems: string[] = [];
+  const prompts = practicePrompts(list);
+  for (const kanji of kanji10) {
+    const own = prompts.filter((item) => item.answer === kanji);
+    if (own.length === 0) problems.push(`${kanji}: no practice write item`);
+    else if (own.length > 1) problems.push(`${kanji}: ${own.length} practice write items (${own.map((item) => item.id).join(", ")}), expected 1`);
+  }
+  for (const item of prompts) {
+    if (!/^p10-write-[a-z]+(-[a-z]+)?-01$/.test(item.id)) problems.push(`${item.id}: practice write ID must match p10-write-{romaji}-01`);
+  }
+  return problems;
+}
+
+export interface HomophoneGroup { kana: string; items: WriteItem[] }
+
+/** Practice prompts that box the same kana (日 and 火 both box ひ). Their texts must differ; the sentence check enforces it. */
+export function writeHomophones(data: ContentData = { items: shippedItems, trialSlots: shippedSlots }): HomophoneGroup[] {
+  const byKana = new Map<string, WriteItem[]>();
+  for (const item of practicePrompts(Object.values(data.items))) byKana.set(item.kana, [...(byKana.get(item.kana) ?? []), item]);
+  return [...byKana].filter(([, list]) => list.length > 1).map(([kana, list]) => ({ kana, items: list }));
+}
+
 export function contentProblems(data: ContentData = { items: shippedItems, trialSlots: shippedSlots }): string[] {
   const problems = [...ledgerProblems(), ...guideProblems()];
   const all = Object.entries(data.items);
@@ -117,8 +148,11 @@ export function contentProblems(data: ContentData = { items: shippedItems, trial
     }
   }
 
+  problems.push(...promptProblems(all.map(([, item]) => item)));
+
+  // Only trial items are assessed under the trial prompts; practice prompts may name any other kanji.
   const assessed = new Set<string>();
-  for (const [, item] of all) {
+  for (const [, item] of all.filter(([, item]) => item.pool === "trial")) {
     assessed.add(item.kanji);
     if (item.task === "read") assessed.add(item.term);
     if (item.task === "write") assessed.add(item.answer);
@@ -207,6 +241,20 @@ export function unapprovedServedItems(): ItemId[] {
   return Object.values(shippedItems).filter((item) => served(item) && item.provenance.reviewStatus !== "approved").map((item) => item.id);
 }
 
+const promptLine = (item: WriteItem) => `${item.answer} ${plain(item.before)}［${item.kana}］${plain(item.after)}`;
+
+/** The kana prompts, served kanji first so the copy review starts with what players see. */
+function promptReport(): string[] {
+  const prompts = practicePrompts(Object.values(shippedItems));
+  const inLedgerOrder = (list: WriteItem[]) => [...list].sort((a, b) => kanji10.indexOf(a.answer) - kanji10.indexOf(b.answer));
+  const servedPrompts = inLedgerOrder(prompts.filter((item) => isServed(item.answer)));
+  const waiting = inLedgerOrder(prompts.filter((item) => !isServed(item.answer)));
+  const lines = [`write prompts, served (${servedPrompts.length}):`, ...servedPrompts.map(promptLine)];
+  lines.push(`write prompts, not served yet (${waiting.length}):`, ...waiting.map(promptLine));
+  for (const group of writeHomophones()) lines.push(`same kana ${group.kana}: ${group.items.map(promptLine).join(" / ")}`);
+  return lines;
+}
+
 export function coverageReport(): string {
   const names = { read: "read", write: "write", order: "order", count: "count" } as const;
   const lines = ["Coverage by task (80 characters)", "task   practice (kanji / items)   trial (kanji / items)   gap"];
@@ -221,5 +269,6 @@ export function coverageReport(): string {
   lines.push(`all scene exposure (${exposed.size}): ${kanji10.filter((k) => exposed.has(k)).join(" ")}`);
   lines.push(`guides: ${guidedKanji().length}/80 registered, ${servedKanji.filter((k) => guideFor(k)).length} served`);
   lines.push(`provisional served items: ${unapprovedServedItems().length}`);
+  lines.push(...promptReport());
   return lines.join("\n");
 }

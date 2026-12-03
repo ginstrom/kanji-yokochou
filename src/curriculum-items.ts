@@ -6,7 +6,7 @@ export type Pool = "practice" | "trial" | "mock";
 export type ItemId = `${"p" | "t" | "m"}10-${Task}-${string}`;
 interface ItemBase { id: ItemId; pool: Pool; kanji: Kanji10; task: Task; rank: 10; provenance: Provenance }
 export interface ReadItem extends ItemBase { task: "read"; before: string; term: string; after: string; answer: string; accepted: string[]; tiles: string[] }
-export interface WriteItem extends ItemBase { task: "write"; before: string; kana: string; after: string; answer: BrushCharacter }
+export interface WriteItem extends ItemBase { task: "write"; before: string; kana: string; after: string; answer: Kanji10 }
 export interface OrderItem extends ItemBase { task: "order"; kanji: BrushCharacter; stroke: number; answer: number }
 export interface CountItem extends ItemBase { task: "count"; choices: [number, number, number, number]; answer: number }
 export type Item = ReadItem | WriteItem | OrderItem | CountItem;
@@ -18,8 +18,8 @@ const basis: Record<Task, string> = {
   count: "kanken-10-overview-stroke-count",
 };
 
-const provenance = (task: Task): Provenance => ({
-  source: "original", author: "designer-draft", basis: basis[task],
+const provenance = (task: Task, author = "designer-draft"): Provenance => ({
+  source: "original", author, basis: basis[task],
   reviewer: null, reviewStatus: "provisional", reviewedOn: null,
 });
 
@@ -29,9 +29,13 @@ function reading(id: ItemId, before: string, term: Kanji10, after: string, answe
   return { id, pool: poolOf(id), kanji: term, task: "read", rank: 10, provenance: provenance("read"), before, term, after, answer, accepted: [answer], tiles: [...tiles] };
 }
 
-function writing(id: ItemId, before: string, kana: string, after: string, answer: BrushCharacter): WriteItem {
-  return { id, pool: poolOf(id), kanji: answer, task: "write", rank: 10, provenance: provenance("write"), before, kana, after, answer };
+function writing(id: ItemId, before: string, kana: string, after: string, answer: Kanji10, author?: string): WriteItem {
+  return { id, pool: poolOf(id), kanji: answer, task: "write", rank: 10, provenance: provenance("write", author), before, kana, after, answer };
 }
+
+/** A kana-prompt practice item drafted by the step 13 engineer (copy review is the user's). */
+const prompt = (romaji: string, answer: Kanji10, before: string, kana: string, after: string): WriteItem =>
+  writing(`p10-write-${romaji}-01`, before, kana, after, answer, "engineer-draft");
 
 function order(id: ItemId, kanji: BrushCharacter, stroke: number): OrderItem {
   return { id, pool: poolOf(id), kanji, task: "order", rank: 10, provenance: provenance("order"), stroke, answer: stroke };
@@ -77,6 +81,84 @@ const bank: Item[] = [
   counting("p10-count-inu-01", "犬", [3, 4, 5, 6], 4),
   counting("p10-count-shiro-01", "白", [4, 5, 6, 7], 5),
   counting("p10-count-ame-01", "雨", [6, 7, 8, 9], 8),
+  // Kana-prompt practice writing items for the other 77 kanji, in ledger order (step 13; engineer drafts, provisional).
+  prompt("hito-ichi", "一", "ケーキを ", "ひと", "つ たべた。"),
+  prompt("migi", "右", "", "みぎ", "に まがる。"),
+  prompt("en", "円", ruby("百", "ひゃく"), "えん", "の おかしを かった。"),
+  prompt("ou", "王", "", "おう", "さまが わらった。"),
+  prompt("oto", "音", "どこかで ", "おと", "が した。"),
+  prompt("shita", "下", "いすの ", "した", "に ねこが いる。"),
+  prompt("hi-ka", "火", "ろうそくに ", "ひ", "を つける。"),
+  prompt("hana", "花", "にわに ", "はな", "が さいた。"),
+  prompt("kai", "貝", "うみで ", "かい", "を ひろった。"),
+  prompt("gak", "学", "", "がっ", `${ruby("校", "こう")}へ いく。`),
+  prompt("ki-ki", "気", "くるまに ", "き", "を つけよう。"),
+  prompt("kokono", "九", "", "ここの", "つの ふうせんを もらった。"),
+  prompt("yasu", "休", "つかれたから ちょっと ", "やす", "もう。"),
+  prompt("tama", "玉", "ガラスの ", "たま", "で あそぶ。"),
+  prompt("kane", "金", "ちょきんばこに お", "かね", "を いれる。"),
+  prompt("sora", "空", "", "そら", "を とりが とんで いく。"),
+  prompt("tsuki", "月", "よる、", "つき", "が きれいだ。"),
+  prompt("inu", "犬", "こうえんで ", "いぬ", "が はしる。"),
+  prompt("mi", "見", "ほしを ", "み", "る。"),
+  prompt("itsu", "五", "いちごが ", "いつ", "つ ある。"),
+  prompt("kuchi", "口", "あーんと ", "くち", "を あける。"),
+  prompt("kou", "校", ruby("学", "がっ"), "こう", "に ついた。"),
+  prompt("hidari", "左", "", "ひだり", "の てに ボールを もつ。"),
+  prompt("mit", "三", "ボールが ", "みっ", "つ ある。"),
+  prompt("yama", "山", "", "やま", "に のぼる。"),
+  prompt("ko", "子", "", "こ", "ども が あそんで いる。"),
+  prompt("yot", "四", "おかしを ", "よっ", "つ かった。"),
+  prompt("ito", "糸", "", "いと", "を はりに とおす。"),
+  prompt("ji", "字", "ノートに ", "じ", "を かく。"),
+  prompt("mimi", "耳", "うさぎの ", "みみ", "は ながい。"),
+  prompt("nana", "七", "いろえんぴつが ", "なな", "つ ある。"),
+  prompt("kuruma", "車", "みちを ", "くるま", "が とおる。"),
+  prompt("te", "手", "ごはんの まえに ", "て", "を あらう。"),
+  prompt("too", "十", "", "とお", "まで かぞえる。"),
+  prompt("de", "出", "あさ はやく いえを ", "で", "る。"),
+  prompt("onna", "女", "", "おんな", "の こが うたって いる。"),
+  prompt("chii", "小", "", "ちい", "さな ことりが ないた。"),
+  prompt("ue", "上", "つくえの ", "うえ", "に ほんが ある。"),
+  prompt("mori", "森", "", "もり", "で どんぐりを ひろう。"),
+  prompt("hito-jin", "人", "", "ひと", "が たくさん あつまった。"),
+  prompt("tada", "正", "", "ただ", "しい ほうを えらぶ。"),
+  prompt("sei", "生", ruby("先", "せん"), "せい", "は やさしい。"),
+  prompt("ao", "青", "", "あお", "い ランドセルを せおう。"),
+  prompt("yuu", "夕", "", "ゆう", "やけが きれいだ。"),
+  prompt("ishi", "石", `${ruby("川", "かわ")}で `, "いし", "を ひろう。"),
+  prompt("aka", "赤", "", "あか", "い りんごを かじる。"),
+  prompt("sen", "千", "おこづかいに ", "せん", `${ruby("円", "えん")}を もらった。`),
+  prompt("kawa", "川", "", "かわ", "で さかなを つる。"),
+  prompt("saki", "先", "えんぴつの ", "さき", "が おれた。"),
+  prompt("haya", "早", "あさ ", "はや", "く おきた。"),
+  prompt("kusa", "草", "にわの ", "くさ", "を ぬく。"),
+  prompt("ashi", "足", "おふろで ", "あし", "を あらう。"),
+  prompt("mura", "村", "", "むら", "の おまつりに いく。"),
+  prompt("oo", "大", "", "おお", "きな ひまわりが さいた。"),
+  prompt("otoko", "男", "", "おとこ", "の こが ボールを なげた。"),
+  prompt("take", "竹", "", "たけ", "で ふえを つくる。"),
+  prompt("naka", "中", "はこの ", "なか", "を のぞく。"),
+  prompt("mushi", "虫", "なつの ", "むし", "を つかまえる。"),
+  prompt("machi", "町", "ゆっくり ", "まち", "を あるく。"),
+  prompt("ten", "天", "きょうは ", "てん", `${ruby("気", "き")}が いい。`),
+  prompt("ta-den", "田", "", "た", "んぼに みずを いれる。"),
+  prompt("futa", "二", "みかんが ", "ふた", "つ ある。"),
+  prompt("hi-nichi", "日", "あさ、", "ひ", "が のぼる。"),
+  prompt("hai", "入", "おふろに ", "はい", "る。"),
+  prompt("nen", "年", ruby("一", "いち"), "ねん", "せいに なった。"),
+  prompt("shiro", "白", "", "しろ", "い うさぎが はねる。"),
+  prompt("yat", "八", "たこの あしは ", "やっ", "つ。"),
+  prompt("hyaku", "百", "テストで ", "ひゃく", "てんを とった。"),
+  prompt("bun", "文", "さく", "ぶん", "を かく。"),
+  prompt("ki-moku", "木", "ことりが ", "き", "に とまる。"),
+  prompt("hon", "本", "としょしつで ", "ほん", "を よむ。"),
+  prompt("na", "名", "くつに ", "な", "まえを かく。"),
+  prompt("me", "目", "ねむいから ", "め", "を とじる。"),
+  prompt("ta-ritsu", "立", "", "た", "ちあがって おじぎを する。"),
+  prompt("chikara", "力", "みんなで ", "ちから", "を あわせる。"),
+  prompt("hayashi", "林", "", "はやし", "の おくへ すすむ。"),
+  prompt("mut", "六", "たまごが ", "むっ", "つ ある。"),
 ];
 
 export const items = Object.fromEntries(bank.map((item) => [item.id, item])) as Record<ItemId, Item>;

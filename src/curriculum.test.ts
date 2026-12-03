@@ -54,11 +54,11 @@ describe("coverage", () => {
     // 80 minus the 7 distinct characters with a reading item.
     expect(summary.read.gap).toBe(73);
 
-    sameSet(summary.write.practiceKanji, ["雨", "土", "水"]);
-    expect(summary.write.practiceItems).toBe(3);
+    sameSet(summary.write.practiceKanji, kanji10);   // step 13: a kana prompt for every kanji
+    expect(summary.write.practiceItems).toBe(80);
     sameSet(summary.write.trialKanji, ["雨", "土", "水"]);
     expect(summary.write.trialItems).toBe(4);
-    expect(summary.write.gap).toBe(77);
+    expect(summary.write.gap).toBe(0);
 
     sameSet(summary.order.practiceKanji, ["雨", "土", "水"]);
     expect(summary.order.practiceItems).toBe(3);

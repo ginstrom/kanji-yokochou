@@ -102,3 +102,26 @@ $R run --label "13 engineer" -- npm run content:release-check
 - [ ] Index row 13 set to `done` with the commit hash; commit `Step 13: Kana-prompt write items for 77 kanji`.
 
 ## 7. Execution record
+
+**Engineer (2026-12-03), one commit.** Baseline `npm test` 632 passed (runlog #514). Red #515 (14 failing, expected reasons), green #517 (642 passed). `npm run check` #522 ok, `npm run build` #523 ok, `npm run content:check` #524 exit 0, `npm run content:release-check` #525 exit 1 as expected: 108 served items unapproved (31 existing + the 77 new), 77 guides unapproved (9 served, 68 unserved).
+
+**What changed.**
+- `src/curriculum-items.ts`: `WriteItem.answer: Kanji10` (it was the `BrushCharacter` alias, which step 10 had already widened); `provenance(task, author)` and a `prompt()` helper that stamps `author "engineer-draft"`; 77 `p10-write-*` items in ledger order after the practice bank. `practiceWriteItem` needed no change.
+- `src/content-check.ts`: every 10級 kanji has exactly one practice write item; practice write IDs match `p10-write-{romaji}[-{on}]-01`; `writeHomophones()`; `coverageReport()` now lists the prompts, the 12 served kanji first, then the 68 waiting, then the shared-kana groups.
+- Tests: `curriculum-items.test.ts`, `content-check.test.ts`, `curriculum.test.ts` (write coverage is now 80 kanji, gap 0), `minigames/shuji.test.ts` (write is playable for the 12 served kanji and not for 森, which has a prompt and a guide).
+
+**Deviation (content check).** The trial-prompt check ("a trial prompt must not contain an assessed kanji") collected assessed kanji from every pool. 字 is now the answer of a practice write item and appears in the trial prompts (「かん字」), so the check failed. It now collects assessed kanji from trial items only, which is what the check protects. No trial copy changed.
+
+**Homophones (same boxed kana).** ひと: 一 (「ケーキを［ひと］つ たべた。」) and 人; ひ: 火 (「ろうそくに［ひ］を つける。」) and 日 (「あさ、［ひ］が のぼる。」); き: 気 (「くるまに［き］を つけよう。」) and 木 (「ことりが［き］に とまる。」); た: 田 (「［た］んぼ」) and 立 (「［た］ちあがって」). IDs: `hito-ichi`/`hito-jin`, `hi-ka`/`hi-nichi`, `ki-ki`/`ki-moku`, `ta-den`/`ta-ritsu`. Each pair's context fits only one kanji.
+
+**For the user's copy review.**
+- Boxed readings that are not a word on their own: 学 「［がっ］校へ いく。」 (box がっ) and 校 「学［こう］に ついた。」 (学 carries the ruby がっ). Mono-ruby on a compound, kept so the box is a single kanji's reading. ID romaji for 学 is `gak` (っ written as the next consonant); likewise `mit`, `yot`, `mut`, `yat`.
+- 千 「おこづかいに［せん］円を もらった。」 and 円 「百［えん］の おかしを かった。」 show a 10級 kanji with ruby next to the box. 生 shows 先 with ruby せん next to the box せい; 天 shows 気 with ruby; 年 shows 一 with ruby いち.
+- 子 「［こ］ども」, 田 「［た］んぼ」, 名 「［な］まえ」, 文 「さく［ぶん］」, 夕 「［ゆう］やけ」, 小 「［ちい］さな」: box is the kanji's part of a kana word.
+- 八 「たこの あしは［やっ］つ。」 is the only prompt that leans on a fact (a hint, not the answer).
+- Number frames use a different noun each so no two sentences repeat (一 ケーキ, 二 みかん, 三 ボール, 四 おかし, 五 いちご, 六 たまご, 七 いろえんぴつ).
+
+**The 12 served prompts** (ruby stripped):
+一 ケーキを ［ひと］つ たべた。 / 右 ［みぎ］に まがる。 / 雨 ［あめ］の 中を あるく。 / 円 百［えん］の おかしを かった。 / 王 ［おう］さまが わらった。 / 音 どこかで ［おと］が した。 / 下 いすの ［した］に ねこが いる。 / 火 ろうそくに ［ひ］を つける。 / 花 にわに ［はな］が さいた。 / 貝 うみで ［かい］を ひろった。 / 水 ［みず］たまりを とびこえる。 / 土 ［つち］で だんごを つくる。
+
+**For later steps.** Step 06 can build `write` cards for the 12 served kanji with no further content work. Widening `servedKanji` needs no prompt work. No browser check (no UI change).

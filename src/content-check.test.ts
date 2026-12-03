@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { kanji10 } from "./curriculum";
 import type { Kanji10 } from "./curriculum";
 import { items, trialSlots, type CountItem, type Item, type OrderItem, type ReadItem, type WriteItem } from "./curriculum-items";
-import { contentProblems, coverageReport, guideProblems, unapprovedGuides, unapprovedServedItems } from "./content-check";
+import { contentProblems, coverageReport, guideProblems, unapprovedGuides, unapprovedServedItems, writeHomophones } from "./content-check";
 import { guideFor, registerGuidesForTest } from "./strokes";
 import type { StrokeGuide } from "./strokes";
 import { isServed } from "./strokes/served";
@@ -81,9 +81,55 @@ describe("contentProblems", () => {
   });
 });
 
+describe("write prompt checks", () => {
+  const prompts = Object.values(items).filter((i): i is WriteItem => i.pool === "practice" && i.task === "write");
+
+  it("flags a kanji with no practice write item", () => {
+    const { "p10-write-kuruma-01": _gone, ...rest } = items as Record<string, Item>;
+    expect(contentProblems({ trialSlots, items: rest as typeof items }).join("\n")).toMatch(/車.*practice write item/);
+  });
+
+  it("flags a kanji with two practice write items", () => {
+    const extra: WriteItem = { ...(items["p10-write-ame-01"] as WriteItem), id: "p10-write-ame-02", after: "が ふって きた。" };
+    expect(problems([extra]).join("\n")).toMatch(/雨.*2 practice write items/);
+  });
+
+  it("flags a practice write ID that is not p10-write-{romaji}-01", () => {
+    const odd: WriteItem = { ...(items["p10-write-ame-01"] as WriteItem), id: "p10-write-ame-02", after: "が ふって きた。" };
+    expect(problems([odd]).join("\n")).toMatch(/p10-write-ame-02.*ID/);
+  });
+
+  it("flags an un-rubied kanji and a trial sentence reused in a prompt", () => {
+    expect(problems([{ ...write, after: "が やんで、にじが 出た。" }]).join("\n")).toMatch(/no ruby/);
+    const trial = items["t10-write-tsuchi-01"] as WriteItem;
+    const copy: WriteItem = { ...(items["p10-write-hi-ka-01"] as WriteItem), before: trial.before, kana: "つち", after: trial.after };
+    expect(problems([copy]).join("\n")).toMatch(/same sentence/);
+  });
+
+  it("reports every pair of prompts that share a kana, with differing texts", () => {
+    const groups = writeHomophones();
+    const kana = groups.map((g) => g.kana).sort();
+    expect(kana).toEqual(["き", "た", "ひ", "ひと"]);
+    for (const group of groups) {
+      expect(group.items.length).toBeGreaterThan(1);
+      expect(new Set(group.items.map((i) => `${i.before}□${i.after}`)).size).toBe(group.items.length);
+    }
+    expect(coverageReport()).toMatch(/same kana ひ:.*火.*日/);
+    expect(prompts).toHaveLength(80);
+  });
+
+  it("lists the prompts of the 12 served kanji first, then the other 68", () => {
+    const report = coverageReport();
+    expect(report).toMatch(/write prompts, served \(12\)/);
+    expect(report).toMatch(/write prompts, not served yet \(68\)/);
+    expect(report.indexOf("served (12)")).toBeLessThan(report.indexOf("not served yet (68)"));
+    expect(report).toMatch(/\n一 .*［ひと］/);
+  });
+});
+
 describe("release check and report", () => {
-  it("lists all 31 provisional served items", () => {
-    expect(unapprovedServedItems()).toHaveLength(31);
+  it("lists all 108 provisional served items", () => {
+    expect(unapprovedServedItems()).toHaveLength(108);
     expect(unapprovedServedItems().every((id) => id in items)).toBe(true);
   });
 
@@ -92,7 +138,7 @@ describe("release check and report", () => {
     expect(report).toMatch(/read/);
     expect(report).toMatch(/gap/);
     expect(report).toMatch(/exposure only.*: 一 花 犬 二/);
-    expect(report).toMatch(/provisional.*31/);
+    expect(report).toMatch(/provisional.*108/);
   });
 });
 

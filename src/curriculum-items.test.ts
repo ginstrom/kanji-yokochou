@@ -2,21 +2,24 @@ import { describe, expect, it } from "vitest";
 import { guideFor } from "./strokes";
 
 import { kanji10 } from "./curriculum";
-import { itemById, items, practiceWriteItem, resultLines, served, suggestionLines, tileLayout, trialPrompts, trialSlots, type ReadItem } from "./curriculum-items";
+import { itemById, items, practiceWriteItem, resultLines, served, suggestionLines, tileLayout, trialPrompts, trialSlots, type ReadItem, type WriteItem } from "./curriculum-items";
 
 const all = Object.values(items);
+const originalWriteIds = ["p10-write-ame-01", "p10-write-mizu-01", "p10-write-tsuchi-01"];
+const promptItems = all.filter((i): i is WriteItem => i.pool === "practice" && i.task === "write");
+const newPrompts = promptItems.filter((i) => !originalWriteIds.includes(i.id));
 const readItems = all.filter((item): item is ReadItem => item.task === "read");
 
 describe("item bank", () => {
-  it("has the 31 appendix items: 16 trial and 15 practice", () => {
-    expect(all).toHaveLength(31);
+  it("has the 31 appendix items plus the 77 kana prompts: 16 trial and 92 practice", () => {
+    expect(all).toHaveLength(108);
     expect(all.filter((i) => i.pool === "trial")).toHaveLength(16);
-    expect(all.filter((i) => i.pool === "practice")).toHaveLength(15);
+    expect(all.filter((i) => i.pool === "practice")).toHaveLength(92);
     expect(all.filter((i) => i.pool === "mock")).toHaveLength(0);
   });
 
   it("uses the appendix IDs exactly", () => {
-    expect(Object.keys(items).sort()).toEqual([
+    expect(Object.keys(items).filter((id) => !/^p10-write-/.test(id) || originalWriteIds.includes(id)).sort()).toEqual([
       "p10-count-ame-01", "p10-count-inu-01", "p10-count-shiro-01",
       "p10-order-ame-01", "p10-order-mizu-01", "p10-order-tsuchi-01",
       "p10-read-ame-01", "p10-read-ao-01", "p10-read-mizu-01", "p10-read-sui-01", "p10-read-tsuchi-01", "p10-read-yasu-01",
@@ -37,7 +40,7 @@ describe("item bank", () => {
     for (const item of all) {
       expect(item.rank).toBe(10);
       expect(item.provenance).toEqual({
-        source: "original", author: "designer-draft", basis: basis[item.task],
+        source: "original", author: newPrompts.includes(item as WriteItem) ? "engineer-draft" : "designer-draft", basis: basis[item.task],
         reviewer: null, reviewStatus: "provisional", reviewedOn: null,
       });
     }
@@ -154,6 +157,47 @@ describe("practiceWriteItem", () => {
     expect(practiceWriteItem("雨")?.id).toBe("p10-write-ame-01");
     expect(practiceWriteItem("土")?.id).toBe("p10-write-tsuchi-01");
     expect(practiceWriteItem("水")?.id).toBe("p10-write-mizu-01");
-    expect(practiceWriteItem("火")).toBeUndefined();
+    expect(practiceWriteItem("火")?.id).toBe("p10-write-hi-ka-01");
+  });
+
+  it("covers all 80 kanji with exactly one practice write item each", () => {
+    expect(kanji10.length).toBe(80);
+    for (const k of kanji10) {
+      const own = promptItems.filter((i) => i.answer === k);
+      expect(own, k).toHaveLength(1);
+      expect(practiceWriteItem(k)).toBe(own[0]);
+    }
+  });
+});
+
+describe("kana prompts for the other 77 kanji", () => {
+  it("adds 77 engineer drafts, still provisional, and leaves the three originals alone", () => {
+    expect(newPrompts).toHaveLength(77);
+    for (const item of newPrompts) {
+      expect(item.provenance).toEqual({
+        source: "original", author: "engineer-draft", basis: "kanken-10-sample-section-7",
+        reviewer: null, reviewStatus: "provisional", reviewedOn: null,
+      });
+    }
+    expect(items["p10-write-ame-01"]).toEqual({
+      id: "p10-write-ame-01", pool: "practice", kanji: "雨", task: "write", rank: 10, before: "", kana: "あめ", after: "の <ruby>中<rt>なか</rt></ruby>を あるく。", answer: "雨",
+      provenance: { source: "original", author: "designer-draft", basis: "kanken-10-sample-section-7", reviewer: null, reviewStatus: "provisional", reviewedOn: null },
+    });
+    expect(items["p10-write-tsuchi-01"]).toMatchObject({ before: "", kana: "つち", after: "で だんごを つくる。", provenance: { author: "designer-draft" } });
+    expect(items["p10-write-mizu-01"]).toMatchObject({ before: "", kana: "みず", after: "たまりを とびこえる。", provenance: { author: "designer-draft" } });
+  });
+
+  it("uses unique ASCII IDs of the form p10-write-{romaji}[-{on}]-01", () => {
+    const ids = Object.keys(items);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const item of promptItems) expect(item.id).toMatch(/^p10-write-[a-z]+(-[a-z]+)?-01$/);
+    expect(items["p10-write-hito-ichi-01"]).toMatchObject({ answer: "一" });
+    expect(items["p10-write-hito-jin-01"]).toMatchObject({ answer: "人" });
+    expect(items["p10-write-hi-nichi-01"]).toMatchObject({ answer: "日" });
+    expect(items["p10-write-hi-ka-01"]).toMatchObject({ answer: "火" });
+  });
+
+  it("boxes plain hiragana only", () => {
+    for (const item of newPrompts) expect(item.kana, item.id).toMatch(/^[ぁ-ん]+$/);
   });
 });
