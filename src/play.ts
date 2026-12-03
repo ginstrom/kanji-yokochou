@@ -72,7 +72,12 @@ export function attempt(p: Progress, input: AttemptInput, day: number): AttemptR
   return { cleared, capped };
 }
 
-/** 「こたえを 見る」 on the open visit: it grades `again`. */
+/** 「お手本を ちらっと 見る」 on the open visit: a later correct check grades `hard` and records hinted evidence. */
+export function peek(p: Progress): void {
+  if (p.brush.study) p.brush.study.peeked = true;
+}
+
+/** 「答えを 見る」 on the open visit: it grades `again`. */
 export function reveal(p: Progress): void {
   if (p.brush.study) p.brush.study.revealed = true;
 }

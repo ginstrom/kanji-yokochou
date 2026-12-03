@@ -5,7 +5,7 @@ import type { Kanji10 } from "../curriculum";
 import { emptyLearning, recordSceneExposure } from "../learning";
 import { createSession } from "../play";
 import { newProgress } from "../progress";
-import { shuji, orderFilter } from "../minigames/shuji";
+import { shuji, queueFilter } from "../minigames/shuji";
 import { emptySession, emptySrs, nextCard } from "../scheduler";
 import { guideFor, guidedKanji, registerGuidesForTest } from "./index";
 import { approvedGuides, isServed, servedKanji } from "./served";
@@ -84,7 +84,7 @@ describe("served kanji", () => {
       srs.cards["森:order"] = { due: 1, interval: 1, ease: 2.5, reps: 1, lapses: 0, lastDay: 0 };
       const picked: string[] = [];
       for (let i = 0; i < 6; i++) {
-        const next = nextCard({ srs, learning: emptyLearning() }, 10, orderFilter, emptySession());
+        const next = nextCard({ srs, learning: emptyLearning() }, 10, queueFilter, emptySession());
         if (next) picked.push(next.skill);
       }
       expect(picked.length).toBeGreaterThan(0);
@@ -102,13 +102,14 @@ describe("served kanji", () => {
     recordSceneExposure(p.learning, "plant", first);
     const introduced: string[][] = [];
     for (let day = first; day < first + 5; day++) {
-      const session = createSession({ current: () => p, day: () => day, game: "shuji", filter: orderFilter });
+      const session = createSession({ current: () => p, day: () => day, game: "shuji", filter: queueFilter });
       const today: string[] = [];
       for (let i = 0; i < 60; i++) {
         const visit = session.next();
         if (!visit) break;
         if (visit.source === "new") today.push(visit.card);
-        session.attempt({ score: 70, mode: "model", peeked: false });
+        const writing = visit.card.endsWith(":write");   // step 06: the queue also serves write cards
+        session.attempt({ score: 70, correct: writing || undefined, mode: writing ? "recall" : "model", peeked: false });
         session.commit();
       }
       expect(session.next()).toBeNull();

@@ -240,3 +240,36 @@ Stop the preview server when done.
 - [ ] Index row 06 set to `done` with the commit hash; commit `Step 06: write cards in おけいこ`.
 
 ## 7. Execution record
+
+**Engineer (2026-12-03).** Baseline `npm test` 642 passed (#531, before the step 13 follow-up commit `c4949d3`). Red: `play.test.ts` #541 (`peek` missing; one wrong expectation of mine fixed: `learning.items` stores `hinted`, not retries); `minigames/` #543 (`mask.ts`, `queueFilter`, `writeCopy` missing). Green: `npm test` #554 (668 passed), `npm run check` #555, `npm run build` #553 (same tree state), `npm run content:check` #556, all exit 0.
+
+**What changed.**
+- `src/play.ts`: added `peek(p)` (sets `peeked` on the open visit, so a peek before any check makes a later correct check `hard`). `reveal(p)` already existed; `Session` is unchanged (the adapter calls `peek`/`reveal` directly). No other C5 change.
+- `src/minigames/mask.ts` (new): `maskTarget(html, target)` and `plainText(html)` (ruby readings and tags dropped, for `aria-label`s).
+- `src/minigames/write-card.ts` (new): `writeCopy` (§A.1 strings) and `writePrompt(item)`. A separate module because `shuji.ts` ↔ `brush-desk.ts` import each other, and the desk's copy table reads `writeCopy` at load time. `shuji.ts` re-exports both.
+- `src/minigames/shuji.ts`: `orderFilter` → `queueFilter` (tasks `order` and `write`). Write checks call `attempt` with `{ score, correct: score ≥ writeAcceptScore (imported from trial.ts), mode: "recall", peeked }`. New `Okeiko` methods: `peek`, `reveal`, `canPeek`, `canReveal`, `answerHidden`, `hiddenTarget`. The rank clear line is withheld while the answer is hidden. The cap hint is off on write cards. A write card leaves `brush.mode` alone, so the player's おてほん/なぞり choice carries over to the next order card.
+- `src/brush-desk.ts`: the template is now structure plus copy keys (`data-copy`, `data-copy-label`) from `deskCopy`, with no Japanese, so every fixed string is painted through the mask. Dynamic strings go through `put`/`label`. The keyed copy and the saved-sheet labels are repainted when the masked kanji changes. The write layout has the heading, the boxed prompt, no mode buttons, peek and reveal buttons, the unclear line, and no overlay, coaching, stroke count or example line. The model is shown for `peekMs` = 1500 ms, after a reveal, and after a correct check, with `#write-answer` 「正解！ 字(よみ)」 or, after a reveal, just 「字(よみ)」. The header kanji is empty while the answer is hidden.
+- `src/style.css`: boxed kana; brackets visually hidden but read aloud; the hidden model keeps its slot on write cards (`display: block !important; visibility: hidden`).
+- Tests: `play.test.ts` (peek, reveal-then-correct → again, skip byte-identical, card graded once like one `gradeCard`, B clear untraced, trial isolation, eligibility smoke). `minigames/shuji.test.ts` (queue filter, 復習 write card, 40/39 boundary, peek, reveal, untraced B, resume, prompt, copy). `minigames/mask.test.ts`. `brush-desk.test.ts` (template has no Han characters; for every served kanji no masked desk string or label contains it; the 一 card reads 「ひとつ 戻す」 and 「もう いちど 書いてみよう」). `strokes/strokes.test.ts` (step 11 queue test): it now answers write cards correctly, since the queue serves them.
+
+**Deviations and choices.**
+- The hidden model keeps its place beside (390 px) or above (320 px) the sheet, so a peek or the correct view never moves the sheet under the pen. On a 390 px write card the sheet is therefore the same size as in おてほん mode (about 207 px), not full width.
+- The sheet's label uses the mask's reading (「あめを 書く 紙」), as do saved-sheet labels. The model's label is 「お手本」 while hidden, as specified.
+- A scored check below 40 shows the same unclear line as an unscorable check (the task's "same gentle unclear-style prompt").
+- Saved sheets in the gallery (これで よし) still show the player's own ink as pictures on a write card. Only their labels are masked.
+
+**Browser check** (`.git/orchestrator/step06-qa.mjs`, Pixel 7 Chromium and iPhone 13 WebKit, 390×844 and 320×568, reduced motion on/off, furigana on/off, real mouse strokes; evidence in `.git/orchestrator/reports/step06/`). Everything passes except one check: on the 音 card, the place toolbar's sound button 「音(おと) あり」 shows 音, which is outside the desk (see the open question). Covered:
+- 雨 card: heading, the 「［あめ］の 中を あるく。」 prompt, the box border, no modes, hidden model labelled お手本, and 雨 absent from the whole document.
+- Peek: about 1.5 s, the sheet stays in place, `peeked` is saved.
+- Scribble: the unclear line, the sheet pixels unchanged (no overlay), then 答えを 見る.
+- Reload: restores the prompt, ink and flags.
+- Reveal: shows 雨 with ruby, and つぎへ records missed.
+- Fresh 雨 and 花 visits: correct checks show 正解！ with ruby and the model beside or above the sheet; つぎへ toasts and records `unaided` 1.
+- All 12 served write cards (list read from `served.ts`): the target never appears in the desk; 森 is never offered.
+- No horizontal scroll, targets ≥ 44 px, and no page errors.
+
+Final run 736/752; the 16 failures are the toolbar 音 check, one per configuration. In an earlier full run, one WebKit 390 configuration timed out on the peek click; it did not recur in that run's 8 reruns or in the final run.
+
+**Open question (blocks completion).** PD25 says the toolbar leaks matter only for 手 or 字, but 音 is served and the toolbar's sound toggle reads 「音 あり」. Recommendation, following PD25's own recommendation: while a write answer is hidden, the desk asks `main.ts` to show the sound label in kana (おと), as PD25 proposes for 手帳. The step stays `in progress` until the coordinator decides.
+
+**For later steps.** Step 07's return buttons should call `next()`/commit like つぎへ. Any new desk string must be a `deskCopy` key or go through `put`/`label`; `brush-desk.test.ts` fails if Japanese text enters the template.

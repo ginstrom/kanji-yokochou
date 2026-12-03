@@ -724,6 +724,25 @@ h2 {
   from { opacity: 0; transform: translateX(32px); }
   to { opacity: 1; transform: none; }
 }
+/* write cards (step 06, design §4.1). */
+.write-prompt { margin: 6px 0 4px; font-size: 1.15rem; line-height: 2.1; }
+.write-target {
+  display: inline-block;
+  margin-inline: 2px;
+  padding: 0 6px;
+  border: 2px solid #4a3b2c;
+  border-radius: 3px;
+  background: #fffaf0;
+  line-height: 1.5;
+}
+/* The brackets are read aloud (「［あめ］」) but the border is the box on screen. */
+.write-bracket { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.write-tools { margin-top: 6px; margin-bottom: 8px; }
+/* The model keeps its place on a write card while hidden, so a peek or the answer never moves the sheet. */
+.okeiko-card[data-task="write"] .brush-model[hidden] { display: block !important; visibility: hidden; }
+.write-answer { margin-top: 8px; color: #36533e; font-size: 1.2rem; font-weight: 800; }
+.write-answer ruby { font-size: 1.6rem; }
+
 @media (max-width: 345px) {
   .desk-work { flex-direction: column; align-items: center; }
   .brush-model { width: 96px; }

@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { hasGuide } from "./brush";
 import type { Kanji10, KanjiSkill } from "./curriculum";
 import { practiceWriteItem } from "./curriculum-items";
-import { attempt, commit, createSession, gradedToday, noteGraded, openVisit, reveal, visitGrade } from "./play";
+import { attempt, commit, createSession, gradedToday, noteGraded, openVisit, peek, reveal, visitGrade } from "./play";
 import type { AttemptInput } from "./play";
 import { recordAnswer, recordSceneExposure } from "./learning";
 import { items } from "./curriculum-items";
 import { newProgress } from "./progress";
 import type { Progress } from "./progress";
-import { emptySession, newAllowance } from "./scheduler";
+import { emptySession, gradeCard, newAllowance, nextCard } from "./scheduler";
 import type { QueueFilter } from "./scheduler";
 import type { Visit } from "./visit";
 
@@ -565,5 +565,88 @@ describe("per-minigame daily counts (C16)", () => {
     expect(p.srs.cards["雨:write"]?.lastDay).toBe(day);
     expect(JSON.stringify(p.daily)).toBe(before);
     expect(gradedToday(p, "shuji", day)).toBe(1);
+  });
+});
+
+describe("write cards (step 06)", () => {
+  const recall = (score: number | null): AttemptInput =>
+    ({ score, correct: score !== null && score >= 40, mode: "recall", peeked: false });
+
+  it("peek marks the open visit peeked before any check, so a first correct check grades hard; no-op with no visit", () => {
+    const p = newProgress(day);
+    peek(p);
+    expect(p.brush.study).toBeNull();
+    openVisit(p, "雨:write", "queue", day);
+    peek(p);
+    expect(p.brush.study).toMatchObject({ peeked: true, checks: 0 });
+    attempt(p, recall(60), day);
+    expect(p.brush.study).toMatchObject({ correct: true, firstCorrect: false });
+    expect(commit(p, day, emptySession())?.grade).toBe("hard");
+    expect(evidence(p, "雨:write")).toEqual({ unaided: 0, hinted: 1, missed: 0 });
+  });
+
+  it("grades a reveal after an incorrect check, then a correct check, again", () => {
+    const p = newProgress(day);
+    openVisit(p, "雨:write", "queue", day);
+    attempt(p, recall(null), day);
+    reveal(p);
+    attempt(p, recall(70), day);
+    expect(commit(p, day, emptySession())?.grade).toBe("again");
+  });
+
+  it("skips a write visit with no check: the card JSON is identical", () => {
+    const p = newProgress(day);
+    openVisit(p, "雨:order", "new", day);
+    attempt(p, model(60), day);
+    commit(p, day, emptySession());
+    const before = JSON.stringify({ srs: p.srs, learning: p.learning, ranks: p.ranks });
+    openVisit(p, "雨:write", "queue", day + 1);
+    peek(p);
+    expect(commit(p, day + 1, emptySession())).toBeNull();
+    expect(JSON.stringify({ srs: p.srs, learning: p.learning, ranks: p.ranks })).toBe(before);
+  });
+
+  it("grades the write card exactly once per committed visit, as one gradeCard call would", () => {
+    const p = newProgress(day);
+    openVisit(p, "雨:write", "queue", day);
+    attempt(p, recall(30), day);
+    attempt(p, recall(65), day);
+    commit(p, day, emptySession());
+    expect(p.srs.cards["雨:write"]).toEqual(gradeCard(undefined, "good", day, { inSession: true }));
+    expect(p.learning.items["p10-write-ame-01"]).toEqual({ day, outcome: "correct", hinted: false });
+    expect(evidence(p, "雨:write")).toEqual({ unaided: 0, hinted: 1, missed: 0 });   // retried counts as hinted
+  });
+
+  it("lets an untraced write check clear B with no なぞり cap", () => {
+    const p = newProgress(day);
+    p.ranks.shuji["雨"] = { cleared: 2, best: 70 };
+    openVisit(p, "雨:write", "queue", day);
+    expect(attempt(p, recall(75), day)).toEqual({ cleared: "B", capped: false });
+    expect(p.brush.study?.traced).toBe(false);
+  });
+
+  it("never touches the trial, trials, badges, chapter or errand", () => {
+    const p = newProgress(day);
+    const before = structuredClone({ trial: p.trial, trials: p.trials, badges: p.badges, chapter: p.chapter, errand: p.errand });
+    openVisit(p, "雨:write", "queue", day);
+    attempt(p, recall(80), day);
+    commit(p, day, emptySession());
+    openVisit(p, "土:write", "queue", day);
+    attempt(p, recall(null), day);
+    commit(p, day, emptySession());
+    expect({ trial: p.trial, trials: p.trials, badges: p.badges, chapter: p.chapter, errand: p.errand }).toEqual(before);
+  });
+
+  it("makes 雨 write eligible from the queue the day after its order card, without using a new slot", () => {
+    const p = newProgress(day);
+    openVisit(p, "雨:order", "new", day);
+    attempt(p, model(60), day);
+    expect(commit(p, day, emptySession())?.grade).toBe("good");
+    const allowance = newAllowance(p.srs, day + 1);
+    const writeOnly: QueueFilter = { tasks: ["order", "write"], playable: (k, t) => t === "write" && filter.playable(k, t) };
+    expect(nextCard({ srs: p.srs, learning: p.learning }, day + 1, writeOnly, emptySession()))
+      .toEqual({ skill: "雨:write", source: "queue" });
+    expect(nextCard({ srs: p.srs, learning: p.learning }, day, writeOnly, emptySession())).toBeNull();
+    expect(newAllowance(p.srs, day + 1)).toBe(allowance);
   });
 });

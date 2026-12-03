@@ -4,12 +4,13 @@ import { mountDesk } from "../brush-desk";
 import { kanjiReading } from "../curriculum";
 import type { Kanji10, KanjiSkill, Task } from "../curriculum";
 import { practiceWriteItem } from "../curriculum-items";
-import { createSession, gradedToday } from "../play";
+import { createSession, gradedToday, peek, reveal } from "../play";
 import type { AttemptResult, CommitResult } from "../play";
 import { practiceRanks, rankOf, traceCapped } from "../ranks";
 import type { MinigameId, PracticeRank } from "../ranks";
 import type { CardSource, QueueFilter } from "../scheduler";
 import { ruby } from "../scenes";
+import { writeAcceptScore } from "../trial";
 import type { Visit } from "../visit";
 import type { Minigame, MinigameDeps, MinigameTarget, MinigameView } from "./types";
 
@@ -24,8 +25,8 @@ function content(kanji: Kanji10, task: Task): boolean {
   return task === "write" && hasGuide(kanji) && !!practiceWriteItem(kanji);
 }
 
-/** This step's queue (until step 06 builds `write` cards): `order` cards only. */
-export const orderFilter: QueueFilter = { tasks: ["order"], playable: (k, t) => content(k, t) };
+/** The おけいこ queue: `order` and `write` cards for every kanji 習字 can play (step 06). */
+export const queueFilter: QueueFilter = { tasks, playable: (k, t) => content(k, t) };
 
 /** A rest card after every this many cards closed by つぎへ in one session (design §4.1). */
 export const restEvery = 10;
@@ -81,6 +82,8 @@ export function clearedLine(cleared: readonly { kanji: Kanji10; rank: PracticeRa
   return `${today} ${ruby("上", "あ")}がった ランク： ${list}`;
 }
 
+export { writeCopy, writePrompt } from "./write-card";
+
 export type OkeikoScreen = "card" | "rest" | "empty";
 
 export interface Okeiko {
@@ -100,16 +103,27 @@ export interface Okeiko {
   toast(): string | null;
   clearLine(): string | null;
   capHint(): boolean;
+  /** 「お手本を ちらっと 見る」 on a write card with the answer hidden: marks the visit peeked and persists. */
+  peek(): boolean;
+  /** 「答えを 見る」 on a write card after a check, answer hidden: the visit grades again. */
+  reveal(): boolean;
+  canPeek(): boolean;
+  canReveal(): boolean;
+  /** A write card whose answer is not shown yet (no correct check, no reveal). */
+  answerHidden(): boolean;
+  /** The kanji the desk must mask: the open write card's, while its answer is hidden and the card is on screen. */
+  hiddenTarget(): Kanji10 | null;
   today(): { cards: number; cleared: { kanji: Kanji10; rank: PracticeRank }[] };
   remaining(): { due: number; fresh: number };
 }
 
 const kanjiOf = (visit: Visit): Kanji10 => visit.card.split(":")[0] as Kanji10;
+const isWrite = (visit: Visit | null): visit is Visit => visit?.card.endsWith(":write") ?? false;
 
 export function createOkeiko(deps: MinigameDeps,
   opts: { score?: (kanji: BrushCharacter, ink: Ink) => number | null } = {}): Okeiko {
   const score = opts.score ?? brushScore;
-  const start = () => createSession({ current: deps.current, day: deps.day, game, filter: orderFilter });
+  const start = () => createSession({ current: deps.current, day: deps.day, game, filter: queueFilter });
   let live = start();
   let liveDay = deps.day();
   let resting = false;
@@ -128,8 +142,12 @@ export function createOkeiko(deps: MinigameDeps,
     return live;
   };
   const brush = () => deps.current().brush;
-  /** Order cards offer おてほん and なぞり only: the legacy じぶんで mode reads as おてほん. */
-  const orderMode = () => { if (brush().mode === "recall") brush().mode = "model"; };
+  /**
+   * Order cards offer おてほん and なぞり only: the legacy じぶんで mode reads as おてほん. A write card has no modes
+   * and leaves the saved one alone for the next order card.
+   */
+  const orderMode = () => { if (!isWrite(session().current()) && brush().mode === "recall") brush().mode = "model"; };
+  const hidden = (visit: Visit | null): visit is Visit => isWrite(visit) && !visit.correct && !visit.revealed;
   /** A new visit starts on a blank, unchecked sheet (review B1): a parked sheet from an earlier visit is dropped. */
   const freshCard = () => {
     clearLine = null;
@@ -191,8 +209,11 @@ export function createOkeiko(deps: MinigameDeps,
         deps.persist();
         return null;
       }
-      const traced = b.mode === "trace" || !!b.traced;
-      const result = session().attempt({ score: score(b.character, b.draft), mode: traced ? "trace" : "model", peeked: false });
+      const scored = score(b.character, b.draft);
+      // A write card is the じぶんで mode: never traced (PD3); correct at the trial's accept score.
+      const result = isWrite(visit)
+        ? session().attempt({ score: scored, correct: scored !== null && scored >= writeAcceptScore, mode: "recall", peeked: visit.peeked })
+        : session().attempt({ score: scored, mode: b.mode === "trace" || !!b.traced ? "trace" : "model", peeked: false });
       capped = result.capped;
       if (result.cleared) {
         b.passedRank = result.cleared;
@@ -225,14 +246,38 @@ export function createOkeiko(deps: MinigameDeps,
       deps.persist();
     },
     toast: () => toast,
-    clearLine: () => clearLine,
+    // A rank clear on a write card names the kanji, so it waits until the answer is shown.
+    clearLine: () => hidden(session().current()) ? null : clearLine,
     capHint() {
       const visit = session().current();
-      if (!visit) return false;
+      if (!visit || isWrite(visit)) return false;
       const b = brush();
       const rank = rankOf(deps.current().ranks, game, kanjiOf(visit));
       if (rank.cleared >= practiceRanks.length) return false;   // at S nothing is left to clear
       return (capped && b.checked) || traceCapped(rank, b.mode === "trace" || !!b.traced);
+    },
+    peek() {
+      if (!hidden(session().current())) return false;
+      peek(deps.current());
+      deps.persist();
+      return true;
+    },
+    reveal() {
+      const visit = session().current();
+      if (!hidden(visit) || visit.checks === 0) return false;
+      reveal(deps.current());
+      deps.persist();
+      return true;
+    },
+    canPeek: () => hidden(session().current()),
+    canReveal() {
+      const visit = session().current();
+      return hidden(visit) && visit.checks > 0;
+    },
+    answerHidden: () => hidden(session().current()),
+    hiddenTarget() {
+      const visit = session().current();
+      return !resting && hidden(visit) ? kanjiOf(visit) : null;
     },
     today: () => ({ cards: gradedToday(deps.current(), game, deps.day()), cleared: session().today().cleared }),
     remaining: () => session().remaining(),

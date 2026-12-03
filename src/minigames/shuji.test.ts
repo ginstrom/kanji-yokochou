@@ -10,7 +10,8 @@ import { newProgress, readSave, saveKey, writeProgress } from "../progress";
 import type { Progress } from "../progress";
 import { memoryStorage } from "../test-support/memory-storage";
 import { smallInk } from "../test-support/fixtures/saves";
-import { chipFor, clearedLine, createOkeiko, dayReading, emptyLine, orderFilter, queueLine, restEvery, shuji, toastFor } from "./shuji";
+import { chipFor, clearedLine, createOkeiko, dayReading, emptyLine, queueFilter, queueLine, restEvery, shuji, toastFor, writeCopy, writePrompt } from "./shuji";
+import { maskTarget } from "./mask";
 import { gradedToday } from "../play";
 import { recordAnswer } from "../learning";
 import { items } from "../curriculum-items";
@@ -65,11 +66,13 @@ describe("shuji adapter (C6)", () => {
     }
   });
 
-  it("queues only order cards in this step", () => {
-    expect(orderFilter.tasks).toEqual(["order"]);
-    expect(orderFilter.playable("雨", "order")).toBe(true);
-    expect(orderFilter.playable("火", "order")).toBe(true);
-    expect(orderFilter.playable("森", "order")).toBe(false);
+  it("queues order and write cards (step 06), for served kanji only", () => {
+    expect(queueFilter.tasks).toEqual(["order", "write"]);
+    expect(queueFilter.playable("雨", "order")).toBe(true);
+    expect(queueFilter.playable("火", "order")).toBe(true);
+    expect(queueFilter.playable("森", "order")).toBe(false);
+    for (const k of servedKanji) expect(queueFilter.playable(k, "write")).toBe(true);
+    expect(queueFilter.playable("森", "write")).toBe(false);
   });
 });
 
@@ -601,5 +604,142 @@ describe("step 05 review round 1", () => {
     oldDesk.check();
     oldDesk.next();
     expect(old.state.p.brush.practice).toEqual({ 雨: { cleared: 2, best: 30 } });
+  });
+});
+
+describe("write cards (step 06)", () => {
+  /** 雨 order graded yesterday and not due again yet, so the queue opens 雨 write first. */
+  function writeDue(p: Progress = planted(), kanji: Kanji10 = "雨"): Progress {
+    p.srs.cards[`${kanji}:order`] = { due: day + 3, interval: 4, ease: 2.5, reps: 1, lapses: 0, lastDay: day - 1 };
+    p.srs.intro = { day: day - 1, kanji: [kanji] };
+    return p;
+  }
+
+  it("opens a due 雨 write card from the queue as 復習 with the answer hidden, leaving the order mode alone", () => {
+    const p = writeDue();
+    p.brush.mode = "trace";
+    const { state, deps } = harness(p);
+    const desk = createOkeiko(deps);
+    desk.open("study");
+    expect(state.p.brush.study).toMatchObject({ card: "雨:write", source: "queue", checks: 0 });
+    expect(desk.answerHidden()).toBe(true);
+    expect(desk.hiddenTarget()).toBe("雨");
+    expect(desk.canPeek()).toBe(true);
+    expect(desk.canReveal()).toBe(false);
+    expect(state.p.brush.mode).toBe("trace");
+  });
+
+  it("a correct first check without a peek shows the answer, and つぎへ grades easy with unaided evidence", () => {
+    const { state, deps } = harness(writeDue());
+    const desk = createOkeiko(deps, { score: () => 55 });
+    desk.open("study");
+    draw(state.p, guide("雨"));
+    expect(desk.check()).toEqual({ cleared: "D", capped: false });
+    expect(state.p.brush.study).toMatchObject({ checks: 1, correct: true, firstCorrect: true, traced: false });
+    expect(desk.answerHidden()).toBe(false);
+    expect(desk.hiddenTarget()).toBeNull();
+    expect(desk.canPeek()).toBe(false);
+    expect(desk.clearLine()).toBe(`${ruby("雨", "あめ")} D クリア！`);
+    desk.next();
+    expect(state.p.srs.cards["雨:write"]).toMatchObject({ reps: 1, lastDay: day });
+    expect(state.p.learning.skills["雨:write"]).toMatchObject({ unaided: 1, hinted: 0, missed: 0 });
+    expect(state.p.learning.items["p10-write-ame-01"]).toEqual({ day, outcome: "correct", hinted: false });
+  });
+
+  it("counts 40 as correct and 39 as an incorrect check (the trial's accept score)", () => {
+    for (const [score, correct] of [[40, true], [39, false]] as const) {
+      const { state, deps } = harness(writeDue());
+      const desk = createOkeiko(deps, { score: () => score });
+      desk.open("study");
+      draw(state.p, guide("雨"));
+      desk.check();
+      expect(state.p.brush.study?.correct).toBe(correct);
+      expect(desk.canReveal()).toBe(!correct);
+    }
+  });
+
+  it("peek persists peeked once, is not offered after a correct check, and grades the visit hard", () => {
+    const { state, deps } = harness(writeDue());
+    const desk = createOkeiko(deps, { score: () => 70 });
+    desk.open("study");
+    const writes = state.writes;
+    expect(desk.peek()).toBe(true);
+    expect(state.writes).toBe(writes + 1);
+    expect(state.p.brush.study?.peeked).toBe(true);
+    draw(state.p, guide("雨"));
+    desk.check();
+    expect(desk.canPeek()).toBe(false);
+    expect(desk.peek()).toBe(false);
+    desk.next();
+    expect(state.p.srs.cards["雨:write"]?.reps).toBe(1);
+    expect(state.p.learning.skills["雨:write"]).toMatchObject({ unaided: 0, hinted: 1 });
+  });
+
+  it("offers 答えを 見る after an unscorable check; revealing shows the answer and grades again", () => {
+    const { state, deps } = harness(writeDue());
+    const desk = createOkeiko(deps, { score: () => null });
+    desk.open("study");
+    expect(desk.reveal()).toBe(false);   // not before a check
+    draw(state.p, [[{ x: 10, y: 10 }, { x: 20, y: 12 }]]);
+    desk.check();
+    expect(desk.answerHidden()).toBe(true);
+    expect(desk.canReveal()).toBe(true);
+    expect(desk.reveal()).toBe(true);
+    expect(state.p.brush.study?.revealed).toBe(true);
+    expect(desk.answerHidden()).toBe(false);
+    expect(desk.canPeek()).toBe(false);
+    expect(desk.canReveal()).toBe(false);
+    desk.next();
+    expect(state.p.srs.cards["雨:write"]).toMatchObject({ reps: 0, lastDay: day });
+    expect(state.p.learning.skills["雨:write"]).toMatchObject({ unaided: 0, hinted: 0, missed: 1 });
+  });
+
+  it("checks a write card untraced even on a なぞり sheet, so it clears B, and shows no cap hint", () => {
+    const p = writeDue();
+    p.ranks.shuji.雨 = { cleared: 2, best: 0 };
+    p.brush.mode = "trace";
+    const { state, deps } = harness(p);
+    const desk = createOkeiko(deps, { score: () => 80 });
+    desk.open("study");
+    draw(state.p, guide("雨"));
+    expect(desk.check()).toEqual({ cleared: "B", capped: false });
+    expect(desk.capHint()).toBe(false);
+  });
+
+  it("resumes the prompt, ink and flags after a reload mid-visit (after a peek and one check)", () => {
+    const storage = memoryStorage();
+    const { state, deps } = harness(writeDue());
+    const persist = () => { writeProgress(storage, saveKey, state.p); return true; };
+    const desk = createOkeiko({ ...deps, persist }, { score: () => 20 });
+    desk.open("study");
+    desk.peek();
+    draw(state.p, guide("雨"));
+    desk.check();
+    const ink = structuredClone(state.p.brush.draft);
+
+    const reloaded = readSave(storage, saveKey, day).progress;
+    const resumed = createOkeiko(harness(reloaded).deps);
+    resumed.open("study");
+    expect(reloaded.brush.study).toMatchObject({ card: "雨:write", checks: 1, peeked: true, correct: false, revealed: false });
+    expect(reloaded.brush.draft).toEqual(ink);
+    expect(resumed.answerHidden()).toBe(true);
+    expect(resumed.canReveal()).toBe(true);
+  });
+
+  it("writes the prompt with the kana boxed (brackets in the text) and never the answer", () => {
+    expect(writePrompt(practiceWriteItem("雨")!)).toBe(
+      `<span class="write-target"><span class="write-bracket">［</span>あめ<span class="write-bracket">］</span></span>の ${ruby("中", "なか")}を あるく。`);
+    for (const k of servedKanji) expect(writePrompt(practiceWriteItem(k)!)).not.toContain(k);
+  });
+
+  it("uses the §A.1 copy, and the 一 card masks 一度 to kana while 書 keeps its ruby", () => {
+    expect(writeCopy.heading).toBe(`${ruby("言葉", "ことば")}を ${ruby("漢字", "かんじ")}で ${ruby("書", "か")}こう`);
+    expect(writeCopy.peek).toBe(`お${ruby("手本", "てほん")}を ちらっと ${ruby("見", "み")}る`);
+    expect(writeCopy.reveal).toBe(`${ruby("答", "こた")}えを ${ruby("見", "み")}る`);
+    expect(writeCopy.unclear).toBe(
+      `うーん、よく ${ruby("見", "み")}えなかったよ。もう ${ruby("一度", "いちど")} ${ruby("書", "か")}いてみよう。`);
+    expect(writeCopy.correct).toBe(`${ruby("正解", "せいかい")}！`);
+    expect(maskTarget(writeCopy.unclear, "一")).toBe(
+      `うーん、よく ${ruby("見", "み")}えなかったよ。もう いちど ${ruby("書", "か")}いてみよう。`);
   });
 });

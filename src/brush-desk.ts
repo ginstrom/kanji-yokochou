@@ -5,12 +5,16 @@ import {
 } from "./brush";
 import type { BrushCharacter, BrushMode, Stroke } from "./brush";
 import { kanjiReading } from "./curriculum";
+import { writeAcceptScore } from "./trial";
 import { guideFor } from "./strokes";
 import type { Kanji10 } from "./curriculum";
 import { attachInkInput, drawInk, paintInk } from "./ink-pad";
 import type { MinigameDeps, MinigameView } from "./minigames/types";
 import type { Okeiko } from "./minigames/shuji";
 import { chipFor, clearedLine, emptyLine, queueLine } from "./minigames/shuji";
+import { writeCopy, writePrompt } from "./minigames/write-card";
+import { maskTarget, plainText } from "./minigames/mask";
+import { practiceWriteItem } from "./curriculum-items";
 import { rankOf } from "./ranks";
 import { ruby } from "./scenes";
 
@@ -18,35 +22,55 @@ import { ruby } from "./scenes";
 export const traceCapHint = `B からは、なぞらずに ${ruby("書", "か")}いてみよう。`;
 
 // Copy: design §A.1 and the step 05 addendum C (revised 2026-12-03), provisional; kanji carry ruby.
-// The おけいこ desk (design §4.1): one `order` card at a time, driven by the 習字 adapter's `Okeiko`.
-// Order cards offer おてほん and なぞり only; recall writing is the `write` card (step 06).
+// The おけいこ desk (design §4.1): one card at a time, driven by the 習字 adapter's `Okeiko`. Order cards offer
+// おてほん and なぞり; a `write` card (step 06) has no modes, a kana prompt and no model until peek, reveal or a
+// correct check. While its answer is hidden, every desk string passes through `maskTarget` (index "Copy", exception 2).
 const modelWord = `お${ruby("手本", "てほん")}`;
 const write = ruby("書", "か");
 const paper = ruby("紙", "かみ");
 const keepWriting = `${write}き${ruby("続", "つづ")}ける`;
 const showTeacher = `${ruby("先生", "せんせい")}に ${ruby("見", "み")}せる`;
 const line = ruby("線", "せん");
-const modes: [BrushMode, string][] = [["model", modelWord], ["trace", "なぞり"]];
+const modes: [BrushMode, string][] = [["model", "modeModel"], ["trace", "modeTrace"]];
+const tierLabel = (rank: string) => `${rank} ランクまでの ${ruby("進", "すす")}み${ruby("具合", "ぐあい")}`;
 
-function drawGuide(context: CanvasRenderingContext2D, character: BrushCharacter, guideColor: string): void {
-  const { strokes, numbers } = guideFor(character)!;
-  drawInk(context, strokes, guideColor, 10);
-  context.fillStyle = "#635b51";
-  context.font = "16px system-ui";
-  strokes.forEach(([start], index) => {
-    const offset = character === "雨" && index === 2 ? 10 : -15;
-    const at = numbers?.[index] ?? { x: start.x + offset, y: start.y - 10 };
-    context.fillText(String(index + 1), at.x, at.y);
-  });
-}
+/**
+ * The desk's fixed copy, by key. The template holds only keys (`data-copy` fills an element, `data-copy-label` its
+ * `aria-label`), so every string is painted through the mask. Labels are ruby HTML, shown as plain text.
+ */
+export const deskCopy = {
+  title: ruby("習字", "しゅうじ"),
+  tab: "おけいこ",
+  ladder: `ランクの ${ruby("見方", "みかた")}`,
+  legend: `D→C→B→A→S の ${ruby("順", "じゅん")}に ${ruby("上手", "じょうず")}に なるよ。`,
+  capHint: traceCapHint,
+  modes: `${write}き${ruby("方", "かた")}`,
+  modeModel: modelWord,
+  modeTrace: "なぞり",
+  peek: writeCopy.peek,
+  reveal: writeCopy.reveal,
+  example: `${ruby("薄", "うす")}い ${ruby("点線", "てんせん")}が ${modelWord}だよ。`,
+  confidence: `${ruby("薄", "うす")}い ${line}が ${modelWord}だよ。${ruby("形", "かたち")}を ${ruby("比", "くら")}べてみよう。`,
+  undo: `${ruby("一", "ひと")}つ ${ruby("戻", "もど")}す`,
+  clear: `${ruby("新", "あたら")}しい ${paper}`,
+  save: "これで よし",
+  saveLabel: `これで よし。この ${paper}を ${ruby("残", "のこ")}す`,
+  next: `${ruby("次", "つぎ")}へ<span aria-hidden="true"> ›</span>`,
+  rest: `ここで ひと${ruby("休", "やす")}み できるよ。`,
+  resume: `${ruby("続", "つづ")}ける`,
+  restLeave: `${ruby("地図", "ちず")}へ ${ruby("戻", "もど")}る`,
+  emptyLeave: `${ruby("地図", "ちず")}へ`,
+  gallery: `${ruby("残", "のこ")}した ${paper}`,
+} as const;
+type CopyKey = keyof typeof deskCopy;
 
-export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps): MinigameView {
-  const brushOf = () => deps.current().brush;
-  desk.innerHTML = `
+/** The desk markup: structure and copy keys only, no Japanese text (so nothing escapes the mask). */
+export function deskTemplate(): string {
+  return `
     <div class="desk-heading">
-      <h2 id="brush-title" tabindex="-1">${ruby("習字", "しゅうじ")}</h2>
+      <h2 id="brush-title" tabindex="-1" data-copy="title"></h2>
       <div class="desk-tabs" role="group" aria-labelledby="brush-title">
-        <button type="button" class="desk-tab" aria-pressed="true">おけいこ</button>
+        <button type="button" class="desk-tab" aria-pressed="true" data-copy="tab"></button>
       </div>
       <img class="desk-teacher" src="${teacher}" width="42" height="42" alt="">
     </div>
@@ -62,58 +86,97 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
         </span>
       </div>
       <p id="okeiko-clear" class="okeiko-clear" role="status"></p>
-      <p id="cap-hint" class="cap-hint" hidden>${traceCapHint}</p>
+      <p id="cap-hint" class="cap-hint" hidden data-copy="capHint"></p>
       <details class="practice-ladder">
-        <summary>ランクの ${ruby("見方", "みかた")}</summary>
+        <summary data-copy="ladder"></summary>
         <div class="practice-tiers">
           ${practiceRanks.map((rank) => `<div class="practice-tier" data-rank="${rank}">
-            <span class="rank-medal">${rank}</span><progress value="0" max="100" aria-label="${rank} ランクまでの 進み具合"></progress>
+            <span class="rank-medal">${rank}</span><progress value="0" max="100"></progress>
           </div>`).join("")}
         </div>
-        <p class="ladder-legend">D→C→B→A→S の ${ruby("順", "じゅん")}に ${ruby("上手", "じょうず")}に なるよ。</p>
+        <p class="ladder-legend" data-copy="legend"></p>
       </details>
-      <h3 id="card-heading" class="card-heading">${modelWord}を ${ruby("見", "み")}て ${write}こう</h3>
-      <div class="brush-modes" aria-label="書き方" role="group">
-        ${modes.map(([id, label]) => `<button type="button" data-mode="${id}" aria-pressed="false">${label}</button>`).join("")}
+      <h3 id="card-heading" class="card-heading"></h3>
+      <p id="write-prompt" class="write-prompt" hidden></p>
+      <div class="brush-modes" role="group" data-copy-label="modes">
+        ${modes.map(([id, key]) => `<button type="button" data-mode="${id}" aria-pressed="false" data-copy="${key}"></button>`).join("")}
+      </div>
+      <div class="choices write-tools" hidden>
+        <button type="button" id="peek-model" data-copy="peek"></button>
+        <button type="button" id="reveal-answer" data-copy="reveal" hidden></button>
       </div>
       <div class="desk-work">
         <canvas class="brush-model" width="160" height="160" role="img"></canvas>
         <canvas class="brush-sheet" width="800" height="800" role="img"></canvas>
       </div>
+      <p id="write-answer" class="write-answer" role="status" tabindex="-1" hidden></p>
       <div id="brush-feedback" class="brush-feedback" role="status" hidden>
         <p id="brush-correction"></p>
-        <p id="brush-example">${ruby("薄", "うす")}い ${ruby("点線", "てんせん")}が ${modelWord}だよ。</p>
-        <p id="brush-confidence" hidden>${ruby("薄", "うす")}い ${ruby("線", "せん")}が ${modelWord}だよ。${ruby("形", "かたち")}を ${ruby("比", "くら")}べてみよう。</p>
+        <p id="brush-example" data-copy="example"></p>
+        <p id="brush-confidence" hidden data-copy="confidence"></p>
         <p id="brush-count" hidden></p>
       </div>
       <div class="choices brush-controls">
-        <button type="button" id="undo-stroke">${ruby("一", "ひと")}つ ${ruby("戻", "もど")}す</button>
-        <button type="button" id="check-sheet">${showTeacher}</button>
-        <button type="button" id="clear-sheet">${ruby("新", "あたら")}しい ${paper}</button>
-        <button type="button" id="save-sheet" aria-label="これで よし。この 紙を 残す">これで よし</button>
+        <button type="button" id="undo-stroke" data-copy="undo"></button>
+        <button type="button" id="check-sheet"></button>
+        <button type="button" id="clear-sheet" data-copy="clear"></button>
+        <button type="button" id="save-sheet" data-copy="save" data-copy-label="saveLabel"></button>
       </div>
-      <button type="button" id="okeiko-next" class="okeiko-next">${ruby("次", "つぎ")}へ<span aria-hidden="true"> ›</span></button>
+      <button type="button" id="okeiko-next" class="okeiko-next" data-copy="next"></button>
       <p id="brush-status" class="feedback" role="status"></p>
     </section>
     <p id="okeiko-toast" class="okeiko-toast" role="status"></p>
     <div id="okeiko-rest" class="okeiko-panel" hidden>
-      <p>ここで ひと${ruby("休", "やす")}み できるよ。</p>
+      <p data-copy="rest"></p>
       <div class="choices">
-        <button type="button" id="okeiko-resume">${ruby("続", "つづ")}ける</button>
-        <button type="button" id="okeiko-rest-leave">${ruby("地図", "ちず")}へ ${ruby("戻", "もど")}る</button>
+        <button type="button" id="okeiko-resume" data-copy="resume"></button>
+        <button type="button" id="okeiko-rest-leave" data-copy="restLeave"></button>
       </div>
     </div>
     <div id="okeiko-empty" class="okeiko-panel" hidden>
       <p id="okeiko-empty-line"></p>
       <p id="okeiko-empty-ranks" hidden></p>
       <div class="choices single">
-        <button type="button" id="okeiko-empty-leave">${ruby("地図", "ちず")}へ</button>
+        <button type="button" id="okeiko-empty-leave" data-copy="emptyLeave"></button>
       </div>
     </div>
     <section id="sheet-gallery" class="sheet-gallery" aria-labelledby="sheet-gallery-title" hidden>
-      <h3 id="sheet-gallery-title">${ruby("残", "のこ")}した ${paper}</h3>
+      <h3 id="sheet-gallery-title" data-copy="gallery"></h3>
       <div id="saved-sheets" class="saved-sheets"></div>
     </section>`;
+}
+
+/** Labels of the desk's canvases and saved sheets (bare kanji; masked like every other string). */
+export const canvasLabels = {
+  model: (kanji: Kanji10, hidden: boolean) => hidden ? modelWord : `${kanji}の ${modelWord}`,
+  sheet: (kanji: Kanji10) => `${kanji}を ${write}く ${paper}`,
+  saved: (kanji: Kanji10, id: number) => `${kanji}の ${paper} ${id}`,
+};
+
+/** 「正解！」 and the kanji with its reading after a correct check; the kanji alone after 「答えを 見る」. */
+export function writeAnswer(kanji: Kanji10, correct: boolean): string {
+  const word = ruby(kanji, kanjiReading(kanji));
+  return correct ? `${writeCopy.correct} ${word}` : word;
+}
+
+/** How long 「お手本を ちらっと 見る」 shows the model, also under reduced motion (shown and hidden instantly). */
+export const peekMs = 1500;
+
+function drawGuide(context: CanvasRenderingContext2D, character: BrushCharacter, guideColor: string): void {
+  const { strokes, numbers } = guideFor(character)!;
+  drawInk(context, strokes, guideColor, 10);
+  context.fillStyle = "#635b51";
+  context.font = "16px system-ui";
+  strokes.forEach(([start], index) => {
+    const offset = character === "雨" && index === 2 ? 10 : -15;
+    const at = numbers?.[index] ?? { x: start.x + offset, y: start.y - 10 };
+    context.fillText(String(index + 1), at.x, at.y);
+  });
+}
+
+export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps): MinigameView {
+  const brushOf = () => deps.current().brush;
+  desk.innerHTML = deskTemplate();
 
   const $ = <T extends HTMLElement>(selector: string) => desk.querySelector<T>(selector)!;
   const sheet = $<HTMLCanvasElement>(".brush-sheet");
@@ -151,18 +214,49 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
   const gallery = $("#sheet-gallery");
   const galleryList = $("#saved-sheets");
   const modeButtons = desk.querySelectorAll<HTMLButtonElement>("[data-mode]");
+  const modeGroup = $(".brush-modes");
+  const heading = $("#card-heading");
+  const prompt = $("#write-prompt");
+  const writeTools = $(".write-tools");
+  const peekButton = $<HTMLButtonElement>("#peek-model");
+  const revealButton = $<HTMLButtonElement>("#reveal-answer");
+  const answer = $("#write-answer");
 
   let active: Stroke | null = null;
   let coaching: ReturnType<typeof coachBrush> | undefined;
   let lowConfidence = false;
   let displayedCharacter: BrushCharacter | undefined;
   let displayedCard: string | null = null;
+  let onWriteCard = false;
+  let peekTimer: number | undefined;
+
+  // Masking (step 06): `maskedFor` is the write card whose answer is hidden, or null. Every string goes through
+  // `put` (HTML) or `label` (aria-label), and the keyed copy is repainted whenever `maskedFor` changes.
+  let maskedFor: Kanji10 | null | undefined;
+  const mask = (html: string): string => maskedFor ? maskTarget(html, maskedFor) : html;
+  const put = (element: HTMLElement, html: string): void => { element.innerHTML = mask(html); };
+  const label = (element: Element, html: string): void => element.setAttribute("aria-label", plainText(mask(html)));
+
+  function paintCopy(): void {
+    desk.querySelectorAll<HTMLElement>("[data-copy]").forEach((element) => put(element, deskCopy[element.dataset.copy as CopyKey]));
+    desk.querySelectorAll<HTMLElement>("[data-copy-label]").forEach((element) =>
+      label(element, deskCopy[element.dataset.copyLabel as CopyKey]));
+  }
+
+  /** Repaints the fixed copy and the saved sheets when the card to mask changes. */
+  function maskFor(target: Kanji10 | null): void {
+    if (target === maskedFor) return;
+    maskedFor = target;
+    paintCopy();
+    renderGallery();
+  }
 
   function draw(): void {
     const brush = brushOf();
     ctx.setTransform(sheet.width / plane, 0, 0, sheet.height / plane, 0, 0);
     ctx.clearRect(0, 0, plane, plane);
-    if (brush.mode === "trace" || lowConfidence) drawGuide(ctx, brush.character, "#b1a696");
+    // A write card never shows the guide on the sheet: it would give the answer.
+    if (!onWriteCard && (brush.mode === "trace" || lowConfidence)) drawGuide(ctx, brush.character, "#b1a696");
     drawInk(ctx, brush.draft, "#292623", 9);
     if (active) drawInk(ctx, [active], "#292623", 9);
 
@@ -197,15 +291,22 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
     const shown = target ?? "S";
     nextMedal.textContent = shown;
     nextMedal.dataset.rank = shown;
-    nextLabel.innerHTML = target ? `${ruby("次", "つぎ")}は ${target}` : "";
+    put(nextLabel, target ? `${ruby("次", "つぎ")}は ${target}` : "");
     nextMedal.setAttribute("aria-hidden", String(!!target));
     meter.value = target ? percent : 100;
-    meter.setAttribute("aria-label", `${shown} ランクまでの 進み具合`);
+    label(meter, tierLabel(shown));
     tiers.forEach((tier, index) => {
       const completed = index < progress.cleared;
       tier.dataset.status = completed ? "cleared" : index === progress.cleared ? "target" : "upcoming";
-      tier.querySelector("progress")!.value = completed ? 100 : index === progress.cleared ? percent : 0;
+      const bar = tier.querySelector("progress")!;
+      bar.value = completed ? 100 : index === progress.cleared ? percent : 0;
+      label(bar, tierLabel(practiceRanks[index]));
     });
+  }
+
+  function stopPeek(): void {
+    window.clearTimeout(peekTimer);
+    peekTimer = undefined;
   }
 
   function renderCard(): void {
@@ -213,43 +314,74 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
     const brush = brushOf();
     const { character } = brush;
     const kanji = visit.card.split(":")[0] as Kanji10;
+    const writing = visit.card.endsWith(":write");
+    const hidden = okeiko.answerHidden();
+    if (!writing || !hidden) stopPeek();
+    onWriteCard = writing;
+    card.dataset.task = writing ? "write" : "order";
     if (character !== displayedCharacter) {
-      const guide = guideFor(character)!.strokes;
-      model.setAttribute("aria-label", `${character}の お手本`);
-      sheet.setAttribute("aria-label", `${character}を 書く 紙`);
       modelCtx.clearRect(0, 0, plane, plane);
-      drawInk(modelCtx, guide, "#292623", 10);
+      drawInk(modelCtx, guideFor(character)!.strokes, "#292623", 10);
       displayedCharacter = character;
     }
-    chip.innerHTML = chipFor(visit.source);
+    label(model, canvasLabels.model(kanji, writing && hidden));
+    label(sheet, canvasLabels.sheet(kanji));
+    put(chip, chipFor(visit.source));
     chip.dataset.source = visit.source;
-    characterLabel.innerHTML = ruby(kanji, kanjiReading(kanji));
+    put(characterLabel, writing && hidden ? "" : ruby(kanji, kanjiReading(kanji)));
     renderRank(kanji);
-    clearLine.innerHTML = okeiko.clearLine() ?? "";
+    put(clearLine, okeiko.clearLine() ?? "");
     capHint.hidden = !okeiko.capHint();
 
     const score = brush.checked ? brushScore(character, brush.draft) : null;
-    const strongShape = score !== null && score >= 96;
-    coaching = brush.checked && !strongShape ? coachBrush(character, brush.draft) : undefined;
-    const mismatch = brush.checked ? strokeCountMismatch(character, brush.draft) : null;
-    lowConfidence = mismatch !== null ||
-      brush.checked && (character === "雨" ? !confidentRain(brush.draft) : score === null);
     const hasInk = brush.draft.length > 0;
-    model.hidden = brush.mode !== "model";
     undo.disabled = !hasInk;
     clear.disabled = !hasInk;
     save.disabled = !hasInk;
     check.disabled = !hasInk;
-    check.innerHTML = brush.checked ? keepWriting : showTeacher;
-    feedback.hidden = !brush.checked;
-    confidence.hidden = !lowConfidence || mismatch !== null;
-    countHint.hidden = mismatch === null;
-    if (mismatch !== null) {
-      countHint.innerHTML = `${line}の ${ruby("数", "かず")}が ${ruby("違", "ちが")}うみたい。${modelWord}は ${mismatch}${ruby("画", "かく")}だよ。`;
+    put(check, brush.checked ? keepWriting : showTeacher);
+    modeGroup.hidden = writing;
+    writeTools.hidden = !writing || !hidden;
+    prompt.hidden = !writing;
+
+    if (writing) {
+      // design §4.1 `write` column: no overlay, no coaching, no stroke count (each would give the answer away).
+      coaching = undefined;
+      lowConfidence = false;
+      put(heading, writeCopy.heading);
+      put(prompt, writePrompt(practiceWriteItem(kanji)!));
+      model.hidden = hidden && peekTimer === undefined;
+      peekButton.hidden = !okeiko.canPeek();
+      peekButton.disabled = peekTimer !== undefined;
+      revealButton.hidden = !okeiko.canReveal();
+      answer.hidden = hidden;
+      put(answer, hidden ? "" : writeAnswer(kanji, visit.correct));
+      const correctNow = score !== null && score >= writeAcceptScore;
+      feedback.hidden = !brush.checked || correctNow;
+      put(correction, brush.checked && !correctNow ? writeCopy.unclear : "");
+      correction.classList.remove("brush-praise");
+      example.hidden = true;
+      confidence.hidden = true;
+      countHint.hidden = true;
+    } else {
+      const strongShape = score !== null && score >= 96;
+      coaching = brush.checked && !strongShape ? coachBrush(character, brush.draft) : undefined;
+      const mismatch = brush.checked ? strokeCountMismatch(character, brush.draft) : null;
+      lowConfidence = mismatch !== null ||
+        brush.checked && (character === "雨" ? !confidentRain(brush.draft) : score === null);
+      put(heading, `${modelWord}を ${ruby("見", "み")}て ${write}こう`);
+      model.hidden = brush.mode !== "model";
+      answer.hidden = true;
+      feedback.hidden = !brush.checked;
+      confidence.hidden = !lowConfidence || mismatch !== null;
+      countHint.hidden = mismatch === null;
+      if (mismatch !== null) {
+        put(countHint, `${line}の ${ruby("数", "かず")}が ${ruby("違", "ちが")}うみたい。${modelWord}は ${mismatch}${ruby("画", "かく")}だよ。`);
+      }
+      example.hidden = lowConfidence || strongShape;
+      put(correction, strongShape ? `${line}が きれいに そろったね。` : coaching?.message ?? "");
+      correction.classList.toggle("brush-praise", strongShape);
     }
-    example.hidden = lowConfidence || strongShape;
-    correction.innerHTML = strongShape ? `${line}が きれいに そろったね。` : coaching?.message ?? "";
-    correction.classList.toggle("brush-praise", strongShape);
     modeButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.mode === brush.mode)));
     draw();
   }
@@ -263,25 +395,30 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
 
   function render(): void {
     const screen = okeiko.screen();
-    queue.innerHTML = queueLine(okeiko.remaining());
-    toast.innerHTML = okeiko.toast() ?? "";
+    maskFor(screen === "card" ? okeiko.hiddenTarget() : null);
+    put(queue, queueLine(okeiko.remaining()));
+    put(toast, okeiko.toast() ?? "");
     card.hidden = screen !== "card";
     rest.hidden = screen !== "rest";
     empty.hidden = screen !== "empty";
     if (screen === "card") {
       const id = okeiko.visit()!.card;
-      if (displayedCard !== null && displayedCard !== id) slideIn();
+      if (displayedCard !== null && displayedCard !== id) {
+        stopPeek();
+        slideIn();
+      }
       displayedCard = id;
       renderCard();
     } else {
+      stopPeek();
       displayedCard = null;
     }
     if (screen === "empty") {
       const today = okeiko.today();
-      emptyText.innerHTML = emptyLine(today.cards);
+      put(emptyText, emptyLine(today.cards));
       const ranks = clearedLine(today.cleared);
       emptyRanks.hidden = ranks === null;
-      emptyRanks.innerHTML = ranks ?? "";
+      put(emptyRanks, ranks ?? "");
     }
   }
 
@@ -296,12 +433,12 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
       thumbnail.width = 160;
       thumbnail.height = 160;
       thumbnail.setAttribute("role", "img");
-      thumbnail.setAttribute("aria-label", `${saved.character}の 紙 ${saved.id}`);
+      label(thumbnail, canvasLabels.saved(saved.character, saved.id));
       paintInk(thumbnail, saved.ink);
       const button = document.createElement("button");
       button.type = "button";
       button.setAttribute("aria-pressed", String(hanging === saved.id));
-      button.innerHTML = hanging === saved.id ? `${ruby("飾", "かざ")}っている` : `${ruby("飾", "かざ")}る`;
+      put(button, hanging === saved.id ? `${ruby("飾", "かざ")}っている` : `${ruby("飾", "かざ")}る`);
       button.addEventListener("click", () => {
         brushOf().hanging = brushOf().hanging === saved.id ? null : saved.id;
         deps.persist();
@@ -322,7 +459,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
 
   const pad = attachInkInput(sheet, {
     canDraw: () => okeiko.screen() === "card" && !brushOf().checked,
-    onBlocked: () => { status.innerHTML = `「${keepWriting}」を ${ruby("押", "お")}すと、また ${write}けるよ。`; },
+    onBlocked: () => { put(status, `「${keepWriting}」を ${ruby("押", "お")}すと、また ${write}けるよ。`); },
     onRedraw: (stroke) => {
       if (stroke && !active) status.textContent = "";
       active = stroke;
@@ -348,6 +485,21 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
     okeiko.check();
     render();
   });
+  peekButton.addEventListener("click", () => {
+    if (peekTimer !== undefined || !okeiko.peek()) return;
+    // The model shows for 1.5 s on its canvas only; it is shown and hidden instantly (also under reduced motion).
+    peekTimer = window.setTimeout(() => {
+      peekTimer = undefined;
+      render();
+    }, peekMs);
+    render();
+  });
+  revealButton.addEventListener("click", () => {
+    if (!okeiko.reveal()) return;
+    render();
+    renderGallery();
+    answer.focus({ preventScroll: true });
+  });
   save.addEventListener("click", () => {
     pad.cancel();
     active = null;
@@ -355,7 +507,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
     deps.persist();
     render();
     renderGallery();
-    status.innerHTML = `この ${paper}を ${ruby("残", "のこ")}したよ。`;
+    put(status, `この ${paper}を ${ruby("残", "のこ")}したよ。`);
     galleryList.querySelector<HTMLButtonElement>(".sheet-card:last-child button")?.focus({ preventScroll: true });
   });
   clear.addEventListener("click", () => {
@@ -365,7 +517,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps)
     clearDraft(brushOf());
     deps.persist();
     render();
-    status.innerHTML = `${ruby("新", "あたら")}しい ${paper}を ${ruby("出", "だ")}したよ。`;
+    put(status, `${ruby("新", "あたら")}しい ${paper}を ${ruby("出", "だ")}したよ。`);
     $("#brush-title").focus({ preventScroll: true });
   });
   modeButtons.forEach((button) => button.addEventListener("click", () => {
