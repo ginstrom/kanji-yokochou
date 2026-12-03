@@ -61,7 +61,7 @@
 | 09 | [09-slice1-verification.md](09-slice1-verification.md) | Slice 1 browser QA (AC1–AC5, 12 served kanji, v3 → v4 saves, なぞり cap, credits, per-minigame count, furigana copy), full command pass | 08, 12 | sonnet | pending |
 | **Slice 2** | | **stroke data (runs inside slice 1 since the 2026-12-03 revision; see Execution order)** | | | |
 | 10 | [10-guide-registry-scorer.md](10-guide-registry-scorer.md) | `src/strokes/` guide registry, served allow-list `servedKanji`, `BrushCharacter = Kanji10`, aspect-aware size check and normalisation, guide content checks | 05 (with its fix-round addendum) | sonnet | done (`06db151`) |
-| 11 | [11-kanjivg-import.md](11-kanjivg-import.md) | Pinned KanjiVG vendoring, reproducible importer, 77 derived guides (9 of them served), type-based coaching, calibration gate, release check | 10 | opus | pending |
+| 11 | [11-kanjivg-import.md](11-kanjivg-import.md) | Pinned KanjiVG vendoring, reproducible importer, 77 derived guides (9 of them served), type-based coaching, calibration gate, release check | 10 | opus | done (`a432afa`, `Step 11: KanjiVG import for the other 77 kanji`) |
 | 12 | [12-credits.md](12-credits.md) | このゲームについて credits panel, wall footer link, README and `docs/assets.md` third-party section | 08, 11 | sonnet | pending |
 | 13 | [13-write-prompts.md](13-write-prompts.md) | 77 provisional `p10-write-*` items; `write` cards for every served kanji | 10 | sonnet | pending |
 | **Slice 3** | | **garden plots** | | | |

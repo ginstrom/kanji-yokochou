@@ -1,0 +1,175 @@
+import { describe, expect, it } from "vitest";
+import { kanji10, ledger } from "../curriculum";
+import { handGuides } from "./hand";
+import {
+  convertAll, convertSvg, flattenPath, parsePath, readLedger, simplify, targets, toPlane, vendorFile,
+} from "../../scripts/kanjivg-import.mjs";
+
+import curriculum from "../curriculum.ts?raw";
+import committed from "./kanjivg-k10.json?raw";
+
+// Step 11: the development-time importer (scripts/kanjivg-import.mjs). No network: only the vendored files.
+const vendored = import.meta.glob<string>("../../vendor/kanjivg/*.svg", { query: "?raw", import: "default", eager: true });
+const read = (file: string): string => {
+  const text = vendored[`../../vendor/kanjivg/${file}`];
+  if (text === undefined) throw new Error(`not vendored: ${file}`);
+  return text;
+};
+const near = (a: number, b: number) => expect(a).toBeCloseTo(b, 6);
+
+describe("ledger and targets", () => {
+  it("reads kanji10 and the stroke counts from src/curriculum.ts", () => {
+    const read = readLedger(curriculum);
+    expect(read.kanji).toEqual([...kanji10]);
+    for (const k of kanji10) expect(read.strokes[k]).toBe(ledger[k].strokes);
+  });
+
+  it("targets the 77 kanji without a hand guide, named by 5-digit hex code point", () => {
+    const list = targets(readLedger(curriculum).kanji);
+    expect(list.map((t) => t.kanji)).toEqual(kanji10.filter((k) => !(k in handGuides)));
+    expect(list).toHaveLength(77);
+    expect(vendorFile("水")).toBe("06c34.svg");
+    expect(list[0]).toEqual({ kanji: "一", file: "04e00.svg" });
+  });
+});
+
+describe("parsePath", () => {
+  it("parses the compact relative cubics of 水's first stroke", () => {
+    const segments = parsePath("M52.77,15.08c1.08,1.08,1.67,2.49,1.76,5.52c0.4,14.55-0.26,62.16-0.26,67.12c0,9.78-7.52,0.03-9.02-1.22");
+    expect(segments).toHaveLength(3);
+    const [a, b, c] = segments;
+    near(a.points[0].x, 52.77); near(a.points[0].y, 15.08);
+    near(a.points[3].x, 54.53); near(a.points[3].y, 20.6);
+    near(b.points[1].x, 54.93); near(b.points[1].y, 35.15);
+    near(b.points[3].x, 54.27); near(b.points[3].y, 87.72);
+    near(c.points[3].x, 45.25); near(c.points[3].y, 86.5);
+    expect(segments.every((s) => s.points.length === 4)).toBe(true);
+  });
+
+  it("reflects the previous control point for S and s", () => {
+    const [, abs] = parsePath("M10,10 C20,0 30,0 40,10 S60,20 70,10");
+    expect(abs.points).toEqual([{ x: 40, y: 10 }, { x: 50, y: 20 }, { x: 60, y: 20 }, { x: 70, y: 10 }]);
+    const [, rel] = parsePath("M10,10c10-10 20-10 30,0s20,10 30,0");
+    expect(rel.points).toEqual([{ x: 40, y: 10 }, { x: 50, y: 20 }, { x: 60, y: 20 }, { x: 70, y: 10 }]);
+  });
+
+  it("parses L, l, implicit lineto after M, Z and numbers without separators", () => {
+    const segments = parsePath("M1.5.5L10,0l0,10 5-5Z");
+    expect(segments.map((s) => s.points.at(-1))).toEqual([
+      { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 15, y: 5 }, { x: 1.5, y: 0.5 },
+    ]);
+    expect(segments.map((s) => s.points.length)).toEqual([2, 2, 2, 2]);
+    expect(parsePath("M0,0 10,10 20,0").map((s) => s.points.at(-1))).toEqual([{ x: 10, y: 10 }, { x: 20, y: 0 }]);
+    expect(parsePath("M-.5-1e1L2,3")[0].points[0]).toEqual({ x: -0.5, y: -10 });
+  });
+
+  it("rejects an unknown command", () => {
+    expect(() => parsePath("M0,0A1,1,0,0,1,5,5")).toThrow(/A/);
+  });
+});
+
+describe("flattenPath and simplify", () => {
+  it("flattens each cubic into 16 segments, ends exact", () => {
+    const flat = flattenPath("M0,0C0,10 0,20 0,30C10,30 20,30 30,30");
+    expect(flat.points).toHaveLength(33);
+    expect(flat.points[16]).toEqual({ x: 0, y: 30 });
+    expect(flat.points[32]).toEqual({ x: 30, y: 30 });
+  });
+
+  it("refuses a stroke with a second subpath", () => {
+    expect(() => flattenPath("M0,0L10,0M20,0L30,0")).toThrow(/subpath/);
+  });
+
+  it("keeps at most 8 integer points, both ends and a right-angle corner", () => {
+    const points = [
+      ...Array.from({ length: 50 }, (_, i) => ({ x: 60 + i * 4.1, y: 100 + Math.sin(i / 3) * 0.4 })),
+      ...Array.from({ length: 50 }, (_, i) => ({ x: 265, y: 100 + i * 4.3 })),
+    ];
+    const out = simplify(points);
+    expect(out.length).toBeGreaterThanOrEqual(3);
+    expect(out.length).toBeLessThanOrEqual(8);
+    expect(out[0]).toEqual({ x: 60, y: 100 });
+    expect(out.at(-1)).toEqual({ x: 265, y: 311 });
+    expect(out.every(({ x, y }) => Number.isInteger(x) && Number.isInteger(y))).toBe(true);
+    expect(out.some(({ x, y }) => Math.abs(x - 265) <= 2 && Math.abs(y - 100) <= 2)).toBe(true);
+  });
+
+  it("reduces a long smooth curve to at most 8 points and keeps 2 for a dot", () => {
+    const arc = Array.from({ length: 200 }, (_, i) => ({ x: 200 + 140 * Math.cos(i / 63), y: 200 + 140 * Math.sin(i / 63) }));
+    expect(simplify(arc).length).toBeLessThanOrEqual(8);
+    expect(simplify([{ x: 10.2, y: 10.2 }, { x: 10.3, y: 10.4 }])).toHaveLength(2);
+  });
+
+  it("maps the 109-unit viewBox onto the 400-unit plane with one transform", () => {
+    expect(toPlane({ x: 4.5, y: 104.5 })).toEqual({ x: 60, y: 340 });
+    expect(toPlane({ x: -100, y: 500 })).toEqual({ x: 0, y: 400 });
+  });
+});
+
+const svg = (paths: string, numbers: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (C) 2009/2010/2011 Ulrich Apel.
+This work is distributed under the conditions of the Creative Commons
+Attribution-Share Alike 3.0 Licence. This means you are free:
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="109" height="109" viewBox="0 0 109 109">
+<g id="kvg:StrokePaths_04e8c" style="fill:none">
+<g id="kvg:04e8c" kvg:element="二">
+${paths}
+</g>
+</g>
+<g id="kvg:StrokeNumbers_04e8c" style="font-size:8;fill:#808080">
+${numbers}
+</g>
+</svg>
+`;
+const two = svg(
+  `<path id="kvg:04e8c-s1" kvg:type="㇐" d="M29.5,32.5c5,0.5,40,-1,50,-1"/>
+	<g id="kvg:04e8c-g1"><path id="kvg:04e8c-s2" kvg:type="㇐a" d="M14.5,79.5L94.5,78.5"/></g>`,
+  `<text transform="matrix(1 0 0 1 22.5 34.5)">1</text>
+	<text transform="matrix(1 0 0 1 8.5 81.5)">2</text>`,
+);
+
+describe("convertSvg", () => {
+  it("reads strokes in document order through nested groups, with types, numbers and no turns for straight strokes", () => {
+    const guide = convertSvg(two, "二", 2);
+    expect(guide.types).toEqual(["㇐", "㇐a"]);
+    expect(guide.strokes).toHaveLength(2);
+    expect(guide.strokes[1]).toEqual([[88, 270], [312, 267]]);
+    expect(guide.numbers).toEqual([[110, 144], [71, 276]]);
+    expect(guide.turns).toEqual({});
+    expect(guide.reviewStatus).toBe("provisional");
+  });
+
+  it("stops on a stroke count that differs from the ledger, naming the kanji", () => {
+    expect(() => convertSvg(two, "二", 3)).toThrow(/二.*2.*3/);
+  });
+
+  it("stops when a stroke id is out of order", () => {
+    expect(() => convertSvg(two.replace("-s2", "-s3"), "二", 2)).toThrow(/二.*s3/);
+  });
+
+  it("stops when the stroke numbers do not cover every stroke", () => {
+    expect(() => convertSvg(two.replace(">2</text>", ">5</text>"), "二", 2)).toThrow(/二.*number/);
+  });
+
+  it("records the sharpest interior corner of a turning stroke", () => {
+    const turn = svg(
+      `<path id="kvg:04e8c-s1" kvg:type="㇕" d="M20,30L80,30L80,90"/>
+	<path id="kvg:04e8c-s2" kvg:type="㇐" d="M20,60L70,60"/>`,
+      `<text transform="matrix(1 0 0 1 15 30)">1</text><text transform="matrix(1 0 0 1 15 60)">2</text>`,
+    );
+    const guide = convertSvg(turn, "二", 2);
+    expect(guide.turns).toEqual({ 0: 1 });
+    expect(guide.strokes[0][1]).toEqual([271, 131]);
+  });
+});
+
+describe("the committed conversion", () => {
+  it("is deterministic and equals src/strokes/kanjivg-k10.json byte for byte", () => {
+    expect(Object.keys(vendored)).toHaveLength(77);
+    const first = convertAll(read, curriculum);
+    expect(convertAll(read, curriculum)).toBe(first);
+    expect(committed).toBe(first);
+  });
+});

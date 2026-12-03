@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { guideFor } from "../strokes";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { guideFor, registerGuidesForTest } from "../strokes";
 import { appendStroke, clearDraft, hasGuide } from "../brush";
 import type { BrushCharacter, Ink } from "../brush";
 import { kanji10 } from "../curriculum";
@@ -17,6 +17,8 @@ import { ruby } from "../scenes";
 import type { MinigameDeps } from "./types";
 
 const day = 300;
+/** Served from step 11 on, with KanjiVG-derived guides. */
+const newlyServed: Kanji10[] = ["一", "右", "円", "王", "音", "下", "火", "花", "貝"];
 
 /** A fresh v4 save that has planted (the story's 「習字をのぞく」 point). */
 const planted = (): Progress => {
@@ -51,7 +53,8 @@ describe("shuji adapter (C6)", () => {
     expect(shuji.place).toBe("brush");
     expect(shuji.tasks).toEqual(["order", "write"]);
     for (const k of ["雨", "土", "水"] as const) expect(shuji.content(k, "order")).toBe(true);
-    expect(shuji.content("火", "order")).toBe(false);
+    expect(shuji.content("火", "order")).toBe(true);    // step 11: served and guided
+    expect(shuji.content("森", "order")).toBe(false);   // guided, not served
     for (const k of kanji10) {
       expect(shuji.content(k, "write")).toBe(hasGuide(k) && !!practiceWriteItem(k));
       expect(shuji.content(k, "read")).toBe(false);
@@ -61,7 +64,8 @@ describe("shuji adapter (C6)", () => {
   it("queues only order cards in this step", () => {
     expect(orderFilter.tasks).toEqual(["order"]);
     expect(orderFilter.playable("雨", "order")).toBe(true);
-    expect(orderFilter.playable("火", "order")).toBe(false);
+    expect(orderFilter.playable("火", "order")).toBe(true);
+    expect(orderFilter.playable("森", "order")).toBe(false);
   });
 });
 
@@ -110,6 +114,12 @@ describe("copy helpers (§A.1, revised 2026-12-03)", () => {
 });
 
 describe("おけいこ flow (AC1, AC2)", () => {
+  // These flows were written for the three hand-guided kanji; step 11 serves 9 more. Keep the original 3-card queue
+  // by dropping the newly served guides for the block (the 12-kanji queue is tested in strokes/strokes.test.ts).
+  let restore = () => {};
+  beforeEach(() => { restore = registerGuidesForTest(Object.fromEntries(newlyServed.map((k) => [k, null]))); });
+  afterEach(() => restore());
+
   it("opens 雨 order as a new card on a fresh planted save, with one write", () => {
     const { state, deps } = harness();
     const desk = createOkeiko(deps);
@@ -276,7 +286,7 @@ describe("おけいこ flow (AC1, AC2)", () => {
   it("ignores a focus on a kanji 習字 cannot play and opens the queue instead", () => {
     const { state, deps } = harness();
     const desk = createOkeiko(deps);
-    desk.open({ focus: "火" as Kanji10, mode: "trace" });
+    desk.open({ focus: "森", mode: "trace" });   // guided (step 11) but not served
     expect(state.p.brush.study?.card).toBe("雨:order");
   });
 
@@ -397,6 +407,12 @@ describe("なぞり cap (C2, PD3, N5, N6)", () => {
 });
 
 describe("step 05 review round 1", () => {
+  // These flows were written for the three hand-guided kanji; step 11 serves 9 more. Keep the original 3-card queue
+  // by dropping the newly served guides for the block (the 12-kanji queue is tested in strokes/strokes.test.ts).
+  let restore = () => {};
+  beforeEach(() => { restore = registerGuidesForTest(Object.fromEntries(newlyServed.map((k) => [k, null]))); });
+  afterEach(() => restore());
+
   it("brings an again card back after the others on a blank, unchecked sheet, and grades it at つぎへ (B1, AC2)", () => {
     const { state, deps } = harness();
     let checks = 0;

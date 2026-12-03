@@ -3,7 +3,7 @@ import type { Kanji10 } from "./curriculum";
 import { items as shippedItems, served, trialPrompts, trialSlots as shippedSlots, type Item, type ItemId, type TrialSlot } from "./curriculum-items";
 import { brushScore, plane, strokeErrors } from "./brush";
 import type { Ink } from "./brush";
-import { guideFor, guidedKanji } from "./strokes";
+import { guideFor, guidedKanji, kanjivgHeader, kanjivgLoadProblems } from "./strokes";
 import { isServed, servedKanji } from "./strokes/served";
 import { scenes } from "./scenes";
 
@@ -161,9 +161,16 @@ function jittered(ink: Ink, seed: number): Ink {
   return ink.map((stroke) => stroke.map(({ x, y }) => ({ x: move(x), y: move(y) })));
 }
 
-/** Every registered guide, served or not: stroke count, plane, self score, jitter, reverse order (design §5.5). */
+/**
+ * All 80 kanji have a guide (R10). Every registered guide, served or not: stroke count, plane, self score, jitter,
+ * reverse order (design §5.5). Derived guides: the KanjiVG provenance header is present and the data loaded cleanly.
+ */
 export function guideProblems(): string[] {
-  const problems: string[] = [];
+  const problems: string[] = [...kanjivgLoadProblems];
+  for (const kanji of kanji10) if (!guideFor(kanji)) problems.push(`guide ${kanji}: no stroke guide`);
+  if (guidedKanji().some((kanji) => guideFor(kanji)!.source === "kanjivg") && !kanjivgHeader()) {
+    problems.push("kanjivg: the provenance header (source, release, commit, license, attribution, changes) is invalid");
+  }
   for (const kanji of guidedKanji()) {
     const guide = guideFor(kanji)!;
     const fail = (message: string) => problems.push(`guide ${kanji}: ${message}`);

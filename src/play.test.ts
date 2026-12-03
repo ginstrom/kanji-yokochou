@@ -371,7 +371,7 @@ describe("createSession", () => {
     expect(s.commit()).toBeNull();
     expect(JSON.stringify(p.srs)).toBe(srs);
     expect(newAllowance(p.srs, day)).toBe(5);
-    for (let i = 0; i < 2; i++) {                          // skip the other two new cards too
+    for (let i = 0; i < 11; i++) {                         // skip every other new card too (step 11: 12 served; skips use no slot)
       expect(s.next()?.source).toBe("new");
       s.commit();
     }
@@ -484,13 +484,13 @@ describe("createSession", () => {
   it("reports remaining work, ranks and a zero balance", () => {
     const p = newProgress(day);
     const s = sessionOver(p);
-    expect(s.remaining()).toEqual({ due: 0, fresh: 3 });
+    expect(s.remaining()).toEqual({ due: 0, fresh: 5 });   // step 11: 12 served kanji, 5 new a day
     s.next();
     s.attempt(model(55));
     expect(s.ranks()).toEqual({ 雨: { cleared: 1, best: 0 } });
     expect(s.ranks()).toBe(p.ranks.shuji);
     s.commit();
-    expect(s.remaining()).toEqual({ due: 0, fresh: 2 });
+    expect(s.remaining()).toEqual({ due: 0, fresh: 4 });
     expect(s.balance()).toBe(0);
   });
 });

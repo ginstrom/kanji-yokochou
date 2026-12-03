@@ -232,8 +232,8 @@ describe("sheet trace flag (PD3, step 04 review N5)", () => {
 });
 
 describe("hasGuide", () => {
-  it("is true for 雨・土・水 only in slice 1", () => {
-    expect(kanji10.filter((k) => hasGuide(k))).toEqual(["雨", "水", "土"]);
+  it("is true for exactly the 12 served kanji (step 11: all 80 have a guide)", () => {
+    expect(kanji10.filter((k) => hasGuide(k))).toEqual(["一", "右", "雨", "円", "王", "音", "下", "火", "花", "貝", "水", "土"]);
   });
 });
 
@@ -319,8 +319,39 @@ describe("scorer on thin and tall guides (step 10)", () => {
   });
 
   it("returns null for a kanji with no guide", () => {
-    expect(brushScore("火", [line(60, 60, 340, 340)])).toBeNull();
-    expect(shapeScore("火", [line(60, 60, 340, 340)])).toBeNull();
-    expect(strokeCountMismatch("火", [line(60, 60, 340, 340)])).toBeNull();
+    const drop = registerGuidesForTest({ 火: null });
+    try {
+      expect(brushScore("火", [line(60, 60, 340, 340)])).toBeNull();
+      expect(shapeScore("火", [line(60, 60, 340, 340)])).toBeNull();
+      expect(strokeCountMismatch("火", [line(60, 60, 340, 340)])).toBeNull();
+    } finally {
+      drop();
+    }
+  });
+});
+
+describe("derived guides (step 11)", () => {
+  const r = (base: string, reading: string) => `<ruby>${base}<rt>${reading}</rt></ruby>`;
+  const nudge = (ink: Ink): Ink => ink.map((stroke, i) =>
+    stroke.map(({ x, y }, j) => ({ x: Math.min(plane, x + ((i + j) % 3) * 3 - 3), y: Math.min(plane, y + ((i * 2 + j) % 3) * 3 - 3) })));
+
+  it.each(["森", "一", "川"] as const)("AC6: %s written in model order with a small jitter clears D", (kanji) => {
+    const strokes = guideFor(kanji)!.strokes;
+    expect(strokes).toHaveLength({ 森: 12, 一: 1, 川: 3 }[kanji]);
+    expect(brushScore(kanji, nudge(strokes))).toBeGreaterThanOrEqual(50);
+  });
+
+  it("coaches 土 with its hand line and 森 with the line for the worst stroke's KanjiVG type", () => {
+    const tsuchi = structuredClone(guideFor("土")!.strokes);
+    tsuchi[1] = tsuchi[1].map(({ x, y }) => ({ x: x + 60, y }));
+    expect(coachBrush("土", tsuchi).message).toBe(guideFor("土")!.coaching![1]);
+
+    const mori = guideFor("森")!;
+    const off = mori.types!.findIndex((type) => type.startsWith("㇒"));
+    const ink = structuredClone(mori.strokes);
+    ink[off] = ink[off].map(({ x, y }) => ({ x: Math.max(0, x - 50), y: Math.min(plane, y + 40) }));
+    const coach = coachBrush("森", ink);
+    expect(coach.stroke).toBe(ink[off]);
+    expect(coach.message).toBe(`${off + 1}${r("画目", "かくめ")}は、${r("左下", "ひだりした")}へ はらおう。`);
   });
 });

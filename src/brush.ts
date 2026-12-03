@@ -4,6 +4,7 @@ import { practicePercent, practiceRanks, validRankProgress } from "./ranks";
 import type { PracticeRank, RankProgress } from "./ranks";
 import { ruby } from "./scenes";
 import { guideFor } from "./strokes";
+import { typeCoaching } from "./strokes/coaching";
 import { handGuides } from "./strokes/hand";
 import { isServed } from "./strokes/served";
 import type { Ink, Point, Stroke, StrokeGuide } from "./strokes/types";
@@ -274,18 +275,18 @@ export function coachRain(ink: Ink): { stroke: Stroke; guide: Stroke; message: s
   return { stroke: ink[index], guide, message };
 }
 
-const genericCoaching = (index: number): string =>
-  `${index + 1}${ruby("画目", "かくめ")}を お${ruby("手本", "てほん")}と ${ruby("比", "くら")}べてみよう。`;
-
 export function coachBrush(character: BrushCharacter, ink: Ink): ReturnType<typeof coachRain> {
   if (character === "雨") return coachRain(ink);
 
   const model = modelOf(character);
-  if (!model) return { stroke: ink[0] ?? [], guide: [], message: genericCoaching(0) };
+  if (!model) return { stroke: ink[0] ?? [], guide: [], message: typeCoaching("", 1) };
   const errors = shapeErrors(ink, model);
   const index = errors.indexOf(Math.max(...errors));
   const guide = model.ink[index].map((point) => toInk(model, point, ink));
-  return { stroke: ink[index], guide, message: model.guide.coaching?.[index] ?? genericCoaching(index) };
+  // Hand coaching (土・水) when the guide has it; else the §4.3 line for the stroke's KanjiVG type (no type: the generic line).
+  const { coaching, types } = model.guide;
+  const message = coaching?.[index] ?? typeCoaching(types?.[index] ?? "", index + 1);
+  return { stroke: ink[index], guide, message };
 }
 
 export function brushScore(character: BrushCharacter, ink: Ink): number | null {

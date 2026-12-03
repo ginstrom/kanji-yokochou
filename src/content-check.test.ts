@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { kanji10 } from "./curriculum";
 import type { Kanji10 } from "./curriculum";
 import { items, trialSlots, type CountItem, type Item, type OrderItem, type ReadItem, type WriteItem } from "./curriculum-items";
 import { contentProblems, coverageReport, guideProblems, unapprovedGuides, unapprovedServedItems } from "./content-check";
 import { guideFor, registerGuidesForTest } from "./strokes";
 import type { StrokeGuide } from "./strokes";
+import { isServed } from "./strokes/served";
 
 const read = items["t10-read-yasu-01"] as ReadItem;
 const write = items["t10-write-ame-01"] as WriteItem;
@@ -98,15 +100,29 @@ describe("guideProblems and unapprovedGuides", () => {
   const line = (x1: number, y1: number, x2: number, y2: number) => [{ x: x1, y: y1 }, { x: x2, y: y2 }];
   const guide = (strokes: StrokeGuide["strokes"], over: Partial<StrokeGuide> = {}): StrokeGuide =>
     ({ strokes, numbers: null, types: null, turns: {}, coaching: null, source: "kanjivg", reviewStatus: "provisional", ...over });
-  const withGuides = (guides: Partial<Record<Kanji10, StrokeGuide>>, run: () => void) => {
+  const withGuides = (guides: Partial<Record<Kanji10, StrokeGuide | null>>, run: () => void) => {
     const restore = registerGuidesForTest(guides);
     try { run(); } finally { restore(); }
   };
   const good = guide([line(60, 100, 340, 100), line(60, 200, 340, 200), line(60, 300, 340, 300)]);   // 三
 
-  it("is empty for the shipped data", () => {
+  it("is empty for all 80 shipped guides; the 77 derived ones are unapproved, served first", () => {
     expect(guideProblems()).toEqual([]);
-    expect(unapprovedGuides()).toEqual([]);
+    const open = unapprovedGuides();
+    expect(open).toHaveLength(77);
+    expect(open.slice(0, 9)).toEqual(["一", "右", "円", "王", "音", "下", "火", "花", "貝"]);
+    expect(open).not.toContain("雨");
+    expect(open).not.toContain("土");
+    expect(open).not.toContain("水");
+    expect(open.slice(9)).toEqual(kanji10.filter((k) => !isServed(k)));
+  });
+
+  it("flags a missing guide, so all 80 stay covered", () => {
+    withGuides({ 森: null }, () => expect(guideProblems().join("\n")).toMatch(/森.*no stroke guide/));
+  });
+
+  it("reports 80 registered and 12 served guides", () => {
+    expect(coverageReport()).toMatch(/guides: 80\/80 registered, 12 served/);
   });
 
   it("accepts a sound registered guide", () => {
@@ -144,13 +160,17 @@ describe("guideProblems and unapprovedGuides", () => {
   });
 
   it("lists registered guides that are not approved, served ones first", () => {
-    withGuides({ 森: good, 一: guide([line(60, 200, 340, 200)]), 火: guide([line(60, 100, 340, 100)], { reviewStatus: "approved" }) }, () =>
-      expect(unapprovedGuides()).toEqual(["一", "森"]));
+    withGuides({ 森: good, 火: guide([line(60, 100, 340, 100)], { reviewStatus: "approved" }) }, () => {
+      const open = unapprovedGuides();
+      expect(open.slice(0, 8)).toEqual(["一", "右", "円", "王", "音", "下", "花", "貝"]);
+      expect(open).toContain("森");
+      expect(open).not.toContain("火");
+    });
   });
 
   it("flags a served order or write item whose kanji has no guide", () => {
     const order = items["t10-order-tsuchi-01"] as OrderItem;
     const stray: OrderItem = { ...order, id: "p10-order-stray-01", pool: "practice", kanji: "火", stroke: 1, answer: 1 };
-    expect(problems([stray]).join("\n")).toMatch(/p10-order-stray-01.*guide/);
+    withGuides({ 火: null }, () => expect(problems([stray]).join("\n")).toMatch(/p10-order-stray-01.*guide/));
   });
 });

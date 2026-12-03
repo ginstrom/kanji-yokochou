@@ -207,12 +207,29 @@ $R run --label "11 engineer" -- npm run content:release-check    # expected exit
 
 ## 6. Completion criteria
 
-- [ ] `vendor/kanjivg/` holds the 77 unchanged SVGs, `COPYING`, `README.md` and `SOURCE.md` with tag, commit, URLs, licence, retrieval date and SHA-256 per file.
-- [ ] `scripts/kanjivg-import.mjs` has `--fetch`, default and `--check` modes; `npm run kanjivg:import` exists; `--check` passes on a clean tree.
-- [ ] `src/strokes/kanjivg-k10.json` has the C10 header and 77 `provisional` guides; loaded by `guideFor`; all 80 kanji have guides; `approvedGuides` applied by the loader; only the 12 served kanji are playable.
-- [ ] Type-based coaching implemented with the §4.3 copy exactly.
-- [ ] `guideProblems()` empty for all 80; `content:release-check` lists the 77 guides (exit 1 expected); all tests, `check`, `build`, `content:check` pass (runlog IDs recorded).
-- [ ] Browser check passes; the queue offers served kanji only and 一 clears D.
-- [ ] Index row 11 set to `done` with the commit hash; commit `Step 11: KanjiVG import for the other 77 kanji`. Do not push.
+- [x] `vendor/kanjivg/` holds the 77 unchanged SVGs, `COPYING`, `README.md` and `SOURCE.md` with tag, commit, URLs, licence, retrieval date and SHA-256 per file.
+- [x] `scripts/kanjivg-import.mjs` has `--fetch`, default and `--check` modes; `npm run kanjivg:import` exists; `--check` passes on a clean tree.
+- [x] `src/strokes/kanjivg-k10.json` has the C10 header and 77 `provisional` guides; loaded by `guideFor`; all 80 kanji have guides; `approvedGuides` applied by the loader; only the 12 served kanji are playable.
+- [x] Type-based coaching implemented with the §4.3 copy exactly.
+- [x] `guideProblems()` empty for all 80; `content:release-check` lists the 77 guides (exit 1 expected); all tests, `check`, `build`, `content:check` pass (runlog IDs recorded).
+- [x] Browser check passes; the queue offers served kanji only and 一 clears D.
+- [x] Index row 11 set to `done` with the commit hash; commit `Step 11: KanjiVG import for the other 77 kanji`. Do not push.
 
 ## 7. Execution record
+
+**Engineer record (2026-12-03).** Runs through runlog, label "11 engineer". Go-ahead and KanjiVG fetch authorization: coordinator brief.
+
+- Baseline: `npm test` #454 (572 passed). Pinned tag verified with `gh api repos/KanjiVG/kanjivg/git/ref/tags/r20260714`: commit `d95a97627fd9fe5b2c8d06ca81e38149609c0c1e`, matching C10.
+- Red: importer tests against a stub #455 (16 failed), then #456 (3 failed: two wrong expectations of mine and the missing vendored files); registry, coaching, loader, AC6 and queue tests #464 (15 failed for the expected reasons: no `./coaching`, no `./kanjivg`, 3 guides only). #465: my new tests green, 10 older tests failing because they assumed only 3 guides (fixed below).
+- Fetch: #457 wrote `vendor/kanjivg/` (77 SVGs, `COPYING`, `README.md`) and `SOURCE.md`; I then reworded two SOURCE.md lines, deleted it and fetched again (#458, writes), then once more in verify mode (#459: every SHA-256 equal to SOURCE.md). Downloads go to a fresh `mkdtemp` directory first; nothing vendored is executed.
+- Convert and reproduce: `npm run kanjivg:import` #461 (#460 failed before the npm script existed), `--check` #462 and final #474 (ok: hashes and byte-identical JSON).
+- Final: `npm test` #470 (616 passed, `src/brush-pins.test.ts` unchanged and green: 雨・土・水 scores unchanged), `npm run check` #469 (#467 failed: the importer test used `node:fs` without Node types; switched to Vite `?raw`/`import.meta.glob`), `npm run build` #471, `npm run content:check` #472 (ok; `guides: 80/80 registered, 12 served`), `npm run content:release-check` #473 exit 1 as expected: the 31 provisional served items (unchanged) and 77 unapproved guides, served (9) 一 右 円 王 音 下 火 花 貝 first, then the 68 unserved.
+- Calibration (all 80, no guide needed special handling, no conversion or scorer change after the first conversion): self score 100 for every guide; the gate's ±8 jitter scores at least 80 (lowest 日 80, 口 83); over 20 extra seeds the lowest is 78 (月); every reversed guide with 2 or more strokes scores `null`. AC6: 森 jitter 92, 一 98, 川 92.
+- Browser (`.git/orchestrator/step11-qa.mjs`, Pixel 7 Chromium and iPhone 13 WebKit, real mouse input, against `npm run preview`, server stopped): with 雨・水・土 not due, the queue opens 一 as 新しい 字; with 雨 水 土 一 右 円 王 音 下 火 not due, it opens 花; for both the お手本 canvas paints, なぞり draws the overlay with the KanjiVG stroke numbers, and writing the guide in model order shows 「D クリア！」. A slanted 一 shows 「1画目の 横線を 確かめよう。」. With all 12 served kanji not due the desk shows おしまい. No horizontal scroll, no page errors. Screenshots `step11-*-{一,花}-{trace,checked}.png` beside the script.
+- Bundle: the JSON is inlined in the main chunk (not a separate chunk): about 31 KB minified, 9.8 KB gzip (the plan expected about 25 KB).
+
+**Built.** `scripts/kanjivg-import.mjs` (`--fetch`, default, `--check`; kanji list and stroke counts parsed from `src/curriculum.ts` text, pinned by a test) with `scripts/kanjivg-import.d.mts` for the tests' types. Transform `60 + (v − 4.5) × 280 / 100`, clamped; 16 segments per cubic; corners where the path turns more than 45° over 6 plane units each way (sharpest first, at least 12 units apart); RDP until 8 points or within 1 unit; turns for ㇕㇆㇗㇙㇇㇖㇄㇅ and ㇚㇟㇁ at the sharpest interior point. `src/strokes/kanjivg.ts` (`readKanjivg(data, approved, { strict })`: lenient skips an invalid guide, strict throws; applies `approvedGuides`), `src/strokes/coaching.ts` (`typeCoaching`, §4.3 copy with ruby; also replaces brush.ts's generic line), `src/strokes/index.ts` registers the 77 (hand guides win) and exports `kanjivgHeader()` and `kanjivgLoadProblems`. `coachBrush`: hand coaching when present, else `typeCoaching(types[i], i + 1)`. `guideProblems()` also reports a kanji without a guide, load problems and an invalid provenance header.
+
+**Deviations.** (1) `attribution` also names KanjiVG and links its website (`http://kanjivg.tagaini.net`), because the SVG notice asks users to state their use of KanjiVG and link to the site; the rest is the header's copyright line, licence sentence and licence URL. Step 12 should show the same. (2) `registerGuidesForTest` now replaces hand guides too and removes a guide with `null` (all 80 are registered, so "no guide" cases need it); production registration never overrides a hand guide. (3) Older tests that assumed only 3 guides were updated as deliberate behaviour changes: `hasGuide`/`content`/`orderFilter` expectations (火 now served, 森 the unserved example), two `play.test.ts` counts (5 fresh a day; skipping all 11 other new cards), and two desk-flow describe blocks in `shuji.test.ts` drop the 9 newly served guides in `beforeEach` to keep their original 3-card queues (the 12-kanji queue is covered in `strokes.test.ts`). (4) Stroke-number labels are rounded to integers on the plane.
+
+**For later steps.** Types outside the §4.3 table seen in the data (㇀ ㇈ ㇛ ㇜ ㇓) get the generic line. Widening `servedKanji` needs no importer change. Step 12 reads the provenance from `kanjivgHeader()` or the JSON header.

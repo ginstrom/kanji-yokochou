@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { handCharacters, hasGuide, rainGuide } from "../brush";
 import { kanji10 } from "../curriculum";
-import { emptyLearning } from "../learning";
+import type { Kanji10 } from "../curriculum";
+import { emptyLearning, recordSceneExposure } from "../learning";
+import { createSession } from "../play";
+import { newProgress } from "../progress";
 import { shuji, orderFilter } from "../minigames/shuji";
 import { emptySession, emptySrs, nextCard } from "../scheduler";
 import { guideFor, guidedKanji, registerGuidesForTest } from "./index";
@@ -14,8 +17,7 @@ const testGuide: StrokeGuide = {
 };
 
 describe("stroke guide registry", () => {
-  it("holds 雨・土・水 as hand guides, approved, in ledger order", () => {
-    expect(guidedKanji()).toEqual(["雨", "水", "土"]);
+  it("holds 雨・土・水 as hand guides, approved", () => {
     expect(handCharacters).toEqual(["雨", "土", "水"]);
     for (const k of handCharacters) {
       const guide = guideFor(k)!;
@@ -32,9 +34,18 @@ describe("stroke guide registry", () => {
     expect(guideFor("水")!.coaching).toHaveLength(4);
   });
 
-  it("has no guide for an unregistered kanji", () => {
-    expect(guideFor("火")).toBeUndefined();
+  it("has a derived guide for every other kanji, served or not (step 11)", () => {
+    expect(guideFor("火")).toMatchObject({ source: "kanjivg", reviewStatus: "provisional" });
+    expect(guideFor("森")).toMatchObject({ source: "kanjivg", reviewStatus: "provisional" });
+  });
+
+  it("can drop a guide for a test and restore it", () => {
+    const kept = guideFor("森");
+    const restore = registerGuidesForTest({ 森: null });
     expect(guideFor("森")).toBeUndefined();
+    expect(guidedKanji()).toHaveLength(79);
+    restore();
+    expect(guideFor("森")).toBe(kept);
   });
 });
 
@@ -49,9 +60,17 @@ describe("served kanji", () => {
   });
 
   it("hasGuide needs both a guide and a place in the list", () => {
-    for (const k of handCharacters) expect(hasGuide(k)).toBe(true);
-    expect(hasGuide("一")).toBe(false);   // served, no guide yet
-    expect(hasGuide("森")).toBe(false);   // not served
+    expect(kanji10.filter(hasGuide)).toEqual(kanji10.filter(isServed));
+    for (const k of ["森", "川", "学"] as const) {
+      expect(guideFor(k)).toBeDefined();
+      expect(hasGuide(k)).toBe(false);   // guided, not served
+    }
+    const restore = registerGuidesForTest({ 一: null });
+    try {
+      expect(hasGuide("一")).toBe(false);   // served, no guide
+    } finally {
+      restore();
+    }
   });
 
   it("keeps a registered but unserved kanji out of the minigames", () => {
@@ -73,7 +92,33 @@ describe("served kanji", () => {
     } finally {
       restore();
     }
-    expect(guideFor("森")).toBeUndefined();
-    expect(guidedKanji()).toEqual(["雨", "水", "土"]);
+    expect(guideFor("森")?.source).toBe("kanjivg");
+    expect(guidedKanji()).toEqual([...kanji10]);
+  });
+
+  it("queues only served kanji: 雨 first, at most 5 new a day, never 森 (step 11)", () => {
+    const first = 10;
+    const p = newProgress(first);
+    recordSceneExposure(p.learning, "plant", first);
+    const introduced: string[][] = [];
+    for (let day = first; day < first + 5; day++) {
+      const session = createSession({ current: () => p, day: () => day, game: "shuji", filter: orderFilter });
+      const today: string[] = [];
+      for (let i = 0; i < 60; i++) {
+        const visit = session.next();
+        if (!visit) break;
+        if (visit.source === "new") today.push(visit.card);
+        session.attempt({ score: 70, mode: "model", peeked: false });
+        session.commit();
+      }
+      expect(session.next()).toBeNull();
+      introduced.push(today);
+    }
+    expect(introduced[0][0]).toBe("雨:order");
+    expect(introduced.every((day) => day.length <= 5)).toBe(true);
+    const all = introduced.flat().map((card) => card.split(":")[0] as Kanji10);
+    expect(all.every(isServed)).toBe(true);
+    expect(new Set(all)).toEqual(new Set(servedKanji));
+    expect(all).not.toContain("森");
   });
 });
