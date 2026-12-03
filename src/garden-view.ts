@@ -72,7 +72,7 @@ export const boardCopy = {
   delivered: `むぎに ${ruby("苗", "なえ")}を ${ruby("一", "ひと")}つ ${ruby("届", "とど")}けたよ。${ruby("残", "のこ")}りは きみの ${ruby("畑", "はたけ")}で ${ruby("育", "そだ")}てようね。`,
   quit: "やめる",
   // Step 22, design §A.4 (provisional).
-  sprinkler: `スプリンクラーで ${ruby("全部", "ぜんぶ")} ${ruby("水", "みず")}やり`,
+  sprinkler: `スプリンクラーで <span class="keep">${ruby("全部", "ぜんぶ")} ${ruby("水", "みず")}やり</span>`,
   sprinkled: (n: number): string => `${n}つの ${ruby("畑", "はたけ")}に ${ruby("水", "みず")}を あげたよ。`,
 };
 
@@ -435,8 +435,9 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     if (!move(progress, from, to)) return;
     moving = null;
     selected = to;
-    line = moveCopy.moved(to);
     deps.persist();
+    if (adoptedElsewhere(progress)) return;
+    line = moveCopy.moved(to);
     refresh();
     cellButton(to)?.focus({ preventScroll: true });
     animate(to, "bounce");
@@ -517,6 +518,8 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     if (deps.current() === before) return false;
     endDecorating();
     line = null;
+    selected = null;
+    moving = null;
     const now = deps.current();
     // Away from the garden nothing of it may stay in the page (a hidden write card's target must not show beside a decoration sheet).
     if (now.place !== "garden" || now.mapOpen) actions.replaceChildren();
@@ -583,8 +586,9 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     const { garden, count } = waterAll(progress.garden, day, rain);
     if (count === 0) return;
     progress.garden = garden;
-    line = boardCopy.sprinkled(count);
     deps.persist();
+    if (adoptedElsewhere(progress)) return;
+    line = boardCopy.sprinkled(count);
     refresh();
     (selected === null ? cellButton(cells[0]) : cellButton(selected))?.focus({ preventScroll: true });
     for (const index of cells) animate(index, "water");
@@ -599,8 +603,10 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
 
   /** After the puddle retry was recorded: save, show the puddle and the reread hint on the note. */
   function puddle(cell: number): void {
-    line = puddleMessage;
+    const progress = deps.current();
     deps.persist();
+    if (adoptedElsewhere(progress)) return;
+    line = puddleMessage;
     deps.renderNote("sprout");
     refresh();
     animate(cell, "bounce");
@@ -645,10 +651,12 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     const gained = balance(progress) - before;
     // The first harvest gives the trowel (once, by its grant ID); a later harvest finds the grant already recorded.
     const first = outcome === "harvested" ? grant(progress, "quest:first-harvest", day) : null;
-    line = outcome === "harvested" && picked !== null
+    const done = outcome === "harvested" && picked !== null
       ? harvestLine(picked) + (gained > 0 ? ` ${gainHtml(gained)}` : "") + (first ? ` ${grantCardHtml(first)}` : "")
       : lines[outcome] ?? null;
     deps.persist();
+    if (adoptedElsewhere(progress)) return;
+    line = done;
     if (outcome === "harvested" && cell === progress.garden.openingCell) deps.render(); // the scene's crop was this plant
     else refresh();
     if (outcome === "harvested") cellButton(cell)?.focus({ preventScroll: true });

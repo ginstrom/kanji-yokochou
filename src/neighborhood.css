@@ -440,7 +440,7 @@
 .scene-deco { position: absolute; width: 11%; height: auto; pointer-events: none; transform-origin: 50% 100%; }
 .scene-deco-door { left: 37%; bottom: 5%; }
 .scene-deco-post { left: 53%; bottom: 3%; }
-.scene-deco-fence { left: 86%; bottom: 5%; }
+.scene-deco-fence { left: 3%; bottom: 5%; }
 .front-spot {
   position: absolute;
   display: grid;
@@ -460,7 +460,7 @@
 .front-spot:focus-visible { outline: 3px solid #2c241d; outline-offset: 2px; }
 .front-spot-door { left: 34%; bottom: 3%; }
 .front-spot-post { left: 51%; bottom: 3%; }
-.front-spot-fence { left: 83%; bottom: 3%; }
+.front-spot-fence { left: 2%; bottom: 3%; }
 
 .scene-samples {
   position: absolute;

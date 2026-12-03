@@ -395,6 +395,7 @@ h2 {
 /* The sprinkler's 「全部 水やり」 button sits above the board. */
 .sprinkler-button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 8px; }
 .sprinkler-button img { image-rendering: pixelated; }
+.keep { white-space: nowrap; }
 
 .seed-sheet {
   display: grid;
@@ -424,8 +425,10 @@ h2 {
 .seed-pick img { image-rendering: pixelated; }
 .deco-pick img { width: 24px; height: 32px; }
 /* Decorations (step 23): the sprite fits the cell; the placed-at-the-house-front row sits under the board. */
-.cell-deco { align-self: start; width: 24px; height: 32px; margin: 2px 0 0; }
-.cell[data-stage="decoration"] .cell-label { font-size: 0.62rem; line-height: 1.05; }
+.cell-deco { align-self: start; width: 30px; height: 40px; margin: 3px 0 0; }
+/* One line, no ruby, so the sprite stays visible at 320 px; the full name is in the aria-label and the status line. */
+.cell[data-stage="decoration"] .cell-label { overflow: hidden; font-size: 0.68rem; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+.cell[data-stage="decoration"] .cell-label rt { display: none; }
 
 .front-row { display: grid; gap: 6px; margin-top: 8px; }
 .front-item {
