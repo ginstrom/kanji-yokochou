@@ -10,6 +10,7 @@
 
 - **R11.** The KanjiVG-derived file carries its licence (CC BY-SA 3.0), attribution and a note of the changes; step 11 already put these in the JSON. The game shows the attribution in two places: a credits page in 手帳, and one line under the wall. The repository README and `docs/assets.md` record the third-party data.
 - **AC6 (credits part).** The credits page shows the KanjiVG notice and links. The page opens from 手帳 and from the wall footer, and its links have `rel="noopener"` (design §7 browser QA).
+- **Trademark notice (provisional; user guidance, not in the design).** The このゲームについて panel also shows this notice verbatim, as plain text, after the KanjiVG block: 「漢検」「漢字検定」は、公益財団法人 日本漢字能力検定協会の登録商標です。『漢字横丁』は独自に開発した漢字学習ゲームで、同協会の公認・監修を受けたものではありません。 Mark the copy provisional in the step's copy table and the code comment, like the §A.2 copy. The notice is project copy, so unlike the KanjiVG `attribution` it lives in TypeScript (for example an exported constant in `src/credits.ts`). It carries no ruby and no links. The later store listing carries the same notice.
 - **Design §4.3, credits panel layout.** 手帳 → おもいで gets a last row 「このゲームについて」, which opens a small panel:
 
 ```
@@ -109,6 +110,7 @@ Write the tests first where practical (Vitest, beside the code).
 **Unit tests:**
 - The credits panel HTML contains the JSON `attribution` string exactly once, the licence name `CC BY-SA 3.0` and the §A.2 body lines, with the ruby stripped for comparison.
 - Both links have `target="_blank"` and `rel` containing `noopener`, and their `href`s are the KanjiVG page and https://creativecommons.org/licenses/by-sa/3.0/.
+- The panel text contains the trademark notice exactly, character for character (including the corner brackets and the full stops), and it appears once. The test compares against the string literal in the test file, not the exported constant, so a silent edit fails.
 - No TypeScript source file contains the attribution string verbatim (a grep-style test over `src/**/*.ts`, excluding tests), so the notice has one source.
 - `wallCells`/wall tests from step 07 still pass. A wall mounted with `credits` renders the footer; without `credits` it renders none.
 
@@ -125,6 +127,7 @@ $R run --label "12 engineer" -- node scripts/kanjivg-import.mjs --check
 
 **Browser check** (Playwright from `/Users/ryan/recursive/simulated-user/node_modules/playwright/index.mjs`; script under `$(git rev-parse --git-common-dir)/orchestrator/step12-qa.mjs`; mobile Chromium (Pixel 7) and WebKit (iPhone 13); against `npm run preview` after `npm run build`; stop the server afterwards). Run at 390 × 844 and 320 × 568, with reduced motion on and off:
 - Open 手帳 → おもいで → 「このゲームについて」. Check that the panel shows the notice, both links and the changes line, with no horizontal scroll and links at least 44 px tall. Check that `rel` includes `noopener` and `target` is `_blank`. Close with the button and with Escape, and check that focus returns to the row.
+- In the same panel, check that the trademark notice is visible in full (no clipping at 320 × 568) and reads exactly as in the requirement above.
 - Open 習字 → 字の かべ, tap the footer line, check that the same panel opens, close it, and check that the wall is still shown.
 - Run once with furigana on and once with it off: ruby appears and disappears on 雨・土・水・字.
 - No page errors in the console.
@@ -133,6 +136,7 @@ $R run --label "12 engineer" -- node scripts/kanjivg-import.mjs --check
 
 - [ ] Contract C11 delivered: `openCredits()` returned by `mountNeighborhood`, `credits` passed to the adapter and the wall, おもいで last row 「このゲームについて」.
 - [ ] The panel shows the JSON `attribution`, licence, both links (`target="_blank" rel="noopener"`) and the §A.2 copy; the wall footer opens it.
+- [ ] The panel shows the provisional trademark notice verbatim (unit test and browser check above).
 - [ ] README "Third-party data: KanjiVG" and the `docs/assets.md` line written, with the pinned tag, commit, licence, links and reproduction commands.
 - [ ] Unit tests and the browser check pass on Chromium and WebKit at both sizes; `npm test`, `npm run check`, `npm run build`, `npm run content:check` and `kanjivg-import.mjs --check` pass (runlog IDs recorded).
 - [ ] Index row 12 set to `done` with the commit hash; commit `Step 12: Credits and attribution`.
