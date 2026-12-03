@@ -92,14 +92,14 @@ describe("attempt", () => {
   it("does nothing without an open visit", () => {
     const p = newProgress(day);
     const before = JSON.stringify(p);
-    expect(attempt(p, model(90), day)).toEqual({ cleared: null, capped: false });
+    expect(attempt(p, model(90), day)).toMatchObject({ cleared: null, capped: false });
     expect(JSON.stringify(p)).toBe(before);
   });
 
   it("records hinted order evidence, the best score and a rank clear for a scored order check", () => {
     const p = newProgress(day);
     openVisit(p, "雨:order", "new", day);
-    expect(attempt(p, model(55), day)).toEqual({ cleared: "D", capped: false });
+    expect(attempt(p, model(55), day)).toMatchObject({ cleared: "D", capped: false });
     expect(p.learning.skills["雨:order"]?.hinted).toBe(1);
     expect(p.brush.study).toMatchObject({ checks: 1, best: 55, traced: false });
     expect(p.ranks.shuji.雨).toEqual({ cleared: 1, best: 0 });
@@ -113,7 +113,7 @@ describe("attempt", () => {
     openVisit(p, "雨:order", "new", day);
     const learning = JSON.stringify(p.learning);
     const ranks = JSON.stringify(p.ranks);
-    expect(attempt(p, model(null), day)).toEqual({ cleared: null, capped: false });
+    expect(attempt(p, model(null), day)).toMatchObject({ cleared: null, capped: false });
     expect(p.brush.study).toMatchObject({ checks: 1, best: null });
     expect(JSON.stringify(p.learning)).toBe(learning);
     expect(JSON.stringify(p.ranks)).toBe(ranks);
@@ -123,9 +123,9 @@ describe("attempt", () => {
     const p = newProgress(day);
     p.ranks.shuji.雨 = { cleared: 2, best: 0 };
     openVisit(p, "雨:order", "queue", day);
-    expect(attempt(p, trace(95), day)).toEqual({ cleared: null, capped: true });
+    expect(attempt(p, trace(95), day)).toMatchObject({ cleared: null, capped: true });
     expect(p.ranks.shuji.雨).toEqual({ cleared: 2, best: 0 });
-    expect(attempt(p, model(80), day)).toEqual({ cleared: "B", capped: false });
+    expect(attempt(p, model(80), day)).toMatchObject({ cleared: "B", capped: false });
     expect(p.ranks.shuji.雨).toEqual({ cleared: 3, best: 0 });
     expect(p.brush.study?.traced).toBe(true);
     expect(visitGrade(p.brush.study!)).toBe("hard");
@@ -136,13 +136,13 @@ describe("attempt", () => {
     const p = newProgress(day);
     p.ranks.shuji.雨 = { cleared: 1, best: 0 };
     openVisit(p, "雨:order", "queue", day);
-    expect(attempt(p, trace(70), day)).toEqual({ cleared: "C", capped: false });
+    expect(attempt(p, trace(70), day)).toMatchObject({ cleared: "C", capped: false });
   });
 
   it("marks a write card correct once, first-correct only on an unpeeked first check, and never traced", () => {
     const p = newProgress(day);
     openVisit(p, "雨:write", "queue", day);
-    expect(attempt(p, written(true, { score: 55 }), day)).toEqual({ cleared: "D", capped: false });
+    expect(attempt(p, written(true, { score: 55 }), day)).toMatchObject({ cleared: "D", capped: false });
     expect(p.brush.study).toMatchObject({ checks: 1, correct: true, firstCorrect: true, best: 55 });
     expect(p.learning.skills["雨:write"]).toBeUndefined();
 
@@ -226,7 +226,7 @@ describe("commit", () => {
     openVisit(p, "雨:order", "new", day);
     attempt(p, model(60), day);
     const session = emptySession();
-    expect(commit(p, day, session)).toEqual({ grade: "good", due: day + 1, points: 0, skill: "雨:order" });
+    expect(commit(p, day, session)).toEqual({ grade: "good", due: day + 1, points: 1, skill: "雨:order" });
     expect(p.srs.cards["雨:order"]).toMatchObject({ due: day + 1, reps: 1, lastDay: day });
     expect(p.srs.done).toBe(1);
     expect(p.brush.study).toBeNull();
@@ -459,7 +459,7 @@ describe("createSession", () => {
     s.next();
     p = newProgress(day);
     expect(s.current()).toBeNull();
-    expect(s.attempt(model(60))).toEqual({ cleared: null, capped: false });
+    expect(s.attempt(model(60))).toMatchObject({ cleared: null, capped: false });
     expect(s.next()?.card).toBe("雨:order");
   });
 
@@ -481,7 +481,7 @@ describe("createSession", () => {
     });
   });
 
-  it("reports remaining work, ranks and a zero balance", () => {
+  it("reports remaining work, ranks and the balance", () => {
     const p = newProgress(day);
     const s = sessionOver(p);
     expect(s.remaining()).toEqual({ due: 0, fresh: 5 });   // step 11: 12 served kanji, 5 new a day
@@ -491,7 +491,7 @@ describe("createSession", () => {
     expect(s.ranks()).toBe(p.ranks.shuji);
     s.commit();
     expect(s.remaining()).toEqual({ due: 0, fresh: 4 });
-    expect(s.balance()).toBe(0);
+    expect(s.balance()).toBe(4);   // D clear 3 + visit 1
   });
 });
 
@@ -621,7 +621,7 @@ describe("write cards (step 06)", () => {
     const p = newProgress(day);
     p.ranks.shuji["雨"] = { cleared: 2, best: 70 };
     openVisit(p, "雨:write", "queue", day);
-    expect(attempt(p, recall(75), day)).toEqual({ cleared: "B", capped: false });
+    expect(attempt(p, recall(75), day)).toMatchObject({ cleared: "B", capped: false });
     expect(p.brush.study?.traced).toBe(false);
   });
 
@@ -648,5 +648,86 @@ describe("write cards (step 06)", () => {
       .toEqual({ skill: "雨:write", source: "queue" });
     expect(nextCard({ srs: p.srs, learning: p.learning }, day, writeOnly, emptySession())).toBeNull();
     expect(newAllowance(p.srs, day + 1)).toBe(allowance);
+  });
+});
+
+describe("どんぐり (step 19)", () => {
+  const only = (kanji: readonly Kanji10[]) => orderOnly(kanji);
+
+  it("a skip leaves the wallet byte-identical and pays 0", () => {
+    const p = newProgress(day);
+    openVisit(p, "雨:order", "new", day);
+    const before = JSON.stringify(p.wallet);
+    expect(commit(p, day, emptySession())).toBeNull();
+    expect(JSON.stringify(p.wallet)).toBe(before);
+  });
+
+  it("a graded visit pays 1 and points equals the change in earned", () => {
+    const p = newProgress(day);
+    openVisit(p, "雨:order", "new", day);
+    attempt(p, model(40), day);
+    p.wallet.earned = 0;   // ignore the clear grant
+    const result = commit(p, day, emptySession());
+    expect(result?.points).toBe(p.wallet.earned);
+  });
+
+  it("the same card twice on a day pays once; the last card of the queue adds the bonus", () => {
+    const p = newProgress(day);
+    const s = sessionOver(p, only(["雨"]));
+    s.next();
+    s.attempt(model(40));
+    const first = s.commit();
+    expect(s.remaining()).toEqual({ due: 0, fresh: 0 });
+    expect(first?.points).toBe(6);
+    const wallet = p.wallet.earned;
+    s.focus("雨");
+    s.attempt(model(40));
+    expect(s.commit()?.points).toBe(0);
+    expect(p.wallet.earned).toBe(wallet);
+    expect(s.balance()).toBe(p.wallet.earned - p.wallet.spent);
+  });
+
+  it("a commit that leaves cards in the queue pays only the visit", () => {
+    const p = newProgress(day);
+    const s = sessionOver(p, only(["雨", "花"]));
+    s.next();
+    s.attempt(model(40));
+    expect(s.remaining().due + s.remaining().fresh).toBeGreaterThan(0);
+    expect(s.commit()?.points).toBe(1);
+  });
+
+  it("an untraced clear grants the rank once, with the acorns in the result", () => {
+    const p = newProgress(day);
+    openVisit(p, "雨:order", "new", day);
+    const r = attempt(p, model(55), day);
+    expect(r).toMatchObject({ cleared: "D", acorns: 3 });
+    expect(p.grants["rank:shuji:雨:D"]).toBe(day);
+    expect(p.wallet.earned).toBe(3);
+    attempt(p, model(55), day);
+    expect(p.wallet.earned).toBe(3);
+  });
+
+  it("tracing pays only D and C; an untraced attempt then pays B", () => {
+    const p = newProgress(day);
+    openVisit(p, "雨:order", "new", day);
+    attempt(p, trace(99), day);
+    attempt(p, trace(99), day);
+    expect(p.wallet.earned).toBe(8);
+    const capped = attempt(p, trace(99), day);
+    expect(capped).toMatchObject({ cleared: null, capped: true, acorns: 0 });
+    expect(p.wallet.earned).toBe(8);
+    expect(attempt(p, model(99), day)).toMatchObject({ cleared: "B", acorns: 8 });
+    expect(p.wallet.earned).toBe(16);
+  });
+
+  it("Session.balance reflects earned minus spent", () => {
+    const p = newProgress(day);
+    const s = sessionOver(p);
+    expect(s.balance()).toBe(0);
+    s.next();
+    s.attempt(model(40));
+    s.commit();
+    p.wallet.spent = 1;
+    expect(s.balance()).toBe(p.wallet.earned - 1);
   });
 });

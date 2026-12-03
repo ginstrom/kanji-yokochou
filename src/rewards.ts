@@ -1,5 +1,6 @@
-import { catalog, grantSpec } from "./catalog";
+import { catalog, grantSpec, rates } from "./catalog";
 import type { DecorationId, GrantId, GrantSpec, SeedId, ToolId } from "./catalog";
+import type { KanjiSkill } from "./curriculum";
 import type { Progress } from "./progress";
 
 export type { FrontSpot } from "./catalog";
@@ -41,4 +42,29 @@ export function grant(p: Progress, id: GrantId, day: number): GrantSpec | null {
   if (spec.acorns > 0) p.wallet.earned += spec.acorns;
   p.grants[id] = day;
   return spec;
+}
+
+export type EarnReason = { visit: KanjiSkill } | { bonus: true } | { harvest: true };
+
+/** どんぐり earned − spent. */
+export const balance = (p: Progress): number => p.wallet.earned - p.wallet.spent;
+
+/** Pays one reason on `day` under the §5.9 caps (wallet.today); returns the どんぐり added. Never writes `spent`. */
+export function earn(p: Progress, reason: EarnReason, day: number): number {
+  const w = p.wallet;
+  if (w.today.day !== day) w.today = { day, cards: [], bonus: false };
+  let paid = 0;
+  if ("visit" in reason) {
+    if (!w.today.cards.includes(reason.visit)) {
+      w.today.cards.push(reason.visit);
+      paid = rates.visit;
+    }
+  } else if ("bonus" in reason) {
+    if (!w.today.bonus) {
+      w.today.bonus = true;
+      paid = rates.dailyBonus;
+    }
+  } else paid = rates.harvest;
+  w.earned += paid;
+  return paid;
 }

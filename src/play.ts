@@ -4,6 +4,7 @@ import type { Kanji10, KanjiSkill, Task } from "./curriculum";
 import { practiceWriteItem } from "./curriculum-items";
 import { recordAnswer, recordBrushScored } from "./learning";
 import type { Progress } from "./progress";
+import { balance, earn, grant } from "./rewards";
 import { rankOf, recordRankScore, traceCapped } from "./ranks";
 import type { MinigameId, PracticeRank, RankProgress } from "./ranks";
 import { emptySession, gradeCard, introduce, nextCard, noteShown, remainingToday } from "./scheduler";
@@ -14,8 +15,8 @@ import type { Visit } from "./visit";
 // for minigame results. Pure: no DOM, no saves; callers persist once after each mutating call.
 
 export interface AttemptInput { score: number | null; correct?: boolean; mode: BrushMode; peeked: boolean }
-export interface AttemptResult { cleared: PracticeRank | null; capped: boolean }
-export interface CommitResult { grade: Grade; due: number; points: number; skill: KanjiSkill }   // points 0 until step 19
+export interface AttemptResult { cleared: PracticeRank | null; capped: boolean; acorns: number }   // acorns: どんぐり the clear paid (0 when none)
+export interface CommitResult { grade: Grade; due: number; points: number; skill: KanjiSkill }   // points: どんぐり this commit paid
 
 /** The 習字 tasks: a kanji with a card for any of them is not new. */
 const shujiTasks: readonly Task[] = ["order", "write"];
@@ -51,9 +52,8 @@ export function openVisit(p: Progress, skill: KanjiSkill, source: CardSource, da
 
 /** One check on the open visit. Order checks record hinted evidence; write evidence waits for the commit. */
 export function attempt(p: Progress, input: AttemptInput, day: number): AttemptResult {
-  void day;   // part of the contract; checks are not dated (evidence is dated at commit)
   const visit = p.brush.study;
-  if (!visit) return { cleared: null, capped: false };
+  if (!visit) return { cleared: null, capped: false, acorns: 0 };
   const [kanji, task] = splitSkill(visit.card);
   visit.checks++;
   visit.traced ||= input.mode === "trace";
@@ -64,12 +64,14 @@ export function attempt(p: Progress, input: AttemptInput, day: number): AttemptR
     visit.correct = true;
     visit.firstCorrect = visit.checks === 1 && !visit.peeked;
   }
-  if (input.score === null) return { cleared: null, capped: false };
+  if (input.score === null) return { cleared: null, capped: false, acorns: 0 };
   visit.best = Math.max(visit.best ?? 0, input.score);
   if (task !== "write") recordBrushScored(p.learning, kanji);
   const capped = traceCapped(rankOf(p.ranks, game, kanji), traced);
   const cleared = recordRankScore(p.ranks, game, kanji, input.score, { traced });
-  return { cleared, capped };
+  // A tier clear pays its rank grant now, so it counts even if the player leaves before つぎへ (once per ID ever).
+  const acorns = cleared ? grant(p, `rank:shuji:${kanji}:${cleared}`, day)?.acorns ?? 0 : 0;
+  return { cleared, capped, acorns };
 }
 
 /** 「お手本を ちらっと 見る」 on the open visit: a later correct check grades `hard` and records hinted evidence. */
@@ -86,7 +88,7 @@ export function reveal(p: Progress): void {
  * Commits one grade for the open visit against `day` and closes it. A kanji with no 習字 card before this grade is
  * introduced now (counts toward today's 5). A skip leaves `srs` byte-identical and returns null.
  */
-export function commit(p: Progress, day: number, session: QueueSession): CommitResult | null {
+export function commit(p: Progress, day: number, session: QueueSession, filter?: QueueFilter): CommitResult | null {
   const visit = p.brush.study;
   if (!visit) return null;
   const skill = visit.card;
@@ -107,7 +109,11 @@ export function commit(p: Progress, day: number, session: QueueSession): CommitR
     recordAnswer(p.learning, item, result, day, null);
   }
   p.srs.done++;
-  return { grade, due: card.due, points: 0, skill };
+  let points = earn(p, { visit: skill }, day);
+  // The daily bonus needs the session's filter to know the queue is empty; without one only the visit pays.
+  const left = filter && remainingToday({ srs: p.srs, learning: p.learning }, day, filter);
+  if (left && left.due === 0 && left.fresh === 0) points += earn(p, { bonus: true }, day);
+  return { grade, due: card.due, points, skill };
 }
 
 /** Visits `game` graded on `day` (C16): 0 when its saved count is from another day or absent. */
@@ -130,7 +136,7 @@ export interface Session {
   commit(): CommitResult | null;
   remaining(): { due: number; fresh: number };
   ranks(): Readonly<Partial<Record<Kanji10, RankProgress>>>;
-  balance(): number;                                   // 0 until step 19
+  balance(): number;                                   // earned − spent
   today(): { cards: number; cleared: { kanji: Kanji10; rank: PracticeRank }[] };   // in memory, this page load
 }
 
@@ -143,7 +149,7 @@ export function createSession(deps: { current: () => Progress; day: () => number
   const commitOpen = (): CommitResult | null => {
     const p = deps.current();
     const day = deps.day();
-    const result = commit(p, day, queue);
+    const result = commit(p, day, queue, deps.filter);
     if (result) {
       cards++;
       noteGraded(p, deps.game, day);
@@ -180,7 +186,7 @@ export function createSession(deps: { current: () => Progress; day: () => number
       return remainingToday({ srs: p.srs, learning: p.learning }, deps.day(), deps.filter);
     },
     ranks: () => deps.current().ranks[deps.game],
-    balance: () => 0,
+    balance: () => balance(deps.current()),
     today: () => ({ cards, cleared: [...cleared] }),
   };
 }

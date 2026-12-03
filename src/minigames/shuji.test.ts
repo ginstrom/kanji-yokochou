@@ -146,7 +146,7 @@ describe("おけいこ flow (AC1, AC2)", () => {
     const desk = createOkeiko(deps, { score: () => 55 });
     desk.open("study");
     draw(state.p, guide("雨"));
-    expect(desk.check()).toEqual({ cleared: "D", capped: false });
+    expect(desk.check()).toMatchObject({ cleared: "D", capped: false });
     expect(desk.clearLine()).toBe(`${ruby("雨", "あめ")} D クリア！`);
     const writes = state.writes;
     desk.next();
@@ -358,7 +358,7 @@ describe("なぞり cap (C2, PD3, N5, N6)", () => {
     traced.desk.setMode("trace");
     expect(traced.desk.capHint()).toBe(true);
     draw(traced.state.p, guide("土"));
-    expect(traced.desk.check()).toEqual({ cleared: null, capped: true });
+    expect(traced.desk.check()).toMatchObject({ cleared: null, capped: true });
     expect(traced.state.p.ranks.shuji.土).toEqual({ cleared: 2, best: 0 });
     expect(traced.desk.capHint()).toBe(true);
     expect(traced.desk.clearLine()).toBeNull();
@@ -366,7 +366,7 @@ describe("なぞり cap (C2, PD3, N5, N6)", () => {
     const model = atC();
     expect(model.desk.capHint()).toBe(false);
     draw(model.state.p, guide("土"));
-    expect(model.desk.check()).toEqual({ cleared: "B", capped: false });
+    expect(model.desk.check()).toMatchObject({ cleared: "B", capped: false });
     expect(model.state.p.ranks.shuji.土).toMatchObject({ cleared: 3 });
     expect(model.desk.clearLine()).toBe(`${ruby("土", "つち")} B クリア！`);
   });
@@ -378,14 +378,14 @@ describe("なぞり cap (C2, PD3, N5, N6)", () => {
     desk.setMode("model");
     draw(state.p, guide("土").slice(1));
     expect(desk.capHint()).toBe(true);
-    expect(desk.check()).toEqual({ cleared: null, capped: true });
+    expect(desk.check()).toMatchObject({ cleared: null, capped: true });
     expect(state.p.ranks.shuji.土).toEqual({ cleared: 2, best: 0 });
     expect(desk.capHint()).toBe(true);
 
     clearDraft(state.p.brush);   // あたらしい かみ
     expect(desk.capHint()).toBe(false);
     draw(state.p, guide("土"));
-    expect(desk.check()).toEqual({ cleared: "B", capped: false });
+    expect(desk.check()).toMatchObject({ cleared: "B", capped: false });
     expect(state.p.ranks.shuji.土).toMatchObject({ cleared: 3 });
   });
 
@@ -401,7 +401,7 @@ describe("なぞり cap (C2, PD3, N5, N6)", () => {
     const resumed = createOkeiko(again.deps, { score: () => 95 });
     resumed.show();
     draw(reloaded, guide("土").slice(1));
-    expect(resumed.check()).toEqual({ cleared: null, capped: true });
+    expect(resumed.check()).toMatchObject({ cleared: null, capped: true });
   });
 
   it("lets a traced sheet still clear D and C", () => {
@@ -410,9 +410,9 @@ describe("なぞり cap (C2, PD3, N5, N6)", () => {
     const desk = createOkeiko(deps, { score: () => 95 });
     desk.open({ focus: "土", mode: "trace" });
     draw(state.p, guide("土"));
-    expect(desk.check()).toEqual({ cleared: "D", capped: false });
+    expect(desk.check()).toMatchObject({ cleared: "D", capped: false });
     desk.check();
-    expect(desk.check()).toEqual({ cleared: "C", capped: false });
+    expect(desk.check()).toMatchObject({ cleared: "C", capped: false });
     expect(desk.capHint()).toBe(true);
   });
 });
@@ -573,7 +573,7 @@ describe("step 05 review round 1", () => {
     desk.open({ focus: "土", mode: "trace" });
     expect(desk.capHint()).toBe(false);
     draw(state.p, guide("土"));
-    expect(desk.check()).toEqual({ cleared: null, capped: true });
+    expect(desk.check()).toMatchObject({ cleared: null, capped: true });
     expect(desk.capHint()).toBe(false);
   });
 
@@ -638,7 +638,7 @@ describe("write cards (step 06)", () => {
     const desk = createOkeiko(deps, { score: () => 55 });
     desk.open("study");
     draw(state.p, guide("雨"));
-    expect(desk.check()).toEqual({ cleared: "D", capped: false });
+    expect(desk.check()).toMatchObject({ cleared: "D", capped: false });
     expect(state.p.brush.study).toMatchObject({ checks: 1, correct: true, firstCorrect: true, traced: false });
     expect(desk.answerHidden()).toBe(false);
     expect(desk.hiddenTarget()).toBeNull();
@@ -706,7 +706,7 @@ describe("write cards (step 06)", () => {
     const desk = createOkeiko(deps, { score: () => 80 });
     desk.open("study");
     draw(state.p, guide("雨"));
-    expect(desk.check()).toEqual({ cleared: "B", capped: false });
+    expect(desk.check()).toMatchObject({ cleared: "B", capped: false });
     expect(desk.capHint()).toBe(false);
   });
 
@@ -930,7 +930,7 @@ describe("step 07b: celebration, bar and cues", () => {
 
   it("asks for the clear cue once per cleared tier, and for nothing on a capped, unscorable or no-clear check", () => {
     const a = scored();
-    expect(a.check(55)).toEqual({ cleared: "D", capped: false });
+    expect(a.check(55)).toMatchObject({ cleared: "D", capped: false });
     expect(a.cues).toEqual(["clear"]);
     expect(a.desk.celebration()).toMatchObject({ kanji: "雨", rank: "D", showKanji: true, wall: "back", next: "return" });
     a.check(55);   // 55 is below C's goal: a new best for C, not a second D clear
@@ -949,7 +949,7 @@ describe("step 07b: celebration, bar and cues", () => {
     const desk = createOkeiko({ ...deps, cue: (n) => cues.push(n) }, { score: () => 95 });
     desk.open({ focus: "土", mode: "trace" });
     draw(state.p, guide("土"));
-    expect(desk.check()).toEqual({ cleared: null, capped: true });
+    expect(desk.check()).toMatchObject({ cleared: null, capped: true });
     expect(cues).toEqual([]);
     expect(desk.celebration()).toBeNull();
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isBehind, newProgress, readSave, saveUnlessBehind } from "./progress";
-import { addSeeds, grant, owns, seedCount, takeSeed } from "./rewards";
+import { addSeeds, balance, earn, grant, owns, seedCount, takeSeed } from "./rewards";
 import trialSource from "./trial.ts?raw";
 import { memoryStorage } from "./test-support/memory-storage";
 
@@ -123,5 +123,73 @@ describe("two tabs", () => {
 describe("boundary", () => {
   it("trial.ts imports neither rewards nor catalog", () => {
     expect(trialSource).not.toMatch(/from "\.\/(rewards|catalog)"/);
+  });
+});
+
+describe("earn and balance (step 19)", () => {
+  it("pays a visit once per card per day and again the next day", () => {
+    const a = p();
+    expect(earn(a, { visit: "雨:order" }, 10)).toBe(1);
+    expect(earn(a, { visit: "雨:order" }, 10)).toBe(0);
+    expect(earn(a, { visit: "雨:write" }, 10)).toBe(1);
+    expect(earn(a, { visit: "雨:order" }, 11)).toBe(1);
+    expect(a.wallet.today).toEqual({ day: 11, cards: ["雨:order"], bonus: false });
+    expect(a.wallet.earned).toBe(3);
+  });
+
+  it("pays the daily bonus once per day, the harvest every time", () => {
+    const a = p();
+    expect(earn(a, { bonus: true }, 10)).toBe(5);
+    expect(earn(a, { bonus: true }, 10)).toBe(0);
+    expect(earn(a, { bonus: true }, 11)).toBe(5);
+    expect(earn(a, { harvest: true }, 11)).toBe(3);
+    expect(earn(a, { harvest: true }, 11)).toBe(3);
+    expect(a.wallet.earned).toBe(16);
+  });
+
+  it("AC9: 20 graded visits with repeats pay one point per distinct card", () => {
+    const a = p();
+    const cards = ["雨:order", "雨:write", "花:order", "花:write", "一:order", "一:write", "右:order", "右:write", "貝:order", "貝:write"] as const;
+    for (let i = 0; i < 20; i++) earn(a, { visit: cards[i % 10] }, 10);
+    expect(a.wallet.earned).toBe(10);
+  });
+
+  it("balance is earned minus spent and earn never writes spent", () => {
+    const a = p();
+    earn(a, { harvest: true }, 10);
+    a.wallet.spent = 1;
+    expect(balance(a)).toBe(2);
+    earn(a, { visit: "雨:order" }, 10);
+    expect(a.wallet.spent).toBe(1);
+    expect(balance(a)).toBe(3);
+  });
+
+  it("a stale tab with less earned adopts the stored save and writes nothing", () => {
+    const storage = memoryStorage();
+    const a = p();
+    const stale = structuredClone(a);
+    earn(a, { visit: "雨:order" }, 10);
+    expect(saveUnlessBehind(storage, "k", a, 10)).toBeNull();
+    const written = storage.getItem("k");
+    earn(stale, { harvest: true }, 10);
+    stale.wallet.earned = 0;
+    const adopted = saveUnlessBehind(storage, "k", stale, 10);
+    expect(adopted?.wallet.earned).toBe(1);
+    expect(storage.getItem("k")).toBe(written);
+  });
+
+  it("a stale tab without the rank grant adopts it and cannot pay it twice", () => {
+    const storage = memoryStorage();
+    const a = p();
+    const stale = structuredClone(a);
+    grant(a, "rank:shuji:雨:D", 10);
+    saveUnlessBehind(storage, "k", a, 10);
+    grant(stale, "rank:shuji:雨:D", 10);
+    stale.wallet.earned = 0;
+    delete stale.grants["rank:shuji:雨:D"];
+    const adopted = saveUnlessBehind(storage, "k", stale, 10);
+    expect(adopted?.grants["rank:shuji:雨:D"]).toBe(10);
+    expect(grant(adopted!, "rank:shuji:雨:D", 10)).toBeNull();
+    expect(adopted?.wallet.earned).toBe(3);
   });
 });

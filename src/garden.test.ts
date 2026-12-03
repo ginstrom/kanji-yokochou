@@ -198,6 +198,14 @@ describe("harvest", () => {
     expect(plotAt(p.garden, 3)).toBeUndefined();
     expect(p.garden.harvested).toBe(1);
     expect(seedCount(p, "komatsuna")).toBe(3);
+    expect(p.wallet.earned).toBe(3);
+  });
+
+  it("pays nothing when nothing was harvested", () => {
+    const p = withSeeds({});
+    p.garden = withPlots(growing(3, { growth: 3 }));
+    harvest(p, 3, P);
+    expect(p.wallet.earned).toBe(0);
   });
 
   it("returns null and changes nothing before とれごろ or on an empty cell", () => {

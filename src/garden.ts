@@ -1,7 +1,7 @@
 import { knownSeed } from "./catalog";
 import type { SeedId } from "./catalog";
 import type { Progress } from "./progress";
-import { addSeeds, takeSeed } from "./rewards";
+import { addSeeds, earn, takeSeed } from "./rewards";
 
 // The v5 garden (contract C14, design §5.6): an opening story beat plus up to 12 plots on a fixed 4×3 grid.
 // Actions are pure: they return a new Garden, or the same object when the move is not allowed. `sow` and `harvest`
@@ -113,14 +113,15 @@ export function waterGrowing(g: Garden, day: number): Garden {
     : g;
 }
 
-/** A ripe plant → empty cell, `harvested++` and +1 seed of its kind. Null (nothing changed) otherwise. */
-export function harvest(p: Progress, cell: number, _day: number): Seed | null {
+/** A ripe plant → empty cell, `harvested++` and +1 seed of its kind and +3 どんぐり. Null (nothing changed) otherwise. */
+export function harvest(p: Progress, cell: number, day: number): Seed | null {
   const plot = plotAt(p.garden, cell);
   if (plot?.stage !== "growing" || plot.growth !== ripe || plot.seed === null) return null;
   // The opening plant keeps the story intact: it can be picked only once it was delivered to Mugi.
   if (cell === p.garden.openingCell && p.garden.opening !== "delivered") return null;
   p.garden = { ...without(p.garden, cell), harvested: p.garden.harvested + 1 };
   addSeeds(p, plot.seed, 1);
+  earn(p, { harvest: true }, day);
   return plot.seed;
 }
 
