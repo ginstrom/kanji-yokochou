@@ -4,6 +4,8 @@
 
 ## 1. Identity and objective
 
+> **Note from step 23b (2026-12-04).** Saves are now **v6** (`saveVersion = 6`): v6 = v5 plus `inventory.toys`, `memories` and `grabSeed` (index C14, step 23b note). Read "v5" below as the shape every older save now loads into on its way to v6; v5 saves migrate to v6 too. The 23b browser cases are in `.git/orchestrator/step23b-qa.mjs`.
+
 **Step 24 — Final verification.** Prove that slices 2–4 (stroke data, garden plots, どんぐり, shop and rewards) work in real mobile browsers in normal play, and that slice 1 has not regressed, including the なぞり cap. Extend the step 09 browser QA script, run the full command set, check every save version loads into v5, and update the README. Record what only the user can do as *pending*. This step changes product code only to fix defects that block a check, and records each fix as a deviation.
 
 ## 2. Requirements and context
