@@ -10,7 +10,7 @@ After this step, a fresh save plays the opening on the board (AC7), and every mi
 
 ## 2. Requirements and context
 
-- **R14.** The garden is a fixed 4×3 grid of plots (D7). Choosing Mugi's first packet puts that seed in the inventory and the other packet in the pocket (the inventory), then shows the grid: 「どこに うえる？」.
+- **R14.** The garden is a fixed 4×3 grid of plots (D7). Choosing Mugi's first packet puts that seed in the inventory and the other packet in the pocket (the inventory), then shows the grid: 「どこに 植える？」.
 - **R15.** Planting is: pick a spot → **あなを ほる** → **たねを まく** (choose a seed from the inventory) → **土を かぶせる** → **水を やる**. Watering before covering makes the seeds float up and offers another try, as the opening story does today.
 - **R16.** The first planting is the opening `plant` scene: Mugi's note 「土をかぶせて、水を少し。」, the same reading evidence, the same retry, the same completion, the teacher's 習字 invitation and the street opening. The next-day sprout, the 「今日は雨。水やりはお休み！」 note and delivering the seedling to Mugi all still work.
 - **AC7 (this step's part).** A fresh save plays the opening: choose はな → こまつな appears in the inventory → pick a cell → dig → sow → water first (float, retry recorded) → cover → water → 「はなの たねを うえたよ。むぎが にっこり。」, the street opens and the teacher invite shows. Next day: the sprout note; water → puddle; deliver → Mugi's line; the plot keeps its sprout. Every pre-feature quest fixture (AC8 of the first-route design) gives the same states. (The もちもの dialog that shows the こまつな arrives in step 18; in this step, assert the inventory count in the save and the seed picker.)
@@ -47,24 +47,24 @@ Cells in scope for this step:
 
 | Cell | Label under sprite | Actions |
 | --- | --- | --- |
-| empty | — | 「あなを ほる」 |
-| hole | あな | 「たねを まく」 (opens the seed picker); 「うめる」 (fill back) |
+| empty | — | 「穴を 掘る」 |
+| hole | あな | 「種を まく」 (opens the seed picker); 「埋める」 (fill back) |
 | seeded | たね | 「土を かぶせる」, 「水を やる」 |
 | covered | つち | 「水を やる」 (「土を かぶせる」 shown disabled) |
-| growing, not watered today | め / はっぱ / つぼみ (by `growth`; growth 0 shows たね) | 「水を やる」 |
-| growing, watered today | same + a dark-soil tint | 「きょうは もう 水を あげたよ」 (disabled) |
+| growing, not watered today | め / 葉(は)っぱ / つぼみ (by `growth`; growth 0 shows たね) | 「水を やる」 |
+| growing, watered today | same + a dark-soil tint | 「今日は もう 水を あげたよ」 (disabled) |
 
-Out of scope here: the ripe row (しゅうかく / 花を つむ, step 18), 「うえかえる」 (こて, step 22), 「かざる」 and the decoration row (step 23). Render a ripe plot (growth 4) with label とれごろ and only 「水を やる」 rules as a growing plot; step 18 adds its actions.
+Out of scope here: the ripe row (しゅうかく / 花を つむ, step 18), 「植え替える」 (こて, step 22), 「飾る」 and the decoration row (step 23). Render a ripe plot (growth 4) with label とれごろ and only 「水を やる」 rules as a growing plot; step 18 adds its actions.
 
-**Accessible names.** Each cell is a `<button>` named 「{n}ばん：{状態}」 where n is the 1-based cell number shown to the player (planner choice: cell index + 1, consistent with 「11ばん」 in the sketch; record it), and 状態 is 「あいている」, 「あな」, or 「{seed name}、{stage label}」 plus 「、水が ほしい」 when a growing plot has not been watered today (design example 「3ばん：こまつな、はっぱ、水が ほしい」). The selected cell's name is also written to the status line (`role="status"`). Focus order is row by row.
+**Accessible names.** Each cell is a `<button>` named 「{n}番：{状態}」 where n is the 1-based cell number shown to the player (planner choice: cell index + 1, consistent with 「11番」 in the sketch; record it), and 状態 is 「空いている」, 「穴」, or 「{seed name}、{stage label}」 plus 「、水が ほしい」 when a growing plot has not been watered today (design example 「3番：小松菜、葉っぱ、水が ほしい」). The selected cell's name is also written to the status line (`role="status"`). Focus order is row by row.
 
 ### 2.3 Seed picker
 
-A small sheet over the action row listing seeds with packet art, name in ruby and count: 「はな ×1」. A seed with 0 is not listed. With no seeds: 「たねが ないよ。しゅうかく すると たねが とれるよ。」 (slice 4 later adds 「むぎの なやでも かえるよ。」). Choosing a seed sows it (`sow`) and closes the sheet. The sheet closes with a 「やめる」 button and Escape; focus returns to 「たねを まく」.
+A small sheet over the action row listing seeds with packet art, name in ruby and count: 「花 ×1」. A seed with 0 is not listed. With no seeds: 「種が ないよ。収穫 すると 種が とれるよ。」 (slice 4 later adds 「むぎの 納屋でも 買えるよ。」). Choosing a seed sows it (`sow`) and closes the sheet. The sheet closes with a 「やめる」 button and Escape; focus returns to 「種を まく」.
 
 ### 2.4 Float rule
 
-Watering a `seeded` plot (any planting): the seeds float, the plot stays `seeded`, and the plot line says 「たねが ういてきた！ むぎが つちを よせてくれたよ。」. During the opening only, this also records a retry on the `plant` scene (`markAttempt(progress, "plant", "retried")`, as `handleSceneAction` does today).
+Watering a `seeded` plot (any planting): the seeds float, the plot stays `seeded`, and the plot line says 「種が 浮いてきた！ むぎが 土を 寄せてくれたよ。」. During the opening only, this also records a retry on the `plant` scene (`markAttempt(progress, "plant", "retried")`, as `handleSceneAction` does today).
 
 ### 2.5 Dig and water feedback
 
@@ -73,20 +73,20 @@ Dig: the pup sprite does a two-frame paw dig and the cell becomes a hole. Water:
 ### 2.6 The opening, step by step (copy in §A.3; scene IDs and evidence unchanged)
 
 1. Mugi's greeting ends with the two packets (unchanged): 「花」 / 「小松菜」.
-2. Choosing one sets `opening = "planting"`, `openingSeed`, grants the chosen seed and the other packet (grant `story:first-packets`, through `grant()`), and shows 「もう ひとつの ふくろは ポケットに いれたよ。」. The title is 「むぎの種」 → 「どこに うえる？」. Mugi's note is shown from here until the opening plant is watered. The doorstep row (cells 8–11) pulses gently (static outline with reduced motion) as a suggestion; any cell can be chosen.
-3. Select a cell → 「あなを ほる」 → hole; that cell becomes `openingCell`. Other cells are inert during the opening (`aria-disabled="true"`, status 「まずは ひとつ うえてみよう」).
-4. 「たねを まく」 sows the chosen packet directly (the picker is skipped when only the opening seed applies) → `seeded`. The plot line is 「たねを まいたよ。」.
+2. Choosing one sets `opening = "planting"`, `openingSeed`, grants the chosen seed and the other packet (grant `story:first-packets`, through `grant()`), and shows 「もう 一つの 袋は ポケットに 入れたよ。」. The title is 「むぎの種」 → 「どこに 植える？」. Mugi's note is shown from here until the opening plant is watered. The doorstep row (cells 8–11) pulses gently (static outline with reduced motion) as a suggestion; any cell can be chosen.
+3. Select a cell → 「穴を 掘る」 → hole; that cell becomes `openingCell`. Other cells are inert during the opening (`aria-disabled="true"`, status 「まずは 一つ 植えてみよう」).
+4. 「種を まく」 sows the chosen packet directly (the picker is skipped when only the opening seed applies) → `seeded`. The plot line is 「種を まいたよ。」.
 5. 「土を かぶせる」 (button, or the existing soil swipe on the cell) → `covered`; 「水を やる」 → planted. Water first → float and retry, as today. Completion is the existing `complete("plant")`: evidence, exposure, 「はなの たねを うえたよ。むぎが にっこり。」 (seed label from `packets`), rain starts, the teacher invite and 「つぎの ひに、はたけを のぞいてみよう。」, and the street opens.
 6. The rest of the board unlocks the moment the opening plant is planted. The second packet can be planted the same day.
 7. Next visit day: `promoteGarden` sets `opening = "sprout"` and the opening plot grows to め (step 16's `growPlots`/promotion; this step renders it). The watering-can note 「今日は雨。水やりはお休み！」 shows with the scene choices 「水を やる」 / 「むぎに 苗を届ける」 above the board. While it shows, the opening cell's own 「水を やる」 is the scene's water (puddle retry, `waterSprout` behaviour), and a later sprinkler skips it.
-8. 「むぎに 苗を届ける」 completes `sprout` as today, sets `opening = "delivered"` and sets `wateredOn = day` on the opening plot (rain watering). The plant stays in its plot: 「むぎに なえを ひとつ とどけたよ。のこりは きみの はたけで そだてようね。」. (Slice 4 adds Mugi's thank-you seeds.)
+8. 「むぎに 苗を届ける」 completes `sprout` as today, sets `opening = "delivered"` and sets `wateredOn = day` on the opening plot (rain watering). The plant stays in its plot: 「むぎに 苗を 一つ 届けたよ。残りは きみの 畑で 育てようね。」. (Slice 4 adds Mugi's thank-you seeds.)
 
 ### 2.7 Edge cases
 
 | Case | Behaviour |
 | --- | --- |
-| All 12 cells used | No empty cell has 「あなを ほる」. (The 「あいている ところが ないよ。…」 line needs harvest and the trowel; add it in step 18 or 22, not here.) |
-| Hole left unused | Stays a hole indefinitely; 「うめる」 refills it. During the opening, 「うめる」 on the opening hole clears `openingCell` and the player may dig elsewhere. |
+| All 12 cells used | No empty cell has 「穴を 掘る」. (The 「空いている ところが ないよ。…」 line needs harvest and the trowel; add it in step 18 or 22, not here.) |
+| Hole left unused | Stays a hole indefinitely; 「埋める」 refills it. During the opening, 「埋める」 on the opening hole clears `openingCell` and the player may dig elsewhere. |
 | Seeded or covered and left | Stays; nothing is lost. Only watering after covering plants it. |
 | Watering twice in a day | Disabled button; no state change. |
 | Reload mid-action | Every action is one save; the board re-renders the saved stage. Selection resets. |
@@ -98,21 +98,21 @@ Dig: the pup sprite does a two-frame paw dig and the cell becomes a hole. Water:
 
 | Key | Copy |
 | --- | --- |
-| pocket | もう ひとつの ふくろは ポケットに いれたよ。 |
-| pick spot | どこに うえる？ |
-| opening lock | まずは ひとつ うえてみよう |
-| actions | あなを ほる ・ うめる ・ たねを まく ・ 土(つち)を かぶせる ・ 水(みず)を やる ・ きょうは もう 水(みず)を あげたよ |
-| stage labels | あな ・ たね ・ つち ・ め ・ はっぱ ・ つぼみ ・ とれごろ |
-| sown | たねを まいたよ。 |
-| float | たねが ういてきた！ むぎが つちを よせてくれたよ。 (existing) |
-| no seeds | たねが ないよ。しゅうかく すると たねが とれるよ。 |
-| delivered | むぎに なえを ひとつ とどけたよ。のこりは きみの はたけで そだてようね。 |
-| cell name | {n}ばん：{状態} (e.g. 「3ばん：こまつな、はっぱ、水が ほしい」) |
-| quest plant doing | はたけで たねを うえよう |
+| pocket | もう 一(ひと)つの 袋(ふくろ)は ポケットに 入(い)れたよ。 |
+| pick spot | どこに 植(う)える？ |
+| opening lock | まずは 一(ひと)つ 植(う)えてみよう |
+| actions | 穴(あな)を 掘(ほ)る ・ 埋(う)める ・ 種(たね)を まく ・ 土(つち)を かぶせる ・ 水(みず)を やる ・ 今日(きょう)は もう 水(みず)を あげたよ |
+| stage labels | 穴(あな) ・ 種(たね) ・ 土(つち) ・ 芽(め) ・ 葉(は)っぱ ・ つぼみ ・ とれごろ |
+| sown | 種(たね)を まいたよ。 |
+| float | 種(たね)が 浮(う)いてきた！ むぎが 土(つち)を 寄(よ)せてくれたよ。 (existing first-route line, now converted) |
+| no seeds | 種(たね)が ないよ。収穫(しゅうかく) すると 種(たね)が とれるよ。 (slice 4 adds: むぎの 納屋(なや)でも 買(か)えるよ。) |
+| delivered | むぎに 苗(なえ)を 一(ひと)つ 届(とど)けたよ。残(のこ)りは きみの 畑(はたけ)で 育(そだ)てようね。 |
+| cell name | {n}番(ばん)：{状態} (e.g. 「3番(ばん)：小松菜(こまつな)、葉(は)っぱ、水(みず)が ほしい」) |
+| quest plant doing | 畑(はたけ)で 種(たね)を 植(う)えよう ・ むぎの メモを 読(よ)んでね |
 
-`ruby()` renders 字(よみ). Empty-cell state word 「あいている」 comes from the sketch.
+`ruby()` renders 字(よみ). Empty-cell state word 「空いている」 comes from the sketch.
 
-**Quest copy.** Design §5.12: the `plant` quest's `doing` status becomes 「はたけで たねを うえよう」 until the opening plot is seeded, then 「むぎの メモを よんでね」. Make that change in `quests.ts` here (first-route AC8 fixtures must still give the same states).
+**Quest copy.** Design §5.12: the `plant` quest's `doing` status becomes 「畑で 種を 植えよう」 until the opening plot is seeded, then 「むぎの メモを 読んでね」. Make that change in `quests.ts` here (first-route AC8 fixtures must still give the same states).
 
 ## 3. Dependencies and prerequisites
 
@@ -192,7 +192,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
 | --- | --- |
 | `src/garden-view.ts` (from step 14) | The board: 12 cell buttons, selection state, status line, contextual action row, seed picker sheet, opening lock and doorstep pulse, dig and water feedback. Replaces the compatibility single-plot rendering. The sprout scene's choices render above the board while `opening === "sprout"`. Keeps the soil swipe, now on the selected seeded cell (≥ 24 px, same as today), with the 「土を かぶせる」 button equivalent. |
 | `src/garden.ts` (from step 16) | Only if a needed pure helper is missing (for example `cellLabel(plot, day)` or `canWater(plot, day)`); add, do not change C14 signatures. |
-| `src/main.ts` | Seed choice now calls the view's packet handler (sets `opening = "planting"`, `openingSeed`, grants `story:first-packets`, shows the pocket line, title 「どこに うえる？」). `activeScene()` and the `plant` completion follow C14 opening rules. Remove the step 16 compatibility path. |
+| `src/main.ts` | Seed choice now calls the view's packet handler (sets `opening = "planting"`, `openingSeed`, grants `story:first-packets`, shows the pocket line, title 「どこに 植える？」). `activeScene()` and the `plant` completion follow C14 opening rules. Remove the step 16 compatibility path. |
 | `src/quests.ts` | `plant` `doing` status per §5.12 (2.8 above). |
 | `src/style.css` or `src/neighborhood.css` | Board grid: `grid-template-columns: repeat(4, 1fr)`, 6 px gap, square cells; selected outline; `aria-disabled` look; doorstep pulse under `prefers-reduced-motion: no-preference` only; dark-soil tint for watered today. |
 | `art/plot_soil.sprite.toml`, `plot_hole`, `plot_seeded`, `plot_covered` (24 × 24, drawn at 2×); `art/pup_dig.sprite.toml` (2 frames); `art/badge_water.sprite.toml` (needs-water badge) | New sprites (design §5.10) → `src/assets/sprites/*.png`. Growing plots use existing `sprout_*` for め; leaf/bud/ripe art is step 18 (until then reuse `sprout_*` for growth 1–3 and `gift_*` for 4). |
@@ -205,7 +205,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
 - **Opening ownership.** During `opening === "planting"`: the first dig sets `openingCell`; only that cell is active. `sow` on the opening cell uses `openingSeed` directly when it is the only applicable seed. `water` on the opening cell: `"float"` → float line + `markAttempt("plant", "retried")` + persist; `"planted"` → set `opening = "planted"`, `garden.plantedOn = day`, then `complete("plant", "")` (which persists and renders the completion message, teacher invite and street opening exactly as today). Outside the opening, `"float"` shows the float line without any scene retry.
 - **Sprout scene.** While `opening === "sprout"`, the scene choice 「水を やる」 and the opening cell's 「水を やる」 both run the existing `waterSprout` puddle retry (no change to the plot). 「むぎに 苗を届ける」 completes `sprout`, sets `opening = "delivered"` and the opening plot's `wateredOn = day`, then shows the delivered line. The sprinkler rule ("skips the opening plot while the opening is unfinished") is step 22's; just keep `opening` accurate.
 - **Seeds.** The picker lists seeds with `seedCount > 0` in catalog order, using `catalog[id].name` and `catalog[id].art` (packet art). Seeds not yet drawn (red-flower, blue-flower, daikon) only appear once owned (slice 4); a placeholder sprite is acceptable per PD15 if one is needed for tests.
-- **Status line.** `role="status"`; shows the selected cell's 「{n}ばん：{状態}」, or the latest action line (sown, float, delivered, pocket). The opening lock line 「まずは ひとつ うえてみよう」 appears when an inert cell is tapped.
+- **Status line.** `role="status"`; shows the selected cell's 「{n}番：{状態}」, or the latest action line (sown, float, delivered, pocket). The opening lock line 「まずは 一つ 植えてみよう」 appears when an inert cell is tapped.
 - **Focus.** After an action, focus stays on the selected cell or moves to the next sensible action (as today's step to 「水を やる」 after covering). After `complete("plant")`, focus follows the existing title focus.
 - **Reduced motion.** Check `matchMedia("(prefers-reduced-motion: reduce)")` for the dig frames, water shimmer and doorstep pulse; state still changes instantly.
 - **Scene art.** The garden scene crop keeps drawing the opening plot's seed and stage (step 16). Do not draw other plots in the scene.
@@ -217,7 +217,7 @@ Write the tests first (Vitest, `memoryStorage()`, explicit `day` values, no wall
 
 **Unit tests:**
 - Actions offered per cell state (empty, hole, seeded, covered, growing not watered, growing watered today) match the 2.2 table; watered-today returns the disabled label only.
-- Cell accessible names: empty 「1ばん：あいている」; hole 「…：あな」; growing komatsuna growth 2 unwatered 「…：こまつな、はっぱ、水が ほしい」.
+- Cell accessible names: empty 「1番：空いている」; hole 「…：穴」; growing komatsuna growth 2 unwatered 「…：こまつな、はっぱ、水が ほしい」.
 - Opening lock: with `opening === "planting"` and an `openingCell`, only that cell is actionable; before any dig, every cell may be dug and the first dig sets `openingCell`.
 - Packet choice: `opening = "planting"`, `openingSeed = "flower"`, inventory `flower ×1, komatsuna ×1` after `story:first-packets`; choosing twice grants once.
 - Float during the opening records `attempts.plant.retried`; float outside the opening does not touch `attempts`.
@@ -236,9 +236,9 @@ $R run --label "17 engineer" -- npm run build
 ```
 
 **Browser check (AC7).** Write `$(git rev-parse --git-common-dir)/orchestrator/step17-qa.mjs` using Playwright from `/Users/ryan/recursive/simulated-user/node_modules/playwright/index.mjs` against `npm run preview` after `npm run build`, mobile Chromium (Pixel 7) and WebKit (iPhone 13), at 390 × 844 and 320 × 568, reduced motion on and off, in `?playtest`:
-1. Fresh save → greeting → choose はな → pocket line shown; save has `komatsuna: 1`; title 「どこに うえる？」; 12 cells, no horizontal scroll, every cell and action ≥ 44 px.
+1. Fresh save → greeting → choose はな → pocket line shown; save has `komatsuna: 1`; title 「どこに 植える？」; 12 cells, no horizontal scroll, every cell and action ≥ 44 px.
 2. Tap a non-doorstep cell → dig → hole; tap another cell → inert, lock line shown.
-3. たねを まく → 「たねを まいたよ。」; 水を やる first → float line, `attempts.plant.retried` true; reload → the board shows the seeded cell; 土を かぶせる via the soil swipe once and via the button on a second run; 水を やる → completion line, teacher invite, street open on the map.
+3. たねを まく → 「種を まいたよ。」; 水を やる first → float line, `attempts.plant.retried` true; reload → the board shows the seeded cell; 土を かぶせる via the soil swipe once and via the button on a second run; 水を やる → completion line, teacher invite, street open on the map.
 4. Dig and sow the こまつな the same day (picker lists こまつな ×1; after sowing, the no-seeds line shows in the picker).
 5. 「つぎの ひ」 → sprout note and scene choices above the board; water → puddle; deliver → delivered line; the opening cell still shows め.
 6. Reduced motion: no animation runs (dig, shimmer, pulse); states still change.

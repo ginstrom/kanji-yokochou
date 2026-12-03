@@ -41,6 +41,92 @@ export function noteGraded(p: Progress, game: MinigameId, day: number): void;   
 
 **Browser (add to `minigame-step05-qa.mjs`).** Grade 2 cards, reload, finish the queue: the empty state says 2. Then seed a trial or errand answer for 雨 graded today (write the saved state directly) and re-enter: still 2.
 
+### C. Copy: natural kanji with furigana (coordinator decision C)
+
+**Requirement.** Convert every player-facing string step 05 built or touched from all-hiragana to natural Japanese with kanji and furigana, following the index's "Copy" shared constraint and design §A (revised 2026-12-03; still `provisional`). Ruby is shown below as 字(よみ); build each with `ruby(base, reading)` from `src/scenes.ts`, so the global furigana setting still applies. Copy exactly; if a string you built is not in this table, convert it by the same rules and list it in the execution record.
+
+- **Day counts in the toast.** 〔{n}日〕 means `ruby(`${n}日`, dayReading(n))` over the whole 「{n}日」, followed by `ruby("後", "ご")`. Add `dayReading(n)` next to the toast code: 2 ふつか, 3 みっか, 4 よっか, 5 いつか, 6 むいか, 7 なのか, 8 ようか, 9 ここのか, 10 とおか, 14 じゅうよっか, 20 はつか, 24 にじゅうよっか; any other n renders the digits bare and 日 with ruby にち. (The old design reading 「{n}日(にち)ご」 was wrong for most small n.)
+- **{字} in visible text** (rank line, clear toast) is `ruby(k, kanjiReading(k))`; in an `aria-label` it is the bare kanji.
+- **`aria-label`s and `title`s** use the same words with bare kanji (no ruby, no kana-only fallback). The table gives them in plain text.
+- **Exceptions kept on purpose.** The native `window.confirm` stays in kana (no ruby possible there). The playtest line and other developer-only text are unchanged. The なぞり mode name stays kana.
+- **Empty state when n is 0.** Show 先生(せんせい)「今日(きょう)の おけいこは おしまい！」 without the count sentence (part B).
+- **Strings in `write` cards and the brush quest** (step 06, 08) and the wall's focus buttons (step 07) are not built yet; those steps carry the new copy already.
+- **Hand coaching in `src/brush.ts`** (土・水・雨) moves to `src/strokes/hand.ts` verbatim in step 10, so convert it here. Keep each line's meaning; only the script changes, plus small natural fixes (まんなか → 真ん中).
+
+**Tests.** Update existing assertions that match the old strings (unit and `minigame-step05-qa.mjs`). Add a unit test for `dayReading` (2 → ふつか, 3 → みっか, 7 → なのか, 10 → とおか, 11 → no special reading, so にち over 日, 20 → はつか) and one that the toast for n = 3 contains `<ruby>3日<rt>みっか</rt></ruby>`. The first-route copy test (`npm run content:check`, scene copy) must still pass; the first-route scenes themselves are not part of this round.
+
+**Strings (old → new).**
+
+| Where | Old | New | Note |
+| --- | --- | --- | --- |
+| §A.1 tab | おけいこ | おけいこ |  |
+| §A.1 tab | 字(じ)の かべ | 字(じ)の 壁(かべ) |  |
+| §A.1 queue | きょう あと {n}まい | 今日(きょう)は あと {n}枚(まい) |  |
+| §A.1 queue | あたらしい {m} | 新(あたら)しい 字(じ) {m} |  |
+| §A.1 chip | ふくしゅう | 復習(ふくしゅう) |  |
+| §A.1 chip | あたらしい 字(じ) | 新(あたら)しい 字(じ) |  |
+| §A.1 chip | えらんだ 字(じ) | 選(えら)んだ 字(じ) |  |
+| §A.1 order heading | おてほんを 見(み)て かこう | お手本(てほん)を 見(み)て 書(か)こう |  |
+| §A.1 next | つぎへ | 次(つぎ)へ |  |
+| §A.1 toast | また すぐ でるよ | また すぐ 出(で)るよ |  |
+| §A.1 toast | あした また | 明日(あした) また 出(で)るよ |  |
+| §A.1 toast | {n}日(にち)ご に また | 〔{n}日〕後(ご)に また 出(で)るよ |  |
+| §A.1 rest | ここで ひとやすみ できるよ。 | ここで ひと休(やす)み できるよ。 |  |
+| §A.1 rest | つづける | 続(つづ)ける |  |
+| §A.1 rest | 地図(ちず)へ もどる | 地図(ちず)へ 戻(もど)る |  |
+| §A.1 empty | せんせい「きょうの おけいこは おしまい！ {n}まい かいたね。」 | 先生(せんせい)「今日(きょう)の おけいこは おしまい！ {n}枚(まい) 書(か)いたね。」 |  |
+| §A.1 empty (n = 0, new) | — | 先生(せんせい)「今日(きょう)の おけいこは おしまい！」 |  |
+| §A.1 empty | きょう あがった ランク | 今日(きょう) 上(あ)がった ランク |  |
+| §A.1 empty | 字(じ)の かべを 見(み)る | 字(じ)の 壁(かべ)を 見(み)る |  |
+| §A.1 empty | 地図(ちず)へ | 地図(ちず)へ |  |
+| §A.1 mode | おてほん | お手本(てほん) |  |
+| §A.1 mode | なぞり | なぞり |  |
+| C15 なぞり cap hint | B からは、なぞらずに かいてみよう。 | B からは、なぞらずに 書(か)いてみよう。 |  |
+| C15 rank clear | {字} {R} クリア！ | {字} {R} クリア！ |  |
+| `brush-desk.ts` meter aria-label | {R} レベルの すすみぐあい | {R} ランクまでの 進み具合 | aria-label |
+| `brush-desk.ts` ladder summary | ランクの みかた | ランクの 見方(みかた) |  |
+| `brush-desk.ts` ladder legend | D→C→B→A→S の じゅんに うまく なるよ。 | D→C→B→A→S の 順(じゅん)に 上手(じょうず)に なるよ。 |  |
+| `brush-desk.ts` modes group aria-label | かきかた | 書き方 | aria-label |
+| `brush-desk.ts` model hint (なぞり) | うすい てんせんが おてほんだよ。 | 薄(うす)い 点線(てんせん)が お手本(てほん)だよ。 |  |
+| `brush-desk.ts` low-confidence hint | うすい せんが おてほんだよ。かたちを くらべてみよう。 | 薄(うす)い 線(せん)が お手本(てほん)だよ。形(かたち)を 比(くら)べてみよう。 |  |
+| `brush-desk.ts` tool | ひとつ もどす | 一(ひと)つ 戻(もど)す |  |
+| `brush-desk.ts` tool | せんせいに みせる | 先生(せんせい)に 見(み)せる |  |
+| `brush-desk.ts` tool | あたらしい かみ | 新(あたら)しい 紙(かみ) |  |
+| `brush-desk.ts` tool | これで よし | これで よし |  |
+| `brush-desk.ts` tool aria-label | これで よし。この かみを のこす | これで よし。この 紙を 残す | aria-label |
+| `brush-desk.ts` tool (after a check) | かきつづける | 書(か)き続(つづ)ける |  |
+| `brush-desk.ts` gallery heading | のこした かみ | 残(のこ)した 紙(かみ) |  |
+| `brush-desk.ts` next rank | つぎは {R} | 次(つぎ)は {R} |  |
+| `brush-desk.ts` model aria-label | {字}の おてほん | {字}の お手本 | aria-label |
+| `brush-desk.ts` sheet aria-label | {字}を かく かみ | {字}を 書く 紙 | aria-label |
+| `brush-desk.ts` stroke count | せんの かずが ちがうみたい。おてほんは {n}かくだよ。 | 線(せん)の 数(かず)が 違(ちが)うみたい。お手本(てほん)は {n}画(かく)だよ。 |  |
+| `brush-desk.ts` praise | せんが きれいに そろったね。 | 線(せん)が きれいに そろったね。 |  |
+| `brush-desk.ts` gallery item aria-label | {字}の かみ {id} | {字}の 紙 {id} | aria-label |
+| `brush-desk.ts` gallery hang | かざる | 飾(かざ)る |  |
+| `brush-desk.ts` gallery hung | かざっている | 飾(かざ)っている |  |
+| `brush-desk.ts` status | かきつづける を おすと、また かけるよ。 | 「書(か)き続(つづ)ける」を 押(お)すと、また 書(か)けるよ。 |  |
+| `brush-desk.ts` status | この かみを のこしたよ。 | この 紙(かみ)を 残(のこ)したよ。 |  |
+| `brush-desk.ts` confirm (window.confirm) | この かみを けして、あたらしく かく？ | この かみを けして、あたらしく かく？ | kept: a native dialog cannot show ruby |
+| `brush-desk.ts` status | あたらしい かみを だしたよ。 | 新(あたら)しい 紙(かみ)を 出(だ)したよ。 |  |
+| `shuji.ts` empty rank line | きょう あがった ランク: 土 C ・ 水 D | 今日(きょう) 上(あ)がった ランク： 土(つち) C ・ 水(みず) D | {字} with kanjiReading ruby |
+| `shuji.ts` clear line | {字} {R} クリア！ | {字} {R} クリア！ | {字} with kanjiReading ruby |
+| `brush.ts` 土 coaching | うえの よこせんは、すこし みじかく。 | 上(うえ)の 横線(よこせん)は、少(すこ)し 短(みじか)く。 |  |
+| `brush.ts` 土 / 雨 coaching | まんなかの せんを、まっすぐ したへ。 | 真(ま)ん中(なか)の 線(せん)を、まっすぐ 下(した)へ。 |  |
+| `brush.ts` 土 coaching | したの よこせんを、うえより ながく。 | 下(した)の 横線(よこせん)を、上(うえ)より 長(なが)く。 |  |
+| `brush.ts` 水 coaching | まんなかを したへ。おわりで、ひだりに はねよう。 | 真(ま)ん中(なか)を 下(した)へ。終(お)わりで、左(ひだり)に はねよう。 |  |
+| `brush.ts` 水 coaching | ひだりの せんは、まがってから したへ。 | 左(ひだり)の 線(せん)は、曲(ま)がってから 下(した)へ。 |  |
+| `brush.ts` 水 coaching | みぎうえから、まんなかに むかって はらおう。 | 右上(みぎうえ)から、真(ま)ん中(なか)に 向(む)かって はらおう。 |  |
+| `brush.ts` 水 coaching | まんなかから、みぎしたへ はらおう。 | 真(ま)ん中(なか)から、右下(みぎした)へ はらおう。 |  |
+| `brush.ts` 雨 coaching | この せんは、よこに かこう。 | この 線(せん)は、横(よこ)に 書(か)こう。 |  |
+| `brush.ts` 雨 coaching | ここから、まっすぐ したへ おろそう。 | ここから、まっすぐ 下(した)へ おろそう。 |  |
+| `brush.ts` 雨 coaching | よこに すすんで、みぎで まがって したへ。 | 横(よこ)に 進(すす)んで、右(みぎ)で 曲(ま)がって 下(した)へ。 |  |
+| `brush.ts` 雨 coaching | ひだりから みぎへ、よこに かこう。 | 左(ひだり)から 右(みぎ)へ、横(よこ)に 書(か)こう。 |  |
+| `brush.ts` 雨 coaching | この よこの せんを、もう すこし みじかく。 | この 横(よこ)の 線(せん)を、もう 少(すこ)し 短(みじか)く。 |  |
+| `brush.ts` 雨 coaching | この よこの せんを、もう すこし ながく。 | この 横(よこ)の 線(せん)を、もう 少(すこ)し 長(なが)く。 |  |
+| `brush.ts` 雨 coaching | この てんを、もう すこし ひだりに。 | この 点(てん)を、もう 少(すこ)し 左(ひだり)に。 |  |
+| `brush.ts` 雨 coaching | この てんを、もう すこし みぎに。 | この 点(てん)を、もう 少(すこ)し 右(みぎ)に。 |  |
+| `brush.ts` 雨 coaching | この てんと、となりの てんの あいだを たしかめよう。 | この 点(てん)と、となりの 点(てん)の 間(あいだ)を 確(たし)かめよう。 |  |
+
 ## 1. Identity and objective
 
 **Step 05.** Make 習字 the first minigame adapter and turn the desk into **おけいこ**: the scheduler picks the card, the player writes, and **つぎへ** commits one grade for the visit and opens the next card. This step covers `order` cards only (`write` cards arrive in step 06, the wall in step 07). The fixed 雨・土・水 lesson picker and 「今日はここまで」 are removed. 習字 orchestration (session, evidence, rank recording, focus from the trial errand) moves out of `src/main.ts` into `src/minigames/shuji.ts` (planner default PD18, the architect's `main.ts` split).

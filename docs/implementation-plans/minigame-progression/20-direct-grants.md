@@ -14,22 +14,22 @@
 
 | Grant ID | When | Gives | Line |
 | --- | --- | --- | --- |
-| `story:first-packets` (slice 3, step 16/17, exists) | first packet chosen | the chosen seed ×1 and the other ×1 | 「もう ひとつの ふくろは ポケットに いれたよ。」 |
-| `quest:sprout` | seedling delivered | はな ×1, こまつな ×1 | むぎ「おれいに、たねを どうぞ。」 |
-| `quest:paint` | painter's order done | 赤い花 ×1 (`red-flower`) | ペンキやさん「おれいに、赤(あか)い花(はな)の たねを どうぞ。」 |
-| `quest:first-harvest` | first harvest | こて (`trowel`) | むぎ「うえかえる ときは、これを つかってね。」 |
-| `badge:collar-10` | trial passed (recorded only; the badge logic is unchanged) | ちょうちん「はなまる」 (`lantern-hanamaru`, unique decoration) | せんせい「おいわいの ちょうちんだよ。」 |
+| `story:first-packets` (slice 3, step 16/17, exists) | first packet chosen | the chosen seed ×1 and the other ×1 | 「もう 一つの 袋は ポケットに 入れたよ。」 |
+| `quest:sprout` | seedling delivered | 花(はな) ×1, こまつな ×1 | むぎ「お礼(れい)に、種(たね)を どうぞ。」 |
+| `quest:paint` | painter's order done | 赤い花 ×1 (`red-flower`) | ペンキ屋(や)さん「お礼(れい)に、赤(あか)い 花(はな)の 種(たね)を どうぞ。」 |
+| `quest:first-harvest` | first harvest | こて (`trowel`) | むぎ「植(う)え替(か)える ときは、これを 使(つか)ってね。」 |
+| `badge:collar-10` | trial passed (recorded only; the badge logic is unchanged) | ちょうちん「花丸」 (`lantern-hanamaru`, unique decoration) | 先生(せんせい)「お祝(いわ)いの ちょうちんだよ。」 |
 | `quest:park` | raincoat earned (recorded only) | — | — |
 | `rank:shuji:{字}:{R}` (step 19, exists) | a 習字 tier cleared | どんぐり D 3, C 5, B 8, A 12, S 20 | 「{字} {R} クリア！ +{n}」 |
 
-- **Grant cards.** Grants appear as a small card in the place where they happen (garden for `quest:sprout` and `quest:first-harvest`, the paint stall for `quest:paint`). A grant that arrives while the player is elsewhere (back pay, including the collar lantern) waits as a note at the garden: 「むぎからの おてがみ：これまでの がんばりの ぶん、とっておいたよ。」, listing what arrived, shown once.
+- **Grant cards.** Grants appear as a small card in the place where they happen (garden for `quest:sprout` and `quest:first-harvest`, the paint stall for `quest:paint`). A grant that arrives while the player is elsewhere (back pay, including the collar lantern) waits as a note at the garden: 「むぎからの お手紙：これまで がんばった 分、とって おいたよ。」, listing what arrived, shown once.
 - **Design §5.7 `backPay`.** On load (slice 4): for each held rank tier, story beat and badge, call `grant`; if anything was new, queue the one-time note. Per PD6 the note flag is the saved field `notes.backPay: number | null` (added in v5 by step 16): set to the back-pay day when `backPay` granted anything, cleared to `null` once the note has been shown.
 - **A6.** Rank grants pay どんぐり only; the trial pass gives one unique decoration and remains the only 級 gate.
 - **A7.** Back pay applies to rank tiers and to `quest:sprout` / `quest:paint` for existing saves, once, with one note. (The v4 migration seeded `quest:park` and `badge:collar-10` when held; the v5 migration seeded `story:first-packets`; rank grants, `quest:sprout` and `quest:paint` were deliberately not seeded so this step back-pays them.)
 - **Planner defaults** (index "Planner defaults"):
   - **PD2.** Ranks already saved are kept as they are, including B/A/S earned by tracing before the なぞり cap (user decision Q1). Back pay pays every saved tier; rank records do not store the mode.
   - **PD6.** `notes: { backPay: number | null }` lives in v5 (step 16); this step only reads and writes it.
-  - **PD12.** `trial.ts` must not import `rewards.ts`. The `badge:collar-10` grant fires through `backPay`, which runs on load, on day change and when leaving the trial view. A new pass is therefore granted when the player leaves the trial, and the teacher's line 「おいわいの ちょうちんだよ。」 is shown on the next map or garden render (as a grant card, or inside Mugi's letter note when other back pay arrives at the same time).
+  - **PD12.** `trial.ts` must not import `rewards.ts`. The `badge:collar-10` grant fires through `backPay`, which runs on load, on day change and when leaving the trial view. A new pass is therefore granted when the player leaves the trial, and the teacher's line 「お祝いの ちょうちんだよ。」 is shown on the next map or garden render (as a grant card, or inside Mugi's letter note when other back pay arrives at the same time).
 - **Trial isolation (shared constraint).** `trial.ts` gains no imports from `scheduler`, `ranks`, `play`, `rewards`, `catalog` or `garden`. `startRun`, `answerItem`, `finishRun`, `passes` and `grantCollar` read none of `srs`, `ranks`, `wallet`, `grants`, `inventory`, `placements`. Granting the lantern never affects `badges`, `chapter` or the trial records.
 - **Two tabs.** `isBehind` (step 02) already adopts the stored save when it holds a grant ID this tab lacks or a higher `wallet.earned`. Every grant here goes through `grant()`, so a second tab can never duplicate a grant, its どんぐり or its item.
 
@@ -101,13 +101,13 @@ Extend `grantSpec` (step 15 already handles `story:first-packets`; step 19 handl
 
 | Grant ID | `items` | `acorns` | `line` (§A.4, ruby via `ruby()`) |
 | --- | --- | --- | --- |
-| `quest:sprout` | `flower` ×1, `komatsuna` ×1 | 0 | むぎ「おれいに、たねを どうぞ。」 |
-| `quest:paint` | `red-flower` ×1 | 0 | ペンキやさん「おれいに、赤い花の たねを どうぞ。」 |
-| `quest:first-harvest` | `trowel` ×1 | 0 | むぎ「うえかえる ときは、これを つかってね。」 |
-| `badge:collar-10` | `lantern-hanamaru` ×1 | 0 | せんせい「おいわいの ちょうちんだよ。」 |
+| `quest:sprout` | `flower` ×1, `komatsuna` ×1 | 0 | むぎ「お礼(れい)に、種(たね)を どうぞ。」 |
+| `quest:paint` | `red-flower` ×1 | 0 | ペンキ屋(や)さん「お礼(れい)に、赤(あか)い 花(はな)の 種(たね)を どうぞ。」 |
+| `quest:first-harvest` | `trowel` ×1 | 0 | むぎ「植(う)え替(か)える ときは、これを 使(つか)ってね。」 |
+| `badge:collar-10` | `lantern-hanamaru` ×1 | 0 | 先生(せんせい)「お祝(いわ)いの ちょうちんだよ。」 |
 | `quest:park` | — | 0 | `null` (recorded only) |
 
-Unique items (tools, decorations) are added once; `grant` already refuses a granted ID, so a unique item can never be duplicated. The `lantern-hanamaru` catalog entry (unique decoration, `price: null`, name 「はなまるの ちょうちん」) must have its art.
+Unique items (tools, decorations) are added once; `grant` already refuses a granted ID, so a unique item can never be duplicated. The `lantern-hanamaru` catalog entry (unique decoration, `price: null`, name 「花丸の ちょうちん」) must have its art.
 
 ### Fire points
 
@@ -131,7 +131,7 @@ Each fire point calls `grant(p, id, day)` and persists once with the action that
 ### Wiring (`main.ts`, `garden-view.ts`)
 
 - Call `backPay(progress, day)` in `resumeVisit()` (so load, day change and the `storage` adoption path all run it) and in the trial view's `leave` callback before `showMap()`. Persist when it returned anything (one write; `resumeVisit` already persists when it reports a change — make it report back pay too).
-- **Mugi's letter note.** While `notes.backPay !== null`, the garden shows a card at the top of the action area: 「むぎからの おてがみ：これまでの がんばりの ぶん、とっておいたよ。」 followed by the list of what arrived (item names with counts; どんぐり total for rank tiers, e.g. 「どんぐり 16」; the teacher's lantern line when `badge:collar-10` is among them). To list the arrivals, use the `grants` entries whose day equals `notes.backPay`. The card is shown once: rendering it clears `notes.backPay` to `null` and persists. No close button is needed; the note simply does not render next time. Role `status`, ruby on kanji, reduced-motion instant.
+- **Mugi's letter note.** While `notes.backPay !== null`, the garden shows a card at the top of the action area: 「むぎからの お手紙：これまで がんばった 分、とって おいたよ。」 followed by the list of what arrived (item names with counts; どんぐり total for rank tiers, e.g. 「どんぐり 16」; the teacher's lantern line when `badge:collar-10` is among them). To list the arrivals, use the `grants` entries whose day equals `notes.backPay`. The card is shown once: rendering it clears `notes.backPay` to `null` and persists. No close button is needed; the note simply does not render next time. Role `status`, ruby on kanji, reduced-motion instant.
 - **Collar lantern outside the garden.** If `backPay` granted `badge:collar-10` on leaving the trial, show the teacher line once on the map's status area as well as listing it in the garden note (PD12). Keep it simple: the garden note is the required surface; the map line is the immediate acknowledgement.
 - Grant cards for in-place grants use the same small card style (one line, item sprite 24 px, the speaker line). The どんぐり pop from step 19 is reused when a grant pays どんぐり.
 
@@ -176,7 +176,7 @@ $R run --label "20 engineer" -- npm run content:check
 **Browser check** (Playwright from `/Users/ryan/recursive/simulated-user/node_modules/playwright/index.mjs`, script under `$(git rev-parse --git-common-dir)/orchestrator/step20-qa.mjs`, mobile Chromium Pixel 7 and WebKit iPhone 13, 390 × 844 and 320 × 568, against `npm run preview` after `npm run build`; stop the server afterwards):
 
 1. Seed a v3 save with 雨 at B, sprout delivered and the paint order done into `localStorage["kanji-no-sanpo:save"]`; load; go to the garden: Mugi's letter shows once with the seeds and 「どんぐり 16」; balance shows 16 more; reload: no letter, same balance.
-2. Fresh play: deliver the seedling → grant card with むぎ「おれいに、たねを どうぞ。」, seeds in もちもの.
+2. Fresh play: deliver the seedling → grant card with むぎ「お礼に、種を どうぞ。」, seeds in もちもの.
 3. Harvest a ripe plot for the first time (seed a save with a growth-4 plot) → こて grant card; trowel in もちもの; a second harvest gives no card.
 4. Seed a save with an active trial one answer from passing (or a passed badge without the lantern), leave the trial → teacher line, lantern in もちもの; leaving again grants nothing.
 5. Two tabs on the same save: load both, both back-pay; the stored save holds each grant once.

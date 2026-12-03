@@ -14,13 +14,22 @@
 
 - **(A) Served kanji, stroke data first.** Steps 10 (guide registry and scorer) and 11 (KanjiVG import) run right after step 05, then step 13 (write prompts), then 06. Step 12 (credits) runs before step 09, because slice 1 now ships KanjiVG-derived guides and CC BY-SA 3.0 needs the attribution in the build that serves them. The import still derives all 77 guides, but minigames serve only the **served kanji**: the first 10 in ledger order (一 右 雨 円 王 音 下 火 花 貝, checked against `kanji10` in `src/curriculum.ts`) plus the hand-guided 土 and 水, 12 in all. The rest are registered but unserved (じゅんびちゅう on the wall, never queued) until the user approves them in the stroke-order review. The mechanism is the allow-list `servedKanji` in `src/strokes/served.ts` (C9, PD24); widening is a one-line edit, then the widening checklist below.
 
-- **(B) Per-minigame daily counts.** The empty state's 「{n}まい かいたね」 counts only visits graded by 習字 today, never cards graded by the town trial or errands (which can grade a 習字 `write` card). Each minigame keeps its own count in the save, keyed by minigame ID: optional v4 field `daily` (C16). Built as a step 05 fix round ([05 addendum](05-okeiko-order.md#addendum-2026-12-03-fix-round-per-minigame-counts-and-copy)); it overrides the save-based count from the step 05 review (PD9 row).
+- **(B) Per-minigame daily counts.** The empty state's 「{n}枚 書いたね」 counts only visits graded by 習字 today, never cards graded by the town trial or errands (which can grade a 習字 `write` card). Each minigame keeps its own count in the save, keyed by minigame ID: optional v4 field `daily` (C16). Built as a step 05 fix round ([05 addendum](05-okeiko-order.md#addendum-2026-12-03-fix-round-per-minigame-counts-and-copy)); it overrides the save-based count from the step 05 review (PD9 row).
+
+- **(C) Copy: natural kanji with furigana.** All player copy moves from all-hiragana to natural Japanese in kanji with furigana, kept simple at 10級 (shared constraint "Copy" below; PD26). Design §A is rewritten and still `provisional`; §A.5 lists every string old → new. The strings step 05 already built are converted in the same step 05 fix round (addendum part C). Task files 06–24 now quote the new copy.
 
 **Widening checklist (when the user approves more guides).** Edit `servedKanji` (one line) and record the approvals in `approvedGuides` in the same file. Then run `npm test` (the step 06 leak test iterates over every served `write` card), `npm run content:check` and the step 09 browser cases. Before serving 手 or 字, resolve the leaks outside the desk: the toolbar's 手帳 button and the document title 漢字横丁 (see PD25).
 
 ## Shared constraints (every step)
 
 - **Language and a11y.** All UI, `aria-label`s and errors are Japanese, copied from design §A. Player-facing kanji carry ruby via `ruby()` from `src/scenes.ts` under the global furigana setting, except the target of a `write` card, which never appears in the DOM. Tap targets ≥ 44 × 44 px. Layout fits 320 × 568 and 390 × 844 portrait with no horizontal scroll. Every new animation is instant under `prefers-reduced-motion: reduce`. Every swipe has a button. Rank frames carry their letter (colour is never the only signal). No harsh failure copy (no 不合格, no 「まちがい」).
+- **Copy (decision C, 2026-12-03; design §A rules).** Write natural Japanese in the kanji an adult would use, with ruby via `ruby()` on every kanji, including kanji the child has not learned yet. Keep it simple for the study 級 and let it grow with it: at 10級 and 9級 use everyday words, short friendly sentences and 分かち書き spaces between phrases (as lower-grade textbooks and the first-route copy do); from 8級 on, drop the spaces (PD26). Use kana where children's books do: particles and endings, auxiliary verbs (～てみる), formal nouns (こと, ところ, とき), onomatopoeia, and words such as どんぐり, ちょうちん, かかし, じょうろ, こて, つぼみ, とれごろ, なぞり, おけいこ, おしまい, まいど, まく, つむ, はねる, はらう. Day counts use their counting reading over the whole 「{n}日」 (みっか, とおか…; design §A). In plan prose, kana UI names such as つぎへ or おてほん are identifiers for the control, not copy; the copy is the §A string. Deliberate exceptions:
+  1. `write` prompts keep the 10級 exam format (study-級 kanji with ruby, the rest kana; step 13).
+  2. While a `write` card's answer is hidden, the target kanji appears nowhere, not even inside another word (一度, お手本, 今日): the desk masks such words to kana (step 06 `maskTarget`; PD25 for the toolbar and title).
+  3. Wall cells show the bare kanji without ruby.
+  4. `aria-label`s and `title`s use the same words with bare kanji; a native `window.confirm` keeps kana.
+  5. Developer-only text, the KanjiVG attribution and the trademark notice are not converted.
+  First-route copy outside §A (scenes, trial, errands, 手帳) is not part of this plan and stays as it is.
 - **Trial isolation.** `trial.ts` gains no imports from `scheduler`, `ranks`, `play`, `rewards`, `catalog` or `garden`. `startRun`, `answerItem`, `finishRun`, `passes` and `grantCollar` read none of `srs`, `ranks`, `wallet`, `grants`, `inventory`, `placements`. Minigames never serve a `t10-` or `m10-` item.
 - **Pure logic stays pure.** `scheduler.ts`, `ranks.ts`, `visit.ts`, `play.ts`, `catalog.ts`, `rewards.ts`, `garden.ts`, `kanji-wall.ts`'s `wallCells`, `learning.ts`, `quests.ts` import no DOM and no `main.ts`. Minigames and views never write `Progress` fields owned by another module: evidence, cards and ranks go through `play.ts`; wallet, grants, inventory and placements through `rewards.ts`; plots through `garden.ts`.
 - **Saves.** Keys `kanji-no-sanpo:save` and `kanji-no-sanpo:playtest-save` only; furigana, sound and playtest-clock keys untouched. Every player action is one `saveUnlessBehind` write (the `persist()` in `main.ts`). Migrations are one-way, lose no v1–v3 field, and keep the `:unreadable` backup path. The day is the integer from `src/clock.ts`; no wall-clock time in saved state or logic.
@@ -363,10 +372,11 @@ Opening rules (design §5.6): `isStreetOpen(garden)` = `opening ∈ {planted, sp
 
 ### C15. Copy added by this plan (provisional)
 
-- なぞり cap hint (02, 05): 「B からは、なぞらずに かいてみよう。」
+- なぞり cap hint (02, 05): 「B からは、なぞらずに 書(か)いてみよう。」
 - Rank clear toast before slice 4 (05): 「{字} {R} クリア！」 (slice 4 appends 「 +{n}」 per §A.4).
-- Credits panel close button (12): 「とじる」.
-- Trowel move mode, empty cell accessible-name suffix (22): 「、ここに うつせる」.
+- Credits panel close button (12): 「閉(と)じる」.
+- Trowel move mode, empty cell accessible-name suffix (22): 「、ここに 移せる」 (an `aria-label`, so bare kanji).
+- Clear celebration (07b): 「よく 書(か)けたね！」 and 「もう 少(すこ)し 練習(れんしゅう)」.
 
 ### C16. Per-minigame daily counts (step 05 fix round, coordinator decision B) — `src/progress.ts`, `src/play.ts`
 
@@ -397,6 +407,7 @@ Only `Session.commit()` writes `daily`; trial and errand grading (`recordAnswer`
 | R9 daily brush quest | 08 |
 | Decision A: served kanji (C9 `servedKanji`) | 10, 11, 13, 06, 07, 08, 09, 24 |
 | Decision B: per-minigame daily count (C16) | 05 (fix round), 09, 16 |
+| Decision C: natural kanji with furigana (design §A, PD26); target masking in `write` cards | 05 (fix round), 06 (`maskTarget`), 13 (exam-format exception), 07–24 (copy) |
 | R10 80 guides from pinned KanjiVG (12 served, decision A) | 10, 11 |
 | R11 licence, credits, README, assets | 11, 12 |
 | R12 guide content checks, release check | 10, 11 |
@@ -450,6 +461,7 @@ None blocks. Each step proceeds on the stated default unless the coordinator dec
 | PD23 | Two tabs making different purchases of equal total cost leave equal `spent`, so `isBehind` does not catch it (C3). | Accepted limitation; step 21 tests and records the behaviour, no `isBehind` change. Same class of gap for two tabs committing different cards at equal `srs.done`. | 02, 21 |
 | PD24 | How "served" is expressed (decision A). | A project-owned allow-list `servedKanji` in `src/strokes/served.ts`, read by `hasGuide`; not a field in the generated KanjiVG JSON (the importer's `--check` must stay byte-stable, and served is a product choice, not a property of the data). Approvals from the stroke-order review go in `approvedGuides` beside it; step 11's loader marks those guides `approved` over the JSON's `provisional`. The release check still lists every unapproved guide (design R12), served ones first. | 10, 11, 13 |
 | PD25 | The `write` card's target must not appear anywhere on screen. Outside the desk, the shared toolbar shows 手帳 (手) and the document title is 漢字横丁 (字). | Not a problem for the 12 served kanji. Before 手 or 字 is served, the coordinator decides (recommendation: the desk asks `main.ts` to show the toolbar label in kana while a `write` answer is hidden, and the title stays, since it is not on the page). Step 06's leak test iterates over every served `write` card, so widening fails the test until this is handled. | 06, widening |
+| PD26 | How far to go with kanji and spacing (decision C). | 10級/9級 copy keeps 分かち書き spaces and simple words; kanji are used wherever adult writing would use them, each with ruby, even above the study 級. Rare or 熟字訓 words stay kana (list in the shared constraint). The `write` prompt keeps the exam format; the confirm dialog keeps kana. The user's copy review may move individual words either way; §A.5 is the checklist. | 05 (fix round), 06–24 |
 
 ## For implementers
 

@@ -22,7 +22,7 @@ Traceability to the user note:
 | "go to the next character" | CN4c: つぎへ (the next scheduled card). |
 
 - **CN0. When it fires, and what counts as a clear.** Reuse the rank-earned moment steps 04–06 already define: `AttemptResult.cleared` (C5) returned by `session.attempt(...)` for a check. The celebration fires **exactly when `cleared` is non-null**, once per cleared tier (`recordRankScore` returns a tier only when it is newly cleared, so a repeat of the same tier never re-fires). It applies to `order` and `write` cards, to queue, new and focus visits. **No new rank rule.**
-  - A check blocked by the なぞり cap (`AttemptResult.capped === true`, `cleared === null`) is not a clear: no celebration. The existing cap hint 「B からは、なぞらずに かいてみよう。」 shows as in step 05. While tracing, only D and C can be celebrated (C2); B, A and S celebrate only after an untraced check.
+  - A check blocked by the なぞり cap (`AttemptResult.capped === true`, `cleared === null`) is not a clear: no celebration. The existing cap hint 「B からは、なぞらずに 書いてみよう。」 shows as in step 05. While tracing, only D and C can be celebrated (C2); B, A and S celebrate only after an untraced check.
   - A check that clears two tiers at once is not possible under C2 (one tier per `recordRankScore` call); if a later change allowed it, celebrate the highest.
   - Not celebrated: skips, unscorable checks, a score that clears nothing, reloading mid-visit (the tier was recorded earlier; the panel is not saved or replayed).
 - **CN1. Confetti.** About 24 small coloured paper pieces fall for about 1.6 s from the top of the desk, in a layer that is `aria-hidden="true"`, `pointer-events: none`, `position: fixed; inset: 0; overflow: hidden` (so it can never cause horizontal scroll), removed from the DOM when done. Colours come from the rank-frame tokens of step 07 plus paper and ink tokens; not red/green only. CSS animation only, no canvas, no library, no new asset.
@@ -36,11 +36,11 @@ Traceability to the user note:
 
 | Choice | Label (provisional unless marked existing) | Action |
 | --- | --- | --- |
-| Wall | 字の かべを 見る (existing, §A.1 empty state) | `session.commit()` (null for a skip, which cannot happen after a check), then `open("wall")` with focus returning to this kanji's cell (step 07: "move focus to the cell just practised"). One `persist()`. Same code path as step 07's 「‹ かべに もどる」. |
-| Keep practising | もうすこし れんしゅう (new) | Closes the panel. No commit, no persist, no card change. The desk stays exactly as the check left it (ink, result, best, mode, stroke count) and the player keeps using the existing clear/redo controls and 「せんせいに みせる」. The visit stays open and is still graded once at its eventual つぎへ or return. Also `Escape`. |
-| Next | つぎへ (existing, §A.1) on queue and new visits; on a focus visit (えらんだ 字, no つぎへ) the label is 「おけいこに もどる ›」 (existing, §A.1) | Same handler as the desk's own つぎへ / 「おけいこに もどる ›」: `session.commit()`, the usual toast (「また すぐ でるよ」 / 「あした また」 / 「{n}日ご に また」), then `session.next()`; the rest card and empty state apply as usual. One `persist()`. |
+| Wall | 字の かべを 見る (existing, §A.1 empty state) | `session.commit()` (null for a skip, which cannot happen after a check), then `open("wall")` with focus returning to this kanji's cell (step 07: "move focus to the cell just practised"). One `persist()`. Same code path as step 07's 「‹ 壁に 戻る」. |
+| Keep practising | もうすこし れんしゅう (new) | Closes the panel. No commit, no persist, no card change. The desk stays exactly as the check left it (ink, result, best, mode, stroke count) and the player keeps using the existing clear/redo controls and 「先生に 見せる」. The visit stays open and is still graded once at its eventual つぎへ or return. Also `Escape`. |
+| Next | つぎへ (existing, §A.1) on queue and new visits; on a focus visit (えらんだ 字, no つぎへ) the label is 「おけいこに 戻る ›」 (existing, §A.1) | Same handler as the desk's own つぎへ / 「おけいこに 戻る ›」: `session.commit()`, the usual toast (「また すぐ 出るよ」 / 「明日 また 出るよ」 / 「{n}日後に また 出るよ」), then `session.next()`; the rest card and empty state apply as usual. One `persist()`. |
 
-  On a focus visit the wall button keeps its step 07 label 「‹ かべに もどる」 (existing) and everything else is identical. Opening the wall, choosing つぎへ or leaving 「‹ 地図へ」 with the panel open leaves no panel behind (a new card or tab has no panel).
+  On a focus visit the wall button keeps its step 07 label 「‹ 壁に 戻る」 (existing) and everything else is identical. Opening the wall, choosing つぎへ or leaving 「‹ 地図へ」 with the panel open leaves no panel behind (a new card or tab has no panel).
 - **CN6. Fits small screens.** At 320 × 568 and 390 × 844 the panel is `max-height: 100%` of the desk with its own `overflow-y: auto`, three buttons stacked, header (badge + text) about 72 px, total about 260 px at 320 wide; no horizontal scroll (`document.documentElement.scrollWidth <= innerWidth`); the sheet and the meter above stay visible behind it where space allows. The in-desk inline line 「{字} {R} クリア！」 (C15, step 05) is not shown while the panel is open (the panel heading carries the same text) and shows again if the player chooses もうすこし れんしゅう.
 - **CN7. Not allowed to change.** `scheduler.ts`, `ranks.ts`, `play.ts`, `visit.ts`, `learning.ts` and `progress.ts` are untouched; `attempt`, `commit` and `gradeCard` are not called differently; saves and their keys, `Progress` fields and `isBehind` are untouched. The panel state lives in the view only. Rank frames and wall logic from step 07 are reused, not changed. The write card's target kanji must not enter the DOM before the existing correct/reveal view shows it: on a `write` card the panel heading shows the kanji only once the desk already shows it (a cleared check is a correct check, so the correct view is up); otherwise use the letter only.
 
@@ -49,13 +49,13 @@ Traceability to the user note:
 | Key | Copy | Source |
 | --- | --- | --- |
 | heading | {字} {R} クリア！ | existing C15 (step 05) |
-| subline | よく かけたね！ | new, provisional |
-| wall | 字(じ)の かべを 見(み)る | existing §A.1 (empty state) |
-| wall (focus visit) | ‹ かべに もどる | existing §A.1 |
-| keep | もうすこし れんしゅう | new, provisional |
-| next | つぎへ | existing §A.1 |
-| next (focus visit) | おけいこに もどる › | existing §A.1 |
-| panel `aria-label` / live announcement | {字} {R} クリア！ よく かけたね！ | new, provisional |
+| subline | よく 書(か)けたね！ | new, provisional |
+| wall | 字(じ)の 壁(かべ)を 見(み)る | existing §A.1 (empty state) |
+| wall (focus visit) | ‹ 壁(かべ)に 戻(もど)る | existing §A.1 |
+| keep | もう 少(すこ)し 練習(れんしゅう) | new, provisional |
+| next | 次(つぎ)へ | existing §A.1 |
+| next (focus visit) | おけいこに 戻(もど)る › | existing §A.1 |
+| panel `aria-label` / live announcement | {字} {R} クリア！ よく 書けたね！ | new, provisional |
 
   Mark the new strings `provisional` where the repo marks copy status (the same way as the §A copy; follow how step 05 marks its table, and list them in `docs/features/minigame-progression.md` or the copy table the repo uses). Do not add them to the design file in this step.
 - **Shared constraints (index).** Japanese UI and `aria-label`s; tap targets ≥ 44 × 44 px; fits 320 × 568 and 390 × 844 with no horizontal scroll; every new animation instant under `prefers-reduced-motion: reduce`; rank frames carry their letter; no harsh failure copy; trial isolation unchanged; pure logic stays pure; one `persist()` per player action; verbose commands through runlog; no push.
@@ -115,7 +115,7 @@ export interface MinigameView { open(target: MinigameTarget): void; render(): vo
 ### Guidance and invariants
 
 - **Where the clear is read.** The adapter already has `AttemptResult` from `session.attempt`; add no second source and do not diff `ranks` before and after. `Session.today().cleared` is for the empty state only and is not used here.
-- **Focus and keyboard.** On show, move focus to the panel heading (`tabindex="-1"`), not to a button, so an accidental double-tap on 「せんせいに みせる」 cannot choose for the player. Panel is `role="group"` with `aria-labelledby` the heading; the heading is also announced once through the desk's existing `role="status"` line (not a second live region). `Escape` = もうすこし れんしゅう. After 「もうすこし れんしゅう」 move focus back to the 「せんせいに みせる」 button. After the wall opens, focus goes to the practised cell (step 07).
+- **Focus and keyboard.** On show, move focus to the panel heading (`tabindex="-1"`), not to a button, so an accidental double-tap on 「先生に 見せる」 cannot choose for the player. Panel is `role="group"` with `aria-labelledby` the heading; the heading is also announced once through the desk's existing `role="status"` line (not a second live region). `Escape` = もうすこし れんしゅう. After 「もう 少し 練習」 move focus back to the 「先生に 見せる」 button. After the wall opens, focus goes to the practised cell (step 07).
 - **Double taps.** A second tap on any panel button after the first is ignored (the panel is hidden before the handler runs, handlers are idempotent through the session: `commit()` on an already committed visit returns null).
 - **Timers.** Confetti removes itself on `animationend` or after `confettiMs` (whichever first); `hide()` removes it immediately. No timer outlives the view.
 - **Sound.** One cue per celebration; `speechSound.stop()` is already called on navigation. A failing `AudioContext` is swallowed by the existing `try/catch`.
@@ -153,16 +153,16 @@ $R run --label "07b engineer" -- npm run sprites:check
 **Scheduling guard (acceptance check):** `git diff --stat <step 07 commit>..HEAD -- src/scheduler.ts src/ranks.ts src/play.ts src/visit.ts src/learning.ts src/progress.ts` is empty.
 
 **Browser check** (Playwright from `/Users/ryan/recursive/simulated-user/node_modules/playwright/index.mjs`, script `$(git rev-parse --git-common-dir)/orchestrator/step07b-qa.mjs`, untracked; against `npm run preview` after `npm run build`; mobile Chromium Pixel 7 and WebKit iPhone 13; viewports 390 × 844 and 320 × 568; reduced motion on and off; fixture saves seeded through `localStorage`):
-- A fresh-ish save (雨 uncleared): draw 雨 in model order, 「せんせいに みせる」 with a score ≥ 50 → panel appears with 「雨 D クリア！」 and 「よく かけたね！」, the badge shows the letter D, the confetti layer exists (motion allowed) with about 24 children and is gone within 2.5 s.
+- A fresh-ish save (雨 uncleared): draw 雨 in model order, 「先生に 見せる」 with a score ≥ 50 → panel appears with 「雨 D クリア！」 and 「よく 書けたね！」, the badge shows the letter D, the confetti layer exists (motion allowed) with about 24 children and is gone within 2.5 s.
 - With `prefers-reduced-motion: reduce`: no confetti children, badge `animationName` is `none`, panel present.
 - The `AudioContext` cue: stub `AudioContext` in the page (count `createOscillator` calls) → four oscillators when sound is on; zero when `kanji-no-sanpo:sound` is `off` (toggle with the 「おと」 button); panel and badge identical both ways.
 - Three buttons present, each ≥ 44 px tall and wide, no horizontal scroll at 320 and 390, panel does not push the page; buttons reachable by keyboard; `Escape` closes it.
-- もうすこし れんしゅう: panel gone, ink and result still on the sheet, `srs.done` unchanged in `localStorage`, 「せんせいに みせる」 still works.
+- もうすこし れんしゅう: panel gone, ink and result still on the sheet, `srs.done` unchanged in `localStorage`, 「先生に 見せる」 still works.
 - つぎへ: toast and next card; `srs.cards["雨:order"].lastDay` is today and `srs.done` +1.
 - 字の かべを 見る: wall opens, 雨 cell shows rank D, focus on the 雨 cell, `srs.done` +1; reload → desk resumes sensibly (the next card, since the visit was committed).
 - なぞり cap: with 土 at `{ cleared: 2, best: 0 }`, a なぞり check ≥ 92 shows the cap hint and no panel; switching to おてほん and checking the same sheet stays capped (PD3); after あたらしい かみ, a sheet written in おてほん checking ≥ 73 shows 「土 B クリア！」.
 - `write` card (step 06): a correct clear shows the panel; the target kanji is in the DOM only because the correct view shows it; before the check the DOM has none of it.
-- Focus visit from the wall (土): panel buttons read 「‹ かべに もどる」, もうすこし れんしゅう, 「おけいこに もどる ›」.
+- Focus visit from the wall (土): panel buttons read 「‹ 壁に 戻る」, もうすこし れんしゅう, 「おけいこに 戻る ›」.
 - Screenshots of the panel at both sizes (light and dark) saved next to the script.
 
 ## 6. Completion criteria

@@ -22,14 +22,14 @@ The conversion is not part of `npm run build`. Its output is committed.
 
 | KanjiVG type (first character of `kvg:type`) | Line |
 | --- | --- |
-| ㇐ | 「{n}かくめの よこせんを たしかめよう。」 |
-| ㇑ | 「{n}かくめを まっすぐ したへ。」 |
-| ㇒ | 「{n}かくめは、ひだりしたへ はらおう。」 |
-| ㇏ | 「{n}かくめは、みぎしたへ はらおう。」 |
-| ㇔ | 「{n}かくめの てんの ばしょを たしかめよう。」 |
-| ㇕ ㇆ ㇗ ㇙ ㇇ ㇖ ㇄ ㇅ (turns) | 「{n}かくめは、まがる ところを たしかめよう。」 |
-| ㇚ ㇟ ㇁ (hooks) | 「{n}かくめは、おわりで はねよう。」 |
-| other | 「{n}かくめを おてほんと くらべてみよう。」 |
+| ㇐ | 「{n}画目(かくめ)の 横線(よこせん)を 確(たし)かめよう。」 |
+| ㇑ | 「{n}画目(かくめ)を まっすぐ 下(した)へ。」 |
+| ㇒ | 「{n}画目(かくめ)は、左下(ひだりした)へ はらおう。」 |
+| ㇏ | 「{n}画目(かくめ)は、右下(みぎした)へ はらおう。」 |
+| ㇔ | 「{n}画目(かくめ)の 点(てん)の 場所(ばしょ)を 確(たし)かめよう。」 |
+| ㇕ ㇆ ㇗ ㇙ ㇇ ㇖ ㇄ ㇅ (turns) | 「{n}画目(かくめ)は、曲(ま)がる ところを 確(たし)かめよう。」 |
+| ㇚ ㇟ ㇁ (hooks) | 「{n}画目(かくめ)は、終(お)わりで はねよう。」 |
+| other | 「{n}画目(かくめ)を お手本(てほん)と 比(くら)べてみよう。」 |
 
   `{n}` is the 1-based stroke number in ASCII digits as the design shows. Some `kvg:type` values carry a suffix (for example `㇔/㇀` or `㇐a`); only the first character decides.
 - **Stroke-order review.** Each derived guide starts `reviewStatus: "provisional"`. A reviewer (the user, outside this step) checks the order against the standard school order that 漢検 marks (e.g. 右 starts with ノ, 左 with 一; 上 starts with the vertical) and sets `approved`. `content:release-check` lists every served guide that is not approved.

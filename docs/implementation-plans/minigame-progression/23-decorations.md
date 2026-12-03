@@ -4,22 +4,22 @@
 
 ## 1. Identity and objective
 
-**Step 23 (slice 4).** Let the player place owned decorations (かかし, ちょうちん, たぬきの おきもの, はなまるの ちょうちん) in an empty garden plot cell or at one of three house-front spots, move them, and put them away. Placed front-spot decorations are drawn in the garden scene art. After this step the garden board shows decoration cells, digging is blocked under a decoration, もちもの marks placed items 「かざっている」, and every placement is one save that survives reload and a second tab.
+**Step 23 (slice 4).** Let the player place owned decorations (かかし, ちょうちん, たぬきの おきもの, はなまるの ちょうちん) in an empty garden plot cell or at one of three house-front spots, move them, and put them away. Placed front-spot decorations are drawn in the garden scene art. After this step the garden board shows decoration cells, digging is blocked under a decoration, もちもの marks placed items 「飾っている」, and every placement is one save that survives reload and a second tab.
 
 ## 2. Requirements and context
 
 - **R22 (decoration part).** Decorations (the かかし and others) are placed in an empty plot cell or one of three spots in front of the house, and can be moved or put away freely. No tool is needed to move decorations.
 - **§4.5 Decorations.**
-  - 「かざる」 on an empty cell opens a picker of **unplaced** owned decorations (art, name in ruby). Choosing one places it in that cell.
-  - Three fixed **house-front spots** sit in the garden scene: げんかんの よこ (`door`), ポストの よこ (`post`), へいの まえ (`fence`). They appear as small dashed outlines in the scene **only in placement mode**, each a 44 × 44 px button with its Japanese name as accessible name.
+  - 「飾る」 on an empty cell opens a picker of **unplaced** owned decorations (art, name in ruby). Choosing one places it in that cell.
+  - Three fixed **house-front spots** sit in the garden scene: 玄関の 横 (`door`), ポストの 横 (`post`), 塀の 前 (`fence`). They appear as small dashed outlines in the scene **only in placement mode**, each a 44 × 44 px button with its Japanese name as accessible name.
   - Placed at a front spot, the decoration is drawn in the garden scene art (part of the house the player sees on every garden visit).
-  - 「うごかす」 lets the player choose any free cell or free front spot; 「しまう」 returns it to もちもの.
-- **§4.4 cell table.** An empty cell offers 「あなを ほる」 and 「かざる」 (when at least one owned decoration is unplaced). A decoration cell shows its name under its sprite and offers 「うごかす」, 「しまう」. Cell status line uses `{n}ばん：{状態}` (state = the decoration's name).
+  - 「動かす」 lets the player choose any free cell or free front spot; 「しまう」 returns it to もちもの.
+- **§4.4 cell table.** An empty cell offers 「穴を 掘る」 and 「飾る」 (when at least one owned decoration is unplaced). A decoration cell shows its name under its sprite and offers 「動かす」, 「しまう」. Cell status line uses `{n}ばん：{状態}` (state = the decoration's name).
 - **Placement invariant (§5.7).** A decoration appears at most once across `placements` (garden + front), only if owned; a cell with a placed decoration has no plot, and `dig` is refused there.
-- **もちもの (§4.4).** The かざり section lists owned decorations, with 「かざっている」 when placed.
+- **もちもの (§4.4).** The かざり section lists owned decorations, with 「飾っている」 when placed.
 - **AC10 (decoration part).** A decoration placed in cell 3 blocks digging there until moved; one placed at the door shows in the garden scene.
 - **A4.** Decorations are unique and placed only in the garden grid or the three house-front spots; other neighbourhood places come later through `placements[place]`.
-- **Copy (§A.4, provisional, copy exactly):** かざる ・ うごかす ・ しまう ・ げんかんの よこ ・ ポストの よこ ・ へいの まえ; item names かかし ・ ちょうちん ・ たぬきの おきもの ・ はなまるの ちょうちん; もちもの かざっている. Planner default PD15: any missing art uses a labelled placeholder sprite checked by `sprites:check`.
+- **Copy (§A.4, provisional, copy exactly; ruby via `ruby()`):** 飾(かざ)る ・ 動(うご)かす ・ しまう ・ 玄関(げんかん)の 横(よこ) ・ ポストの 横(よこ) ・ 塀(へい)の 前(まえ); item names かかし ・ ちょうちん ・ たぬきの 置物(おきもの) ・ 花丸(はなまる)の ちょうちん; 持(も)ち物(もの) 飾(かざ)っている. Planner default PD15: any missing art uses a labelled placeholder sprite checked by `sprites:check`.
 - **Shared constraints (index).** Japanese UI with ruby via `ruby()`; tap targets ≥ 44 px; 320 × 568 and 390 × 844 with no horizontal scroll; instant state changes under `prefers-reduced-motion: reduce`; every swipe has a button (placement is tap-only); one `saveUnlessBehind` write per action through `persist()`; `rewards.ts` is the only writer of `placements`; pure modules import no DOM; `trial.ts` untouched.
 
 ## 3. Dependencies and prerequisites
@@ -94,20 +94,20 @@ If step 16 already declared `FrontSpot` in `progress.ts`, export it from one pla
 
 - `place` returns false (and changes nothing) when: the decoration is not owned; the cell is outside 0–11; the cell has a plot; the cell or front spot already holds a **different** decoration. Otherwise it removes the decoration from any current spot and puts it in the new one (a move), returning true. Placing at its current spot is a no-op returning false.
 - `unplace` removes it from wherever it is; false when not placed.
-- Placing never changes `inventory` (placed items stay owned; もちもの derives 「かざっている」 from `placements`).
+- Placing never changes `inventory` (placed items stay owned; もちもの derives 「飾っている」 from `placements`).
 - Helper (exported or local, engineer's choice): `placedAt(p, spot)` and `spotOf(p, id)`.
 - Garden actions: every `dig` call passes `blocked = p.placements.garden[cell] !== undefined`; `move` (trowel) and the sprinkler never touch decoration cells.
 - Load validation: unknown decoration IDs are dropped by `sanitize` (existing rule); a placement of a decoration not owned, a duplicate placement, or a placement on a cell with a plot is dropped on load rather than rejecting the save (sanitize, not validate). Add tests.
 
 ### UI (`src/garden-view.ts`, `src/neighborhood.ts`, CSS)
 
-- Empty cell action row: 「あなを ほる」 and, when an owned decoration is unplaced, 「かざる」. 「かざる」 opens a picker sheet (same pattern as the seed picker) of unplaced decorations: sprite, ruby name, ≥ 44 px rows, 「やめる」. Choosing places it and closes the picker.
-- Decoration cell: decoration sprite (24 × 32 drawn to fit the cell), name label, `aria-label` 「{n}ばん：{name}」; action row 「うごかす」, 「しまう」. Tapping a decoration cell selects it like any cell.
-- 「うごかす」 enters **placement mode** (like the trowel move mode): status 「どこに うつす？」 (reuse §A.4 trowel copy), free cells get a dashed outline, the three front-spot buttons appear in the scene, action row shows 「やめる」. Tapping a free cell or free spot places it there; anything else does nothing; 「やめる」 exits.
-- House-front placement: also reachable from 「かざる」? Default: the かざる picker places in the selected cell; to put a decoration at a front spot, the player places it then uses 「うごかす」, **or** the picker offers the three front spots when opened from a placed decoration. Keep to the design: front spots are targets of placement mode only. Additionally, when the player has unplaced decorations and no free cell, 「うごかす」 is the route; document any further shortcut in the execution record.
-- Front spots in the scene: `renderPlace("garden")` draws each placed front decoration as an `image()` at its spot (CSS classes `scene-deco scene-deco-door|post|fence`, positioned to sit beside the door, beside the post, in front of the fence). In placement mode, empty spots render as `<button type="button" class="front-spot" data-front="door">` with a dashed outline, 44 × 44 px, accessible names げんかんの よこ / ポストの よこ / へいの まえ. The scene must expose a way for `garden-view.ts` to request placement mode rendering (for example a `renderPlace` option or a `neighborhood.setPlacementMode(on)` export — engineer's choice; record the export in the execution record). Scene buttons must not be covered by other scene elements and must fit at 320 px.
+- Empty cell action row: 「穴を 掘る」 and, when an owned decoration is unplaced, 「飾る」. 「飾る」 opens a picker sheet (same pattern as the seed picker) of unplaced decorations: sprite, ruby name, ≥ 44 px rows, 「やめる」. Choosing places it and closes the picker.
+- Decoration cell: decoration sprite (24 × 32 drawn to fit the cell), name label, `aria-label` 「{n}番：{name}」; action row 「動かす」, 「しまう」. Tapping a decoration cell selects it like any cell.
+- 「動かす」 enters **placement mode** (like the trowel move mode): status 「どこに 移す？」 (reuse §A.4 trowel copy), free cells get a dashed outline, the three front-spot buttons appear in the scene, action row shows 「やめる」. Tapping a free cell or free spot places it there; anything else does nothing; 「やめる」 exits.
+- House-front placement: also reachable from 「飾る」? Default: the かざる picker places in the selected cell; to put a decoration at a front spot, the player places it then uses 「動かす」, **or** the picker offers the three front spots when opened from a placed decoration. Keep to the design: front spots are targets of placement mode only. Additionally, when the player has unplaced decorations and no free cell, 「動かす」 is the route; document any further shortcut in the execution record.
+- Front spots in the scene: `renderPlace("garden")` draws each placed front decoration as an `image()` at its spot (CSS classes `scene-deco scene-deco-door|post|fence`, positioned to sit beside the door, beside the post, in front of the fence). In placement mode, empty spots render as `<button type="button" class="front-spot" data-front="door">` with a dashed outline, 44 × 44 px, accessible names 玄関の 横 / ポストの 横 / 塀の 前. The scene must expose a way for `garden-view.ts` to request placement mode rendering (for example a `renderPlace` option or a `neighborhood.setPlacementMode(on)` export — engineer's choice; record the export in the execution record). Scene buttons must not be covered by other scene elements and must fit at 320 px.
 - 「しまう」 calls `unplace`; the cell becomes empty.
-- もちもの かざり section: each owned decoration with 「かざっている」 when `spotOf` is non-null.
+- もちもの かざり section: each owned decoration with 「飾っている」 when `spotOf` is non-null.
 - Every action is one `persist()`. Reduced motion: no placement animation beyond an instant change.
 - Placement mode and selection are not saved; reload returns to normal mode.
 
@@ -143,16 +143,16 @@ $R run --label "23 engineer" -- npm run content:check
 ```
 
 **Browser check** (Playwright, script under `$(git rev-parse --git-common-dir)/orchestrator/step23-qa.mjs`, mobile Chromium Pixel 7 and WebKit iPhone 13, 390 × 844 and 320 × 568, reduced motion on and off, against `npm run preview` after `npm run build`; seed a v5 save owning かかし and ちょうちん):
-- Empty cell 3 → 「かざる」 → かかし → cell shows かかし; 「あなを ほる」 is absent for cell 3; reload keeps it.
-- 「うごかす」 → front spots appear as 44 px buttons in the scene → choose げんかんの よこ → the scene draws かかし by the door; cell 3 is empty and diggable.
-- 「しまう」 from the board (after moving back to a cell) empties it; もちもの shows かかし without 「かざっている」, then with it after re-placing.
+- Empty cell 3 → 「飾る」 → かかし → cell shows かかし; 「穴を 掘る」 is absent for cell 3; reload keeps it.
+- 「動かす」 → front spots appear as 44 px buttons in the scene → choose 玄関の 横 → the scene draws かかし by the door; cell 3 is empty and diggable.
+- 「しまう」 from the board (after moving back to a cell) empties it; もちもの shows かかし without 「飾っている」, then with it after re-placing.
 - 「やめる」 exits placement mode; no horizontal scroll; screenshot each viewport.
 Stop the preview server afterwards.
 
 ## 6. Completion criteria
 
 - [ ] `place`, `unplace`, `FrontSpot`, `Spot` exported from `rewards.ts` exactly as in C13.
-- [ ] Decoration cells, かざる picker, placement mode with front spots, scene drawing, しまう and もちもの 「かざっている」 work as above.
+- [ ] Decoration cells, かざる picker, placement mode with front spots, scene drawing, しまう and もちもの 「飾っている」 work as above.
 - [ ] Digging, trowel moves and the sprinkler respect decoration cells; load sanitizing keeps the invariant.
 - [ ] Decoration sprites added and built; `sprites:check` passes.
 - [ ] All tests and commands pass (runlog IDs recorded); browser check passes on both engines and viewports.

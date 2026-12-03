@@ -9,13 +9,13 @@
 ## 2. Requirements and context
 
 - **R22 (tool parts).** The スプリンクラー waters every plot that can take water today in one tap. The こて moves a plant to another empty plot. (Decoration placement is step 23.)
-- **§4.5 スプリンクラー.** When owned and at least one covered or growing plot has not been watered today, a button 「スプリンクラーで ぜんぶ 水やり」 appears above the board. One tap waters all of them: **covered plots become planted** (growing, as a normal `water` does), growing plots get `wateredOn = day`. It **skips seeded plots** (they would float) and **skips the opening plot while the opening scene is unfinished** (opening `planting`, and `sprout` while the sprout scene's watering-can note shows; during `sprout` the opening cell's own 「水を やる」 is the scene's puddle retry, §4.4 step 7). Feedback: 「{n}つの はたけに 水を あげたよ。」. The button is absent when the count would be 0.
-- **§4.5 こて.** On a growing or ripe plot, 「うえかえる」 enters move mode: the status line says 「どこに うつす？」, empty cells get a dashed outline, and the action row shows only 「やめる」. Tapping an empty, unblocked cell moves the plant with its stage, dates (`plantedOn`, `wateredOn`, `grewOn`), growth and watered state. Tapping anything else does nothing. 「やめる」 leaves move mode with no change. The trowel is granted, never sold.
-- **§4.4 edge cases.** The opening plot cannot be moved until `opening === "delivered"` (「うえかえる」 hidden or disabled on it before then). A full board's status line 「あいている ところが ないよ。しゅうかく するか、こてで うごかそう。」 already exists (step 17); with no empty cell, 「うえかえる」 is disabled. A cell with a placed decoration is not empty (blocks the move target); step 23 places decorations, so treat `placements.garden[cell]` as blocking now.
-- **§4.4 cell action table.** 「うえかえる」 appears (with こて owned) on growing (watered or not today) and ripe plots.
+- **§4.5 スプリンクラー.** When owned and at least one covered or growing plot has not been watered today, a button 「スプリンクラーで 全部 水やり」 appears above the board. One tap waters all of them: **covered plots become planted** (growing, as a normal `water` does), growing plots get `wateredOn = day`. It **skips seeded plots** (they would float) and **skips the opening plot while the opening scene is unfinished** (opening `planting`, and `sprout` while the sprout scene's watering-can note shows; during `sprout` the opening cell's own 「水を やる」 is the scene's puddle retry, §4.4 step 7). Feedback: 「{n}つの 畑に 水を あげたよ。」. The button is absent when the count would be 0.
+- **§4.5 こて.** On a growing or ripe plot, 「植え替える」 enters move mode: the status line says 「どこに 移す？」, empty cells get a dashed outline, and the action row shows only 「やめる」. Tapping an empty, unblocked cell moves the plant with its stage, dates (`plantedOn`, `wateredOn`, `grewOn`), growth and watered state. Tapping anything else does nothing. 「やめる」 leaves move mode with no change. The trowel is granted, never sold.
+- **§4.4 edge cases.** The opening plot cannot be moved until `opening === "delivered"` (「植え替える」 hidden or disabled on it before then). A full board's status line 「空いている ところが ないよ。収穫 するか、こてで 動かそう。」 already exists (step 17); with no empty cell, 「植え替える」 is disabled. A cell with a placed decoration is not empty (blocks the move target); step 23 places decorations, so treat `placements.garden[cell]` as blocking now.
+- **§4.4 cell action table.** 「植え替える」 appears (with こて owned) on growing (watered or not today) and ripe plots.
 - **AC10 (tool parts).** With the sprinkler, one tap waters all covered and growing plots not watered today and skips the opening plot while the opening is unfinished. The trowel moves a plant with its stage and dates intact.
 - **Two tabs.** Each tap is one `persist()` (`saveUnlessBehind`). `waterAll` and `move` raise no monotonic counter; existing `isBehind` rules (grants, wallet, `srs.done`, `garden.sown`, `garden.harvested`) still apply. No new save fields.
-- **Copy (§A.4, `provisional`, copy exactly):** 「スプリンクラーで ぜんぶ 水(みず)やり」, 「{n}つの はたけに 水(みず)を あげたよ。」, 「どこに うつす？」, 「やめる」, 「うえかえる」 (§A.3). Ruby via `ruby()`.
+- **Copy (§A.4, `provisional`, copy exactly):** 「スプリンクラーで 全部(ぜんぶ) 水(みず)やり」, 「{n}つの 畑(はたけ)に 水(みず)を あげたよ。」, 「どこに 移す？」, 「やめる」, 「植え替える」 (§A.3). Ruby via `ruby()`.
 - **Art (§5.10).** Tools: sprinkler, trowel, watering-can icon, in `art/*.sprite.toml`, nearest-neighbour, drawn at cell or もちもの size. Step 21 may have added a placeholder sprinkler for the shop row (PD15); replace it with the real sprite here if so.
 
 ## 3. Dependencies and prerequisites
@@ -75,9 +75,9 @@ export type FrontSpot = "door" | "post" | "fence";
 
 ### UI (`src/garden-view.ts`)
 
-- Sprinkler button above the board, only when `owns(p, "sprinkler")` and `waterAll` would water ≥ 1. Tap → `waterAll`, `persist()` once, re-render, status 「{n}つの はたけに 水を あげたよ。」, short droplet shimmer per watered cell (instant with reduced motion). Guard double taps (the second tap finds count 0 and does nothing).
-- 「うえかえる」 on growing/ripe plots when the trowel is owned (hidden without it; disabled with no empty cell or on the locked opening plot). Move mode is transient view state (not saved; a reload or day change leaves it): status 「どこに うつす？」, empty unblocked cells get a dashed outline and remain buttons ≥ 44 px, other cells are inert (`aria-disabled`), action row shows only 「やめる」. Tapping a valid cell → `move`, `persist()` once, exit move mode, select the destination. Keyboard: cells stay focusable buttons; Escape acts as 「やめる」.
-- Accessible names: the dashed state must not be colour/outline only; append e.g. 「、ここに うつせる」 to empty-cell names in move mode (plan copy, provisional, record it in the execution record).
+- Sprinkler button above the board, only when `owns(p, "sprinkler")` and `waterAll` would water ≥ 1. Tap → `waterAll`, `persist()` once, re-render, status 「{n}つの 畑に 水を あげたよ。」, short droplet shimmer per watered cell (instant with reduced motion). Guard double taps (the second tap finds count 0 and does nothing).
+- 「植え替える」 on growing/ripe plots when the trowel is owned (hidden without it; disabled with no empty cell or on the locked opening plot). Move mode is transient view state (not saved; a reload or day change leaves it): status 「どこに 移す？」, empty unblocked cells get a dashed outline and remain buttons ≥ 44 px, other cells are inert (`aria-disabled`), action row shows only 「やめる」. Tapping a valid cell → `move`, `persist()` once, exit move mode, select the destination. Keyboard: cells stay focusable buttons; Escape acts as 「やめる」.
+- Accessible names: the dashed state must not be colour/outline only; append e.g. 「、ここに 移せる」 to empty-cell names in move mode (plan copy, provisional, record it in the execution record).
 - While the sprout scene note shows, the opening cell's own 「水を やる」 remains the scene's puddle retry (unchanged from step 17).
 
 ### Art
@@ -112,8 +112,8 @@ $R run --label "22 engineer" -- npm run build
 **Browser check** (Playwright from `/Users/ryan/recursive/simulated-user/node_modules/playwright/index.mjs`, script under `$(git rev-parse --git-common-dir)/orchestrator/step22-qa.mjs`, against `npm run preview` after `npm run build`; mobile Chromium Pixel 7 and WebKit iPhone 13; 390 × 844 and 320 × 568; reduced motion on and off). Seed a v5 save in `localStorage["kanji-no-sanpo:save"]` with the sprinkler and trowel owned, `opening: "delivered"`, plots: covered, growing-unwatered, growing-watered-today, seeded, ripe. Check:
 - The sprinkler button shows; one tap → status 「2つの はたけに 水を あげたよ。」 (the counts from the fixture), the button disappears, reload keeps the watered state; a double tap waters once.
 - With `opening: "sprout"` and the opening plot unwatered, the sprinkler skips it.
-- 「うえかえる」 on the ripe plot → 「どこに うつす？」, dashed empty cells, only 「やめる」; tapping an occupied cell does nothing; tapping an empty cell moves the plant (same sprite and label), persisted after reload. 「やめる」 cancels with no change.
-- No sprinkler button and no 「うえかえる」 when the tools are not owned.
+- 「植え替える」 on the ripe plot → 「どこに 移す？」, dashed empty cells, only 「やめる」; tapping an occupied cell does nothing; tapping an empty cell moves the plant (same sprite and label), persisted after reload. 「やめる」 cancels with no change.
+- No sprinkler button and no 「植え替える」 when the tools are not owned.
 - No horizontal scroll; tap targets ≥ 44 px; no page errors. Stop the server.
 
 ## 6. Completion criteria

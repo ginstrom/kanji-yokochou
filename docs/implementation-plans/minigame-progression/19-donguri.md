@@ -103,7 +103,7 @@ export function balance(p: Progress): number;                                   
   `rewards.ts` imports only types from `garden.ts` (no runtime cycle); `garden.ts` may import `rewards.ts`. Check whether step 15 already returns `acorns` for `rank:` IDs from `grantSpec` and adds them to `wallet.earned` in `grant`; if not, add it here (the spec's `acorns` = `rates.rank[R]`, items `[]`, line `null`).
 
 - **Step 14/16–18, contract C12 (consumed):** `mountGarden(actions, deps: GardenViewDeps): GardenView`; deps may be extended additively (for example a `reducedMotion` or balance renderer). Step 18's `harvest(p, cell, day): Seed | null` (C14) and the harvest line in the garden view.
-- **Step 05–07 (consumed):** `src/minigames/shuji.ts` desk with the queue line 「きょう あと {n}まい ・ あたらしい {m}」, the つぎへ toast (「また すぐ でるよ」 / 「あした また」 / 「{n}日ご に また」) and the rank clear toast 「{字} {R} クリア！」 (C15).
+- **Step 05–07 (consumed):** `src/minigames/shuji.ts` desk with the queue line 「今日は あと {n}枚 ・ 新しい 字 {m}」, the つぎへ toast (「また すぐ 出るよ」 / 「明日 また 出るよ」 / 「{n}日後に また 出るよ」) and the rank clear toast 「{字} {R} クリア！」 (C15).
 
 **Existing code to inspect first:** `src/rewards.ts`, `src/catalog.ts`, `src/play.ts`, `src/minigames/shuji.ts`, `src/brush-desk.ts`, `src/garden-view.ts`, `src/garden.ts` (`harvest`), `src/progress.ts` (`isBehind`, wallet validator), `art/` and `npm run sprites`.
 
