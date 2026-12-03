@@ -102,3 +102,12 @@ Examples of strings that break the rules today: 「つづきから あそべる�
 
 ## 7. Execution record
 
+
+**Engineer (opus).** Baseline `npm test` #1550 (1274). Red: `copy-check.test.ts` against the unchanged files, #1551 (92 runs found, matching the inventory). Green: `npm test` #1552 (1284 tests), `npm run check` #1553, `npm run build` #1554, `npm run content:check` #1555; `content:release-check` #1556 exits 1 listing unserved provisional content (expected). Browser QA `onboarding-step08-qa.mjs` 376/376 on Chromium (Pixel 7) and WebKit (iPhone 13, preflight passed) at 320 × 568 and 390 × 844, furigana on and off, reduced motion on (#1559; #1558 was an earlier run with a wrong review fixture). Evidence and the generated fixtures: `.git/orchestrator/reports/player-onboarding/step08/`. Preview ran on port 4180 and was stopped.
+
+- **Appendix B** (design section B): B.0 carried review items, B.1 notation and the strings kept on purpose, B.2 has 118 `provisional` rows (quests 38, trial-view 44, main 36), and B.3 lists 10 lines flagged for the reviewer.
+- **Copy check** `src/copy-check.test.ts`: it parses the source with the TypeScript compiler API, so comments, imports and `ruby()` arguments are never scanned. A removed `${…}` or tag ends a run (it stands for a word); without this, the §A.6 lines would fail. Allow-list entries match whole runs exactly. There are 32 entries, each with a reason, and a test fails on any unused entry. A rule at 6 hiragana also flags ordinary grammar (「を もらったよ」, 「～ておいたよ」), so most entries are particles and endings.
+- **Setters**: strings that now hold ruby are set with `innerHTML` (save status, scene retry feedback). In `neighborhood.ts` (a step 09 file), `speak()` and the notebook headings, fold summaries and empty line moved to `innerHTML`; only static strings pass through them. No wording changed there.
+- **trial-view**: `copy` is exported as `trialCopy`. Attribute text sits in `trialCopy.aria` (bare kanji). This fixes the collar ceremony `aria-label`, whose ruby markup used to break the attribute. A test keeps the chrome of read and write cards free of the trial's target kanji (雨 土 水 休 赤 白), because the trial has no write mask.
+- Kept: the `window.confirm` text, あり / なし, the §A.6 copy, and the names むぎ and ペンキやさん. Learning content and scene notes are untouched.
+- For step 09: index.html chrome (the 手帳 button's icon overflows its content box by 3 px; this was already so and is not a layout break), and `curriculum-items.ts` result lines are still in kana (out of scope).

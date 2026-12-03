@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { openingGarden } from "./test-support/fixtures/gardens";
-import { beginTrial, hintTiles, retryChoice, pipStates, resultRows, taskStamp, trialScreenFor, uncertainChoices, usedTiles } from "./trial-view";
+import { beginTrial, hintTiles, retryChoice, pipStates, resultRows, taskStamp, trialCopy, trialScreenFor, uncertainChoices, usedTiles } from "./trial-view";
+import { items } from "./curriculum-items";
+import { plainText } from "./minigames/mask";
 import { answerItem, currentItem, deferItem, emptyPending, finishRun, giveUpUnclear, retryWriting, startErrand, startRun } from "./trial";
 import type { TrialRun } from "./trial";
 import { newProgress } from "./progress";
@@ -280,5 +282,49 @@ describe("hintTiles", () => {
 
   it("is null once the whole answer is in place", () => {
     expect(hintTiles("あめ", ["あ", "め"])).toBeNull();
+  });
+});
+
+describe("trialCopy (player-onboarding step 08, design §A and appendix B)", () => {
+  const kanji = /\p{Script=Han}/u;
+  const { aria, ...visible } = trialCopy;
+  const texts = (value: unknown): string[] =>
+    typeof value === "string" ? [value]
+      : typeof value === "function" ? [String((value as (n: number) => unknown)(3))]
+        : Array.isArray(value) || (value && typeof value === "object") ? Object.values(value as object).flatMap(texts) : [];
+
+  it("puts ruby on every kanji of visible copy, through ruby() only", () => {
+    for (const html of texts(visible)) {
+      expect(html.replace(/<ruby>.*?<\/ruby>/g, ""), html).not.toMatch(kanji);
+      expect(html, html).not.toMatch(/<rt>/);
+    }
+  });
+
+  it("keeps attribute text bare: no markup, no reading (R13)", () => {
+    for (const label of texts(aria)) expect(label, label).not.toMatch(/[<>"]/);
+    expect(aria.collar).toBe("10級の 首輪");
+    expect(aria.pips(8, 3)).toBe("8問の うち 3問 終わったよ");
+    expect(aria.mine).toBe(plainText(trialCopy.mine));
+    expect(aria.model).toBe(plainText(trialCopy.model));
+  });
+
+  // Errands only ever practise the trial's own kanji (or 雨・土・水), so the trial pool holds every reachable target.
+  it("never shows a read or write target kanji in the chrome of a read or write card (the trial has no mask)", () => {
+    const targets = new Set(Object.values(items).filter((item) => item.pool === "trial").flatMap((item) =>
+      item.task === "write" ? [item.answer] : item.task === "read" ? [...item.term].filter((c) => kanji.test(c)) : []));
+    expect(targets.size).toBeGreaterThan(0);
+    const chrome = [
+      trialCopy.title, trialCopy.homeworkTitle, trialCopy.submit, trialCopy.erase, trialCopy.undo, trialCopy.rewrite,
+      trialCopy.retry, trialCopy.defer, trialCopy.next, trialCopy.emptyAnswer, trialCopy.hint, trialCopy.peek,
+      trialCopy.trace, trialCopy.again, aria.sheet, aria.answer, aria.tiles, aria.numbers, aria.pips(8, 3),
+    ].map(plainText).join("");
+    expect([...targets].filter((k) => chrome.includes(k))).toEqual([]);
+  });
+
+  it("holds the appendix B wording", () => {
+    expect(plainText(trialCopy.title)).toBe("町の おためし（10級）");
+    expect(plainText(trialCopy.intro)).toBe("町の おためしだよ。8問 あるけど、途中で やめても 大丈夫。");
+    expect(plainText(trialCopy.orderAnswer(2))).toBe("答え：2画目");
+    expect(Object.values(trialCopy.rows).map(plainText)).toEqual(["読み", "書き", "書き順", "画数"]);
   });
 });

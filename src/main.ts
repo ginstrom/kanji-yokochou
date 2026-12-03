@@ -81,8 +81,9 @@ const soundKey = "kanji-no-sanpo:sound";
 const params = new URLSearchParams(location.search);
 const testEnabled = params.has("playtest");
 let previewRank = testEnabled && params.get("rank") === "9";
-const unreadableMessage = "きろくを よめなかったよ。まえの きろくは のこして あるよ。";
-const trialResetMessage = "おためしを はじめから にしたよ。";
+const unreadableMessage = `${ruby("記録", "きろく")}を ${ruby("読", "よ")}めなかったよ。${ruby("前", "まえ")}の ${ruby("記録", "きろく")}は ${ruby("残", "のこ")}して あるよ。`;
+const trialResetMessage = "おためしを はじめから に したよ。";
+const saveFailedMessage = `${ruby("記録", "きろく")} できなかったよ。`;
 // Player-onboarding design §A.6 (provisional): the stored save was older or broken, so a fresh game started (PD8).
 const resetMessage = `${ruby("前", "まえ")}の ${ruby("記録", "きろく")}は ${ruby("使", "つか")}えないので、はじめから に したよ。`;
 const progressKey = testEnabled ? playtestSaveKey : saveKey;
@@ -107,7 +108,7 @@ try {
   if (loaded.reset) saveStatus.innerHTML = resetMessage;
 } catch (error) {
   // Only a save from newer code throws: it stays untouched and every write is refused. Anything else is a bug.
-  saveStatus.textContent = error instanceof NewerSaveError ? unreadableMessage : "きろく できなかったよ。";
+  saveStatus.innerHTML = error instanceof NewerSaveError ? unreadableMessage : saveFailedMessage;
 }
 try {
   showFurigana = localStorage.getItem(furiganaKey) !== "off";
@@ -269,7 +270,7 @@ function renderSound(): void {
 }
 
 function showSaveStatus(): void {
-  saveStatus.textContent = progress.garden.opening === "choose" ? "" : "つづきから あそべるよ。";
+  saveStatus.innerHTML = progress.garden.opening === "choose" ? "" : `${ruby("続", "つづ")}きから ${ruby("遊", "あそ")}べるよ。`;
 }
 
 // Content changed under an active trial run: save the sanitized progress once so the message does not recur.
@@ -302,7 +303,7 @@ function persist(force = false): boolean {
     maskChrome();
     return true;
   } catch (error) {
-    saveStatus.textContent = error instanceof NewerSaveError ? unreadableMessage : "きろく できなかったよ。";
+    saveStatus.innerHTML = error instanceof NewerSaveError ? unreadableMessage : saveFailedMessage;
     return false;
   }
 }
@@ -387,49 +388,49 @@ function renderPark(id: SceneId | null): string {
   if (id === "parkClosed" || id === "parkInside") return choiceButtons(scenes[id].actions);
 
   if (progress.raincoat.earned) {
-    title.innerHTML = `${ruby("黄色", "きいろ")}いレインコート`;
+    title.innerHTML = `${ruby("黄色", "きいろ")}い レインコート`;
     const wearing = progress.raincoat.wearing;
     return `<div class="plot prize"><img width="72" height="72" src="${coatPup}" alt="">
-      <p>${wearing ? "レインコートを きたよ。" : "こうえんで レインコートを もらったよ。"}</p></div>
+      <p>${wearing ? `レインコートを ${ruby("着", "き")}たよ。` : `${ruby("公園", "こうえん")}で レインコートを もらったよ。`}</p></div>
       <div class="choices single"><button type="button" data-action="coat" aria-pressed="${wearing}">
-        ${wearing ? "レインコートを ぬぐ" : "レインコートを きる"}</button></div>`;
+        ${wearing ? `レインコートを ${ruby("脱", "ぬ")}ぐ` : `レインコートを ${ruby("着", "き")}る`}</button></div>`;
   }
 
   title.innerHTML = ruby("公園", "こうえん");
-  return '<p class="after-action">かごを いえに はこんだよ。つぎの ひに、また おしらせを みに こよう。</p>';
+  return `<p class="after-action">かごを ${ruby("家", "いえ")}に ${ruby("運", "はこ")}んだよ。${ruby("次", "つぎ")}の ${ruby("日", "ひ")}に、また お${ruby("知", "し")}らせを ${ruby("見", "み")}に ${ruby("来", "こ")}よう。</p>`;
 }
 
 function renderPaint(id: SceneId | null): string {
   if (id === "paint") return renderOrder(progress.paint);
 
   if (atLeast(chapter(), "9")) {
-    title.innerHTML = `${ruby("家", "うち")}のポスト`;
+    title.innerHTML = `${ruby("家", "うち")}の ポスト`;
     const { body, flower } = progress.mailbox;
-    return `<p class="intro">おうちの ポストを すきな いろに ぬろう。</p>
+    return `<p class="intro">おうちの ポストを ${ruby("好", "す")}きな ${ruby("色", "いろ")}に ぬろう。</p>
       ${renderMailbox(body, flower)}
-      <p class="shop-opened">となりの おみせが ひらいたよ。${ruby("地図", "ちず")}から いってみよう。</p>`;
+      <p class="shop-opened">${ruby("隣", "となり")}の お${ruby("店", "みせ")}が ${ruby("開", "ひら")}いたよ。${ruby("地図", "ちず")}から ${ruby("行", "い")}ってみよう。</p>`;
   }
 
   if (progress.painterPreview) {
-    title.innerHTML = `${ruby("隣", "となり")}のお${ruby("店", "みせ")}`;
+    title.innerHTML = `${ruby("隣", "となり")}の お${ruby("店", "みせ")}`;
     return `<div class="shop-sign">
-      <p>ペンキやさんが ここに くるよ。</p>
-      <p>10${ruby("級", "きゅう")}の しるしを もらったら、9${ruby("級", "きゅう")}の おみせが ひらくよ。</p>
-      </div><div class="choices single"><button type="button" data-action="preview">ポストに もどる</button></div>`;
+      <p>ペンキやさんが ここに ${ruby("来", "く")}るよ。</p>
+      <p>10${ruby("級", "きゅう")}の しるしを もらったら、9${ruby("級", "きゅう")}の お${ruby("店", "みせ")}が ${ruby("開", "ひら")}くよ。</p>
+      </div><div class="choices single"><button type="button" data-action="preview">ポストに ${ruby("戻", "もど")}る</button></div>`;
   }
 
-  title.innerHTML = `${ruby("家", "うち")}のポスト`;
+  title.innerHTML = `${ruby("家", "うち")}の ポスト`;
   const { body, flower } = progress.mailbox;
-  return `<p class="intro">おうちの ポストを すきな いろに ぬろう。</p>
+  return `<p class="intro">おうちの ポストを ${ruby("好", "す")}きな ${ruby("色", "いろ")}に ぬろう。</p>
     ${renderMailbox(body, flower)}
-    <div class="choices single"><button type="button" data-action="preview">となりの おみせを みる</button></div>`;
+    <div class="choices single"><button type="button" data-action="preview">${ruby("隣", "となり")}の お${ruby("店", "みせ")}を ${ruby("見", "み")}る</button></div>`;
 }
 
 function renderReview(): string {
   const id = progress.activeReview;
   if (!id) {
-    title.innerHTML = `${ruby("言葉", "ことば")}のメモ`;
-    return '<p class="after-action">きょうの メモは おしまい。また みに こよう。</p>';
+    title.innerHTML = `${ruby("言葉", "ことば")}の メモ`;
+    return `<p class="after-action">${ruby("今日", "きょう")}の メモは おしまい。また ${ruby("見", "み")}に ${ruby("来", "こ")}よう。</p>`;
   }
   const scene = scenes[id];
   return "order" in scene ? renderOrder(progress.reviewPaint) : choiceButtons(scene.actions);
@@ -503,7 +504,7 @@ function renderView(): void {
   if (greetingReplay !== null) {
     neighborhood.renderPlace("garden", rainy);
     renderNote(null);
-    title.innerHTML = `むぎとの${ruby("出会", "であ")}い`;
+    title.innerHTML = `むぎとの ${ruby("出会", "であ")}い`;
     actions.innerHTML = greetingCard(greetingReplay, true, pupName(progress));
     return;
   }
@@ -518,13 +519,13 @@ function renderView(): void {
     case "park": actions.innerHTML = renderPark(id); break;
     case "paint": actions.innerHTML = renderPaint(id); break;
     case "pond":
-      title.innerHTML = `${ruby("池", "いけ")}のほとり`;
-      actions.innerHTML = '<p class="intro">ちゃぷん。いけの はっぱが ゆれている。</p>';
+      title.innerHTML = `${ruby("池", "いけ")}の ほとり`;
+      actions.innerHTML = `<p class="intro">ちゃぷん。${ruby("池", "いけ")}の ${ruby("葉", "は")}っぱが ゆれている。</p>`;
       break;
     case "studio":
       title.innerHTML = `ペンキ${ruby("工房", "こうぼう")}`;
       actions.innerHTML = (progress.homeDoor === null
-        ? `<p class="painter-line"><span class="painter-name">ペンキやさん</span>「となりに ひっこして きたよ！ さいしょの おしごとは、きみの いえの ${ruby("戸", "と")}だね。」</p>` : "")
+        ? `<p class="painter-line"><span class="painter-name">ペンキやさん</span>「${ruby("隣", "となり")}に ${ruby("引", "ひ")}っ${ruby("越", "こ")}して きたよ！ ${ruby("最初", "さいしょ")}の お${ruby("仕事", "しごと")}は、きみの ${ruby("家", "いえ")}の ${ruby("戸", "と")}だね。」</p>` : "")
         + renderStudioDoor(progress.homeDoor, progress.homeDoor !== null);
       break;
     case "review": actions.innerHTML = renderReview(); break;
@@ -650,10 +651,10 @@ function talkToMugi(): void {
     return;
   }
   const replies = {
-    planting: "「たねの ふくろに メモを かいておいたよ。」",
-    planted: "「つぎの ひに、はたけを のぞいてね。」",
-    sprout: "「じょうろに あたらしい メモを むすんでおいたよ。」",
-    delivered: "「なえを とどけてくれて、ありがとう。」",
+    planting: `「${ruby("種", "たね")}の ${ruby("袋", "ふくろ")}に メモを ${ruby("書", "か")}いておいたよ。」`,
+    planted: `「${ruby("次", "つぎ")}の ${ruby("日", "ひ")}に、${ruby("畑", "はたけ")}を のぞいてね。」`,
+    sprout: `「じょうろに ${ruby("新", "あたら")}しい メモを ${ruby("結", "むす")}んでおいたよ。」`,
+    delivered: `「${ruby("苗", "なえ")}を ${ruby("届", "とど")}けてくれて、ありがとう。」`,
   };
   neighborhood.speak(replies[stage]);
   playSpeaker("mugi");
@@ -679,7 +680,7 @@ function complete(id: SceneId, message: string): void {
 function retry(id: SceneId, message: string): void {
   markAttempt(progress, id, "retried");
   persist();
-  feedback.textContent = message;
+  feedback.innerHTML = message;
 }
 
 function handleSceneAction(action: string, id: SceneId): void {
@@ -689,30 +690,30 @@ function handleSceneAction(action: string, id: SceneId): void {
   if ("order" in scene) {
     const paint = id === "paint" ? progress.paint : progress.reviewPaint;
     if (paint.door !== scene.order.door || paint.flower !== scene.order.flower || paint.count !== scene.order.count) {
-      retry(id, "おねがいの メモを もういちど みて、いろと かずを たしかめよう。");
+      retry(id, `お${ruby("願", "ねが")}いの メモを もう ${ruby("一度", "いちど")} ${ruby("見", "み")}て、${ruby("色", "いろ")}と ${ruby("数", "かず")}を ${ruby("確", "たし")}かめよう。`);
     } else {
-      complete(id, id === "paint" ? "ぴったり！ ペンキを わけて もらったよ。" : "おねがい どおりに ぬれたよ。");
+      complete(id, id === "paint" ? `ぴったり！ ペンキを ${ruby("分", "わ")}けて もらったよ。` : `お${ruby("願", "ねが")}い どおりに ぬれたよ。`);
     }
     return;
   }
 
   if (action !== scene.answer) {
-    if (id === "parkClosed" || id === "parkInside") retry(id, "おしらせを もういちど よんでみよう。");
-    else retry(id, "メモを もういちど よんでみよう。");
+    if (id === "parkClosed" || id === "parkInside") retry(id, `お${ruby("知", "し")}らせを もう ${ruby("一度", "いちど")} ${ruby("読", "よ")}んでみよう。`);
+    else retry(id, `メモを もう ${ruby("一度", "いちど")} ${ruby("読", "よ")}んでみよう。`);
     return;
   }
 
   if (id === "parkInside") {
     progress.raincoat = { earned: true, wearing: false };
-    complete(id, "みんなに あえたよ。きいろい レインコートを もらったよ。");
+    complete(id, `みんなに ${ruby("会", "あ")}えたよ。${ruby("黄色", "きいろ")}い レインコートを もらったよ。`);
   } else if (id === "parkClosed") {
     complete(id, "");
   } else if (progress.place === "review") {
     const replies = {
-      water: "はたけに みずを すこし あげたよ。",
-      leave: "じょうろは おいておいたよ。",
-      hall: "みんなに あえたよ。",
-      home: "かごを いえに はこんだよ。",
+      water: `${ruby("畑", "はたけ")}に ${ruby("水", "みず")}を ${ruby("少", "すこ")}し あげたよ。`,
+      leave: `じょうろは ${ruby("置", "お")}いておいたよ。`,
+      hall: `みんなに ${ruby("会", "あ")}えたよ。`,
+      home: `かごを ${ruby("家", "いえ")}に ${ruby("運", "はこ")}んだよ。`,
     };
     // The dry memo's 「水を やる」 waters the garden too; the wet memo's 「おいておく」 is rain, derived lazily from its evidence.
     if (id === "reviewDry" && action === "water") progress.garden = waterGrowing(progress.garden, day);
@@ -888,7 +889,7 @@ window.addEventListener("storage", (event) => {
       adoptStored(loaded);
       shop.refresh(); // redraws in the garden; anywhere else the sheet closes
     } catch (error) {
-      saveStatus.textContent = error instanceof NewerSaveError ? unreadableMessage : "きろく できなかったよ。";
+      saveStatus.innerHTML = error instanceof NewerSaveError ? unreadableMessage : saveFailedMessage;
     }
   }
 });
@@ -924,7 +925,7 @@ furiganaButton.addEventListener("click", () => {
   try {
     localStorage.setItem(furiganaKey, showFurigana ? "on" : "off");
   } catch {
-    saveStatus.textContent = "ふりがなの せっていを きろくできなかったよ。";
+    saveStatus.innerHTML = `ふりがなの ${ruby("設定", "せってい")}を ${ruby("記録", "きろく")} できなかったよ。`;
   }
 });
 
@@ -934,7 +935,7 @@ sound.addEventListener("click", () => {
   try {
     localStorage.setItem(soundKey, soundEnabled ? "on" : "off");
   } catch {
-    saveStatus.textContent = "おとの せっていを きろくできなかったよ。";
+    saveStatus.innerHTML = `${ruby("音", "おと")}の ${ruby("設定", "せってい")}を ${ruby("記録", "きろく")} できなかったよ。`;
   }
 });
 

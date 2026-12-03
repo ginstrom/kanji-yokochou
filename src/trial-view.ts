@@ -117,51 +117,60 @@ export function hintTiles(answer: string, chosen: readonly string[]): string[] |
 
 // ---------------------------------------------------------------- Copy (design §4.1, content appendix)
 
-const copy = {
-  title: `まちの おためし（10${ruby("級", "きゅう")}）`,
-  intro: "まちの おためしだよ。8もん あるけど、とちゅうで やめても だいじょうぶ。",
-  start: "はじめる",
-  erase: "けす",
-  submit: "これで こたえる",
-  undo: "ひとつ もどす",
-  rewrite: "かきなおす",
-  retry: "もういちど かく",
-  defer: "あとで かく",
-  next: "つぎへ",
-  resume: "つづける",
-  toMap: `${ruby("地図", "ちず")}へ もどる`,
+export const trialCopy = {
+  title: `${ruby("町", "まち")}の おためし（10${ruby("級", "きゅう")}）`,
+  intro: `${ruby("町", "まち")}の おためしだよ。8${ruby("問", "もん")} あるけど、${ruby("途中", "とちゅう")}で やめても ${ruby("大丈夫", "だいじょうぶ")}。`,
+  start: `${ruby("始", "はじ")}める`,
+  erase: `${ruby("消", "け")}す`,
+  submit: `これで ${ruby("答", "こた")}える`,
+  undo: `${ruby("一", "ひと")}つ ${ruby("戻", "もど")}す`,
+  rewrite: `${ruby("書", "か")}き${ruby("直", "なお")}す`,
+  retry: `もう ${ruby("一度", "いちど")} ${ruby("書", "か")}く`,
+  defer: `${ruby("後", "あと")}で ${ruby("書", "か")}く`,
+  next: `${ruby("次", "つぎ")}へ`,
+  resume: `${ruby("続", "つづ")}ける`,
+  toMap: `${ruby("地図", "ちず")}へ ${ruby("戻", "もど")}る`,
   doneToMap: `${ruby("地図", "ちず")}へ`,
-  sheet: "こたえを かく かみ",
-  order: "ふとい あかい せんが ある かん字の え",
-  answer: "こたえ",
-  emptyAnswer: "まだ えらんで いないよ",
-  tiles: "もじ",
-  numbers: "かず",
+  emptyAnswer: `まだ ${ruby("選", "えら")}んで いないよ`,
   // Step 12: result screen, pass ceremony and しゅくだい (design §4.1, §4.3; appendix copy is in curriculum-items).
-  rows: { read: "よみ", write: "かく", order: "かきじゅん", count: "かくすう" } as Record<Task, string>,
+  rows: {
+    read: `${ruby("読", "よ")}み`, write: `${ruby("書", "か")}き`, order: `${ruby("書", "か")}き${ruby("順", "じゅん")}`, count: `${ruby("画数", "かくすう")}`,
+  } as Record<Task, string>,
   unclearNote: `${ruby("見", "み")}えなかった`,
-  stampNames: { "◎": "ぜんぶ できた", "○": "できた ものが ある", "△": "これから" } as Record<Stamp, string>,
-  mine: "きみの じ",
-  model: "おてほん",
-  readingAnswer: (kana: string) => `こたえ：${kana}`,
-  orderAnswer: (n: number) => `こたえ：${n}かくめ`,
-  countAnswer: (n: number) => `こたえ：${n}かく`,
-  wear: "くびわを つける",
-  collar: `10${ruby("級", "きゅう")}の くびわ`,
-  homework: "しゅくだいを する",
+  mine: `きみの ${ruby("字", "じ")}`,
+  model: `お${ruby("手本", "てほん")}`,
+  readingAnswer: (kana: string) => `${ruby("答", "こた")}え：${kana}`,
+  orderAnswer: (n: number) => `${ruby("答", "こた")}え：${n}${ruby("画目", "かくめ")}`,
+  countAnswer: (n: number) => `${ruby("答", "こた")}え：${n}${ruby("画", "かく")}`,
+  wear: `${ruby("首輪", "くびわ")}を つける`,
+  homework: `${ruby("宿題", "しゅくだい")}を する`,
   tryIt: "やってみる",
-  homeworkTitle: "しゅくだい",
-  homeworkDone: "しゅくだい できた",
+  homeworkTitle: `${ruby("宿題", "しゅくだい")}`,
+  homeworkDone: `${ruby("宿題", "しゅくだい")} できた`,
   // Round 2 (decision a2d1fb0), provisional copy listed in the content appendix.
-  retryHint: "しゅくだいを したら、また うけられるよ。",
-  retryTrial: "もういちど うける",
-  stampLegend: ["◎ ぜんぶ できた", "○ いくつか できた", "△ これから"],
-  again: `もういちど ${ruby("見", "み")}てみよう。`,
-  reveal: "こたえは これだよ。",
+  retryHint: `${ruby("宿題", "しゅくだい")}を したら、また ${ruby("受", "う")}けられるよ。`,
+  retryTrial: `もう ${ruby("一度", "いちど")} ${ruby("受", "う")}ける`,
+  stampLegend: [`◎ ${ruby("全部", "ぜんぶ")} できた`, "○ いくつか できた", "△ これから"],
+  again: `もう ${ruby("一度", "いちど")} ${ruby("見", "み")}てみよう。`,
+  reveal: `${ruby("答", "こた")}えは これだよ。`,
   hint: "ヒント",
-  peek: `おてほんを ちらっと ${ruby("見", "み")}る`,
+  peek: `お${ruby("手本", "てほん")}を ちらっと ${ruby("見", "み")}る`,
   trace: `${ruby("習字", "しゅうじ")}で なぞる`,
+  /** Attribute text (`aria-label`): the same wording with bare kanji, never ruby (design R13). */
+  aria: {
+    sheet: "答えを 書く 紙",
+    order: "太い 赤い 線が ある 漢字の 絵",
+    answer: "答え",
+    tiles: "文字",
+    numbers: "数",
+    stampNames: { "◎": "全部 できた", "○": "できた ものが ある", "△": "これから" } as Record<Stamp, string>,
+    mine: "きみの 字",
+    model: "お手本",
+    collar: "10級の 首輪",
+    pips: (total: number, done: number): string => `${total}問の うち ${done}問 終わったよ`,
+  },
 };
+const copy = trialCopy;
 
 /** How long「おてほんを ちらっと 見る」 shows the model. */
 const peekMs = 1500;
@@ -171,7 +180,7 @@ const modelColor = "#c9bba4";
 
 function pipsLabel(run: TrialRun): string {
   const states = pipStates(run);
-  return `${states.length}もんの うち ${states.filter(Boolean).length}もん おわったよ`;
+  return copy.aria.pips(states.length, states.filter(Boolean).length);
 }
 
 // ---------------------------------------------------------------- Stamp sound
@@ -276,7 +285,7 @@ export function mountTrial(section: HTMLElement, deps: {
   }
 
   function numberButtons(values: readonly number[], chosen: number | null): string {
-    return `<div class="number-grid" role="group" aria-label="${copy.numbers}">${values.map((n) =>
+    return `<div class="number-grid" role="group" aria-label="${copy.aria.numbers}">${values.map((n) =>
       `<button type="button" data-choice="${n}" aria-pressed="${n === chosen}">${n}</button>`).join("")}</div>`;
   }
 
@@ -292,9 +301,9 @@ export function mountTrial(section: HTMLElement, deps: {
           ? `<div class="practice-tools"><button type="button" data-act="hint" ${hintTiles(item.answer, pending.tiles) ? "" : "disabled"}>${copy.hint}</button></div>`
           : "";
         return `${sentence(item)}${hint}
-          <div class="answer-cells" role="group" aria-label="${copy.answer}">${cells ||
+          <div class="answer-cells" role="group" aria-label="${copy.aria.answer}">${cells ||
             `<span class="answer-empty">${copy.emptyAnswer}</span>`}</div>
-          <div class="tile-grid" role="group" aria-label="${copy.tiles}">${layout.map((kana, index) =>
+          <div class="tile-grid" role="group" aria-label="${copy.aria.tiles}">${layout.map((kana, index) =>
             `<button type="button" data-tile="${index}" ${used[index] ? "disabled" : ""}>${kana}</button>`).join("")}</div>
           <div class="choices">
             <button type="button" data-act="erase" ${pending.tiles.length ? "" : "disabled"}>${copy.erase}</button>
@@ -305,7 +314,7 @@ export function mountTrial(section: HTMLElement, deps: {
         const errand = deps.current().errand;
         const trace = practice && errand?.brushLink
           ? `<div class="practice-tools"><button type="button" data-act="trace">${copy.trace}</button></div>` : "";
-        return `<canvas class="order-canvas" width="400" height="400" role="img" aria-label="${copy.order}"></canvas>${trace}
+        return `<canvas class="order-canvas" width="400" height="400" role="img" aria-label="${copy.aria.order}"></canvas>${trace}
           ${numberButtons(guideFor(item.kanji)!.strokes.map((_, index) => index + 1), pending.choice)}
           <div class="choices single">${submitButton(item, pending.choice !== null)}</div>`;
       }
@@ -319,7 +328,7 @@ export function mountTrial(section: HTMLElement, deps: {
         const card = choices.map((choice) => `<button type="button" data-act="${choice}">${copy[choice]}</button>`).join("");
         const peek = practice ? `<div class="practice-tools"><button type="button" data-act="peek">${copy.peek}</button></div>` : "";
         return `${sentence(item)}${peek}
-          <canvas class="trial-sheet" width="800" height="800" role="img" aria-label="${copy.sheet}"></canvas>
+          <canvas class="trial-sheet" width="800" height="800" role="img" aria-label="${copy.aria.sheet}"></canvas>
           ${uncertain ? `<div class="choices uncertain-card${choices.length === 1 ? " single" : ""}">${card}</div>`
             : `<div class="choices write-controls">
               <button type="button" data-act="undo" ${pending.draft.length ? "" : "disabled"}>${copy.undo}</button>
@@ -405,11 +414,11 @@ export function mountTrial(section: HTMLElement, deps: {
       case "write":
         return `<p class="trial-sentence">${item.before}${ruby(item.answer, item.kana)}${item.after}</p>
           <div class="ink-pair">
-            <figure><canvas class="mini-sheet" width="240" height="240" data-mine="${index}" role="img" aria-label="${copy.mine}"></canvas><figcaption>${copy.mine}</figcaption></figure>
-            <figure><canvas class="mini-sheet" width="240" height="240" data-model="${item.answer}" role="img" aria-label="${copy.model}"></canvas><figcaption>${copy.model}</figcaption></figure>
+            <figure><canvas class="mini-sheet" width="240" height="240" data-mine="${index}" role="img" aria-label="${copy.aria.mine}"></canvas><figcaption>${copy.mine}</figcaption></figure>
+            <figure><canvas class="mini-sheet" width="240" height="240" data-model="${item.answer}" role="img" aria-label="${copy.aria.model}"></canvas><figcaption>${copy.model}</figcaption></figure>
           </div>`;
       case "order":
-        return `<canvas class="order-canvas mini" width="240" height="240" data-order="${item.id}" role="img" aria-label="${copy.order}"></canvas>
+        return `<canvas class="order-canvas mini" width="240" height="240" data-order="${item.id}" role="img" aria-label="${copy.aria.order}"></canvas>
           <p class="result-answer">${copy.orderAnswer(item.answer)}</p>`;
       case "count":
         return `<p class="count-glyph mini">${item.kanji}</p><p class="result-answer">${copy.countAnswer(item.answer)}</p>`;
@@ -425,14 +434,14 @@ export function mountTrial(section: HTMLElement, deps: {
       return `<li class="result-row">
         <button type="button" class="result-toggle" data-row="${row.task}" aria-expanded="${open}" aria-controls="${id}">
           <span class="result-label">${copy.rows[row.task]}</span>${note}
-          <span class="result-stamp" role="img" aria-label="${copy.stampNames[row.stamp]}">${row.stamp}</span>
+          <span class="result-stamp" role="img" aria-label="${copy.aria.stampNames[row.stamp]}">${row.stamp}</span>
         </button>
         <ol class="result-items" id="${id}" ${open ? "" : "hidden"}>${row.items.map(({ item }, index) =>
           `<li data-task="${item.task}">${resultItemHtml(item, index)}</li>`).join("")}</ol>
       </li>`;
     }).join("");
     const ceremony = passed
-      ? `<div class="collar-ceremony" role="img" aria-label="${copy.collar}">
+      ? `<div class="collar-ceremony" role="img" aria-label="${copy.aria.collar}">
           <span class="collar-pup"><img src="${pupArt}" alt=""><img src="${collarArt}" alt=""><img class="collar-glint" src="${collarGlint}" alt=""></span>
         </div>` : "";
     // On a pass the suggestion line is already in the teacher's words, so the card holds only the button.
@@ -486,10 +495,10 @@ export function mountTrial(section: HTMLElement, deps: {
           <p class="result-answer big">${copy.readingAnswer(item.answer)}</p>`;
       case "write":
         return `<p class="trial-sentence">${item.before}${ruby(item.answer, item.kana)}${item.after}</p>
-          <canvas class="mini-sheet reveal-model" width="240" height="240" data-model="${item.answer}" role="img" aria-label="${copy.model}"></canvas>
+          <canvas class="mini-sheet reveal-model" width="240" height="240" data-model="${item.answer}" role="img" aria-label="${copy.aria.model}"></canvas>
           <p class="result-answer big">${ruby(item.answer, item.kana)}</p>`;
       case "order":
-        return `<canvas class="order-canvas" width="400" height="400" data-order="${item.id}" role="img" aria-label="${copy.order}"></canvas>
+        return `<canvas class="order-canvas" width="400" height="400" data-order="${item.id}" role="img" aria-label="${copy.aria.order}"></canvas>
           <p class="result-answer big">${copy.orderAnswer(item.answer)}</p>`;
       case "count":
         return `<p class="count-glyph">${item.kanji}</p><p class="result-answer big">${copy.countAnswer(item.answer)}</p>`;

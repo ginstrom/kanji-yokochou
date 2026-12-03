@@ -290,7 +290,7 @@ export function mountNeighborhood(
 
   function fold(details: HTMLDetailsElement, entries: QuestEntry[], summary: string): void {
     details.hidden = entries.length === 0;
-    details.querySelector("summary")!.textContent = summary;
+    details.querySelector("summary")!.innerHTML = summary;
     details.querySelector("ul")!.innerHTML = entries.map(questRow).join("");
   }
 
@@ -331,13 +331,13 @@ export function mountNeighborhood(
     notebookStamp.innerHTML = state.badges["collar-10"] ? collarStamp() : "";
     shown = [];
     const { visible, more, done } = splitQuests(quests(state, day()));
-    nowTitle.textContent = questCopy.headings.now;
+    nowTitle.innerHTML = questCopy.headings.now;
     nowList.innerHTML = visible.map(questRow).join("");
     nowEmpty.hidden = visible.length > 0;
-    nowEmpty.textContent = questCopy.empty;
+    nowEmpty.innerHTML = questCopy.empty;
     fold(moreFold, more, questCopy.headings.more(more.length));
     fold(doneFold, done, questCopy.headings.done(done.length));
-    memories.querySelector("summary")!.textContent = questCopy.headings.memories;
+    memories.querySelector("summary")!.innerHTML = questCopy.headings.memories;
     greetingReplay.hidden = !state.street.metMugi;
     found.innerHTML = state.street.discoveries.map((id) =>
       `<li>${image(keepsakes[id].art)}<span>${keepsakes[id].name}</span></li>`).join("");
@@ -385,7 +385,7 @@ export function mountNeighborhood(
     if (!coverageMap.hidden) coverageMap.scrollIntoView({ block: "nearest" });
   });
 
-  return { renderMap, renderPlace, setSpots, refreshNotebook, animateSpeaker, openCredits: () => creditsPanel.open(), speak: (line: string) => { say.textContent = line; mapSay.textContent = ""; },
+  return { renderMap, renderPlace, setSpots, refreshNotebook, animateSpeaker, openCredits: () => creditsPanel.open(), speak: (html: string) => { say.innerHTML = html; mapSay.textContent = ""; },
     /** A line on the map itself (visible there, unlike `#street-say`); it stays until the child moves on (`speak`). */
     speakHtml: (html: string) => { mapSay.innerHTML = html; } };
 }

@@ -36,26 +36,26 @@ const r = {
 
 export const questCopy = {
   headings: {
-    now: "いま やること",
-    more: (n: number): string => `ほかにも ${n}こ`,
-    done: (n: number): string => `できたこと（${n}）`,
-    memories: "おもいで",
+    now: `${ruby("今", "いま")} やる こと`,
+    more: (n: number): string => `ほかにも ${n}${ruby("個", "こ")}`,
+    done: (n: number): string => `できた こと（${n}）`,
+    memories: `${ruby("思", "おも")}い${ruby("出", "で")}`,
   },
-  chips: { new: "あたらしい", doing: "とちゅう", tomorrow: "あしたね", done: "できた" } satisfies Record<QuestState, string>,
-  dotLabel: `${ruby("手帳", "てちょう")}（あたらしい ことが あるよ）`,
-  empty: "きょうは ここまで。また あそびに きてね。",
+  chips: { new: `${ruby("新", "あたら")}しい`, doing: `${ruby("途中", "とちゅう")}`, tomorrow: `${ruby("明日", "あした")}ね`, done: "できた" } satisfies Record<QuestState, string>,
+  dotLabel: `${ruby("手帳", "てちょう")}（${ruby("新", "あたら")}しい ことが あるよ）`,
+  empty: `${ruby("今日", "きょう")}は ここまで。また ${ruby("遊", "あそ")}びに ${ruby("来", "き")}てね。`,
 };
 
 const titles: Record<QuestId, string> = {
   mugi: "むぎに あいさつ",
-  plant: "たねを うえよう",
-  sprout: `${r.hatake}の ようす`,
+  plant: `${ruby("種", "たね")}を ${ruby("植", "う")}えよう`,
+  sprout: `${r.hatake}の ${ruby("様子", "ようす")}`,
   park: `${ruby("公園", "こうえん")}の ${r.shirase}`,
-  paint: "ペンキやさんの おねがい",
+  paint: `ペンキやさんの お${ruby("願", "ねが")}い`,
   brush: `${ruby("習字", "しゅうじ")}の おけいこ`,
   memo: `${ruby("言葉", "ことば")}の メモ`,
-  trial: `まちの おためし（${r.kyuu}）`,
-  homework: "せんせいの しゅくだい",
+  trial: `${ruby("町", "まち")}の おためし（${r.kyuu}）`,
+  homework: `${ruby("先生", "せんせい")}の ${ruby("宿題", "しゅくだい")}`,
   studio: `ペンキ${ruby("工房", "こうぼう")}で ${r.to}を ぬろう`,
   garden: `${r.hatake}の ${ruby("世話", "せわ")}`,
   shop: `むぎの ${ruby("納屋", "なや")}`,
@@ -68,24 +68,31 @@ const icons: Record<QuestId, QuestIcon> = {
 
 const dash = "";
 const statuses: Record<Exclude<QuestId, "homework">, Record<QuestState, string>> = {
-  mugi: { new: `${r.hatake}で むぎが まってるよ`, doing: "むぎと おはなしちゅう", tomorrow: dash, done: "むぎと なかよく なった" },
-  plant: { new: "むぎの たねを えらぼう", doing: `むぎの メモを ${ruby("読", "よ")}んでね`, tomorrow: dash, done: "たねを うえた" },
+  mugi: { new: `${r.hatake}で むぎが ${ruby("待", "ま")}ってるよ`, doing: `むぎと お${ruby("話", "はな")}し${ruby("中", "ちゅう")}`, tomorrow: dash,
+    done: `むぎと ${ruby("仲", "なか")}よく なった` },
+  plant: { new: `むぎの ${ruby("種", "たね")}を ${ruby("選", "えら")}ぼう`, doing: `むぎの メモを ${ruby("読", "よ")}んでね`, tomorrow: dash, done: `${ruby("種", "たね")}を ${ruby("植", "う")}えた` },
   sprout: {
-    new: "じょうろに メモが ついてるよ", doing: "メモを もういちど よんでみよう",
-    tomorrow: `あした、${r.hatake}を のぞいてみよう`, done: "なえを むぎに とどけた",
+    new: "じょうろに メモが ついてるよ", doing: `メモを もう ${ruby("一度", "いちど")} ${ruby("読", "よ")}んでみよう`,
+    tomorrow: `${r.ashita}、${r.hatake}を のぞいてみよう`, done: `${ruby("苗", "なえ")}を むぎに ${ruby("届", "とど")}けた`,
   },
   park: {
-    new: `${r.shirase}が はってあるよ`, doing: `${r.shirase}を よんでみよう`,
-    tomorrow: `あした また ${r.shirase}を ${r.mi}に いこう`, done: "きいろい レインコートを もらった",
+    new: `${r.shirase}が はってあるよ`, doing: `${r.shirase}を ${ruby("読", "よ")}んでみよう`,
+    tomorrow: `${r.ashita} また ${r.shirase}を ${r.mi}に ${ruby("行", "い")}こう`, done: `${ruby("黄色", "きいろ")}い レインコートを もらった`,
   },
-  paint: { new: "おねがいの メモが とどいたよ", doing: "いろと かずを たしかめよう", tomorrow: dash, done: "ポストを ぬれるように なった" },
+  paint: {
+    new: `お${ruby("願", "ねが")}いの メモが ${ruby("届", "とど")}いたよ`, doing: `${ruby("色", "いろ")}と ${ruby("数", "かず")}を ${ruby("確", "たし")}かめよう`, tomorrow: dash,
+    done: "ポストを ぬれるように なった",
+  },
   brush: { new: dash, doing: dash, tomorrow: `${r.kyou}の おけいこは おしまい。${r.ashita}も あるよ`, done: dash },
-  memo: { new: "メモが とどいたよ", doing: dash, tomorrow: "きょうの メモは おしまい。あしたも とどくかな", done: dash },
+  memo: {
+    new: `メモが ${ruby("届", "とど")}いたよ`, doing: dash,
+    tomorrow: `${r.kyou}の メモは おしまい。${r.ashita}も ${ruby("届", "とど")}くかな`, done: dash,
+  },
   trial: {
-    new: "せんせいが まってるよ。8もん だよ", doing: dash, tomorrow: "あした また うけられるよ",
+    new: `${ruby("先生", "せんせい")}が ${ruby("待", "ま")}ってるよ。8${ruby("問", "もん")} だよ`, doing: dash, tomorrow: `${r.ashita} また ${ruby("受", "う")}けられるよ`,
     done: `${r.kyuu}の しるしを もらった！`,
   },
-  studio: { new: "となりに ペンキやさんが きたよ", doing: dash, tomorrow: dash, done: `おうちの ${r.to}を ぬった` },
+  studio: { new: `${ruby("隣", "となり")}に ペンキやさんが ${ruby("来", "き")}たよ`, doing: dash, tomorrow: dash, done: `おうちの ${r.to}を ぬった` },
   garden: { new: dash, doing: dash, tomorrow: dash, done: dash },
   shop: {
     new: `むぎの ${ruby("納屋", "なや")}で ${ruby("買", "か")}い${ruby("物", "もの")} できるよ`, doing: dash, tomorrow: dash,
@@ -95,10 +102,12 @@ const statuses: Record<Exclude<QuestId, "homework">, Record<QuestState, string>>
 const gardenWater = (n: number): string => `${ruby("水", "みず")}が ほしい ${r.hatake}が ${n}つ`;
 const gardenRipe = `とれごろの ${r.hatake}が あるよ`;
 const plantDig = `${r.hatake}で ${ruby("種", "たね")}を ${ruby("植", "う")}えよう`;
-const parkSecondNotice = `あたらしい ${r.shirase}が でたよ`;
-const trialRetryNew = "もういちど うけられるよ";
-const trialHomeworkFirst = "しゅくだいを すると、すぐ うけられるよ";
-const homeworkStatuses = { doing: "しゅくだいの つづき", done: "しゅくだい できた" };
+const parkSecondNotice = `${ruby("新", "あたら")}しい ${r.shirase}が ${ruby("出", "で")}たよ`;
+const trialRetryNew = `もう ${ruby("一度", "いちど")} ${ruby("受", "う")}けられるよ`;
+const trialHomeworkFirst = `${ruby("宿題", "しゅくだい")}を すると、すぐ ${ruby("受", "う")}けられるよ`;
+const homeworkStatuses = {
+  doing: `${ruby("宿題", "しゅくだい")}の ${ruby("続", "つづ")}き`, done: `${ruby("宿題", "しゅくだい")} できた`,
+};
 
 const targets: Record<QuestId, QuestTarget | null> = {
   mugi: { place: "garden" }, plant: { place: "garden" }, sprout: { place: "garden" }, park: { place: "park" },
@@ -171,7 +180,7 @@ function trial(p: Progress, day: number): Rule {
   if (!isStreetOpen(p.garden) || !trialReady()) return null;
   if (p.badges[collarBadge]) return { state: "done" };
   if (p.trial?.kind === "trial") {
-    return { state: "doing", status: `つづきから（${Math.min(answeredCount(p.trial) + 1, 8)}/8）` };
+    return { state: "doing", status: `${ruby("続", "つづ")}きから（${Math.min(answeredCount(p.trial) + 1, 8)}/8）` };
   }
   const record = p.trials[trialId];
   const ran = record !== undefined && record.runs > 0;

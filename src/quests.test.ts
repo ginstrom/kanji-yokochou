@@ -117,25 +117,25 @@ describe("AC8 fixtures", () => {
 
   it("F6 shows the trial status n+1 of 8, and F7/F8 show the return-case lines", () => {
     const f6 = quests(fixtures.F6.p(), D);
-    expect(plain(find(f6, "trial")!.status)).toBe("つづきから（3/8）");
+    expect(plain(find(f6, "trial")!.status)).toBe("続きから（3/8）");
     const f7 = quests(fixtures.F7.p(), D);
-    expect(plain(find(f7, "trial")!.status)).toBe("しゅくだいを すると、すぐ うけられるよ");
+    expect(plain(find(f7, "trial")!.status)).toBe("宿題を すると、すぐ 受けられるよ");
     expect(find(f7, "homework")!.status).toBe("雨は 読めたね。");
     const f8 = quests(fixtures.F8.p(), D);
-    expect(plain(find(f8, "trial")!.status)).toBe("もういちど うけられるよ");
+    expect(plain(find(f8, "trial")!.status)).toBe("もう 一度 受けられるよ");
   });
 
   it("trial doing status is capped at 8", () => {
     const p = fixtures.F6.p();
     for (const id of p.trial!.order) p.trial!.responses[id] = { outcome: "correct", answer: "", score: null, day: D };
-    expect(plain(find(quests(p, D), "trial")!.status)).toBe("つづきから（8/8）");
+    expect(plain(find(quests(p, D), "trial")!.status)).toBe("続きから（8/8）");
   });
 
   it("trial new says 8 questions the first time; tomorrow says tomorrow when no errand is open", () => {
-    expect(plain(find(quests(planted(), D), "trial")!.status)).toBe("せんせいが まってるよ。8もん だよ");
+    expect(plain(find(quests(planted(), D), "trial")!.status)).toBe("先生が 待ってるよ。8問 だよ");
     const p = planted();
     ranTrial(p);
-    expect(plain(find(quests(p, D), "trial")!.status)).toBe("あした また うけられるよ");
+    expect(plain(find(quests(p, D), "trial")!.status)).toBe("明日 また 受けられるよ");
     expect(find(quests(p, D), "trial")!.state).toBe("tomorrow");
     expect(find(quests(p, D + 1), "trial")!.state).toBe("new");
   });
@@ -192,7 +192,7 @@ describe("states of single entries", () => {
     expect(find(quests(p, D), "park")!.state).toBe("tomorrow");
     const next = find(quests(p, D + 1), "park")!;
     expect(next.state).toBe("new");
-    expect(plain(next.status)).toBe("あたらしい お知らせが でたよ");
+    expect(plain(next.status)).toBe("新しい お知らせが 出たよ");
     p.attempts.parkInside = { hinted: false, retried: false };
     expect(find(quests(p, D + 1), "park")!.state).toBe("doing");
     p.raincoat.earned = true;
@@ -219,7 +219,7 @@ describe("states of single entries", () => {
     };
     const entry = find(quests(p, D), "homework")!;
     expect(entry.state).toBe("doing");
-    expect(plain(entry.status)).toBe("しゅくだいの つづき");
+    expect(plain(entry.status)).toBe("宿題の 続き");
     expect(entry.target).toEqual({ trial: "errand" });
   });
 
@@ -271,7 +271,7 @@ describe("memo", () => {
     const memo = find(quests(p, D), "memo")!;
     expect(memo.state).toBe("tomorrow");
     expect(memo.target).toBeNull();
-    expect(plain(memo.status)).toBe("きょうの メモは おしまい。あしたも とどくかな");
+    expect(plain(memo.status)).toBe("今日の メモは おしまい。明日も 届くかな");
     expect(find(quests(p, D + 1), "memo")).toBeUndefined();
   });
 });
@@ -451,29 +451,29 @@ describe("parkScene", () => {
 
 describe("copy", () => {
   const titles: Record<QuestId, string> = {
-    mugi: "むぎに あいさつ", plant: "たねを うえよう", sprout: "畑の ようす", park: "公園の お知らせ",
-    paint: "ペンキやさんの おねがい", brush: "習字の おけいこ", memo: "言葉の メモ",
-    trial: "まちの おためし（10級）", homework: "せんせいの しゅくだい", studio: "ペンキ工房で 戸を ぬろう",
+    mugi: "むぎに あいさつ", plant: "種を 植えよう", sprout: "畑の 様子", park: "公園の お知らせ",
+    paint: "ペンキやさんの お願い", brush: "習字の おけいこ", memo: "言葉の メモ",
+    trial: "町の おためし（10級）", homework: "先生の 宿題", studio: "ペンキ工房で 戸を ぬろう",
     garden: "畑の 世話", shop: "むぎの 納屋",
   };
   const states: [QuestId, QuestState, () => Progress, number, string][] = [
-    ["mugi", "new", () => newProgress(), D, "畑で むぎが まってるよ"],
-    ["mugi", "doing", () => { const p = newProgress(); p.street.greetingLine = 1; return p; }, D, "むぎと おはなしちゅう"],
-    ["mugi", "done", () => fixtures.F2.p(), D, "むぎと なかよく なった"],
-    ["plant", "new", () => fixtures.F2.p(), D, "むぎの たねを えらぼう"],
-    ["plant", "done", () => fixtures.F3.p(), D, "たねを うえた"],
-    ["sprout", "tomorrow", () => fixtures.F3.p(), D, "あした、畑を のぞいてみよう"],
+    ["mugi", "new", () => newProgress(), D, "畑で むぎが 待ってるよ"],
+    ["mugi", "doing", () => { const p = newProgress(); p.street.greetingLine = 1; return p; }, D, "むぎと お話し中"],
+    ["mugi", "done", () => fixtures.F2.p(), D, "むぎと 仲よく なった"],
+    ["plant", "new", () => fixtures.F2.p(), D, "むぎの 種を 選ぼう"],
+    ["plant", "done", () => fixtures.F3.p(), D, "種を 植えた"],
+    ["sprout", "tomorrow", () => fixtures.F3.p(), D, "明日、畑を のぞいてみよう"],
     ["sprout", "new", () => fixtures.F3.p(), D + 1, "じょうろに メモが ついてるよ"],
-    ["sprout", "done", () => fixtures.F10.p(), D, "なえを むぎに とどけた"],
-    ["park", "tomorrow", () => fixtures.F5.p(), D, "あした また お知らせを 見に いこう"],
-    ["park", "done", () => fixtures.F10.p(), D, "きいろい レインコートを もらった"],
-    ["paint", "new", () => fixtures.F3.p(), D, "おねがいの メモが とどいたよ"],
+    ["sprout", "done", () => fixtures.F10.p(), D, "苗を むぎに 届けた"],
+    ["park", "tomorrow", () => fixtures.F5.p(), D, "明日 また お知らせを 見に 行こう"],
+    ["park", "done", () => fixtures.F10.p(), D, "黄色い レインコートを もらった"],
+    ["paint", "new", () => fixtures.F3.p(), D, "お願いの メモが 届いたよ"],
     ["paint", "done", () => fixtures.F10.p(), D, "ポストを ぬれるように なった"],
     ["brush", "new", () => queued(planted(), D, 3), D, "今日は あと 3枚"],
     ["brush", "tomorrow", () => queued(planted(), D, 0), D, "今日の おけいこは おしまい。明日も あるよ"],
     ["trial", "done", () => fixtures.F9.p(), D, "10級の しるしを もらった！"],
-    ["homework", "done", () => fixtures.F8.p(), D, "しゅくだい できた"],
-    ["studio", "new", () => fixtures.F9.p(), D, "となりに ペンキやさんが きたよ"],
+    ["homework", "done", () => fixtures.F8.p(), D, "宿題 できた"],
+    ["studio", "new", () => fixtures.F9.p(), D, "隣に ペンキやさんが 来たよ"],
     ["studio", "done", () => fixtures.F10.p(), D, "おうちの 戸を ぬった"],
   ];
 
@@ -510,13 +510,18 @@ describe("copy", () => {
   });
 
   it("holds the headings, chips, dot label and empty text", () => {
-    expect(plain(questCopy.headings.now)).toBe("いま やること");
-    expect(plain(questCopy.headings.more(3))).toBe("ほかにも 3こ");
-    expect(plain(questCopy.headings.done(2))).toBe("できたこと（2）");
-    expect(plain(questCopy.headings.memories)).toBe("おもいで");
-    expect(questCopy.chips).toEqual({ new: "あたらしい", doing: "とちゅう", tomorrow: "あしたね", done: "できた" });
-    expect(plain(questCopy.dotLabel)).toBe("手帳（あたらしい ことが あるよ）");
-    expect(plain(questCopy.empty)).toBe("きょうは ここまで。また あそびに きてね。");
+    expect(plain(questCopy.headings.now)).toBe("今 やる こと");
+    expect(plain(questCopy.headings.more(3))).toBe("ほかにも 3個");
+    expect(plain(questCopy.headings.done(2))).toBe("できた こと（2）");
+    expect(plain(questCopy.headings.memories)).toBe("思い出");
+    expect(Object.fromEntries(Object.entries(questCopy.chips).map(([k, v]) => [k, plain(v)])))
+      .toEqual({ new: "新しい", doing: "途中", tomorrow: "明日ね", done: "できた" });
+    expect(plain(questCopy.dotLabel)).toBe("手帳（新しい ことが あるよ）");
+    expect(plain(questCopy.empty)).toBe("今日は ここまで。また 遊びに 来てね。");
+    const { headings, chips, empty } = questCopy;
+    for (const html of [headings.now, headings.more(3), headings.done(2), headings.memories, ...Object.values(chips), empty]) {
+      expect(html.replace(/<ruby>.*?<\/ruby>/g, ""), html).not.toMatch(/[一-鿿]/);
+    }
   });
 });
 
