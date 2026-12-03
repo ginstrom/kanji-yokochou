@@ -1,7 +1,8 @@
 import { catalog, grantSpec, rates } from "./catalog";
 import type { DecorationId, GrantId, GrantSpec, SeedId, ToolId } from "./catalog";
-import type { KanjiSkill } from "./curriculum";
+import type { Kanji10, KanjiSkill } from "./curriculum";
 import type { Progress } from "./progress";
+import { practiceRanks } from "./ranks";
 
 export type { FrontSpot } from "./catalog";
 
@@ -26,11 +27,8 @@ export function owns(p: Progress, id: ToolId | DecorationId): boolean {
   return (p.inventory.tools as string[]).includes(id) || (p.inventory.decorations as string[]).includes(id);
 }
 
-/** Applies the grant once per ID. Returns the spec, or null when already granted or the ID has no spec. */
-export function grant(p: Progress, id: GrantId, day: number): GrantSpec | null {
-  if (p.grants[id] !== undefined) return null;
-  const spec = grantSpec(id, p);
-  if (!spec) return null;
+/** Adds a spec's items and どんぐり. Seeds stack; a tool or decoration already held is never added twice. */
+function give(p: Progress, spec: GrantSpec): void {
   for (const { id: item, count } of spec.items) {
     const entry = catalog[item];
     if (entry.kind === "seed") addSeeds(p, item as SeedId, count);
@@ -40,8 +38,68 @@ export function grant(p: Progress, id: GrantId, day: number): GrantSpec | null {
     }
   }
   if (spec.acorns > 0) p.wallet.earned += spec.acorns;
+}
+
+/** Applies the grant once per ID. Returns the spec, or null when already granted or the ID has no spec. */
+export function grant(p: Progress, id: GrantId, day: number): GrantSpec | null {
+  if (p.grants[id] !== undefined) return null;
+  const spec = grantSpec(id, p);
+  if (!spec) return null;
+  give(p, spec);
   p.grants[id] = day;
   return spec;
+}
+
+/** True when the spec gives the player something to list in Mugi's letter. */
+const visible = (spec: GrantSpec | null): boolean => spec !== null && (spec.items.length > 0 || spec.acorns > 0);
+
+/**
+ * Pays, once, what an existing save already earned (design 5.7): every held rank tier, the finished seedling and
+ * painter's order, the raincoat, the first harvest and the badge. Safe on every load: it grants only what is owed and
+ * writes nothing when nothing is. Returns the IDs newly granted; when any of them gave something, the letter note is
+ * queued for `day` (an unseen earlier day is kept, so a second back pay never hides the first). The v4 migration records
+ * `badge:collar-10` without the lantern, so a held badge whose lantern is missing is completed here, once, and restamped
+ * to `day` so the note lists it. Reads only `Progress` fields; the trial is never touched.
+ */
+export function backPay(p: Progress, day: number): GrantId[] {
+  const owed: GrantId[] = [];
+  for (const [kanji, rank] of Object.entries(p.ranks.shuji)) {
+    for (const tier of practiceRanks.slice(0, rank?.cleared ?? 0)) owed.push(`rank:shuji:${kanji as Kanji10}:${tier}`);
+  }
+  if (p.evidence.sprout) owed.push("quest:sprout");
+  if (p.evidence.paint) owed.push("quest:paint");
+  if (p.raincoat.earned) owed.push("quest:park");
+  if (p.garden.harvested > 0) owed.push("quest:first-harvest");
+  if (p.badges["collar-10"]) owed.push("badge:collar-10");
+
+  const paid: GrantId[] = [];
+  let shown = false;
+  for (const id of owed) {
+    const spec = grant(p, id, day);
+    if (spec) {
+      paid.push(id);
+      shown ||= visible(spec);
+    } else if (id === "badge:collar-10" && !owns(p, "lantern-hanamaru")) {
+      give(p, grantSpec(id, p)!);
+      p.grants[id] = day;
+      paid.push(id);
+      shown = true;
+    }
+  }
+  if (shown) p.notes.backPay = p.notes.backPay === null ? day : Math.min(p.notes.backPay, day);
+  return paid;
+}
+
+/**
+ * Mugi's letter (design 4.5): the grants that arrived since the pending back-pay day, once. Clears `notes.backPay`
+ * (the caller persists). The story packets and recorded-only grants are not listed.
+ */
+export function takeBackPayNote(p: Progress): GrantId[] {
+  const since = p.notes.backPay;
+  if (since === null) return [];
+  p.notes.backPay = null;
+  return (Object.keys(p.grants) as GrantId[]).filter((id) =>
+    p.grants[id]! >= since && !id.startsWith("story:") && visible(grantSpec(id, p)));
 }
 
 export type EarnReason = { visit: KanjiSkill } | { bonus: true } | { harvest: true };

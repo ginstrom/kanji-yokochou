@@ -332,5 +332,5 @@ export function mountNeighborhood(
     if (!coverageMap.hidden) coverageMap.scrollIntoView({ block: "nearest" });
   });
 
-  return { renderMap, renderPlace, refreshNotebook, animateSpeaker, openCredits: () => creditsPanel.open(), speak: (line: string) => { say.textContent = line; } };
+  return { renderMap, renderPlace, refreshNotebook, animateSpeaker, openCredits: () => creditsPanel.open(), speak: (line: string) => { say.textContent = line; }, speakHtml: (html: string) => { say.innerHTML = html; } };
 }

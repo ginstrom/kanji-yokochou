@@ -9,7 +9,8 @@ import { choiceButtons } from "./choice-buttons";
 import { greetingCard } from "./dialogue";
 import { doorstepCells, gardenRain, gridCells, openingPlot, plotAt } from "./garden";
 import { balancePop, gainHtml } from "./balance-view";
-import { balance } from "./rewards";
+import { balance, grant, takeBackPayNote } from "./rewards";
+import { grantCardHtml, letterHtml } from "./grant-view";
 import { inventoryCopy } from "./inventory-view";
 import { plantSprite } from "./plant-art";
 import type { Garden, Plot, Seed } from "./garden";
@@ -38,6 +39,8 @@ export interface GardenViewDeps {
 export interface GardenView {
   render(): string; handle(action: string, button: HTMLButtonElement): boolean; refresh(): void;
   noteGrowth(day: number, cells: readonly number[]): void;
+  /** The player left the garden: Mugi's letter, shown once, is not drawn again on the next visit. */
+  leave(): void;
 }
 
 export const puddleMessage = "あっ、みずたまり！ メモの おやすみを たしかめよう。";
@@ -84,6 +87,10 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
   let selectedDay: number | null = null;
   let line: string | null = null;
   const coin = balancePop();
+  /** Mugi's back-pay letter (step 20), in memory: the save's flag is cleared the moment it is first drawn. */
+  let letter: string | null = null;
+  /** True after a draw took the letter's flag from the save: the draw's caller persists it once. */
+  let flagTaken = false;
   let picking = false;
   /** Plants that grew on arrival (PD11): shown once, on the first garden render of that day. */
   let grown: { day: number; cells: readonly number[] } | null = null;
@@ -136,7 +143,16 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
 
   function render(): string {
     const view = parts();
-    return typeof view === "string" ? view : view.top + statusElement(view.status) + view.bottom;
+    const html = typeof view === "string" ? view : view.top + statusElement(view.status) + view.bottom;
+    settleLetter();
+    return html;
+  }
+
+  /** Saves the cleared back-pay flag once, after the letter was drawn. */
+  function settleLetter(): void {
+    if (!flagTaken) return;
+    flagTaken = false;
+    deps.persist();
   }
 
   const statusElement = (html: string): string => `<p id="board-status" class="board-status" role="status">${html}</p>`;
@@ -170,6 +186,12 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       selected = null;
       line = null;
       picking = false;
+      letter = null;
+    }
+    if (progress.notes.backPay !== null) {
+      const arrived = takeBackPayNote(progress);
+      letter = arrived.length > 0 ? letterHtml(arrived, progress) : null;
+      flagTaken = true;
     }
     // While planting, the opening cell is the only one that can act: keep it selected (also after a reload).
     if (garden.opening === "planting" && garden.openingCell !== null) selected = garden.openingCell;
@@ -187,7 +209,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     const rain = gardenRain(progress, day);
     const status = line ?? (selected !== null ? cellStatus(garden, selected, day, rain) : openingLine(garden, puddle));
     const hint = garden.opening === "planting" && garden.openingCell === null ? " hint-doorstep" : "";
-    const top = `${garden.opening === "sprout" ? choiceButtons(scenes.sprout.actions) : ""}
+    const top = `${letter ?? ""}${garden.opening === "sprout" ? choiceButtons(scenes.sprout.actions) : ""}
     <div class="board${hint}" role="group" aria-label="${garden.opening === "planting" ? "どこに 植える？" : "畑"}">
       ${Array.from({ length: gridCells }, (_, index) => cell(progress, index, day, rain)).join("")}
     </div>`;
@@ -212,12 +234,14 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     const status = actions.querySelector<HTMLElement>(":scope > #board-status");
     if (typeof view === "string" || !status) {
       actions.innerHTML = typeof view === "string" ? view : view.top + statusElement(view.status) + view.bottom;
+      settleLetter();
       return;
     }
     for (const child of [...actions.childNodes]) if (child !== status) child.remove();
     status.insertAdjacentHTML("beforebegin", view.top);
     status.insertAdjacentHTML("afterend", view.bottom);
     if (status.innerHTML !== view.status) status.innerHTML = view.status;
+    settleLetter();
   }
 
   const cellButton = (index: number): HTMLButtonElement | null =>
@@ -326,8 +350,11 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       return;
     }
     const gained = balance(progress) - before;
+    // The first harvest gives the trowel (once, by its grant ID); a later harvest finds the grant already recorded.
+    const first = outcome === "harvested" ? grant(progress, "quest:first-harvest", day) : null;
     line = outcome === "harvested" && picked !== null
-      ? harvestLine(picked) + (gained > 0 ? ` ${gainHtml(gained)}` : "") : lines[outcome] ?? null;
+      ? harvestLine(picked) + (gained > 0 ? ` ${gainHtml(gained)}` : "") + (first ? ` ${grantCardHtml(first)}` : "")
+      : lines[outcome] ?? null;
     deps.persist();
     if (outcome === "harvested" && cell === progress.garden.openingCell) deps.render(); // the scene's crop was this plant
     else refresh();
@@ -384,7 +411,8 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     if (action !== scenes.sprout.answer) {
       sceneWater();
     } else if (deliver(progress, deps.day())) {
-      line = boardCopy.delivered;
+      const thanks = grant(progress, "quest:sprout", deps.day());
+      line = boardCopy.delivered + (thanks ? ` ${grantCardHtml(thanks)}` : "");
       deps.complete("sprout", "");
     }
     return true;
@@ -415,5 +443,8 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
   actions.addEventListener("pointercancel", () => { soilSwipe = undefined; });
   actions.addEventListener("lostpointercapture", () => { soilSwipe = undefined; });
 
-  return { render, handle, refresh, noteGrowth(day, cells) { if (cells.length > 0) grown = { day, cells }; } };
+  return {
+    render, handle, refresh, leave() { letter = null; },
+    noteGrowth(day, cells) { if (cells.length > 0) grown = { day, cells }; },
+  };
 }

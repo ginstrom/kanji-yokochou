@@ -8,7 +8,7 @@ export const balanceLabel = (n: number): string => `どんぐり ${n}`;
 
 /** The balance chip. `pop` is the rise since it was last shown (0 for none). */
 export function balanceHtml(n: number, pop = 0): string {
-  return `<span class="balance" role="status" aria-label="${balanceLabel(n)}">`
+  return `<span class="balance" aria-label="${balanceLabel(n)}">`
     + `<img src="${acorn}" width="24" height="24" alt="" class="balance-icon">${balanceLabel(n)}`
     + (pop > 0 ? `<span class="balance-pop" aria-hidden="true">+${pop}</span>` : "")
     + `</span>`;

@@ -192,3 +192,20 @@ $R run --label "20 engineer" -- npm run content:check
 - [ ] Index row 20 set to `done` with the commit hash; commit `Step 20: Direct grants and back pay`.
 
 ## 7. Execution record
+
+Engineer: sonnet. All commands through runlog (label "20 engineer").
+
+**Built.** `backPay` and `takeBackPayNote` in `src/rewards.ts`; `src/grant-view.ts` (grant card, Mugi's letter); fire points for `quest:sprout` and `quest:first-harvest` in `src/garden-view.ts`, `quest:paint` in `src/main.ts` `complete`; `backPay` in `resumeVisit()` and in the trial view's `leave`; teacher line on the map via new `neighborhood.speakHtml`; trowel and はなまるの ちょうちん icon sprites (16 x 16 `icon` canvas, not the 24 x 32 of the task text, to match the catalog's other icons); step 19 review items (inner `role="status"` dropped from `balance-view.ts`; `acorns: 0` asserted on the five capped checks in `shuji.test.ts`; the play.test.ts capped path already had it).
+
+**Runs.** Tests 981 passed (#1064); check #1065; build #1066; sprites:check #1062; content:check #1063. Browser `.git/orchestrator/step20-qa.mjs` (fixtures `step20-fixtures.json`): Chromium #1060 201/201, WebKit via awake.sh #1061 201/201, each at 390 x 844 and 320 x 568, reduced motion on and off. Screenshots in the scratchpad `step20/`. Covered: back pay on a v4 save and a step-19-era v5 save (letter once, 36 どんぐり, seeds, lantern, trowel; reload and second load write nothing), sprout, paint, first harvest (double tap, second harvest no card), trial pass then leave (lantern, map line, garden letter, reload), two tabs (both back-pay from the old save; stale tab holding an unshown note adopts instead of re-showing it).
+
+**Decisions and deviations.**
+1. `saveVersion` stays 5: no new fields; `grants`, `inventory` and `notes.backPay` are already valid in v5, and an older v5 build reads a step-20 save unchanged.
+2. A migrated `badge:collar-10` grant without the lantern is completed by `backPay` (lantern added once, keyed by `owns`) and restamped to the back-pay day so the letter lists it.
+3. `quest:park` is recorded only and never raises the letter (note is queued only when a granted item or どんぐり exists). Spec said any new grant.
+4. A pending unseen `notes.backPay` keeps its earlier day when more back pay arrives; the letter lists grants since that day, leaving out `story:` grants.
+5. `isBehind` gained two rules: stored inventory holds a tool or decoration this tab lacks, and a tab holding a note whose grants (same days) the stored save already has while the stored note is cleared (shown in another tab).
+6. The letter is drawn in the garden once, clears the flag and persists after the draw; it disappears when the player leaves the garden.
+7. Letter lists only the teacher's line (the quest lines show on in-place cards); rank grants appear as one total, so no 習字 kanji can reach the letter (unit-tested).
+8. No new buttons, so no new tap guard; double taps on deliver, submit, harvest and leave are safe through `grant` idempotence (browser-checked).
+

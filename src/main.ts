@@ -20,6 +20,9 @@ import {
   saveUnlessBehind, writeProgress, NewerSaveError, refuseNewerSave,
 } from "./progress";
 import type { Place, Progress } from "./progress";
+import { grantCardHtml } from "./grant-view";
+import { backPay, grant } from "./rewards";
+import { grantSpec } from "./catalog";
 import { hints } from "./reading";
 import type { Hint } from "./reading";
 import { colors, ruby, scenes } from "./scenes";
@@ -129,7 +132,10 @@ const trialView = mountTrial(trialSection, {
   persist: () => { persist(); },
   leave: () => {
     mapSettleUntil = performance.now() + 400;
+    // A trial passed in this view gives the lantern now (PD12: trial.ts never imports rewards).
+    const lantern = backPay(progress, day).includes("badge:collar-10");
     showMap();
+    if (lantern) neighborhood.speakHtml(grantSpec("badge:collar-10", progress)?.line ?? "");
   },
   day: () => day,
   soundOn: () => soundEnabled,
@@ -328,6 +334,7 @@ function renderView(): void {
   const brushing = !onMap && !conversationReplay && progress.place === "brush";
   const trialing = !onMap && !conversationReplay && progress.place === "trial";
   const { garden } = progress;
+  if (onMap || conversationReplay || progress.place !== "garden") gardenView.leave();
   const id = onMap || conversationReplay ? null : activeScene();
   const dryReview = id === "reviewDry" ||
     (!onMap && progress.place === "review" && !id && progress.evidence.reviewDry?.day === day);
@@ -527,6 +534,8 @@ function talkToMugi(): void {
 
 function complete(id: SceneId, message: string): void {
   finishScene(progress, id, day);
+  // The painter's thanks (step 20): the seeds arrive with the order that earned them, in the same save.
+  const thanks = id === "paint" && progress.place === "paint" ? grant(progress, "quest:paint", day) : null;
   recordSceneExposure(progress.learning, id, day);
   neighborhood.speak("");
   if (progress.place === "review") {
@@ -536,7 +545,7 @@ function complete(id: SceneId, message: string): void {
   }
   persist();
   render();
-  feedback.textContent = message;
+  feedback.innerHTML = message + (thanks ? ` ${grantCardHtml(thanks)}` : "");
   title.focus({ preventScroll: true });
 }
 
@@ -657,11 +666,13 @@ actions.addEventListener("click", (event) => {
 function resumeVisit(): boolean {
   const visit = growOnVisit(progress, day);
   gardenView.noteGrowth(day, visit.cells);
+  // What the save already earned but was never paid (step 20): nothing owed means nothing changed and nothing is saved.
+  const paid = backPay(progress, day).length > 0;
   if (visit.promoted) return true;
-  if (progress.place !== "review" || progress.activeReview) return visit.changed;
+  if (progress.place !== "review" || progress.activeReview) return visit.changed || paid;
 
   progress.activeReview = nextReview(progress, day);
-  return visit.changed || progress.activeReview !== null;
+  return visit.changed || paid || progress.activeReview !== null;
 }
 
 function refreshDay(): void {

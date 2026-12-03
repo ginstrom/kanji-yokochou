@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { isBehind, newProgress, readSave, saveUnlessBehind } from "./progress";
-import { addSeeds, balance, earn, grant, owns, seedCount, takeSeed } from "./rewards";
+import { addSeeds, backPay, balance, earn, grant, owns, seedCount, takeBackPayNote, takeSeed } from "./rewards";
 import trialSource from "./trial.ts?raw";
 import { memoryStorage } from "./test-support/memory-storage";
+import { v3BadgedSave, v3BrushedSave, v5Saves } from "./test-support/fixtures/saves";
 
 const p = () => newProgress(10);
 
@@ -191,5 +192,236 @@ describe("earn and balance (step 19)", () => {
     expect(adopted?.grants["rank:shuji:雨:D"]).toBe(10);
     expect(grant(adopted!, "rank:shuji:雨:D", 10)).toBeNull();
     expect(adopted?.wallet.earned).toBe(3);
+  });
+});
+
+const load = (save: unknown, day = 300) => {
+  const storage = memoryStorage();
+  storage.setItem("k", JSON.stringify(save));
+  return readSave(storage, "k", day).progress;
+};
+const badge = { "collar-10": { day: 150, run: 1 } } as const;
+
+describe("backPay (step 20)", () => {
+  it("AC9: 雨 at B pays D, C and B once, with the note flagged for that day", () => {
+    const a = p();
+    a.ranks.shuji = { 雨: { cleared: 3, best: 40 } };
+    expect(backPay(a, 20)).toEqual(["rank:shuji:雨:D", "rank:shuji:雨:C", "rank:shuji:雨:B"]);
+    expect(a.wallet.earned).toBe(16);
+    expect(a.notes.backPay).toBe(20);
+    expect(a.grants["rank:shuji:雨:B"]).toBe(20);
+  });
+
+  it("is idempotent: a second call returns nothing and leaves the save byte-identical", () => {
+    const a = load(v3BrushedSave());
+    expect(backPay(a, 300).length).toBeGreaterThan(0);
+    const before = JSON.stringify(a);
+    expect(backPay(a, 300)).toEqual([]);
+    expect(backPay(a, 301)).toEqual([]);
+    expect(JSON.stringify(a)).toBe(before);
+  });
+
+  it("owes nothing to a fresh save and writes nothing", () => {
+    const a = p();
+    const before = JSON.stringify(a);
+    expect(backPay(a, 20)).toEqual([]);
+    expect(JSON.stringify(a)).toBe(before);
+  });
+
+  it("a v3 save with 雨 B, 土 D, a delivered seedling and a painted order pays each once", () => {
+    const a = load(v3BrushedSave());
+    const paid = backPay(a, 300);
+    expect(paid).toEqual([
+      "rank:shuji:雨:D", "rank:shuji:雨:C", "rank:shuji:雨:B", "rank:shuji:土:D", "quest:sprout", "quest:paint",
+    ]);
+    expect(a.wallet.earned).toBe(3 + 5 + 8 + 3);
+    expect(seedCount(a, "flower")).toBe(1);
+    expect(seedCount(a, "komatsuna")).toBe(2); // the migration's pocketed packet plus the sprout seeds
+    expect(seedCount(a, "red-flower")).toBe(1);
+    expect(a.notes.backPay).toBe(300);
+  });
+
+  it("pays every saved tier whatever mode earned it (PD2), including A and S", () => {
+    const a = p();
+    a.ranks.shuji = { 水: { cleared: 5, best: 0 } };
+    backPay(a, 20);
+    expect(a.wallet.earned).toBe(3 + 5 + 8 + 12 + 20);
+  });
+
+  it("pays nothing for what the player did not earn", () => {
+    const a = p();
+    a.ranks.shuji = { 雨: { cleared: 0, best: 30 } };
+    a.attempts.sprout = { hinted: true, retried: true };
+    a.paint = { door: "red", flower: "red", count: 1 };
+    a.garden = { ...a.garden, opening: "sprout", openingSeed: "flower" };
+    expect(backPay(a, 20)).toEqual([]);
+    expect(a.notes.backPay).toBeNull();
+    expect(a.inventory).toEqual({ seeds: {}, tools: [], decorations: [] });
+  });
+
+  it("gives the first-harvest trowel to a save that harvested before grants existed", () => {
+    const a = p();
+    a.garden = { ...a.garden, harvested: 2 };
+    expect(backPay(a, 20)).toEqual(["quest:first-harvest"]);
+    expect(a.inventory.tools).toEqual(["trowel"]);
+    expect(backPay(a, 21)).toEqual([]);
+  });
+
+  it("gives the badge lantern once, and records the raincoat without a note", () => {
+    const a = p();
+    a.badges = { ...badge };
+    a.raincoat = { earned: true, wearing: false };
+    expect(backPay(a, 20)).toEqual(["quest:park", "badge:collar-10"]);
+    expect(a.inventory.decorations).toEqual(["lantern-hanamaru"]);
+    const park = p();
+    park.raincoat = { earned: true, wearing: false };
+    expect(backPay(park, 20)).toEqual(["quest:park"]);
+    expect(park.notes.backPay).toBeNull();
+  });
+
+  it("completes a migrated badge:collar-10 grant that never gave the lantern, once", () => {
+    const a = load(v3BadgedSave());
+    expect(a.grants["badge:collar-10"]).toBeDefined();
+    expect(owns(a, "lantern-hanamaru")).toBe(false);
+    expect(backPay(a, 301)).toContain("badge:collar-10");
+    expect(a.inventory.decorations.filter((d) => d === "lantern-hanamaru")).toHaveLength(1);
+    expect(a.grants["badge:collar-10"]).toBe(301);
+    const before = JSON.stringify(a);
+    expect(backPay(a, 302)).toEqual([]);
+    expect(JSON.stringify(a)).toBe(before);
+  });
+
+  it("never duplicates a unique item already held", () => {
+    const a = p();
+    a.badges = { ...badge };
+    a.inventory.decorations.push("lantern-hanamaru");
+    backPay(a, 20);
+    expect(a.inventory.decorations).toEqual(["lantern-hanamaru"]);
+  });
+
+  it("does not touch evidence, the trial, badges or chapter", () => {
+    const a = load(v3BadgedSave());
+    const keep = (q: typeof a) => JSON.stringify([q.evidence, q.trial, q.trials, q.badges, q.chapter, q.errand, q.srs, q.learning]);
+    const before = keep(a);
+    backPay(a, 300);
+    expect(keep(a)).toBe(before);
+  });
+
+  it("keeps the earliest unseen note day when more arrives before the note is shown", () => {
+    const a = p();
+    a.ranks.shuji = { 雨: { cleared: 1, best: 0 } };
+    backPay(a, 20);
+    a.badges = { ...badge };
+    backPay(a, 22);
+    expect(a.notes.backPay).toBe(20);
+    expect(takeBackPayNote(a)).toEqual(["rank:shuji:雨:D", "badge:collar-10"]);
+  });
+});
+
+describe("takeBackPayNote (step 20)", () => {
+  it("lists what arrived on the note day, once, and clears the flag", () => {
+    const a = load(v3BrushedSave());
+    backPay(a, 300);
+    expect(takeBackPayNote(a)).toEqual([
+      "rank:shuji:雨:D", "rank:shuji:雨:C", "rank:shuji:雨:B", "rank:shuji:土:D", "quest:sprout", "quest:paint",
+    ]);
+    expect(a.notes.backPay).toBeNull();
+    expect(takeBackPayNote(a)).toEqual([]);
+  });
+
+  it("leaves out earlier grants, the story packets and recorded-only grants", () => {
+    const a = p();
+    a.grants = { "story:first-packets": 300, "quest:park": 300, "quest:sprout": 100 };
+    a.ranks.shuji = { 雨: { cleared: 1, best: 0 } };
+    backPay(a, 300);
+    expect(takeBackPayNote(a)).toEqual(["rank:shuji:雨:D"]);
+  });
+
+  it("is empty with nothing pending", () => {
+    const a = p();
+    expect(takeBackPayNote(a)).toEqual([]);
+  });
+});
+
+describe("back pay and two tabs (step 20)", () => {
+  const stalePair = () => {
+    const storage = memoryStorage();
+    storage.setItem("k", JSON.stringify(v3BrushedSave()));
+    const a = readSave(storage, "k", 300).progress;
+    const b = readSave(storage, "k", 300).progress;
+    return { storage, a, b };
+  };
+
+  it("both tabs back-pay the same save: the stored save holds each grant once", () => {
+    const { storage, a, b } = stalePair();
+    backPay(a, 300);
+    expect(saveUnlessBehind(storage, "k", a, 300)).toBeNull();
+    backPay(b, 300);
+    expect(saveUnlessBehind(storage, "k", b, 300)).toBeNull();
+    const stored = readSave(storage, "k", 300).progress;
+    expect(stored.wallet.earned).toBe(19);
+    expect(seedCount(stored, "flower")).toBe(1);
+    expect(backPay(stored, 300)).toEqual([]);
+  });
+
+  it("a tab that has not back-paid is behind a tab that has, and adopts without paying twice", () => {
+    const { storage, a, b } = stalePair();
+    backPay(a, 300);
+    saveUnlessBehind(storage, "k", a, 300);
+    const stored = readSave(storage, "k", 300).progress;
+    b.ranks.shuji = { ...b.ranks.shuji, 水: { cleared: 1, best: 0 } };
+    expect(isBehind(b, stored)).toBe(true);
+    const adopted = saveUnlessBehind(storage, "k", b, 300)!;
+    expect(adopted.wallet.earned).toBe(19);
+    expect(backPay(adopted, 300)).toEqual([]);
+    expect(adopted.wallet.earned).toBe(19);
+  });
+
+  it("a stale tab still holding a note another tab already showed is behind", () => {
+    const { storage, a, b } = stalePair();
+    backPay(a, 300);
+    backPay(b, 300);
+    saveUnlessBehind(storage, "k", a, 300);
+    takeBackPayNote(a);
+    expect(saveUnlessBehind(storage, "k", a, 300)).toBeNull();
+    const stored = readSave(storage, "k", 300).progress;
+    expect(stored.notes.backPay).toBeNull();
+    expect(isBehind(b, stored)).toBe(true);
+    expect(saveUnlessBehind(storage, "k", b, 300)?.notes.backPay).toBeNull();
+    expect(readSave(storage, "k", 300).progress.notes.backPay).toBeNull();
+  });
+
+  it("a note with new grants the stored save lacks is not stale", () => {
+    const storage = memoryStorage();
+    const a = p();
+    saveUnlessBehind(storage, "k", a, 300);
+    a.ranks.shuji = { 雨: { cleared: 1, best: 0 } };
+    backPay(a, 300);
+    expect(isBehind(a, readSave(storage, "k", 300).progress)).toBe(false);
+  });
+
+  it("a restamped lantern is not stale, and a stale tab without the lantern is behind", () => {
+    const storage = memoryStorage();
+    storage.setItem("k", JSON.stringify(v3BadgedSave()));
+    const a = readSave(storage, "k", 300).progress;
+    const b = readSave(storage, "k", 300).progress;
+    backPay(a, 301);
+    saveUnlessBehind(storage, "k", a, 301);
+    const stored = readSave(storage, "k", 301).progress;
+    expect(isBehind(b, stored)).toBe(true);
+    expect(isBehind(a, stored)).toBe(false);
+  });
+});
+
+describe("v5 save before grants existed (step 20)", () => {
+  it("a step-19 era v5 save with rank tiers and quests earned back-pays once", () => {
+    const save = { ...v5Saves.delivered(), grants: {}, notes: { backPay: null }, inventory: { seeds: {}, tools: [], decorations: [] }, wallet: { earned: 0, spent: 0, today: { day: 200, cards: [], bonus: false } } };
+    const a = load(save);
+    const paid = backPay(a, 300);
+    expect(paid).toContain("quest:sprout");
+    expect(paid).toContain("quest:first-harvest");
+    expect(paid).toContain("rank:shuji:水:S");
+    expect(a.inventory.tools).toEqual(["trowel"]);
+    expect(backPay(a, 301)).toEqual([]);
   });
 });

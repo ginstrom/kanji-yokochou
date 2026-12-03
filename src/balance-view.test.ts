@@ -4,9 +4,9 @@ import { balanceHtml, balancePop, gainHtml } from "./balance-view";
 const plain = (html: string): string => html.replace(/<[^>]+>/g, "");
 
 describe("どんぐり balance (step 19)", () => {
-  it("shows the icon and 「どんぐり n」, named for assistive tech, in a status region", () => {
+  it("shows the icon and 「どんぐり n」, named for assistive tech, without a status role of its own (the queue's is the live region)", () => {
     const html = balanceHtml(7);
-    expect(html).toContain('role="status"');
+    expect(html).not.toContain("role=");
     expect(html).toContain('aria-label="どんぐり 7"');
     expect(html).toMatch(/<img[^>]*alt=""/);
     expect(plain(html)).toBe("どんぐり 7");

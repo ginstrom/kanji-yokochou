@@ -7,6 +7,8 @@ import flowerArt from "./assets/sprites/seed_flower.png";
 import komatsunaArt from "./assets/sprites/seed_komatsuna.png";
 import daikonArt from "./assets/sprites/daikon.png";
 import placeholderArt from "./assets/sprites/item_placeholder.png";
+import trowelArt from "./assets/sprites/trowel.png";
+import hanamaruArt from "./assets/sprites/lantern_hanamaru.png";
 
 // Catalog IDs, grants, wallet and inventory shapes (contract C3). Step 02 defines IDs; step 15 adds entries, rates and grant specs.
 // Pure: no DOM, no saves.
@@ -80,8 +82,8 @@ const rb = (text: string) => text.replace(/([一-龯々]+)\(([^)]+)\)/g, "<ruby>
 
 const seed = (id: SeedId, name: string, art: string, price: number): CatalogEntry =>
   ({ id, kind: "seed", name: rb(name), art, stackable: true, unique: false, price });
-const unique = (id: ToolId | DecorationId, kind: "tool" | "decoration", name: string, price: number | null): CatalogEntry =>
-  ({ id, kind, name: rb(name), art: placeholderArt, stackable: false, unique: true, price });
+const unique = (id: ToolId | DecorationId, kind: "tool" | "decoration", name: string, price: number | null, art = placeholderArt): CatalogEntry =>
+  ({ id, kind, name: rb(name), art, stackable: false, unique: true, price });
 
 // Prices: design 5.8. Entries without art use the labelled placeholder (PD15).
 export const catalog: Record<CatalogId, CatalogEntry> = {
@@ -91,11 +93,11 @@ export const catalog: Record<CatalogId, CatalogEntry> = {
   "blue-flower": seed("blue-flower", "青(あお)い 花(はな)", placeholderArt, 15),
   daikon: seed("daikon", "大根(だいこん)", daikonArt, 20),
   sprinkler: unique("sprinkler", "tool", "スプリンクラー", 120),
-  trowel: unique("trowel", "tool", "こて", null),
+  trowel: unique("trowel", "tool", "こて", null, trowelArt),
   scarecrow: unique("scarecrow", "decoration", "かかし", 60),
   lantern: unique("lantern", "decoration", "ちょうちん", 40),
   tanuki: unique("tanuki", "decoration", "たぬきの 置物(おきもの)", 100),
-  "lantern-hanamaru": unique("lantern-hanamaru", "decoration", "花丸(はなまる)の ちょうちん", null),
+  "lantern-hanamaru": unique("lantern-hanamaru", "decoration", "花丸(はなまる)の ちょうちん", null, hanamaruArt),
 };
 
 // One table, tuned in playtest (design 5.9). Caps are enforced in step 19.

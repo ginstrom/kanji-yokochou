@@ -368,7 +368,7 @@ describe("なぞり cap (C2, PD3, N5, N6)", () => {
     traced.desk.setMode("trace");
     expect(traced.desk.capHint()).toBe(true);
     draw(traced.state.p, guide("土"));
-    expect(traced.desk.check()).toMatchObject({ cleared: null, capped: true });
+    expect(traced.desk.check()).toMatchObject({ cleared: null, capped: true, acorns: 0 });
     expect(traced.state.p.ranks.shuji.土).toEqual({ cleared: 2, best: 0 });
     expect(traced.desk.capHint()).toBe(true);
     expect(traced.desk.clearLine()).toBeNull();
@@ -388,7 +388,7 @@ describe("なぞり cap (C2, PD3, N5, N6)", () => {
     desk.setMode("model");
     draw(state.p, guide("土").slice(1));
     expect(desk.capHint()).toBe(true);
-    expect(desk.check()).toMatchObject({ cleared: null, capped: true });
+    expect(desk.check()).toMatchObject({ cleared: null, capped: true, acorns: 0 });
     expect(state.p.ranks.shuji.土).toEqual({ cleared: 2, best: 0 });
     expect(desk.capHint()).toBe(true);
 
@@ -411,7 +411,7 @@ describe("なぞり cap (C2, PD3, N5, N6)", () => {
     const resumed = createOkeiko(again.deps, { score: () => 95 });
     resumed.show();
     draw(reloaded, guide("土").slice(1));
-    expect(resumed.check()).toMatchObject({ cleared: null, capped: true });
+    expect(resumed.check()).toMatchObject({ cleared: null, capped: true, acorns: 0 });
   });
 
   it("lets a traced sheet still clear D and C", () => {
@@ -583,7 +583,7 @@ describe("step 05 review round 1", () => {
     desk.open({ focus: "土", mode: "trace" });
     expect(desk.capHint()).toBe(false);
     draw(state.p, guide("土"));
-    expect(desk.check()).toMatchObject({ cleared: null, capped: true });
+    expect(desk.check()).toMatchObject({ cleared: null, capped: true, acorns: 0 });
     expect(desk.capHint()).toBe(false);
   });
 
@@ -959,7 +959,7 @@ describe("step 07b: celebration, bar and cues", () => {
     const desk = createOkeiko({ ...deps, cue: (n) => cues.push(n) }, { score: () => 95 });
     desk.open({ focus: "土", mode: "trace" });
     draw(state.p, guide("土"));
-    expect(desk.check()).toMatchObject({ cleared: null, capped: true });
+    expect(desk.check()).toMatchObject({ cleared: null, capped: true, acorns: 0 });
     expect(cues).toEqual([]);
     expect(desk.celebration()).toBeNull();
   });

@@ -442,6 +442,37 @@
       120
     ]
   },
+  "lantern_hanamaru": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      0,
+      12,
+      14
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "lantern_hanamaru.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          0,
+          12,
+          14
+        ],
+        "file": "lantern_hanamaru.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
   "leaf_daikon": {
     "anchor": [
       8,
@@ -1503,6 +1534,37 @@
     "size": [
       24,
       24
+    ]
+  },
+  "trowel": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      1,
+      14,
+      15
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "trowel.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          1,
+          14,
+          15
+        ],
+        "file": "trowel.png"
+      }
+    },
+    "size": [
+      16,
+      16
     ]
   },
   "watering_can": {

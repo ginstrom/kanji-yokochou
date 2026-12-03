@@ -494,6 +494,17 @@ export function writeProgress(storage: Storage, key: string, progress: Progress)
 }
 
 /**
+ * Mugi's letter (step 20): `next` still holds a note whose grants the stored save already holds on the same days, and
+ * the stored save has no note: another tab showed it. Writing `next` would bring the letter back.
+ */
+function shownElsewhere(next: Progress, stored: Progress): boolean {
+  const since = next.notes.backPay;
+  if (since === null || stored.notes.backPay !== null) return false;
+  const arrived = Object.keys(next.grants).filter((id) => next.grants[id as keyof typeof next.grants]! >= since);
+  return arrived.length > 0 && arrived.every((id) => stored.grants[id as keyof typeof next.grants] === next.grants[id as keyof typeof next.grants]);
+}
+
+/**
  * True when writing `next` would lose progress that `stored` already holds: a grant, more どんぐり earned or spent,
  * more committed card grades (step 02), more seeds sown or plants harvested (step 16; these are checked first), a badge, a later chapter, a finished
  * trial run, an active trial run this tab is not in, more answered items in the same active run, or more errand
@@ -501,6 +512,9 @@ export function writeProgress(storage: Storage, key: string, progress: Progress)
  */
 export function isBehind(next: Progress, stored: Progress): boolean {
   if (Object.keys(stored.grants).some((id) => !(id in next.grants))) return true;
+  if (shownElsewhere(next, stored)) return true;
+  if (stored.inventory.tools.some((id) => !next.inventory.tools.includes(id))) return true;
+  if (stored.inventory.decorations.some((id) => !next.inventory.decorations.includes(id))) return true;
   if (stored.wallet.earned > next.wallet.earned) return true;
   if (stored.wallet.spent > next.wallet.spent) return true;
   if (stored.srs.done > next.srs.done) return true;

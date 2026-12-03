@@ -432,6 +432,19 @@ h2 {
   to { opacity: 0; transform: translateY(-12px); }
 }
 
+/* Grant cards and Mugi's back-pay letter (step 20): static, so reduced motion changes nothing */
+.grant-card {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 6px; padding: 6px 10px;
+  border: 2px solid #d9b56a; border-radius: 10px; background: #fff7dc; font-weight: 700;
+}
+.grant-item { display: inline-flex; align-items: center; gap: 4px; }
+.grant-sprite { image-rendering: pixelated; flex: none; }
+.grant-line { flex-basis: 100%; font-weight: 400; }
+.letter-card { margin: 0 0 10px; padding: 10px 12px; border: 2px solid #d9b56a; border-radius: 12px; background: #fff7dc; line-height: 1.7; }
+.letter-head { margin: 0 0 4px; font-weight: 700; }
+.letter-list { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0; list-style: none; font-weight: 700; }
+.letter-line { margin: 4px 0 0; }
+
 /* もちもの (step 18) */
 #inventory {
   width: min(calc(100vw - 16px), 420px);

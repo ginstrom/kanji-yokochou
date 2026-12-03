@@ -105,6 +105,12 @@ describe("catalog", () => {
     }
   });
 
+  it("the trowel and the はなまる lantern have their own art, not the placeholder (step 20)", () => {
+    expect(catalog.trowel.art).not.toBe(catalog["red-flower"].art);
+    expect(catalog["lantern-hanamaru"].art).not.toBe(catalog["red-flower"].art);
+    expect(catalog.trowel.art).not.toBe(catalog["lantern-hanamaru"].art);
+  });
+
   it("rates follow design 5.9", () => {
     expect(rates).toEqual({ visit: 1, dailyBonus: 5, rank: { D: 3, C: 5, B: 8, A: 12, S: 20 }, harvest: 3 });
   });
