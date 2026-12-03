@@ -1,0 +1,14 @@
+import type { BrushMode } from "../brush";
+import type { Kanji10, Task } from "../curriculum";
+import type { Place, Progress } from "../progress";
+import type { MinigameId } from "../ranks";
+
+// The minigame adapter contract (C6). Types only.
+
+export interface Minigame {
+  id: MinigameId; place: Place; tasks: readonly Task[];
+  content(kanji: Kanji10, task: Task): boolean; mount(host: HTMLElement, deps: MinigameDeps): MinigameView;
+}
+export interface MinigameDeps { current: () => Progress; persist: () => boolean; leave: () => void; day: () => number }
+export type MinigameTarget = "study" | "wall" | { focus: Kanji10; task?: Task; mode?: BrushMode };
+export interface MinigameView { open(target: MinigameTarget): void; render(): void }

@@ -1,6 +1,6 @@
 import type { Kanji10 } from "./curriculum";
-import { practicePercent, practiceRanks, rankOf, recordRankScore, validRankProgress } from "./ranks";
-import type { PracticeRank, RankProgress, Ranks } from "./ranks";
+import { practicePercent, practiceRanks, validRankProgress } from "./ranks";
+import type { PracticeRank, RankProgress } from "./ranks";
 import { validVisit } from "./visit";
 import type { Visit } from "./visit";
 
@@ -32,6 +32,8 @@ interface BrushDraft {
   draft: Ink;
   checked: boolean;
   passedRank: PracticeRank | null;
+  /** Some stroke on this sheet was drawn with the なぞり guide showing (PD3); cleared only with the sheet. */
+  traced?: boolean;
 }
 
 export interface BrushProgress extends BrushDraft {
@@ -117,7 +119,9 @@ export function readBrush(saved: BrushProgress): BrushProgress {
 export function chooseBrushCharacter(brush: BrushProgress, character: BrushCharacter): void {
   if (character === brush.character) return;
   if (brush.draft.length > 0) {
-    brush.drafts[brush.character] = { draft: brush.draft, checked: brush.checked, passedRank: brush.passedRank };
+    brush.drafts[brush.character] = {
+      draft: brush.draft, checked: brush.checked, passedRank: brush.passedRank, ...brush.traced ? { traced: true } : {},
+    };
   }
   brush.character = character;
   const saved = brush.drafts[character];
@@ -126,6 +130,7 @@ export function chooseBrushCharacter(brush: BrushProgress, character: BrushChara
     brush.draft = saved.draft;
     brush.checked = saved.checked;
     brush.passedRank = saved.passedRank ?? null;
+    if (saved.traced) brush.traced = true;
     delete brush.drafts[character];
   }
 }
@@ -143,6 +148,7 @@ export function addPoint(stroke: Stroke, point: Point): void {
 export function appendStroke(brush: BrushProgress, stroke: Stroke): boolean {
   if (brush.checked || brush.draft.length >= maxStrokes) return false;
   brush.draft.push(stroke);
+  if (brush.mode === "trace") brush.traced = true;
   return true;
 }
 
@@ -346,23 +352,11 @@ export function strokeCountMismatch(character: BrushCharacter, ink: Ink): number
   return ink.length > 0 && ink.length !== length ? length : null;
 }
 
-export function rankProgress(ranks: Ranks, character: BrushCharacter): RankProgress {
-  return rankOf(ranks, "shuji", character);
-}
-
-/** Scores the draft on the 習字 ladder in `ranks.shuji`; a traced draft cannot clear past C (step 02, Q1). */
-export function recordBrushAttempt(brush: BrushProgress, ranks: Ranks): void {
-  if (brush.passedRank) return;
-  const score = brushScore(brush.character, brush.draft);
-  if (score === null) return;
-  const cleared = recordRankScore(ranks, "shuji", brush.character, score, { traced: brush.mode === "trace" });
-  if (cleared) brush.passedRank = cleared;
-}
-
 export function clearDraft(brush: BrushProgress): void {
   brush.draft = [];
   brush.checked = false;
   brush.passedRank = null;
+  delete brush.traced;
 }
 
 export function saveSheet(brush: BrushProgress): void {
@@ -380,8 +374,9 @@ export function validInk(value: unknown): boolean {
       Number.isInteger(point?.y) && point.y >= 0 && point.y <= plane));
 }
 
-function validDraft({ draft, checked, passedRank }: BrushDraft): boolean {
+function validDraft({ draft, checked, passedRank, traced }: BrushDraft): boolean {
   return validInk(draft) && typeof checked === "boolean" && (!checked || draft.length > 0) &&
+    (traced === undefined || typeof traced === "boolean") &&
     (passedRank == null || (draft.length > 0 && practiceRanks.includes(passedRank)));
 }
 

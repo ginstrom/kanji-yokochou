@@ -4,15 +4,15 @@ import komatsunaSprout from "./assets/sprites/sprout_komatsuna.png";
 import flowerGift from "./assets/sprites/gift_flower.png";
 import komatsunaGift from "./assets/sprites/gift_komatsuna.png";
 import coatPup from "./assets/sprites/pup_raincoat.png";
-import { chooseBrushCharacter } from "./brush";
-import { mountBrush } from "./brush-desk";
 import { makeClock, playtestClockKey, readClockOffset } from "./clock";
 import { greetingCard, mugiGreeting } from "./dialogue";
 import type { Speaker } from "./dialogue";
 import { makeDialogueSound } from "./dialogue-sound";
 import { tendGarden } from "./garden";
 import type { Seed } from "./garden";
-import { recordBrushScored, recordSceneExposure } from "./learning";
+import { recordSceneExposure } from "./learning";
+import { shuji } from "./minigames/shuji";
+import type { MinigameTarget } from "./minigames/types";
 import { mountNeighborhood, rankLabel } from "./neighborhood";
 import { renderMailbox, renderOrder, renderStudioDoor } from "./paint";
 import {
@@ -105,10 +105,7 @@ try {
 }
 
 const chapter = () => previewRank ? 9 : progress.chapter;
-const brushes = mountBrush(desk, () => progress.brush, () => progress.ranks, persist, showMap, (character) => {
-  recordBrushScored(progress.learning, character);
-  persist();
-});
+const shujiView = shuji.mount(desk, { current: () => progress, persist: () => persist(), leave: showMap, day: () => day });
 // The second tap of a double tap on the trial's leave button (「くびわを つける」) must not land on the map that replaces
 // it, for example on the new ペンキ工房 pin. Same 400 ms settle as inside the trial view.
 let mapSettleUntil = 0;
@@ -124,11 +121,7 @@ const trialView = mountTrial(trialSection, {
   },
   day: () => day,
   soundOn: () => soundEnabled,
-  brush: (character, mode) => {
-    chooseBrushCharacter(progress.brush, character);
-    progress.brush.mode = mode;
-    goTo("brush");
-  },
+  brush: (character, mode) => { goTo("brush", { focus: character, mode }); },
 });
 const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, follow, talkToMugi, () => day, testEnabled);
 const speechSound = makeDialogueSound();
@@ -405,7 +398,7 @@ function renderView(): void {
     return;
   }
   if (brushing) {
-    brushes.render();
+    shujiView.render();
     return;
   }
   if (trialing) {
@@ -443,7 +436,8 @@ function renderView(): void {
   }
 }
 
-function goTo(place: Place): void {
+/** Opens a place. The 習字 desk opens `target` (default: おけいこ on the next card) in the same single save. */
+function goTo(place: Place, target: MinigameTarget = "study"): void {
   if (!canVisit(place, progress, chapter())) return;
   if (place === "review") {
     progress.activeReview = nextReview(progress, day);
@@ -456,7 +450,8 @@ function goTo(place: Place): void {
   feedback.textContent = "";
   neighborhood.speak("");
   showGloss();
-  persist();
+  if (place === "brush") shujiView.open(target);
+  else persist();
   render();
   const heading = place === "brush" ? desk.querySelector<HTMLElement>("#brush-title")!
     : place === "trial" ? trialSection.querySelector<HTMLElement>("#trial-title")! : title;
@@ -469,8 +464,7 @@ function follow(target: QuestTarget): void {
   if ("place" in target) {
     goTo(target.place);
   } else if ("brush" in target) {
-    chooseBrushCharacter(progress.brush, target.brush);
-    goTo("brush");
+    goTo("brush", { focus: target.brush });
   } else if (target.trial === "run") {
     if (!canVisit("trial", progress, chapter())) return;
     goTo("trial");

@@ -294,3 +294,22 @@ $R run --label "05 engineer" -- npm run content:check
 - [ ] Index row 05 set to `done` with the commit hash; commit `Step 05: 習字 adapter and おけいこ for order cards`.
 
 ## 7. Execution record
+
+### Engineer, 2026-12-03 (branch `feature/minigame-progression`, base `510328d`)
+
+**Built.** `src/minigames/types.ts` (C6 types exactly as written), `src/minigames/shuji.ts` (`shuji` adapter, `orderFilter`, copy helpers `toastFor`, `queueLine`, `chipFor`, `emptyLine`, `clearedLine`, and `createOkeiko`, the desk's logic without the DOM: `open`, `show`, `check`, `setMode`, `next`, `resume`, `toast`, `clearLine`, `capHint`, `today`, `remaining`; each action persists once). `src/brush-desk.ts` is now `mountDesk(host, okeiko, deps)`: queue line, card header (chip, kanji with `kanjiReading` ruby, next-rank medal + 「つぎは R」 + meter), clear line, cap hint, `<details>`「ランクの みかた」 ladder, おてほん/なぞり only, つぎへ (full width, 52 px), toast, rest card, empty state; the lesson picker and 「今日はここまで」 are gone. `src/main.ts` mounts `shuji` and no longer records brush evidence or picks characters; `goTo(place, target = "study")` lets the desk's `open` make the one save for entering 習字; the trial brush callback and `follow({ brush })` open `{ focus }`.
+
+**PD3 / N5.** The sheet carries `BrushProgress.traced?: boolean` (`brush.ts`): `appendStroke` sets it when a stroke is drawn in なぞり; it is parked/restored with drafts by `chooseBrushCharacter`, cleared only by `clearDraft` (あたらしい かみ, これで よし, undo to empty), validated as an optional boolean, and survives reload. `createOkeiko.check` sends `mode: "trace"` when `brush.mode === "trace" || brush.traced`. **N6.** The hint is only the C15 line, shown when the last check was capped (while the sheet is checked) or proactively when `traceCapped(rank, mode trace || sheet traced)`; no praise is tied to `capped`.
+
+**Runs (runlog).** Baseline `npm test` #358 (493 passed). Red #359 (28 failing: new shuji and sheet-flag tests against stubs). Green: `npm test` #366 (519 passed), `npm run check` #367, `npm run build` #368, `npm run content:check` #369, all exit 0. Browser #361: `.git/orchestrator/minigame-step05-qa.mjs`, 392/392 checks, Chromium Pixel 7 and WebKit iPhone 13 × 390×844 and 320×568 × reduced motion off/on, screenshots in `.git/orchestrator/reports/minigame-step05/`; preview server stopped.
+
+**Deviations.**
+- `recordBrushAttempt` and `rankProgress` removed from `brush.ts` with their four step-02 tests (the task file's option); the cap is now tested through `createOkeiko` (`shuji.test.ts`, "なぞり cap").
+- New day: `createOkeiko` starts a fresh `Session` when `deps.day()` changes, so cards shown yesterday can come back and 「きょう」 counts restart (the step-04 session keeps `shown` forever; the task says the queue is rebuilt). The open visit is kept and graded against the new day.
+- The rest count is the desk's own count of cards closed by つぎへ (commit or skip), not `QueueSession.count` (not exposed by `Session`).
+- The five-tier ladder sits in `<details>`「ランクの みかた」 at every width (the 390 layout sketch shows no ladder row).
+- A focus on a kanji 習字 cannot play falls back to the queue.
+- The QA script is `minigame-step05-qa.mjs`, because `.git/orchestrator/step05-qa.mjs` already exists from an earlier plan.
+- QA found that 「きょう あがった ランク」 is empty after a reload that follows the clear (PD9, as designed).
+
+**For later steps.** `createOkeiko` is the place for step 06's `write` card (widen `orderFilter.tasks`), step 07's "wall" target and buttons (the empty state has no 字の かべ button yet), and step 07b's panel (it replaces the inline `#okeiko-clear` line). `kanken10-browser-qa.mjs` and `model-regressions.mjs` were not run or edited; their 習字-picker checks are expected to fail now.

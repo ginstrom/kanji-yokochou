@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  brushCharacters, brushLessons, brushScore, emptyBrush, hasGuide, plane, practicePercent, practiceRanks, rainGuide, rankProgress, readBrush,
-  recordBrushAttempt, shapeScore, strokeCountMismatch, validBrush,
+  appendStroke, brushCharacters, brushLessons, brushScore, chooseBrushCharacter, clearDraft, emptyBrush, hasGuide, plane,
+  practicePercent, practiceRanks, rainGuide, readBrush, saveSheet, shapeScore, strokeCountMismatch, validBrush,
 } from "./brush";
 import type { Ink, Stroke } from "./brush";
 import { kanji10 } from "./curriculum";
 import * as ranksModule from "./ranks";
-import type { Ranks } from "./ranks";
 import { writeAcceptScore } from "./trial";
 
 describe("strokeCountMismatch", () => {
@@ -147,16 +146,7 @@ describe("brushScore at the trial's accept score (identity, not beauty)", () => 
   });
 });
 
-describe("desk ranks (step 02: ranks.shuji with the なぞり cap)", () => {
-  const atC = () => {
-    const brush = emptyBrush();
-    brush.character = "雨";
-    brush.draft = structuredClone(rainGuide);
-    brush.checked = true;
-    const ranks: Ranks = { shuji: { 雨: { cleared: 2, best: 30 } } };
-    return { brush, ranks };
-  };
-
+describe("desk state (step 02; ranks moved to play.ts in step 05)", () => {
   it("starts with no study visit and no practice record", () => {
     expect(emptyBrush().study).toBeNull();
     expect(emptyBrush().practice).toBeUndefined();
@@ -165,41 +155,6 @@ describe("desk ranks (step 02: ranks.shuji with the なぞり cap)", () => {
   it("re-exports the moved rank names", () => {
     expect(practiceRanks).toBe(ranksModule.practiceRanks);
     expect(practicePercent).toBe(ranksModule.practicePercent);
-  });
-
-  it("rankProgress reads ranks.shuji", () => {
-    expect(rankProgress({ shuji: { 土: { cleared: 1, best: 9 } } }, "土")).toEqual({ cleared: 1, best: 9 });
-    expect(rankProgress({ shuji: {} }, "水")).toEqual({ cleared: 0, best: 0 });
-  });
-
-  it("leaves 雨 at C for a high-scoring traced draft", () => {
-    const { brush, ranks } = atC();
-    brush.mode = "trace";
-    expect(brushScore("雨", brush.draft)).toBeGreaterThanOrEqual(73);
-    recordBrushAttempt(brush, ranks);
-    expect(ranks.shuji.雨).toEqual({ cleared: 2, best: 30 });
-    expect(brush.passedRank).toBeNull();
-  });
-
-  it("clears B for the same draft in おてほん mode, and in the legacy じぶんで mode", () => {
-    for (const mode of ["model", "recall"] as const) {
-      const { brush, ranks } = atC();
-      brush.mode = mode;
-      recordBrushAttempt(brush, ranks);
-      expect(ranks.shuji.雨).toEqual({ cleared: 3, best: 0 });
-      expect(brush.passedRank).toBe("B");
-    }
-  });
-
-  it("never writes brush.practice", () => {
-    const { brush, ranks } = atC();
-    brush.practice = { 雨: { cleared: 2, best: 30 } };
-    recordBrushAttempt(brush, ranks);
-    expect(brush.practice).toEqual({ 雨: { cleared: 2, best: 30 } });
-    const fresh = emptyBrush();
-    fresh.draft = structuredClone(rainGuide);
-    recordBrushAttempt(fresh, { shuji: {} });
-    expect(fresh.practice).toBeUndefined();
   });
 
   it("validBrush accepts a legacy practice record and a study visit, and rejects a bad study", () => {
@@ -215,6 +170,62 @@ describe("desk ranks (step 02: ranks.shuji with the なぞり cap)", () => {
   it("readBrush defaults study to null", () => {
     const { study, ...old } = emptyBrush();
     expect(readBrush(old as never).study).toBeNull();
+  });
+});
+
+describe("sheet trace flag (PD3, step 04 review N5)", () => {
+  const stroke = (): Stroke => [{ x: 100, y: 100 }, { x: 300, y: 100 }];
+
+  it("marks the sheet traced when a stroke is drawn in なぞり, and not in おてほん", () => {
+    const brush = emptyBrush();
+    appendStroke(brush, stroke());
+    expect(brush.traced).toBeFalsy();
+    brush.mode = "trace";
+    appendStroke(brush, stroke());
+    expect(brush.traced).toBe(true);
+  });
+
+  it("stays set after a switch to おてほん and clears only with the sheet", () => {
+    const brush = emptyBrush();
+    brush.mode = "trace";
+    appendStroke(brush, stroke());
+    brush.mode = "model";
+    appendStroke(brush, stroke());
+    expect(brush.traced).toBe(true);
+    clearDraft(brush);
+    expect(brush.traced).toBeFalsy();
+
+    brush.mode = "trace";
+    appendStroke(brush, stroke());
+    saveSheet(brush);
+    expect(brush.traced).toBeFalsy();
+  });
+
+  it("is not set by a blocked stroke on a checked sheet", () => {
+    const brush = emptyBrush();
+    appendStroke(brush, stroke());
+    brush.checked = true;
+    brush.mode = "trace";
+    expect(appendStroke(brush, stroke())).toBe(false);
+    expect(brush.traced).toBeFalsy();
+  });
+
+  it("is parked and restored with the draft when the kanji changes", () => {
+    const brush = emptyBrush();
+    brush.mode = "trace";
+    appendStroke(brush, stroke());
+    chooseBrushCharacter(brush, "土");
+    expect(brush.traced).toBeFalsy();
+    expect(brush.drafts.雨?.traced).toBe(true);
+    chooseBrushCharacter(brush, "雨");
+    expect(brush.traced).toBe(true);
+  });
+
+  it("is validated as an optional boolean on the draft and parked drafts", () => {
+    expect(validBrush({ ...emptyBrush(), traced: true, draft: [stroke()] })).toBe(true);
+    expect(validBrush({ ...emptyBrush(), traced: "yes" })).toBe(false);
+    expect(validBrush({ ...emptyBrush(), drafts: { 土: { draft: [stroke()], checked: false, passedRank: null, traced: 1 } } }))
+      .toBe(false);
   });
 });
 
