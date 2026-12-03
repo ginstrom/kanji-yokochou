@@ -16,7 +16,7 @@ import { shuji } from "./minigames/shuji";
 import type { MinigameTarget } from "./minigames/types";
 import type { Kanji10 } from "./curriculum";
 import { mountNeighborhood } from "./neighborhood";
-import { atLeast, gradeLabel } from "./chapters";
+import { atLeast, chapters, gradeLabel, noneOwned } from "./chapters";
 import type { GradeId } from "./chapters";
 import { renderMailbox, renderOrder, renderStudioDoor } from "./paint";
 import {
@@ -35,12 +35,18 @@ import { canVisit, parkScene } from "./street";
 import { startErrand } from "./trial";
 import type { QuestTarget } from "./quests";
 import { mountTrial } from "./trial-view";
+import { onboardingStep } from "./onboarding";
+import type { OnboardingStep } from "./onboarding";
+import { mountOnboarding, moveInLine, moveInStageLabel } from "./onboarding-view";
 
 const lane = document.querySelector<HTMLElement>("#lane-view")!;
 const map = document.querySelector<HTMLElement>("#map-view")!;
 const mapTitle = document.querySelector<HTMLElement>("#map-title")!;
 const moveIn = document.querySelector<HTMLElement>("#move-in")!;
 const moveInTitle = document.querySelector<HTMLElement>("#move-in-title")!;
+const moveInLineEl = document.querySelector<HTMLElement>("#move-in-line")!;
+const moveInStage = document.querySelector<HTMLElement>("#move-in-stage")!;
+const onboardingSection = document.querySelector<HTMLElement>("#onboarding")!;
 const continueMoveIn = document.querySelector<HTMLButtonElement>("#move-in-continue")!;
 const replayMoveIn = document.querySelector<HTMLButtonElement>("#replay-move-in")!;
 const replayMugi = document.querySelector<HTMLButtonElement>("#replay-mugi")!;
@@ -225,10 +231,25 @@ const shop = mountShop(document.querySelector<HTMLDialogElement>("#shop")!, {
 });
 /** The heading the page now shows (never <body>), for focus after another tab's save replaced the page. */
 function visibleHeading(): HTMLElement | null {
-  return ["#card-heading", "#brush-title", "#trial-title", "#errand-title", "#map-title", "#title"]
+  return ["#card-heading", "#brush-title", "#trial-title", "#errand-title", "#map-title", "#onboarding-title", "#title"]
     .map((selector) => document.querySelector<HTMLElement>(selector)).find((e) => !!e && e.getClientRects().length > 0) ?? null;
 }
 let shownScene: SceneId | null = null;
+// The name sheet (player-onboarding step 05). It is drawn only when its step starts, never on every render(), so what
+// the player is typing (and the IME state) survives a re-render from a save, a day change or another tab.
+const onboarding = mountOnboarding(onboardingSection, {
+  current: () => progress,
+  persist: () => persist(),
+  registry: () => chapters,
+  owned: () => noneOwned,
+  done: () => {
+    render();
+    (onboardingSection.hidden ? moveInTitle : onboardingSection.querySelector<HTMLElement>("#onboarding-title"))
+      ?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  },
+});
+let shownOnboarding: OnboardingStep = null;
 
 function renderFurigana(): void {
   document.documentElement.classList.toggle("furigana-off", !showFurigana);
@@ -412,6 +433,16 @@ function render(): void {
 }
 
 function renderView(): void {
+  const step = replayingMoveIn ? null : onboardingStep(progress, chapters, noneOwned);
+  const naming = step === "name" || step === "grade";
+  onboardingSection.hidden = !naming;
+  if (naming) {
+    for (const section of [moveIn, map, toolbar, lane, desk, trialSection, restart, advanceDay, previewChapter]) section.hidden = true;
+    if (step !== shownOnboarding) onboarding.render(step);
+    shownOnboarding = step;
+    return;
+  }
+  shownOnboarding = null;
   const opening = !progress.introSeen || replayingMoveIn;
   const conversationReplay = greetingReplay !== null;
   const onMap = !conversationReplay && (progress.mapOpen || !canVisit(progress.place, progress, chapter()));
@@ -441,6 +472,8 @@ function renderView(): void {
   previewChapter.innerHTML = `テスト：${gradeLabel(previewRank ? "10" : "9")}の${ruby("地図", "ちず")}`;
 
   if (opening) {
+    moveInLineEl.innerHTML = moveInLine(progress);
+    moveInStage.setAttribute("aria-label", moveInStageLabel(progress));
     continueMoveIn.innerHTML = replayingMoveIn ? `${ruby("戻", "もど")}る` : `${gardenTitle}へ`;
     return;
   }
@@ -866,7 +899,8 @@ restart.addEventListener("click", () => {
   showGloss();
   persist(true);
   render();
-  moveInTitle.focus({ preventScroll: true });
+  (onboardingSection.hidden ? moveInTitle : onboardingSection.querySelector<HTMLElement>("#onboarding-title"))
+    ?.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 });
 

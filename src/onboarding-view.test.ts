@@ -1,0 +1,144 @@
+import { describe, expect, it } from "vitest";
+import { moveInLine, moveInStageLabel, nameErrorText, nameSheetHtml } from "./onboarding-view";
+import type { SheetState } from "./onboarding-view";
+import type { NameError } from "./pup-name";
+import { ruby } from "./scenes";
+
+const sheet = (name = "", reading = "", error: NameError | null = null, mode: SheetState["mode"] = "new") =>
+  nameSheetHtml({ mode, name, reading, error });
+
+/** The opening tag of the element with `id`. */
+const tag = (html: string, id: string) => html.match(new RegExp(`<[a-z][a-z0-9]*\\b[^>]*\\bid="${id}"[^>]*>`))?.[0] ?? "";
+const commitDisabled = (html: string) => /\sdisabled\b/.test(tag(html, "pup-commit"));
+/** Text inside `#pup-error` (its markup kept). */
+const errorLine = (html: string) => html.match(/<p\b[^>]*id="pup-error"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? null;
+
+// Design §A.6 (provisional), copied exactly; ruby written with ruby().
+const copy = {
+  heading: "はじめまして",
+  prompt: `この ${ruby("子犬", "こいぬ")}の ${ruby("名前", "なまえ")}は？`,
+  label: ruby("名前", "なまえ"),
+  hint: `ひらがな・カタカナ・${ruby("漢字", "かんじ")}・ローマ${ruby("字", "じ")}で 8${ruby("文字", "もじ")}まで`,
+  suggestions: `${ruby("名前", "なまえ")}の れい`,
+  readingLabel: `${ruby("読", "よ")}み${ruby("方", "かた")}（ひらがな）`,
+  readingHint: `${ruby("漢字", "かんじ")}の ${ruby("名前", "なまえ")}には ${ruby("読", "よ")}み${ruby("方", "かた")}も ${ruby("入", "い")}れてね`,
+  commit: `${ruby("決", "き")}める`,
+};
+const errors: Record<NameError, string> = {
+  empty: `${ruby("名前", "なまえ")}を ${ruby("入", "い")}れてね`,
+  long: `8${ruby("文字", "もじ")}までに してね`,
+  space: `${ruby("空白", "くうはく")}は ${ruby("入", "い")}れないでね`,
+  chars: `${ruby("使", "つか")}えない ${ruby("文字", "もじ")}が あるよ`,
+  "reading-needed": `${ruby("読", "よ")}み${ruby("方", "かた")}も ${ruby("入", "い")}れてね`,
+  "reading-chars": `${ruby("読", "よ")}み${ruby("方", "かた")}は ひらがなで ${ruby("入", "い")}れてね`,
+  "reading-long": `${ruby("読", "よ")}み${ruby("方", "かた")}は 12${ruby("文字", "もじ")}までに してね`,
+};
+
+describe("nameSheetHtml, new player", () => {
+  const html = sheet();
+
+  it("has the §A.6 copy", () => {
+    expect(tag(html, "onboarding-title")).toMatch(/^<h2\b/);
+    expect(html).toContain(`>${copy.heading}</h2>`);
+    for (const text of [copy.prompt, copy.label, copy.hint, copy.suggestions, copy.commit]) expect(html).toContain(text);
+  });
+
+  it("focuses its heading by script only", () => {
+    expect(tag(html, "onboarding-title")).toContain('tabindex="-1"');
+  });
+
+  it("hides the suggestions heading visually and offers ハナ, コロ, タロウ in order", () => {
+    expect(html).toMatch(new RegExp(`<h3 class="sr-only"[^>]*>${copy.suggestions}</h3>`));
+    const suggestions = [...html.matchAll(/<button type="button"[^>]*data-suggest="([^"]+)"[^>]*>([^<]+)<\/button>/g)];
+    expect(suggestions.map((m) => [m[1], m[2]])).toEqual([["ハナ", "ハナ"], ["コロ", "コロ"], ["タロウ", "タロウ"]]);
+  });
+
+  it("has 決める and no やめる", () => {
+    expect(tag(html, "pup-commit")).toMatch(/^<button\b/);
+    expect(html).not.toContain('id="pup-cancel"');
+  });
+
+  it("sets the IME- and phone-friendly attributes on the name field", () => {
+    const field = tag(html, "pup-name");
+    expect(field).toMatch(/^<input\b/);
+    for (const attr of ['autocomplete="off"', 'autocapitalize="off"', 'spellcheck="false"', 'enterkeyhint="done"', 'lang="ja"']) {
+      expect(field).toContain(attr);
+    }
+    expect(field).toMatch(/aria-describedby="[^"]*\bpup-error\b[^"]*"/);
+    expect(field).toMatch(/aria-describedby="[^"]*\bpup-name-hint\b[^"]*"/);
+    expect(html).toMatch(/<label for="pup-name">/);
+  });
+
+  it("ties the error line to the fields as a status", () => {
+    expect(tag(html, "pup-error")).toContain('role="status"');
+    expect(errorLine(html)).toBe("");
+  });
+
+  it("asks for a reading only for a kanji name", () => {
+    expect(sheet("ハナ")).not.toContain('id="pup-reading"');
+    const kanji = sheet("花子");
+    const field = tag(kanji, "pup-reading");
+    expect(field).toMatch(/^<input\b/);
+    for (const attr of ['autocomplete="off"', 'autocapitalize="off"', 'spellcheck="false"', 'enterkeyhint="done"', 'lang="ja"']) {
+      expect(field).toContain(attr);
+    }
+    expect(field).toMatch(/aria-describedby="[^"]*\bpup-reading-hint\b[^"]*\bpup-error\b/);
+    expect(kanji).toContain(copy.readingLabel);
+    expect(kanji).toContain(copy.readingHint);
+  });
+
+  it("enables 決める only for a valid name", () => {
+    expect(commitDisabled(sheet(""))).toBe(true);
+    expect(commitDisabled(sheet("ポチ2"))).toBe(true);
+    expect(commitDisabled(sheet("花子", ""))).toBe(true);
+    expect(commitDisabled(sheet("ハナ"))).toBe(false);
+    expect(commitDisabled(sheet("花子", "はなこ"))).toBe(false);
+  });
+
+  it("shows each error's §A.6 text", () => {
+    for (const [error, text] of Object.entries(errors) as [NameError, string][]) {
+      expect(nameErrorText(error)).toBe(text);
+      expect(errorLine(sheet("x", "", error))).toBe(text);
+    }
+  });
+
+  it("hides every reading from screen readers (R13)", () => {
+    for (const html of [sheet(), sheet("花子", "はなこ", "reading-long")]) {
+      const rts = html.match(/<rt\b[^>]*>/g) ?? [];
+      expect(rts.length).toBeGreaterThan(0);
+      for (const rt of rts) expect(rt).toContain('aria-hidden="true"');
+    }
+  });
+
+  it("escapes what was typed (R7)", () => {
+    const html = sheet(`<b>"x"`, `<i>`);
+    expect(html).not.toContain("<b>");
+    expect(tag(html, "pup-name")).toContain('value="&lt;b&gt;&quot;x&quot;"');
+    const kanji = sheet("花", `"><img src=x>`);
+    expect(kanji).not.toContain("<img src=x>");
+    expect(tag(kanji, "pup-reading")).toContain('value="&quot;&gt;&lt;img src=x&gt;"');
+  });
+
+  it("uses the pup art without alt text", () => {
+    expect(html).toMatch(/<img\b[^>]*class="onboarding-pup"[^>]*alt=""/);
+  });
+});
+
+describe("nameSheetHtml, rename stub", () => {
+  it("adds やめる", () => {
+    expect(tag(sheet("ハナ", "", null, "rename"), "pup-cancel")).toMatch(/^<button type="button"/);
+  });
+});
+
+describe("name slots N1 and N2 (C9)", () => {
+  const ichikyu = `${ruby("一級", "いっきゅう")}を めざす。`;
+  it("N1 puts the name (ruby for a kanji name) in the move-in line", () => {
+    expect(moveInLine({ pup: { name: "花子", reading: "はなこ" } })).toBe(`<ruby>花子<rt aria-hidden="true">はなこ</rt></ruby>、${ichikyu}`);
+    expect(moveInLine({ pup: { name: "ハナ", reading: null } })).toBe(`ハナ、${ichikyu}`);
+    expect(moveInLine({ pup: null })).toBe(`こいぬ、${ichikyu}`);
+  });
+  it("N2 names the pup in bare kanji in the stage label", () => {
+    expect(moveInStageLabel({ pup: { name: "花子", reading: "はなこ" } })).toBe("はちまきを した 花子が 荷物を 運んでくる");
+    expect(moveInStageLabel({ pup: null })).toBe("はちまきを した 子犬が 荷物を 運んでくる");
+  });
+});

@@ -298,6 +298,39 @@
 .move-in-story { margin-top: 9px; }
 .move-in-story .first-promise { margin-top: 6px; }
 
+/* The name sheet (player-onboarding step 05): the move-in pup, small, above the heading. */
+.onboarding-sheet { display: grid; gap: 6px; }
+.onboarding-pup { justify-self: center; width: min(28vw, 112px); image-rendering: pixelated; }
+#onboarding-title { margin: 0; color: #425745; font-size: clamp(1.3rem, 5.1vw, 1.62rem); text-align: center; }
+.onboarding-prompt { margin: 2px 0 6px; font-size: 1.05rem; }
+.onboarding-sheet label { margin-top: 4px; font-weight: 650; }
+.onboarding-sheet input {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1px solid #b9a98e;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: max(16px, 1.1rem); /* 16 px or more: iOS does not zoom */
+}
+.onboarding-sheet input:focus-visible { outline: 2px solid var(--moss); outline-offset: 2px; }
+.field-hint { margin: 0; color: var(--muted); font-size: 0.85rem; line-height: 1.6; }
+.pup-suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pup-suggestions button {
+  min-width: 64px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid #c7b9a2;
+  border-radius: 22px;
+  background: #f6ecda;
+  font-weight: 650;
+}
+#pup-reading-slot:not(:empty) { display: grid; gap: 6px; }
+.onboarding-sheet #pup-error:not(:empty) { margin-top: 2px; background: #f6e2d6; color: #7a3a22; }
+.onboarding-actions { margin-top: 4px; }
+
 #destination-art[data-place="paint"] { --pan: 76%; }
 #destination-art[data-place="pond"] { --pan: 100%; }
 #destination-art[data-place="review"] { --pan: 42%; }
@@ -557,6 +590,7 @@
   .move-in-actor { animation: move-in 1.18s ease-out both; }
   .move-in-pup { animation: move-in-steps 230ms steps(2, end) 5; }
   #move-in-promise { animation: arrive 320ms 580ms ease-out both; }
+  .onboarding-sheet { animation: arrive 320ms ease-out both; }
 }
 
 @keyframes move-in {

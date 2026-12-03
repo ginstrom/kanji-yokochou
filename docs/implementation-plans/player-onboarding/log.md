@@ -12,3 +12,4 @@ Run histories, measurements and review summaries for the [plan](index.md). Newes
 | 2026-12-04 | 03 | Outcome: done. Engineer sonnet, reviewer sonnet; verdict clean in review round 1 (reruns #1443, #1444). |
 | 2026-12-04 | 04 | Engineer: `7c25c26`. Tests 1172 → 1219 (#1451); check #1452, build #1453, content:check #1454 green; browser QA 168/168 on Chromium and WebKit (#1455). Red run #1450. Save is v7; v6 saves reset. |
 | 2026-12-04 | 04 | Outcome: done. Engineer opus, reviewer opus; verdict clean in review round 1 (reruns #1456–1460; 1219 tests, browser 256/256). N1 (playtest 9級 button hidden only at `"9"`) deferred to the `grade-9-chapter` follow-up. |
+| 2026-12-04 | 05 | Engineer: Step 05 commit. Tests 1219 → 1250 (#1469); check #1470, build #1471, content:check #1474 green; browser QA 400/400 on Chromium and WebKit (#1473). Red runs #1464, #1466. IME covered by synthetic composition events; real-keyboard check left for the phone. |

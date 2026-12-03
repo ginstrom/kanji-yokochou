@@ -281,3 +281,35 @@ Record per-engine pass/fail and screenshots of the sheet at 320 × 568 (furigana
 
 ## 7. Execution record
 
+**Engineer, 2026-12-04, on `main` from `1569ff7`.**
+
+Built: `src/onboarding.ts` (C7), `src/onboarding-view.ts` (`nameSheetHtml`, `nameErrorText`, `moveInLine` (N1), `moveInStageLabel` (N2), `mountOnboarding` with `render("name" | "grade")`), `#onboarding` and `#move-in-line` in `index.html`, the sheet styles in `src/neighborhood.css`, and the `main.ts` wiring (the sheet is drawn only when its step starts; N1 and N2 are set on every move-in render, including the 手帳 replay; はじめから focuses the sheet heading; `#onboarding-title` added to `visibleHeading()`).
+
+| Check | runlog | Result |
+| --- | --- | --- |
+| Baseline `npm test` | #1461 | 1219 passed |
+| Red: `onboarding.test.ts` against stubs | #1464 | 11 failed, 5 passed (the R7 scans pass on the stubs) |
+| Green: `onboarding.test.ts` | #1465 | 16 passed |
+| Red: `onboarding-view.test.ts` against stubs | #1466 | 15 failed |
+| Green: both new files | #1468 | 31 passed (#1467 failed on a test-helper regex that missed `<h2>`; fixed in the test) |
+| `npm test` | #1469 | 1250 passed (+31) |
+| `npm run check` | #1470 | pass |
+| `npm run build` | #1471 | pass |
+| `npm run content:check` | #1474 | pass |
+| Browser QA, `onboarding-step05-qa.mjs` via `awake.sh` | #1473 | 400/400 on Pixel 7 Chromium and iPhone 13 WebKit, 390×844 and 320×568, furigana on and off, reduced motion; WebKit preflight passed. #1472 was 200/208: a script locator matched two `<rt>` (fixed with `.first()`), not an app fault |
+
+Evidence: `.git/orchestrator/reports/player-onboarding/step05-qa.json` and `step05-*.png` (sheet at 320×568 with furigana on and off for each engine, the reading field, the move-in).
+
+**IME.** Playwright cannot drive a real Japanese IME. Case 7 dispatches synthetic `compositionstart`, composing `input` events with an invalid intermediate value, a composing Enter, `compositionend`, a Safari-style Enter with `keyCode` 229, then a real Enter: no validation or commit while composing, none on the 229 Enter, commit after. **The real-keyboard check (iOS and Android Japanese keyboards, kanji conversion into 花子) is left for the user's phone.**
+
+**Deviations and decisions.**
+- `mountOnboarding`'s DOM handling has no unit test: the project has no DOM library under Vitest (`environment: node`). The browser script covers it (cases 1–10).
+- Enter while 決める is disabled does not commit but shows the current error and moves focus to the failing field. Without this, `empty` and `reading-needed` could never be shown, since 決める cannot be clicked while disabled. A field the player emptied after typing also shows its error (`empty`); an untouched empty field stays quiet.
+- No `<form>`: Enter is handled in `keydown` so the IME guards decide it, not implicit submission.
+- `OnboardingView` exposes only `render` in this step; `openRename` is step 06. The `"rename"` branch of `nameSheetHtml` is the stub the task allows (same markup plus `#pup-cancel`).
+- `render("grade")` empties the section (picker is step 07; unreachable with the shipped registry).
+- The sheet saves `result.value` from `validateName` (index note from step 04); case 5 reloads a 花子/はなこ save typed as ハナコ and it loads without a reset.
+
+**§A.6 strings added (all `provisional`, for the user's review):** はじめまして; この 子犬の 名前は？; 名前; ひらがな・カタカナ・漢字・ローマ字で 8文字まで; 名前の れい (hidden heading); 読み方（ひらがな）; 漢字の 名前には 読み方も 入れてね; the seven errors (名前を 入れてね, 8文字までに してね, 空白は 入れないでね, 使えない 文字が あるよ, 読み方も 入れてね, 読み方は ひらがなで 入れてね, 読み方は 12文字までに してね); 決める; N1 {名前}、一級を めざす。; N2 はちまきを した {名前}が 荷物を 運んでくる.
+
+**For later steps.** Step 06: `nameSheetHtml` already takes `mode: "rename"` and renders `#pup-cancel`; `mountOnboarding`'s listeners are delegated on the section, so a rename dialog can mount its own instance or reuse the handlers. `commitName` on a started save changes only `pup`. Older QA scripts that expect a fresh save to open on the move-in now see the sheet, as the index predicts.

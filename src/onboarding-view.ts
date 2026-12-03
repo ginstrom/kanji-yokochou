@@ -1,0 +1,190 @@
+import hachimakiPup from "./assets/sprites/trainee_hachimaki.png";
+import type { ChapterEntry } from "./chapters";
+import { commitName } from "./onboarding";
+import type { Progress } from "./progress";
+import { escapeHtml, hasKanji, nameSuggestions, pupName, pupNamePlain, validateName } from "./pup-name";
+import type { NameError, PupName } from "./pup-name";
+import { ruby } from "./scenes";
+
+// The name sheet (player-onboarding contract C8, design §4.1, §5.2). All copy is design §A.6, provisional. The name
+// stays on the device (R7): this module logs nothing and sends nothing, and every typed value is escaped.
+
+export interface SheetState { mode: "new" | "rename"; name: string; reading: string; error: NameError | null }
+
+const name = ruby("名前", "なまえ");
+const yomikata = `${ruby("読", "よ")}み${ruby("方", "かた")}`;
+const ireru = `${ruby("入", "い")}れ`;
+const moji = ruby("文字", "もじ");
+
+const errorText: Record<NameError, string> = {
+  empty: `${name}を ${ireru}てね`,
+  long: `8${moji}までに してね`,
+  space: `${ruby("空白", "くうはく")}は ${ireru}ないでね`,
+  chars: `${ruby("使", "つか")}えない ${moji}が あるよ`,
+  "reading-needed": `${yomikata}も ${ireru}てね`,
+  "reading-chars": `${yomikata}は ひらがなで ${ireru}てね`,
+  "reading-long": `${yomikata}は 12${moji}までに してね`,
+};
+
+/** The §A.6 message for a rejected name. */
+export function nameErrorText(error: NameError): string {
+  return errorText[error];
+}
+
+/** N1: the move-in line. */
+export function moveInLine(p: { pup: PupName | null }): string {
+  return `${pupName(p)}、${ruby("一級", "いっきゅう")}を めざす。`;
+}
+
+/** N2: the move-in stage's accessible name (bare kanji; set it with setAttribute). */
+export function moveInStageLabel(p: { pup: PupName | null }): string {
+  return `はちまきを した ${pupNamePlain(p, "子犬")}が 荷物を 運んでくる`;
+}
+
+/** Attributes for a text field typed with a Japanese IME on a phone. */
+const fieldAttributes = 'type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" lang="ja"';
+
+function readingFieldHtml(reading: string): string {
+  return `<label for="pup-reading">${yomikata}（ひらがな）</label>
+    <input id="pup-reading" ${fieldAttributes} aria-describedby="pup-reading-hint pup-error" value="${escapeHtml(reading)}">
+    <p id="pup-reading-hint" class="field-hint">${ruby("漢字", "かんじ")}の ${name}には ${yomikata}も ${ireru}てね</p>`;
+}
+
+export function nameSheetHtml(state: SheetState): string {
+  const valid = validateName(state.name, state.reading).ok;
+  const suggestions = nameSuggestions.map((s) => `<button type="button" data-suggest="${s}">${s}</button>`).join("");
+  const cancel = state.mode === "rename" ? '<button type="button" id="pup-cancel">やめる</button>' : "";
+  return `<div class="onboarding-sheet paper">
+    <img src="${hachimakiPup}" class="onboarding-pup" alt="" draggable="false">
+    <h2 id="onboarding-title" tabindex="-1">はじめまして</h2>
+    <p class="onboarding-prompt">この ${ruby("子犬", "こいぬ")}の ${name}は？</p>
+    <label for="pup-name">${name}</label>
+    <input id="pup-name" ${fieldAttributes} aria-describedby="pup-name-hint pup-error" value="${escapeHtml(state.name)}">
+    <p id="pup-name-hint" class="field-hint">ひらがな・カタカナ・${ruby("漢字", "かんじ")}・ローマ${ruby("字", "じ")}で 8${moji}まで</p>
+    <h3 class="sr-only" id="pup-suggest-title">${name}の れい</h3>
+    <div class="pup-suggestions" role="group" aria-labelledby="pup-suggest-title">${suggestions}</div>
+    <div id="pup-reading-slot">${hasKanji(state.name) ? readingFieldHtml(state.reading) : ""}</div>
+    <p id="pup-error" class="feedback" role="status">${state.error ? errorText[state.error] : ""}</p>
+    <div class="choices single onboarding-actions">${cancel}<button type="button" id="pup-commit"${valid ? "" : " disabled"}>${ruby("決", "き")}める</button></div>
+  </div>`;
+}
+
+export interface OnboardingDeps {
+  current: () => Progress;
+  persist: () => boolean;
+  registry: () => readonly ChapterEntry[];
+  owned: () => ReadonlySet<string>;
+  /** After a new-player commit (name or grade): main re-renders and moves focus. */
+  done: () => void;
+}
+
+export interface OnboardingView {
+  render(step: "name" | "grade"): void;
+}
+
+const readingErrors: readonly NameError[] = ["reading-needed", "reading-chars", "reading-long"];
+
+/**
+ * Mounts the sheet in `section`. IME-safe (R2): nothing validates or re-renders between compositionstart and
+ * compositionend, Enter during composition is ignored, and the fields are never re-rendered while typing, so the caret
+ * and the IME state survive. Only the reading block is added or removed as the name gains or loses a kanji.
+ */
+export function mountOnboarding(section: HTMLElement, deps: OnboardingDeps): OnboardingView {
+  let composing = false;
+  /** Fields the player has typed into: an emptied one may say so, an untouched one stays quiet. */
+  const touched = new Set<string>();
+
+  const field = (id: string) => section.querySelector<HTMLInputElement>(`#${id}`);
+  const nameValue = () => field("pup-name")?.value ?? "";
+  const readingValue = () => field("pup-reading")?.value ?? "";
+  const showError = (error: NameError | null) => {
+    const line = section.querySelector<HTMLElement>("#pup-error");
+    if (line) line.innerHTML = error ? errorText[error] : "";
+  };
+
+  /** Recomputes the sheet from the fields. `submitting` shows any error, else only those of a touched, non-empty field. */
+  function refresh(submitting = false) {
+    const slot = section.querySelector<HTMLElement>("#pup-reading-slot");
+    const commit = section.querySelector<HTMLButtonElement>("#pup-commit");
+    if (!slot || !commit) return null;
+    const kanji = hasKanji(nameValue());
+    if (kanji && !field("pup-reading")) slot.innerHTML = readingFieldHtml("");
+    if (!kanji && field("pup-reading")) {
+      slot.innerHTML = "";
+      touched.delete("pup-reading");
+    }
+    const result = validateName(nameValue(), readingValue());
+    commit.disabled = !result.ok;
+    if (result.ok) showError(null);
+    else {
+      const owner = readingErrors.includes(result.error) ? "pup-reading" : "pup-name";
+      const quiet = !touched.has(owner) && (result.error === "empty" || result.error === "reading-needed");
+      showError(submitting || !quiet ? result.error : null);
+    }
+    return result;
+  }
+
+  function submit() {
+    const result = refresh(true);
+    if (!result) return;
+    if (!result.ok) {
+      const owner = readingErrors.includes(result.error) ? field("pup-reading") : field("pup-name");
+      owner?.focus();
+      return;
+    }
+    // Save exactly what validateName returns (normalised, reading in hiragana): validCurrent rejects anything else.
+    commitName(deps.current(), result.value, deps.registry(), deps.owned());
+    deps.persist();
+    deps.done();
+  }
+
+  section.addEventListener("compositionstart", () => { composing = true; });
+  section.addEventListener("compositionend", (event) => {
+    composing = false;
+    const target = event.target as HTMLElement;
+    if (target.id) touched.add(target.id);
+    refresh();
+  });
+  section.addEventListener("input", (event) => {
+    if (composing || (event as InputEvent).isComposing) return;
+    const target = event.target as HTMLElement;
+    if (target.id === "pup-name" || target.id === "pup-reading") {
+      touched.add(target.id);
+      refresh();
+    }
+  });
+  section.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement)) return;
+    // keyCode 229: Safari's Enter that confirms an IME conversion arrives after compositionend.
+    if (composing || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    submit();
+  });
+  section.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button");
+    if (!button || !section.contains(button)) return;
+    const suggestion = button.dataset.suggest;
+    if (suggestion) {
+      const input = field("pup-name");
+      if (!input) return;
+      input.value = suggestion;
+      touched.add("pup-name");
+      refresh();
+      section.querySelector<HTMLButtonElement>("#pup-commit")?.focus();
+    } else if (button.id === "pup-commit") submit();
+  });
+
+  return {
+    render(step) {
+      composing = false;
+      touched.clear();
+      if (step === "grade") {
+        // The 級 picker is step 07; with the shipped registry this step is never reached.
+        section.innerHTML = "";
+        return;
+      }
+      section.innerHTML = nameSheetHtml({ mode: "new", name: "", reading: "", error: null });
+      section.querySelector<HTMLElement>("#onboarding-title")?.focus({ preventScroll: true });
+    },
+  };
+}
