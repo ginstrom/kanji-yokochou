@@ -323,3 +323,5 @@ Evidence: `.git/orchestrator/reports/player-onboarding/step05-qa.json` and `step
 | N3: the reading field and 決める are low at 320×568 | WebKit 320×568: after `focus()` the reading field ends at 582 px in a 568 px viewport (#1486); Chromium already scrolled it | `focusin` on a field calls `scrollIntoView({ block: "center" })`. The on-screen keyboard's overlap can't be reproduced headless, so it **stays on the user's real-phone check** (iOS and Android Japanese keyboards) |
 
 Reruns after the fixes: `npm test` #1487 (1250 passed), `check` #1488, `build` #1489, browser QA #1490 (424/424, Chromium and WebKit, WebKit preflight passed).
+
+**Review round 2 (opus): clean** (`.git/orchestrator/reports/05-reviewer-2.md`, reruns #1491–1495). It accepted the N1–N3 fixes in `95a22ff`. Still open, for the user's phone: a real Japanese IME (iOS and Android), and whether the on-screen keyboard covers the reading field or 決める.
