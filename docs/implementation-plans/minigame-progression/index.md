@@ -257,7 +257,7 @@ export type QuestTarget = { place: Place } | { brush: "study" } | { brush: { foc
   | { trial: "run" } | { trial: "errand" };
 ```
 
-`brush` entry: visible once the street is open; `new` while `remaining.due + remaining.fresh > 0` (status 「きょう あと {n}まい」), `tomorrow` otherwise; never `done`; no chips; target `{ brush: "study" }`. `QuestEntry.chips` is removed. Steps 18 and 21 add `garden` and `shop` (`QuestId` grows; priority `mugi, plant, sprout, homework, trial, studio, park, paint, memo, brush, garden, shop`).
+`brush` entry: visible once the street is open; `new` while `remaining.due + remaining.fresh > 0` (status 「今日(きょう)は あと {n}枚(まい)」), `tomorrow` otherwise; never `done`; no chips; target `{ brush: "study" }`. `QuestEntry.chips` is removed. Steps 18 and 21 add `garden` and `shop` (`QuestId` grows; priority `mugi, plant, sprout, homework, trial, studio, park, paint, memo, brush, garden, shop`).
 
 ### C9. Stroke guides (step 10) — `src/strokes/`, `src/brush.ts`
 

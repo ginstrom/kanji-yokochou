@@ -1,9 +1,8 @@
-import { brushScore, clearDraft, hasGuide } from "../brush";
+import { brushScore, clearDraft } from "../brush";
 import type { BrushCharacter, BrushMode, Ink } from "../brush";
 import { mountDesk } from "../brush-desk";
 import { kanjiReading } from "../curriculum";
-import type { Kanji10, KanjiSkill, Task } from "../curriculum";
-import { practiceWriteItem } from "../curriculum-items";
+import type { Kanji10, KanjiSkill } from "../curriculum";
 import { celebration } from "../clear-celebration";
 import type { ClearCelebration } from "../clear-celebration";
 import { createSession, gradedToday, peek, reveal } from "../play";

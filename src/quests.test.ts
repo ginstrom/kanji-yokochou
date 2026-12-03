@@ -1,5 +1,5 @@
-import { handCharacters } from "./brush";
 import { describe, expect, it } from "vitest";
+import { handCharacters } from "./brush";
 import { kanji10 } from "./curriculum";
 import { remainingToday } from "./scheduler";
 import { servedKanji } from "./strokes/served";
@@ -301,7 +301,6 @@ describe("brush", () => {
 
   it("never has chips and is never done or doing, even with every kanji at S", () => {
     const p = streetOpen();
-    for (const k of kanji10) p.ranks.shuji[k] = { cleared: 5, best: 95 };
     p.brush.sheets = [{ id: 1, ink: [], character: "雨" }];
     p.ranks.shuji = { 雨: { cleared: 5, best: 95 } };
     for (const fx of Object.values(fixtures)) {
