@@ -1,12 +1,14 @@
-# Step 07b: 習字 clear celebration
+# Step 07b: 習字 clear celebration and progress feedback
 
-[Plan index](index.md) · [Design](../../designs/minigame-progression.md) §4.1, §4.2, §5.10, §A.1 · [Feature record](../../features/minigame-progression.md) (Q1) · User note: `docs/feedback.md`, first paragraph
+[Plan index](index.md) · [Design](../../designs/minigame-progression.md) §4.1, §4.2, §5.10, §A.1 · [Feature record](../../features/minigame-progression.md) (Q1) · User notes: `docs/feedback.md`, first paragraph (celebration) and the 習字 progress-bar request (quoted in §1)
 
 ## 1. Identity and objective
 
 **Step 07b.** Add a short celebration when a 習字 check clears a rank tier, then let the player choose what happens next. The user note (`docs/feedback.md`, decided 2026-12-03 to be a step between 07 and 08): "After clearing a level in shuuji, there should be some feedback: confetti, a sound, maybe a flashing [D], [C], etc. Then there should be an option to go to the kanji board and see your progress, keep practicing, or go to the next character."
 
 After this step, a check that clears D, C, B, A or S shows confetti, a short sound (when the player's sound setting is on) and a flashing rank frame with its letter, then a panel with three buttons: **字の かべを 見る** (open the wall), **もうすこし れんしゅう** (stay on this kanji) and **つぎへ** (the next scheduled card). The celebration is view-only: it changes no scheduling and no rank logic.
+
+**Added 2026-12-03 (coordinator decision, user request, `docs/feedback.md`):** "The progression in the shuuji kyoushitsu should show the bar moving as the player gets closer to earning a rank. If the progress is better than the current best, that should have encouraging feedback, maybe a taiko festival style sound and \"ii zo\", \"sono choushi\" etc." The step is now **clear celebration and progress feedback**. In the same view-only way it also (a) animates the desk's rank progress bar from its old value to its new one after every check, and (b) when a check beats the player's best for that kanji without clearing a rank, shows a short encouraging line and plays a short taiko-style cue. A clear shows the celebration above instead, never both. Part PF (after CN7) specifies it; CN0–CN7 stay as written, except that `MinigameDeps.cue` takes `"clear" | "progress"`.
 
 ## 2. Requirements and context
 
@@ -29,7 +31,7 @@ Traceability to the user note:
 - **CN2. Sound.** Through the project's existing sound setting and code, found in the repo:
   - The setting: `soundEnabled` in `src/main.ts` (key `kanji-no-sanpo:sound`, the 「おと」 button `#sound`, default on, synced across tabs). It is passed to the trial view as `soundOn: () => soundEnabled`.
   - The code: `src/dialogue-sound.ts` (`makeDialogueSound()`, one shared `AudioContext`, short sine-note cues in a `Cue` table, `play(cue)` / `stop()`), instantiated in `main.ts` as `speechSound`, and played only `if (soundEnabled)`. The trial view has its own `makeStamp()` in `src/trial-view.ts` (not exported; do not reuse or move it).
-  - **Minimal addition.** Add one cue `"clear"` to `Cue` and `notes` in `src/dialogue-sound.ts`: four rising notes, e.g. `[523, 659, 784, 1047]` (C5 E5 G5 C6), same envelope as the others (about 0.34 s total; the existing 0.082 s spacing). Add to `MinigameDeps` (C6; additive, optional, like step 12's `credits?`) `cue?: (name: "clear") => void`. `main.ts` implements it as `(name) => { if (soundEnabled) void speechSound.play(name); }`. The sound setting is therefore read in one place and no new setting, storage key or button is added. The cue is requested inside the tap that triggered the check, so the browser lets the `AudioContext` start. Muted means silent; the panel and frame are unchanged. Sound is not motion, so reduced motion does not silence it.
+  - **Minimal addition.** Add one cue `"clear"` to `Cue` and `notes` in `src/dialogue-sound.ts`: four rising notes, e.g. `[523, 659, 784, 1047]` (C5 E5 G5 C6), same envelope as the others (about 0.34 s total; the existing 0.082 s spacing). Add to `MinigameDeps` (C6; additive, optional, like step 12's `credits?`) `cue?: (name: MinigameCue) => void`, where `export type MinigameCue = "clear" | "progress"` (the `"progress"` cue is added by PF5). `main.ts` implements it as `(name) => { if (soundEnabled) void speechSound.play(name); }`. The sound setting is therefore read in one place and no new setting, storage key or button is added. The cue is requested inside the tap that triggered the check, so the browser lets the `AudioContext` start. Muted means silent; the panel and frame are unchanged. Sound is not motion, so reduced motion does not silence it.
 - **CN3. Flashing rank frame with the letter.** A large rank badge (about 64 px) in the panel header uses step 07's rank-frame tokens (iron D, bronze C, silver B, gold A, diamond S, light and dark) and always contains the letter as text (「D」…「S」, `aria-hidden` on the badge, with the letter also in the heading text below). Colour is never the only signal. The flash is a 3-pulse brightness/outline animation over about 1.2 s (no more than 3 flashes in any second, small area, no red flash). Under `prefers-reduced-motion: reduce` the badge simply shows its final framed state, no pulses.
 - **CN4. Reduced motion.** Both confetti and the flash are instant under `prefers-reduced-motion: reduce`: no confetti pieces are rendered, the badge is static, the panel appears without a slide. Put every keyframe under `@media (prefers-reduced-motion: no-preference)`, as the repo does (`src/style.css`, `src/neighborhood.css`, `src/trial.css`).
 - **CN5. The three choices.** Shown in a panel at the bottom of the desk, DOM order as the user listed them. Each button is at least 48 px tall, full width of the panel, and always at least 44 × 44 px.
@@ -44,6 +46,50 @@ Traceability to the user note:
 - **CN6. Fits small screens.** At 320 × 568 and 390 × 844 the panel is `max-height: 100%` of the desk with its own `overflow-y: auto`, three buttons stacked, header (badge + text) about 72 px, total about 260 px at 320 wide; no horizontal scroll (`document.documentElement.scrollWidth <= innerWidth`); the sheet and the meter above stay visible behind it where space allows. The in-desk inline line 「{字} {R} クリア！」 (C15, step 05) is not shown while the panel is open (the panel heading carries the same text) and shows again if the player chooses もうすこし れんしゅう.
 - **CN7. Not allowed to change.** `scheduler.ts`, `ranks.ts`, `play.ts`, `visit.ts`, `learning.ts` and `progress.ts` are untouched; `attempt`, `commit` and `gradeCard` are not called differently; saves and their keys, `Progress` fields and `isBehind` are untouched. The panel state lives in the view only. Rank frames and wall logic from step 07 are reused, not changed. The write card's target kanji must not enter the DOM before the existing correct/reveal view shows it: on a `write` card the panel heading shows the kanji only once the desk already shows it (a cleared check is a correct check, so the correct view is up); otherwise use the letter only.
 
+## Part PF. Rank progress bar and personal-best feedback (added 2026-12-03)
+
+**What the desk has now (inspected at this commit).** `src/brush-desk.ts` `renderRank(kanji)` shows, in the card header, the medal and 「次(つぎ)は {R}」 and a 56 px `<progress id="card-meter">` whose value is `practicePercent(rank)` from `src/ranks.ts`, plus the five-tier `<details>` ladder. It is redrawn only by a full render, so the bar jumps, carries no number, and cannot be seen to move after a check.
+
+- **PF0. What "closer to earning a rank" means (exact).** The ladder is `rankGoals.shuji = [50, 62, 73, 84, 92]`. For a kanji with `RankProgress { cleared, best }` the **target** is tier `practiceRanks[cleared]` with goal `rankGoals.shuji[cleared]`; **progress** is the player's **best score on that kanji since the last clear** against that goal:
+
+  `percent = min(100, floor(100 × best / goal))`, which is the existing `practicePercent(progress)`. `best` is the highest score recorded since the last clear (`recordRankScore` raises it only when `score > best` and resets it to 0 on a clear). It is **not** a count of sheets and has nothing to do with the scheduler's `reps`. A lower or equal score leaves the bar where it is (the bar never goes down, except back to 0 at a clear). `cleared === 5` (S done): target none, bar full. `best` is shared by `order` and `write` visits of the same kanji (both feed `recordRankScore`); the bar is per kanji and reads the current card's kanji.
+  - Pure helpers in a new `src/rank-bar.ts` (imports only `ranks.ts` and the `AttemptResult` type from `play.ts`; no DOM):
+
+```ts
+export interface RankBar { target: PracticeRank | null; best: number; goal: number | null; percent: number }
+export function rankBar(progress: RankProgress, game?: MinigameId): RankBar;
+//   target = practiceRanks[cleared] ?? null; goal = rankGoals[game][cleared] ?? null; best = Math.floor(progress.best);
+//   percent = practicePercent(progress, game) (100 at S)
+export type BarKind = "cleared" | "improved" | "same";
+export interface BarChange { kind: BarKind; from: RankBar; to: RankBar; then: RankBar | null; praise: boolean }
+export function barChange(before: RankProgress, after: RankProgress, result: AttemptResult, locked: boolean, game?: MinigameId): BarChange;
+//   "cleared":  after.cleared > before.cleared (result.cleared non-null). from = rankBar(before); to = same target, percent 100, best = goal;
+//               then = rankBar(after) (the next tier at 0%, or the finished state at S). praise false.
+//   "improved": after.cleared === before.cleared and after.best > before.best and !result.capped and !locked.
+//               from = rankBar(before), to = rankBar(after), then null. praise = after.best >= praiseFloor.
+//   "same":     anything else (lower or equal score, unscorable check, capped, locked). from = to = rankBar(after); praise false.
+export const praiseFloor = 25;     // the line and the cue need a best of at least 25; the bar moves for any gain
+export const barMs = 700;          // animation length
+export function praiseLine(index: number, target: PracticeRank | null): string;   // the four lines in "Copy" below, in order, index % 4; line 4 falls back to line 1 when target is null
+```
+
+- **PF1. The bar, in the desk.** Move `#card-meter` out of the narrow header span into its own row under the header (`.card-progress`): the medal and 「次(つぎ)は {R}」 on the left, the bar filling the remaining width (min 120 px, 8 px tall, rounded, visible track), and the number label: 「ベスト {best} / {goal}」 (plain numbers, `best` floored). At S: no number, label 「最高(さいこう)ランク」, bar full. Keep the element id and the `aria-label` (「{R} ランクまでの 進み具合」, step 05) and add `aria-valuetext` 「ベスト {best}、{R} ランクの 目標は {goal}」 (bare text, no ruby). The five-tier `<details>` ladder is unchanged and shows the final values without animation. Colour is never the only signal: the number, the label and the length of the fill all carry it; the fill keeps at least 3:1 contrast against its track in light and dark. At 320 × 568 the number label wraps under the bar (no horizontal scroll; the header above no longer holds the meter).
+- **PF2. Animation.** After a check, `renderRank` receives the `BarChange` for that check and moves the bar value from `from.percent` to `to.percent` over `barMs` (ease-out) by stepping `meter.value` with `requestAnimationFrame` (the `<progress>` element has no cross-browser CSS transition); the number label shows `to.best` as soon as the move starts. For `"cleared"`, the bar fills to 100, holds about 300 ms, then the row redraws as `then` (new medal letter, bar at 0%, new goal); the celebration panel (CN) appears at the start of the fill, not after it. For `"same"` nothing moves. Any new render, card change, tab change, `hide()` or a second check cancels the running animation and snaps to the final value. **Under `prefers-reduced-motion: reduce`** (the same `matchMedia` check as CN4) the bar and label jump straight to the final value, with no hold and no frame loop. A reload, a resumed visit, or any render with no fresh check draws the bar static (no replay).
+- **PF3. The cap (なぞり) must not claim a rank it cannot reach.** `locked` = the existing `okeiko.capHint()` value (a traced sheet at `cleared >= traceCap`, step 05; false at S). While locked:
+  - the bar and number are drawn dimmed with a dashed outline (not a colour-only cue), the number label is replaced by 「なぞらずに 書(か)くと 進(すす)むよ」, and `aria-valuetext` reads the same words;
+  - a traced check never gives progress, praise, `"progress"` cue or bar movement (`kind` is `"same"`, because `recordRankScore` changes nothing and `AttemptResult.capped` is true);
+  - the existing cap hint 「B からは、なぞらずに 書(か)いてみよう。」 stays the only message. Switching to おてほん on a clean sheet unlocks the bar immediately; PD3 still applies (a sheet with any traced stroke stays traced until あたらしい かみ).
+  - A traced check below `traceCap` (D or C still to earn) is not locked and behaves normally.
+- **PF4. Personal-best feedback (the "ii zo" line).** `kind === "improved"` with `praise` shows one line in the existing `#okeiko-clear` status line (`role="status"`, announced once; no new live region) and requests `deps.cue?.("progress")` once. The lines rotate in order by a per-view counter (`praiseLine(counter++, target)`), starting at the first line on each page load; no randomness, so it is testable and never repeats the same line twice in a row. The line stays until the next check, card change or tab change, and is not saved or replayed on reload. A `"cleared"` check shows the CN celebration (its `"clear"` cue and the C15 clear line) and **no** praise line and **no** `"progress"` cue. A `"same"` check adds nothing: no scolding line, no "try again" copy, no sound; the bar simply stays. An improvement below `praiseFloor` moves the bar and number only. The first scored check on a kanji (best 0 to something) counts as an improvement. After a clear, `best` restarts at 0, so the first check of the new tier can be praised even if its score is below the previous goal; that is intended ("better than your best for this rank").
+- **PF5. Taiko cue, through the existing sound code.** `"progress"` is a second added cue in `src/dialogue-sound.ts`, on the same `AudioContext`, `play(cue)` / `stop()` and `if (soundEnabled)` gate as `"clear"` (CN2); no new setting, key or button. A drum is a short pitched thump, so `play` gets a second small branch beside the sine-note branch: a `drums` table `{ at, gain }[]` for `"progress"` and, per hit, one sine oscillator whose frequency falls exponentially from 190 Hz to 62 Hz over 0.12 s, with gain rising from 0 to its peak at +0.006 s then decaying exponentially to 0.0005 by +0.24 s:
+  - pattern ドン、ドン ドコ (don, don-do-ko): hits at `at = 0, 0.30, 0.46, 0.58` s with `gain = 0.16, 0.16, 0.10, 0.12` (about 0.85 s in all, peak gain ≤ 0.16; a low thump at 0.16 is about as loud as the 0.065 sine cues);
+  - muted means silent; not silenced by reduced motion (sound is not motion); requested inside the tap that triggered the check, as `"clear"` is; one cue per check; `stop()` and navigation stop it as they do the others.
+  - Export `drumHits` so tests can check the table without an `AudioContext`.
+- **PF6. Where the data comes from.** `shuji.ts` `check()` takes `const before = { ...rankOf(deps.current().ranks, game, kanji) }` **before** calling `session().attempt(...)` and `rankOf` again after, then `barChange(before, after, result, locked, game)`. `AttemptResult` stays `{ cleared, capped }` (contract C5 unchanged; both reads are `ranks.shuji` through `rankOf`, and CN0's rule "do not diff `ranks` to find a clear" still holds: the clear is read from `result.cleared`, the diff only feeds the bar). The adapter exposes `progressChange(): BarChange | null` (the change for the check just made; cleared on uncheck, new card, tab change and leave) and the desk reads it when it renders after the check. Nothing is added to `Progress`, `Visit` or the save; a resumed visit has no change. `locked` is read from `capHint()` after the check's `attempt`.
+- **PF7. Copy.** Every new string is in "Copy" below, all `provisional`, written per the index furigana rule; none says 失敗 / だめ / まちがい / もっと がんばれ; a non-improving check says nothing.
+- **PF8. Fits and does not shift.** The new row keeps the header the same height at 320 × 568 and 390 × 844. The row has a fixed min-height so the line and the number changing do not move the sheet. No horizontal scroll.
+- **PF9. Not allowed to change.** The same files as CN7 (`scheduler.ts`, `ranks.ts`, `play.ts`, `visit.ts`, `learning.ts`, `progress.ts`) stay untouched (`rank-bar.ts` only imports from them); no new save field; no change to what `recordRankScore` returns or stores; no extra `persist()` (the check already persists once).
+
 **Copy (new, `provisional`; ruby shown as 字(よみ), built with `ruby()` under the furigana setting; all kana except where noted). No failure or scolding wording.**
 
 | Key | Copy | Source |
@@ -56,6 +102,15 @@ Traceability to the user note:
 | next | 次(つぎ)へ | existing §A.1 |
 | next (focus visit) | おけいこに 戻(もど)る › | existing §A.1 |
 | panel `aria-label` / live announcement | {字} {R} クリア！ よく 書けたね！ | new, provisional |
+| progress number label (PF1) | ベスト {best} / {goal} | new, provisional |
+| progress `aria-valuetext` (PF1) | ベスト {best}、{R} ランクの 目標は {goal} | new, provisional (bare text) |
+| progress at S (PF1) | 最高(さいこう)ランク | new, provisional |
+| progress locked while tracing (PF3) | なぞらずに 書(か)くと 進(すす)むよ | new, provisional |
+| personal-best line 1 (PF4) | いいぞ！ | new, provisional |
+| personal-best line 2 (PF4) | その 調子(ちょうし)！ | new, provisional |
+| personal-best line 3 (PF4) | 前(まえ)より 上手(じょうず)に なったね！ | new, provisional |
+| personal-best line 4 (PF4) | {R} に 近(ちか)づいたよ！ ({R} = the next rank letter; line 1 when none) | new, provisional |
+| 「次(つぎ)は {R}」 and meter `aria-label` 「{R} ランクまでの 進み具合」 | unchanged | existing (step 05) |
 
   Mark the new strings `provisional` where the repo marks copy status (the same way as the §A copy; follow how step 05 marks its table, and list them in `docs/features/minigame-progression.md` or the copy table the repo uses). Do not add them to the design file in this step.
 - **Shared constraints (index).** Japanese UI and `aria-label`s; tap targets ≥ 44 × 44 px; fits 320 × 568 and 390 × 844 with no horizontal scroll; every new animation instant under `prefers-reduced-motion: reduce`; rank frames carry their letter; no harsh failure copy; trial isolation unchanged; pure logic stays pure; one `persist()` per player action; verbose commands through runlog; no push.
@@ -89,7 +144,7 @@ export interface Session {
 export interface Minigame { id: MinigameId; place: Place; tasks: readonly Task[];
   content(kanji: Kanji10, task: Task): boolean; mount(host: HTMLElement, deps: MinigameDeps): MinigameView }
 export interface MinigameDeps { current: () => Progress; persist: () => boolean; leave: () => void; day: () => number;
-  cue?: (name: "clear") => void }   // added in step 07b; main.ts supplies it, gated by the sound setting
+  cue?: (name: "clear" | "progress") => void }   // added in step 07b; main.ts supplies it, gated by the sound setting
 export type MinigameTarget = "study" | "wall" | { focus: Kanji10; task?: Task; mode?: BrushMode };
 export interface MinigameView { open(target: MinigameTarget): void; render(): void }
 ```
@@ -106,11 +161,13 @@ export interface MinigameView { open(target: MinigameTarget): void; render(): vo
 | --- | --- |
 | `src/clear-celebration.ts` (new) | Pure part: `celebration(result: AttemptResult, visit: Visit, shown: { kanji: boolean }): ClearCelebration \| null` returning `{ rank: PracticeRank; showKanji: boolean; wall: "wall" \| "back"; next: "next" \| "return" }` (`null` when `cleared` is null; `wall`/`next` pick the labels by `visit.source === "focus"`), plus the constants `confettiCount = 24`, `confettiMs = 1600`. DOM part: `mountCelebration(host, deps: { reduced: () => boolean; onWall: () => void; onKeep: () => void; onNext: () => void }): { show(c: ClearCelebration): void; hide(): void; open(): boolean }` building the panel, badge, confetti layer, focus handling (see below). No imports from `main.ts`, `play`, `scheduler` or `ranks` beyond types. |
 | `src/clear-celebration.test.ts` (new) | Pure tests below. |
+| `src/rank-bar.ts` (new), `src/rank-bar.test.ts` (new) | PF0 pure helpers and their tests (`rankBar`, `barChange`, `praiseLine`, constants). |
 | `src/clear-celebration.css` (new, imported by the adapter) | Panel, badge (frame tokens from step 07), confetti keyframes and the flash keyframes, all animation rules inside `@media (prefers-reduced-motion: no-preference)`; dark-mode values; `max-height`/`overflow-y` for 320 × 568. |
-| `src/minigames/shuji.ts` (existing) | After each `session.attempt` result: when `celebration(...)` is non-null, call `deps.cue?.("clear")` once and `celebrate.show(...)`. Wire `onWall`/`onNext` to the existing step 07 / step 05 handlers (the same functions the buttons call, not copies), `onKeep` to `hide()`. Hide the panel on card change, tab change, leave and render of a new visit. Do not persist for `onKeep`. |
-| `src/minigames/types.ts` (existing) | Add `cue?: (name: "clear") => void` to `MinigameDeps`. |
-| `src/dialogue-sound.ts` (existing) | Add `"clear"` to `Cue` and `notes` (CN2). Nothing else. |
-| `src/main.ts` (existing) | Pass `cue: (name) => { if (soundEnabled) void speechSound.play(name); }` to the shuji mount. Nothing else. |
+| `src/minigames/shuji.ts` (existing) | PF6: snapshot `rankOf` before `attempt`, compute `barChange`, expose `progressChange()`; on `"improved"` with `praise`, set the `okeiko-clear` line to `praiseLine(counter++, …)` and call `deps.cue?.("progress")` once (never together with the celebration). After each `session.attempt` result: when `celebration(...)` is non-null, call `deps.cue?.("clear")` once and `celebrate.show(...)`. Wire `onWall`/`onNext` to the existing step 07 / step 05 handlers (the same functions the buttons call, not copies), `onKeep` to `hide()`. Hide the panel on card change, tab change, leave and render of a new visit. Do not persist for `onKeep`. |
+| `src/minigames/types.ts` (existing) | Add `export type MinigameCue = "clear" \| "progress"` and `cue?: (name: MinigameCue) => void` to `MinigameDeps`. |
+| `src/dialogue-sound.ts` (existing) | Add `"clear"` to `Cue` and `notes` (CN2) and the `"progress"` drum cue with its `drums` table and branch (PF5). Nothing else. |
+| `src/brush-desk.ts`, `src/style.css` (existing) | PF1–PF3: the `.card-progress` row, number label, rAF bar animation (`barMs`, cancelled on re-render, instant under reduced motion), locked state with dashed outline, `aria-valuetext`; `renderRank` takes the optional `BarChange`. The `<details>` ladder is unchanged. |
+| `src/main.ts` (existing) | Pass `cue: (name) => { if (soundEnabled) void speechSound.play(name); }` to the shuji mount (it already covers both cue names). Nothing else. |
 
 ### Guidance and invariants
 
@@ -140,6 +197,17 @@ Write the tests first (Vitest, explicit `day`, `memoryStorage()` where storage i
 - Reduced motion: with `reduced() === true` no confetti nodes are created and the badge has no animation class.
 - The cap: with `ranks.shuji.土 = { cleared: 2, best: 0 }`, a なぞり check at 95 does not celebrate; the same score in おてほん clears B and does.
 
+**Progress feedback tests (PF; write first).**
+- `rankBar`: `{ cleared: 0, best: 0 }` gives target D, goal 50, percent 0; `{ 0, 31.8 }` gives best 31, percent 63; `{ 2, 36.5 }` gives target B, goal 73, percent 50; `{ 5, 0 }` gives target null, goal null, percent 100.
+- `barChange` table: best 31 → 44 with `cleared: null` is `improved`, percent 62 → 88, `praise` true; 20 → 22 is `improved` with `praise` false (below `praiseFloor`); a lower or equal score is `same`; `cleared: "D"` is `cleared` with `to.percent` 100, `then` = target C at 0%, and `praise` false; `capped: true` is `same`; `locked: true` is `same` even if `best` differs; an unscorable check (`score: null`) is `same`.
+- `praiseLine(0..5, "C")` gives the four lines in order, then wraps; line 4 with target `null` equals line 1; no line contains 失敗, だめ, まちがい.
+- Adapter with a fake session: a check that raises `best` from 31 to 44 calls `cue("progress")` once and sets the status line to the first praise line; the next improving check gives the second line; a check below best calls `cue` zero times and leaves the line empty; a clear calls `cue("clear")` once and `cue("progress")` zero times, shows the C15 clear line and no praise; an unscorable check calls nothing.
+- The cap: with `ranks.shuji.土 = { cleared: 2, best: 0 }` a なぞり check at 95 gives `progressChange().kind === "same"`, no `cue`, no praise, a locked bar with the label 「なぞらずに 書くと 進むよ」, and the stored `ranks` JSON unchanged; the same score in おてほん on a fresh sheet clears B (celebration, no praise). The bar is not locked for a traced check at `cleared: 1`.
+- Animation (fake `requestAnimationFrame` and clock): the value rises monotonically from the old to the new percent and lands exactly on it at `barMs`; a re-render or a second check mid-animation snaps to the final value and leaves no pending frame; with `reduced() === true` the value is final after the call with zero frames requested. A render with no fresh check never animates.
+- Drum cue: `drumHits` has 4 hits, `at` strictly ascending within 0–1 s, `gain` ≤ 0.16; with a fake `AudioContext`, `play("progress")` creates 4 oscillators, each with a frequency ramp from 190 to 62 Hz; `play("clear")` is unchanged (4 sine notes). With `soundEnabled = false` the `cue` closure plays nothing for either name (extend the `"clear"` gating test).
+- No state change: a run with improving and non-improving checks gives `Progress` JSON byte-identical to the same run with the feedback code switched off, and `persist` is called once per check, as before.
+- After each check the `<progress>` has `aria-valuetext` and a visible label equal to 「ベスト {best} / {goal}」; at S the label is 「最高ランク」 and the value is 100.
+
 **Commands** (all through runlog):
 
 ```
@@ -163,7 +231,13 @@ $R run --label "07b engineer" -- npm run sprites:check
 - なぞり cap: with 土 at `{ cleared: 2, best: 0 }`, a なぞり check ≥ 92 shows the cap hint and no panel; switching to おてほん and checking the same sheet stays capped (PD3); after あたらしい かみ, a sheet written in おてほん checking ≥ 73 shows 「土 B クリア！」.
 - `write` card (step 06): a correct clear shows the panel; the target kanji is in the DOM only because the correct view shows it; before the check the DOM has none of it.
 - Focus visit from the wall (土): panel buttons read 「‹ 壁に 戻る」, もうすこし れんしゅう, 「おけいこに 戻る ›」.
-- Screenshots of the panel at both sizes (light and dark) saved next to the script.
+- Progress bar (PF): fresh 雨 (best 0): check a valid sheet scoring 25 to 49. The bar animates (sample `progress.value` over 1 s: strictly rising, ending at `floor(100 × best / 50)`), the label reads 「ベスト {n} / 50」, the line shows 「いいぞ！」, the `"progress"` cue fires once (stubbed `AudioContext`: 4 oscillators with frequency ramps) with sound on and never with sound off, and no celebration panel shows. A second, better check shows 「その 調子！」; a worse or equal check shows no line, no sound and no bar movement. After a reload the bar is static at the same value and the line is gone.
+- Clear check: the bar fills to 100, then the row shows the next tier (「次は C」, bar 0, 「ベスト 0 / 62」) while the celebration panel is up; only the `"clear"` cue fired; no praise line.
+- Cap: 土 at `{ cleared: 2, best: 0 }`, なぞり check at 95: bar dimmed with a dashed outline and 「なぞらずに 書くと 進むよ」, cap hint shown, no praise, no cue, no bar movement; `localStorage` ranks unchanged. In おてほん on a fresh sheet the label returns to 「ベスト … / 73」.
+- Reduced motion: the bar jumps to the final value within one frame (sample twice, 16 ms apart), no hold before the next-tier redraw on a clear, the praise line still appears and the cue still fires.
+- Layout: at 320 × 568 and 390 × 844 the progress row does not widen the page (`scrollWidth <= innerWidth`), the label wraps under the bar at 320, the header height is unchanged, the sheet does not shift when the line appears; fill against track ≥ 3:1 in light and dark.
+- `write` card (step 06): the bar and line work after a scored check, and before the reveal no DOM text contains the target kanji (the row and the praise lines hold only rank letters, numbers and fixed words).
+- Screenshots of the panel and of the bar (mid-animation, locked, at S) at both sizes (light and dark), saved next to the script.
 
 ## 6. Completion criteria
 
@@ -171,9 +245,12 @@ $R run --label "07b engineer" -- npm run sprites:check
 - [ ] Three choices work as specified (wall with focus on the cell, keep practising with no state change, つぎへ / おけいこに もどる ›); one `persist()` for wall and next, none for keep.
 - [ ] Sound goes through `soundEnabled` and `speechSound` only; no new setting, key or button.
 - [ ] Confetti and flash instant under `prefers-reduced-motion: reduce`; the letter is always shown; tap targets ≥ 44 px; no horizontal scroll at 320 × 568 and 390 × 844.
+- [ ] Rank progress bar (PF0–PF3): `percent = practicePercent` (best since the last clear over the next tier's goal), label 「ベスト {best} / {goal}」, animates old → new over `barMs` after each check, jumps under reduced motion, locked and labelled while a traced sheet is capped, static on reload.
+- [ ] Personal-best feedback (PF4–PF5): an improving, non-clearing, non-capped check with best at least 25 shows the next rotating line and plays the `"progress"` taiko cue once through `soundEnabled`; a clear shows only the celebration and the `"clear"` cue; a non-improving or capped check shows nothing new and plays nothing.
+- [ ] `rank-bar.ts` is pure; `Progress`, `Visit`, `AttemptResult` and the save are unchanged; no extra `persist()`.
 - [ ] New copy marked `provisional`; no failure wording.
 - [ ] `git diff --stat` for `scheduler.ts`, `ranks.ts`, `play.ts`, `visit.ts`, `learning.ts`, `progress.ts` is empty.
 - [ ] All tests pass; `npm test`, `npm run check`, `npm run build`, `npm run sprites:check` pass (runlog IDs recorded); browser check passes on Chromium and WebKit at both sizes.
-- [ ] Index row 07b set to `done` with the commit hash, commit `Step 07b: 習字 clear celebration`.
+- [ ] Index row 07b set to `done` with the commit hash, commit `Step 07b: 習字 clear celebration and progress feedback`.
 
 ## 7. Execution record

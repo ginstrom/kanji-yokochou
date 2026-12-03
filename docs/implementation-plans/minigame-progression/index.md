@@ -10,6 +10,8 @@
 
 **Coordinator decisions from the step 05 review (2026-12-03).** (1) When the queue has nothing left but cards skipped this session, they are offered again in skip order before 「おしまい」; today's counts and the new-kanji limit are unchanged, so 「きょう あと Nまい」 agrees with what is offered (C1 `QueueSession.skipped`, `nextCard` fallback). (2) PD9 is overridden for the card count (see PD9 below). (3) Every newly opened visit starts on a blank, unchecked sheet.
 
+**Coordinator decision, 2026-12-03 (user request, `docs/feedback.md`): progress bar and personal-best feedback, folded into step 07b.** "The progression in the shuuji kyoushitsu should show the bar moving as the player gets closer to earning a rank. If the progress is better than the current best, that should have encouraging feedback, maybe a taiko festival style sound and 'ii zo', 'sono choushi' etc." Step 07b's part PF specifies it. "Progress" is the kanji's best score since the last clear over the next tier's goal (`practicePercent`); the line and cue fire only on a new best that neither clears nor is capped, and a clear uses the celebration instead.
+
 **Progress log.** [log.md](log.md) holds run histories, measurements and review summaries.
 
 **User request and coordinator decisions, 2026-12-03 (plan revision `plan/kanji-copy-revision`).** The user asked: "Let's add the first 10 or so of the 10 kyuu kanji; maybe separate counts by activity; also remember to use real Japanese with furigana rather than all hiragana (but kept simple for elementary kids at lower levels)". This departs from the design's slice order (§1, §6 "Rollback").
@@ -54,7 +56,7 @@
 | 05 | [05-okeiko-order.md](05-okeiko-order.md) | 習字 adapter `minigames/shuji.ts`; おけいこ desk for `order` cards (queue line, つぎへ, toasts, rest, empty, resume); picker removed; 習字 wiring leaves `main.ts` | 04 | opus | done (`6bd8870`, `a89d634`; follow-up round 3 pending: per-activity counts, furigana copy) |
 | 06 | [06-write-cards.md](06-write-cards.md) | `write` cards: kana prompt, no target in DOM (target masked in every desk string), peek, reveal, correct view | 05, 13 | opus | pending |
 | 07 | [07-kanji-wall.md](07-kanji-wall.md) | 字の かべ tab, `wallCells`, えらんだ 字 with toggle and return buttons, playtest line | 06 | sonnet | pending |
-| 07b | [07b-clear-celebration.md](07b-clear-celebration.md) | Clear celebration (user note, `docs/feedback.md`): confetti, sound through the existing setting, flashing rank frame with its letter, then 字の かべ / もうすこし れんしゅう / つぎへ; no scheduling or rank change | 07 | sonnet | pending |
+| 07b | [07b-clear-celebration.md](07b-clear-celebration.md) | Clear celebration and progress feedback (user notes, `docs/feedback.md`): confetti, sound through the existing setting, flashing rank frame with its letter, then 字の かべ / もうすこし れんしゅう / つぎへ; plus the desk's bar toward the next rank (best since the last clear over the next goal) animating after each check, and a new personal best without a clear shows a rotating 「いいぞ！」 line and a taiko cue; no scheduling or rank change | 07 | sonnet | pending |
 | 08 | [08-brush-quest.md](08-brush-quest.md) | Daily `brush` quest, new `QuestTarget`, errand 「習字で なぞる」 → えらんだ 字 in なぞり | 07b | sonnet | pending |
 | 09 | [09-slice1-verification.md](09-slice1-verification.md) | Slice 1 browser QA (AC1–AC5, 12 served kanji, v3 → v4 saves, なぞり cap, credits, per-minigame count, furigana copy), full command pass | 08, 12 | sonnet | pending |
 | **Slice 2** | | **stroke data (runs inside slice 1 since the 2026-12-03 revision; see Execution order)** | | | |
@@ -82,7 +84,7 @@ Why this order: 10 before 11 (the registry and scorer fixes come first, so 一 c
 
 **Safe parallel groups** (only if the coordinator wants them): {13} with {11} once 10 is done (13 touches `curriculum-items.ts`, `content-check.ts` and their tests; 11 also edits `content-check.ts`, so land 11 first or rebase); {15} with {03 … 14} once 02 is done (15 touches only `catalog.ts`, `rewards.ts` and their tests). Everything else is sequential.
 
-**Integration checkpoints.** After 02: a v3 browser save (with 雨 at B and sheets) loads as v4 and the old desk still plays. After 05 and its fix round: a fresh save that has planted opens 習字 on 雨, つぎへ works across a reload, and the empty state's count is `daily.shuji` only (a trial or errand grade today does not change it). After 10: the game plays exactly as after 05; 雨・土・水 scores unchanged. After 11: the 12 served kanji are playable in おけいこ (writing 一 in model order clears D); the other 68 are never offered. After 13: every served kanji has a `write` prompt. After 07b: a first clear (D) on 雨 shows the panel with confetti, the flashing letter and the sound (when on); 字の かべを 見る opens the wall at that cell, もうすこし れんしゅう changes nothing, つぎへ commits and moves on. After 12: the credits panel opens from 手帳 and the wall footer. After 09: slice 1 shippable (12 served kanji, attribution shown). After 16: every pre-feature garden stage loads as v5 and the opening still plays with the old UI. After 18: slice 3 shippable. After 24: whole plan.
+**Integration checkpoints.** After 02: a v3 browser save (with 雨 at B and sheets) loads as v4 and the old desk still plays. After 05 and its fix round: a fresh save that has planted opens 習字 on 雨, つぎへ works across a reload, and the empty state's count is `daily.shuji` only (a trial or errand grade today does not change it). After 10: the game plays exactly as after 05; 雨・土・水 scores unchanged. After 11: the 12 served kanji are playable in おけいこ (writing 一 in model order clears D); the other 68 are never offered. After 13: every served kanji has a `write` prompt. After 07b: a check that beats the best on 雨 moves the progress bar and shows 「いいぞ！」 with the taiko cue (sound on); a first clear (D) on 雨 shows the panel with confetti, the flashing letter and the sound (when on); 字の かべを 見る opens the wall at that cell, もうすこし れんしゅう changes nothing, つぎへ commits and moves on. After 12: the credits panel opens from 手帳 and the wall footer. After 09: slice 1 shippable (12 served kanji, attribution shown). After 16: every pre-feature garden stage loads as v5 and the opening still plays with the old UI. After 18: slice 3 shippable. After 24: whole plan.
 
 ## Cross-step contracts
 
@@ -226,7 +228,7 @@ The session never persists; the caller persists once after each mutating call. `
 export interface Minigame { id: MinigameId; place: Place; tasks: readonly Task[];
   content(kanji: Kanji10, task: Task): boolean; mount(host: HTMLElement, deps: MinigameDeps): MinigameView }
 export interface MinigameDeps { current: () => Progress; persist: () => boolean; leave: () => void; day: () => number;
-  cue?: (name: "clear") => void }   // 07b: sound cue, main.ts gates it by the sound setting
+  cue?: (name: "clear" | "progress") => void }   // 07b: sound cues, main.ts gates them by the sound setting
 export type MinigameTarget = "study" | "wall" | { focus: Kanji10; task?: Task; mode?: BrushMode };
 export interface MinigameView { open(target: MinigameTarget): void; render(): void }
 export const shuji: Minigame;   // tasks ["order", "write"]; content: order → hasGuide(k); write → hasGuide(k) && !!practiceWriteItem(k)
@@ -383,6 +385,7 @@ Opening rules (design §5.6): `isStreetOpen(garden)` = `opening ∈ {planted, sp
 - Credits panel close button (12): 「閉(と)じる」.
 - Trowel move mode, empty cell accessible-name suffix (22): 「、ここに 移せる」 (an `aria-label`, so bare kanji).
 - Clear celebration (07b): 「よく 書(か)けたね！」 and 「もう 少(すこ)し 練習(れんしゅう)」.
+- Progress feedback (07b): 「ベスト {n} / {goal}」, 「最高(さいこう)ランク」, 「なぞらずに 書(か)くと 進(すす)むよ」, and the rotating personal-best lines 「いいぞ！」, 「その 調子(ちょうし)！」, 「前(まえ)より 上手(じょうず)に なったね！」, 「{R} に 近(ちか)づいたよ！」.
 
 ### C16. Per-minigame daily counts (step 05 fix round, coordinator decision B) — `src/progress.ts`, `src/play.ts`
 
