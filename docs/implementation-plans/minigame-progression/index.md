@@ -77,7 +77,7 @@
 | 21 | [21-shop.md](21-shop.md) | むぎの なや: `buy`, offers, confirm card, double-tap and two-tab safety, `shop` quest | 20 | opus | done (`79be8ef`, `112ee7b`) |
 | 22 | [22-tools.md](22-tools.md) | スプリンクラー `waterAll`, こて move mode | 21 | sonnet | done (`5cb7c98`, follow-ups `ea00c19`) |
 | 23 | [23-decorations.md](23-decorations.md) | Decorations: かざる/うごかす/しまう on grid and three house-front spots, scene art, sprites | 22 | sonnet | done (`a235802`, records in the next commit) |
-| 23b | [23b-daily-grab-bag.md](23b-daily-grab-bag.md) | User request 2026-12-04: once-a-day free pick from 「おたのしみ ぶくろ」 at むぎの なや; toys (線香花火, シャボン玉, …) are played once in a short scene, then kept as a dated おもいで in 手帳; deterministic per day, no gacha feel; first item that leaves the inventory (rule 5a, memories as progress) | 21, 23 | opus | done (`2e3ccb2`, `0e48869`, records in the next commit) |
+| 23b | [23b-daily-grab-bag.md](23b-daily-grab-bag.md) | User request 2026-12-04: once-a-day free pick from 「おたのしみ ぶくろ」 at むぎの なや; toys (線香花火, シャボン玉, …) are played once in a short scene, then kept as a dated おもいで in 手帳; deterministic per day, no gacha feel; first item that leaves the inventory (rule 5a, memories as progress) | 21, 23 | opus | done (`2e3ccb2`, `0e48869`, review round 1 `a9b03ab`, records in the next commit) |
 | 24 | [24-final-verification.md](24-final-verification.md) | Slices 2–4 browser QA (AC6–AC11) plus the 23b grab bag, v1–v5 → v6 fixtures (save v6 since 23b), full command pass, README | 12, 13, 23, 23b | sonnet | pending |
 
 **Execution order** (revised 2026-12-03). 01 → 02 → 03 → 04 → 05 (with its fix-round addendum) → 10 → 11 → 13 → 06 → 07 → 07b → 08 → 12 → 09 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22 → 23 → 24.
