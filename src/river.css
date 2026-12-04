@@ -11,37 +11,32 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   place-items: start stretch;
-  width: clamp(88px, 29.5%, 112px);
+  width: clamp(72px, 24%, 80px);
   aspect-ratio: 4 / 3;
   padding: 0;
   border: 0;
   background: transparent;
   transform: translate(-50%, -100%);
-  top: calc(78 / 104 * 100%);
+  top: calc(80.8 / 104 * 100%);
 }
-.river-sign[data-river-spot="stone"] { left: 16.5%; }
+.river-sign[data-river-spot="stone"] { left: 15%; }
 .river-sign[data-river-spot="reeds"] { left: 47.5%; }
-.river-sign[data-river-spot="tree"] { left: 79%; }
+.river-sign[data-river-spot="tree"] { left: 80%; }
 .river-sign img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 .river-sign-text {
   position: relative;
   display: block;
   justify-self: center;
-  width: 84%;
-  height: 66%;
-  margin-top: 6%;
+  width: 90%;
+  min-height: 60%;
+  margin-top: 3%;
   color: #4a2f1a;
   font-size: 0.7rem;
   font-weight: 750;
-  line-height: 1.15;
+  line-height: 1;
   text-align: center;
-  overflow-wrap: anywhere;
 }
-.river-sign-text rt { font-size: 0.5rem; }
-@media (max-width: 340px) {
-  .river-sign-text { font-size: 0.64rem; line-height: 1.1; }
-  .river-sign-text rt { font-size: 0.44rem; }
-}
+.river-sign-text rt { font-size: 0.5rem; line-height: 0.9; }
 .river-sign[aria-pressed="true"] img { filter: drop-shadow(0 0 0 #fff) brightness(1.08) saturate(1.2); }
 .river-sign[aria-pressed="true"]::after {
   content: "";
@@ -57,7 +52,7 @@
 .river-hut {
   position: absolute;
   left: 75%;
-  top: calc(100 / 104 * 100%);
+  top: calc(103.3 / 104 * 100%);
   width: 37.5%;
   min-height: 44px;
   padding: 0;
@@ -71,16 +66,16 @@
 /* The pup stands on the bank at the chosen spot; anchor bottom centre at y 67 (step 01). */
 .river-pup {
   position: absolute;
-  top: calc(63 / 104 * 100%);
+  top: calc(66 / 104 * 100%);
   left: 47.5%;
   width: clamp(48px, 16%, 64px);
   transform: translate(-50%, -100%);
   pointer-events: none;
 }
 .river-pup img { display: block; width: 100%; image-rendering: pixelated; }
-.river-pup[data-spot="stone"] { left: 16.5%; }
+.river-pup[data-spot="stone"] { left: 15%; }
 .river-pup[data-spot="reeds"] { left: 47.5%; }
-.river-pup[data-spot="tree"] { left: 79%; }
+.river-pup[data-spot="tree"] { left: 78.75%; }
 .river-pup[data-spot="none"] { left: 47.5%; }
 
 @media (prefers-reduced-motion: no-preference) {
