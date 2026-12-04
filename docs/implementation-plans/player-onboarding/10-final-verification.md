@@ -174,3 +174,34 @@ git worktree add --detach "$SCRATCH" 1fcab01
 - [ ] Any blocking fix is recorded as a deviation. Any larger defect is reported to the coordinator.
 
 ## 7. Execution record
+
+### Engineer record (2026-12-04, `main` at `e0c2717`)
+
+**Command pass** (runlog, label "player-onboarding 10 engineer ..."): `npm run check` #1582 exit 0; `npm test` #1583 exit 0, 58 files, **1287 tests** passed; `npm run build` #1584 exit 0; `npm run content:check` #1585 exit 0; `npm run sprites:check` #1586 exit 0 (66 sprites, up to date); `npm run content:release-check` #1587 **exit 1 as expected**: coverage table (80 characters, 12 guides served) then "provisional served items: 108", listing the p10 practice and trial items (for example `p10-write-*-01`). Not a failure.
+
+**Test count.** 1139 baseline (#1413) to 1287 is +148. Per the plan log: step 01 removed the migration chain and v1-v5 fixtures (1139 to 1122, -17); then +21 (02), +29 (03, pup-name), +47 (04, chapters and v7), +31 (05, onboarding), +13 (06), +11 (07), +10 (08), +3 (09). The AC tests are present and pass: `src/pup-name.test.ts` (validateName table, AC2), `src/onboarding.test.ts` (`onboardingStep`, `commitName`, `commitStart`, `startPicker`, shipped and two-startable fixture registry, AC6), `src/chapters.test.ts`, `src/progress.test.ts` (readSave table rows, current-version round-trips, rebuilt two-tab and isBehind/storedAhead suites, `sanitize` unknown-item drop, "progress.ts source" scan, AC4 and AC7), `src/no-legacy.test.ts` (source scan for older-version readers, AC4), `src/ruby-aria.test.ts` and `src/copy-check.test.ts` (AC8).
+
+**Browser QA.** `.git/orchestrator/onboarding-browser-qa.mjs` (cases 1-14 of section 4.2; filters `ONLY`, `CASES`, `SIZES`, `FURIGANA`). One runlog run, #1588 (exit 0): Pixel 7 Chromium **484/484** and iPhone 13 WebKit **484/484**, at 390x844 and 320x568, furigana on and off, reduced motion on, after the WebKit blank-page click preflight passed (`PASS webkit preflight (blank-page click landed)`, run through `awake.sh`). Evidence: `.git/orchestrator/reports/player-onboarding/step10/` (screenshots per engine, size and furigana; `results-chromium.json`, `results-webkit.json`). Served from `npx vite preview --port 4180` on the `e0c2717` build; stopped afterwards.
+- Case 9 (two tabs) observed behaviour: naming in tab A while tab B showed the sheet, B adopted A's save through the storage event and moved to the move-in with the name (all 8 combinations). A rename in A is adopted by B's 手帳 heading. A stale tab B's next action does not overwrite A's newer save.
+- Case 10 uses 雨子 / あめこ (not 花子) because step 06's fixtures are built on the 雨 write card: with the answer hidden the 手帳 heading reads あめこの 漢字手帳 with no 雨; after one check and 答えを 見る it reads 雨子.
+- Case 13 walks the sheet, move-in (kana and kanji name), garden, map, pond, park, paint, review, trial intro, item and result, 手帳 and the rename dialog at both sizes. The 44 x 44 rule is applied to controls; scene hotspots (`.front-spot`, `.scene-discovery`, `.scene-mugi`, `[data-cell]`, `.word`) are exempt, as in the step 08 and 09 scripts.
+- Case 14: no request left the origin and no console line carried the name in cases 1 and 8.
+- The v6 fixtures (`.git/orchestrator/onboarding-v6-fixtures.json`) are: a save played on the `1fcab01` page (move-in done, garden), a planted garden, and a passed collar (chapter "9"). All three were loaded on the old page first and play on as v6 (no newer-save message). The versionless save and an invalid v7 (`pup.name` `<b>`) are made in the script.
+
+**PD16.** `1fcab01` built in a worktree under the session scratch directory (node_modules symlinked; the lockfile is unchanged), served on port 4174. `.git/orchestrator/onboarding-pd16-qa.mjs`, runlog #1589 (exit 0), 20/20 on Chromium and WebKit at both sizes: a v7 save written by the new page, loaded on the old page, shows the old newer-save message and stays byte-identical after load and after the actions that would save (むぎの畑へ, map, 手帳). The server was stopped, and `git worktree remove --force` and `git worktree prune` ran; `git worktree list` shows only the main checkout.
+
+**Acceptance criteria.**
+- AC1 met: case 1 (sheet, ハナ, N1 「ハナ、一級を めざす。」, nameplate ハナ on 修行です！, 「ハナの 漢字手帳」, reloads before and after むぎの畑へ).
+- AC2 met: `pup-name.test.ts` table; case 4 (every error text, 決める disabled, `aria-describedby`).
+- AC3 met: case 3 (reading field, ruby markup, rt hidden with furigana off, accessible name 「花子が」 without 「はなこ」), case 12.
+- AC4 met: `progress.test.ts` readSave rows and `no-legacy.test.ts`; case 6 (three v6 saves including a passed collar, versionless, invalid v7: sheet, reset line, stored value unchanged until 決める, then v7), case 7 (v8 byte-identical after load and after an attempted action, message shown), PD16.
+- AC5 met: case 8 (prefilled, やめる byte-identical, コロ updates N1-N4 without reload, focus returns to the opener).
+- AC6 met: case 1 (start, studyGrade, chapter all "10", no badge or grant), case 11 (picker preview lists 10級 and 9級, fits at 320, 9級 shows テスト and the playtest save is byte-identical, absent without `?playtest&picker`), `onboarding.test.ts` and `chapters.test.ts` (fixture registry).
+- AC7 met: unit tests (see above), all passing in #1583.
+- AC8 met: appendix B (steps 08 and 09), `ruby-aria.test.ts` and `copy-check.test.ts` pass, case 13 (no overflow, no clipped or off-screen buttons, 44 x 44, furigana on and off, both engines).
+
+**Deviations.** None. No source file changed in this step. Two script bugs of my own were fixed while writing the QA script (a seeded-storage wrapper in the copy walk; the newer-save wording after the copy pass), before the recorded runs.
+
+**Defects found.** None.
+
+**Not verifiable without a real phone.** Real Japanese IME composition and Enter handling on iOS and Android (only synthetic composition events were driven), the on-screen keyboard covering the reading field, real touch and scroll feel, iOS Safari dialog and back-gesture quirks, and the phone playtest and copy review (the user's).

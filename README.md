@@ -25,6 +25,12 @@ Open [localhost:5173](http://localhost:5173/). Tap a labeled place on the map to
 - **おたのしみ ぶくろ.** Once a day, **むぎの 納屋** lets you take one toy from the bag (線香花火, シャボン玉, かざぐるま or 紙ふうせん). It is the same toy all day, however often you look. Play it once in the garden; it is then kept as a dated おもいで in **手帳**.
 - **もちもの.** The bag button lists たね with counts, どうぐ, かざり (「飾っている」 when placed) and おもちゃ.
 
+## Naming and the save
+
+- **Naming.** A new player first sees a name sheet (the pup's name: a suggestion button, or typed kana or kanji; a kanji name also asks for its 読み方). The name appears in the move-in line, Mugi's dialogue nameplate and the 手帳 heading, and it never leaves the device. To change it later, open **手帳**, then **思い出**, and tap **名前を 変える**.
+- **Starting 級.** A picker for the starting 級 appears only when two or more 級 can be started. Today only 10級 can, so the shipped game never shows it. With `?playtest&picker`, the footer button **テスト：級の えらび** previews the picker layout with 10級 and 9級; it saves nothing.
+- **Save rule.** Until the store launch, any change to the save format raises `saveVersion` (now 7). A save from an older version, or one that fails validation, starts a fresh game (with a status line), and the first action writes over it. There are no migrations. A save from a newer version is never overwritten: the page shows a message and leaves it as it is.
+
 ## Phone playtest
 
 1. Serve a build the phone can reach, on a fixed port so the address stays the same between restarts:
