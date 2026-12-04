@@ -215,4 +215,6 @@ Test-first: write the failing tests below, record a red run, then implement.
 - [ ] One commit `River fishing 08: Creatures in the river scene` on `main`; not pushed.
 - [ ] Index row 08 updated to `done` with the commit hash; deviations recorded below; a log line added to [log.md](log.md).
 
+Note from step 01 review: at 320 px the tree-spot pup box (63, 67) and the amenbo box (53, 56) share about 8 x 4 px of transparent margin; nudge the amenbo up 1 scene unit if its 44 px button meets the pup there.
+
 ## 7. Execution record
