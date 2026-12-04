@@ -141,3 +141,11 @@ None. Players see no change in this step: the hand guides still score and draw, 
 - [ ] Index row 02 is set to `done` with the commit hash. A line is added to [log.md](log.md) with the order-correspondence table.
 
 ## 7. Execution record
+
+Engineer, 2026-12-04. Baseline 1326 tests (runlog #1658, step 01).
+
+- **Types confirmed** (first characters, KanjiVG): 土 ㇐ ㇑ ㇐; 水 ㇚ ㇇ ㇒ ㇏; 雨 ㇐ ㇑ ㇆ ㇑ then ㇔ x4. All match C3 (雨 stroke 3 is ㇆a). No blocker.
+- **Red:** #1666 (6 failed, 4 passed; the geometry and type checks already held). **Green:** #1667 (1336 passed, +10), #1669 after removing now-unused ruby constants from brush.ts. `npm run check` #1670, `npm run build` #1671, `npm run content:check` #1672, `kanjivg-import.mjs --check` #1673, all exit 0. `brush-pins.test.ts` untouched and green.
+- **Order correspondence** (mean start/end distance, bbox-normalised, hand vs KanjiVG, threshold 0.15): 雨 0.045 0.019 0.041 0.051 0.034 0.035 0.025 0.042; 土 0.051 0.036 0.012; 水 0.013 0.028 0.050 0.033. Each stroke also beats every different-type pairing by 1.5x. No index mismatch.
+- **Choices:** the 雨 static lines now live only in `coachingOverrides` (`coachRain` reads `overrideFor("雨", index)`); `brush.ts` lost its `shita`, `bent`, `mannaka` constants. `overrideProblems` is not in `guideProblems()` (step 03). `overrideProblems` checks length before types, so a `types: null` guide of the right length reports "no stroke types".
+- **For step 03:** drop `handGuides`, add `overrideProblems(guideFor)` to `guideProblems()`, and route 雨 through `overrideFor`; the dynamic 雨 hints (direction, length, dot side) are Part C input.
