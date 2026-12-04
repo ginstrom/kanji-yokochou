@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openingGarden } from "./test-support/fixtures/gardens";
-import { guideFor } from "./strokes";
+import { guideFor, registerGuidesForTest } from "./strokes";
 
 import type { Ink } from "./brush";
 import { itemById, trialSlots } from "./curriculum-items";
@@ -133,6 +133,35 @@ describe("suggest (worked expectations)", () => {
     expect(suggest(p, { order, responses: withWrite }, false, day0)).toMatchObject({
       kanji: "雨", task: "order", items: ["p10-order-ame-01"], brushLink: true,
     });
+  });
+});
+
+describe("errand brush link (PD5, stroke guides step 03: hasGuide, not a hand list)", () => {
+  const orderIds = [...new Set(trialSlots.flatMap((slot) => slot.variants))].filter((id) => itemById(id)!.task === "order");
+  const missing = (id: ItemId) => {
+    const order = slotIds(slotIds(0).includes(id) ? 0 : 1);
+    return suggest(planted(), { order, responses: Object.fromEntries(order.map((o) => [o, response(o === id ? "incorrect" : "correct")])) }, false, day0);
+  };
+
+  it("links every order item of the trial bank to the brush", () => {
+    expect(orderIds.length).toBeGreaterThan(0);
+    for (const id of orderIds) expect(missing(id), id).toMatchObject({ task: "order", kanji: itemById(id)!.kanji, brushLink: true });
+  });
+
+  it("does not link a read or count errand", () => {
+    const other = slotIds(0).filter((id) => ["read", "count"].includes(itemById(id)!.task));
+    expect(other.length).toBeGreaterThan(0);
+    for (const id of other) expect(missing(id), id).toMatchObject({ brushLink: false });
+  });
+
+  it("does not link an order errand on a kanji with no guide", () => {
+    const id = orderIds[0];
+    const restore = registerGuidesForTest({ [itemById(id)!.kanji]: null });
+    try {
+      expect(missing(id)).toMatchObject({ task: "order", brushLink: false });
+    } finally {
+      restore();
+    }
   });
 });
 

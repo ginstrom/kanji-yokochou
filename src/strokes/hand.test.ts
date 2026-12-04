@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { coachBrush } from "../brush";
 import type { Kanji10 } from "../curriculum";
-import { coachingOverrides, handGuides, overrideFor, overrideProblems } from "./hand";
+import { coachingOverrides, overrideFor, overrideProblems } from "./hand";
 import { guideFor, registerGuidesForTest } from "./index";
 import data from "./kanjivg-k10.json";
 import { readKanjivg } from "./kanjivg";
 import { typeCoaching } from "./coaching";
 import type { Ink, StrokeGuide } from "./types";
+import { plane } from "../brush";
 
 const r = (base: string, reading: string) => `<ruby>${base}<rt aria-hidden=\"true\">${reading}</rt></ruby>`;
 const mannaka = `${r("真", "ま")}ん${r("中", "なか")}`;
@@ -52,7 +53,7 @@ describe("coaching overrides (C3)", () => {
 
 describe("the stroke-index check against the KanjiVG data", () => {
   it("records the expected first characters of the KanjiVG types", () => {
-    const types = (kanji: Kanji10) => kanjivg(kanji).types!.map((type) => [...type][0]);
+    const types = (kanji: Kanji10) => kanjivg(kanji).types.map((type) => [...type][0]);
     expect(types("土")).toEqual(["㇐", "㇑", "㇐"]);
     expect(types("水")).toEqual(["㇚", "㇇", "㇒", "㇏"]);
     expect(types("雨").slice(0, 4)).toEqual(["㇐", "㇑", "㇆", "㇑"]);
@@ -67,45 +68,12 @@ describe("the stroke-index check against the KanjiVG data", () => {
     const edit = (kanji: Kanji10, change: (guide: StrokeGuide) => StrokeGuide) => (k: Kanji10) =>
       k === kanji ? change(structuredClone(kanjivg(k))) : kanjivg(k);
     expect(overrideProblems((k) => (k === "土" ? undefined : kanjivg(k)))).toEqual(["override 土: no guide"]);
-    expect(overrideProblems(edit("水", (g) => ({ ...g, strokes: [...g.strokes, g.strokes[0]], types: [...g.types!, "㇐"] }))))
+    expect(overrideProblems(edit("水", (g) => ({ ...g, strokes: [...g.strokes, g.strokes[0]], types: [...g.types, "㇐"] }))))
       .toEqual(["override 水: has 4 entries, the guide has 5 strokes"]);
-    expect(overrideProblems(edit("土", (g) => ({ ...g, types: [g.types![0], "㇒", g.types![2]] }))))
+    expect(overrideProblems(edit("土", (g) => ({ ...g, types: [g.types[0], "㇒", g.types[2]] }))))
       .toEqual(["override 土: stroke 2 expects ㇑, the guide has ㇒"]);
-    expect(overrideProblems(edit("土", (g) => ({ ...g, types: null })))).toEqual(["override 土: the guide has no stroke types"]);
   });
 });
-
-/** Per-axis bounding-box normalisation, as brush.ts does for guides up to 3:1. */
-function normalised(stroke: Ink[number], ink: Ink): Ink[number] {
-  const points = ink.flat();
-  const left = Math.min(...points.map(({ x }) => x)), top = Math.min(...points.map(({ y }) => y));
-  const width = Math.max(...points.map(({ x }) => x)) - left, height = Math.max(...points.map(({ y }) => y)) - top;
-  return stroke.map(({ x, y }) => ({ x: (x - left) / Math.max(width, 1), y: (y - top) / Math.max(height, 1) }));
-}
-
-/** Mean of the start-point and end-point distances of two strokes (order-strict). */
-function endError(a: Ink[number], b: Ink[number]): number {
-  const d = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y);
-  return (d(a[0], b[0]) + d(a.at(-1)!, b.at(-1)!)) / 2;
-}
-
-describe("stroke order: the hand guides against KanjiVG", () => {
-  const threshold = 0.15;
-  it.each(["雨", "土", "水"] as const)("%s: every stroke i matches KanjiVG stroke i, and no other stroke of another type", (kanji) => {
-    const hand = handGuides[kanji].strokes, vg = kanjivg(kanji).strokes, types = kanjivg(kanji).types!.map((t) => [...t][0]);
-    expect(hand).toHaveLength(vg.length);
-    const h = hand.map((s) => normalised(s, hand)), v = vg.map((s) => normalised(s, vg));
-    const table = h.map((s, i) => endError(s, v[i]));
-    for (const [i, error] of table.entries()) {
-      expect(error, `${kanji} stroke ${i + 1} (measured ${error.toFixed(3)})`).toBeLessThan(threshold);
-      for (let j = 0; j < v.length; j++) {
-        if (j !== i && types[j] !== types[i]) expect(endError(s0(h, i), v[j]), `${kanji} ${i + 1} vs ${j + 1}`).toBeGreaterThan(error * 1.5);
-      }
-    }
-    console.info(`order ${kanji}: ${table.map((e) => e.toFixed(3)).join(" ")}`);
-  });
-});
-const s0 = (ink: Ink, i: number) => ink[i];
 
 describe("coachBrush reads the table", () => {
   it("returns the override for the worst stroke of 土 and the type line for 森", () => {
@@ -120,6 +88,51 @@ describe("coachBrush reads the table", () => {
     const mori = guideFor("森")!;
     const ink = structuredClone(mori.strokes);
     ink[0] = ink[0].map(({ x, y }) => ({ x: x + 120, y: y + 90 }));
-    expect(coachBrush("森", ink).message).toBe(typeCoaching(mori.types![0], 1));
+    expect(coachBrush("森", ink).message).toBe(typeCoaching(mori.types[0], 1));
+  });
+
+  // Stroke guides step 03: 雨 is coached like every kanji, the override first and the type line for its dots.
+  const moved = (ink: Ink, index: number, dx: number, dy: number): Ink => ink.map((stroke, i) =>
+    i === index ? stroke.map(({ x, y }) => ({ x: Math.min(plane, Math.max(0, x + dx)), y: Math.min(plane, Math.max(0, y + dy)) })) : stroke);
+
+  it("coaches 雨 stroke 3 (the ㇆ turn) drawn without its turn with the stroke 3 override line", () => {
+    const guide = guideFor("雨")!;
+    const ink = guide.strokes.map((stroke, i) => (i === 2 ? [stroke[0], stroke.at(-1)!] : stroke));
+    const coach = coachBrush("雨", ink);
+    expect(ink.indexOf(coach.stroke)).toBe(2);
+    expect(coach.message).toBe(coachingOverrides.雨![2]!.line);
+  });
+
+  it("coaches a moved 雨 dot with the ㇔ type line", () => {
+    const guide = guideFor("雨")!;
+    const ink = moved(guide.strokes, 5, 25, 20);
+    const coach = coachBrush("雨", ink);
+    expect(ink.indexOf(coach.stroke)).toBe(5);
+    expect(coach.message).toBe(typeCoaching(guide.types[5], 6));
+  });
+
+  it.each(["土", "水"] as const)("coaches %s's worst stroke with that stroke's override line", (kanji) => {
+    const guide = guideFor(kanji)!;
+    const inks = guide.strokes.map((_, i) => moved(guide.strokes, i, 25, 20));
+    // 土: a short bottom line (its own stroke is then the worst, not the top line that now looks long).
+    if (kanji === "土") inks.push(guide.strokes.map((stroke, i) => (i === 2 ? [{ x: 150, y: 290 }, { x: 250, y: 288 }] : stroke)));
+    const worst = new Set<number>();
+    for (const ink of inks) {
+      const coach = coachBrush(kanji, ink);
+      const index = ink.indexOf(coach.stroke);
+      worst.add(index);
+      expect(coach.message, `${kanji} stroke ${index + 1}`).toBe(coachingOverrides[kanji]![index]!.line);
+    }
+    expect([...worst].sort()).toEqual(guide.strokes.map((_, i) => i));
+  });
+
+  it("gives the neutral result for a kanji with no guide", () => {
+    const restore = registerGuidesForTest({ 雨: null });
+    try {
+      const ink: Ink = [[{ x: 60, y: 60 }, { x: 340, y: 60 }]];
+      expect(coachBrush("雨", ink)).toEqual({ stroke: ink[0], guide: [], message: typeCoaching("", 1) });
+    } finally {
+      restore();
+    }
   });
 });

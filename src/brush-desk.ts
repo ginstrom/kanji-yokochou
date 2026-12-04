@@ -1,9 +1,9 @@
 import teacher from "./assets/sprites/brush_teacher.png";
 import {
-  brushScore, clearDraft, coachBrush, confidentRain, plane, practicePercent, practiceRanks, saveSheet,
+  brushScore, clearDraft, coachBrush, plane, practicePercent, practiceRanks, saveSheet,
   appendStroke, strokeCountMismatch,
 } from "./brush";
-import type { BrushCharacter, BrushMode, BrushProgress, Stroke } from "./brush";
+import type { BrushCharacter, BrushCoaching, BrushMode, BrushProgress, Stroke } from "./brush";
 import { kanjiReading } from "./curriculum";
 import { writeAcceptScore } from "./trial";
 import { guideFor } from "./strokes";
@@ -212,11 +212,7 @@ function drawGuide(context: CanvasRenderingContext2D, character: BrushCharacter,
   drawInk(context, strokes, guideColor, 10);
   context.fillStyle = "#635b51";
   context.font = "16px system-ui";
-  strokes.forEach(([start], index) => {
-    const offset = character === "雨" && index === 2 ? 10 : -15;
-    const at = numbers?.[index] ?? { x: start.x + offset, y: start.y - 10 };
-    context.fillText(String(index + 1), at.x, at.y);
-  });
+  numbers.forEach((at, index) => context.fillText(String(index + 1), at.x, at.y));
 }
 
 export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
@@ -307,7 +303,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
   new MutationObserver(() => { if (desk.hidden) celebrate.hide(); }).observe(desk, { attributes: true, attributeFilter: ["hidden"] });
 
   let active: Stroke | null = null;
-  let coaching: ReturnType<typeof coachBrush> | undefined;
+  let coaching: BrushCoaching | undefined;
   let lowConfidence = false;
   let displayedCharacter: BrushCharacter | undefined;
   let displayedCard: string | null = null;
@@ -506,8 +502,7 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
       const strongShape = score !== null && score >= 96;
       coaching = brush.checked && !strongShape ? coachBrush(character, brush.draft) : undefined;
       const mismatch = brush.checked ? strokeCountMismatch(character, brush.draft) : null;
-      lowConfidence = mismatch !== null ||
-        brush.checked && (character === "雨" ? !confidentRain(brush.draft) : score === null);
+      lowConfidence = mismatch !== null || brush.checked && score === null;
       put(heading, `${modelWord}を ${ruby("見", "み")}て ${write}こう`);
       model.hidden = brush.mode !== "model";
       answer.hidden = true;

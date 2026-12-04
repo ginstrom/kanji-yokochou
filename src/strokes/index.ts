@@ -1,6 +1,5 @@
 import { kanji10 } from "../curriculum";
 import type { Kanji10 } from "../curriculum";
-import { handGuides } from "./hand";
 import kanjivgData from "./kanjivg-k10.json";
 import { headerProblems, readKanjivg } from "./kanjivg";
 import type { KanjivgHeader } from "./kanjivg";
@@ -9,27 +8,22 @@ import type { StrokeGuide } from "./types";
 
 let registry = new Map<Kanji10, StrokeGuide>();
 
-/**
- * The one merge point (pure): `current` plus `guides`. A hand guide in `current` always wins over an incoming guide;
- * `overHand` (tests only) lifts that, and `null` removes a guide (tests only).
- */
-export function mergeGuides(current: ReadonlyMap<Kanji10, StrokeGuide>, guides: Partial<Record<Kanji10, StrokeGuide | null>>,
-  { overHand = false } = {}): Map<Kanji10, StrokeGuide> {
+/** The one merge point (pure): `current` plus `guides`. An incoming guide wins; `null` removes a guide (tests only). */
+export function mergeGuides(current: ReadonlyMap<Kanji10, StrokeGuide>,
+  guides: Partial<Record<Kanji10, StrokeGuide | null>>): Map<Kanji10, StrokeGuide> {
   const merged = new Map(current);
   for (const [kanji, guide] of Object.entries(guides) as [Kanji10, StrokeGuide | null][]) {
-    if (!overHand && merged.get(kanji)?.source === "hand") continue;
     if (guide) merged.set(kanji, guide);
     else merged.delete(kanji);
   }
   return merged;
 }
 
-function register(guides: Partial<Record<Kanji10, StrokeGuide | null>>, options: { overHand?: boolean } = {}): void {
-  registry = mergeGuides(registry, guides, options);
+function register(guides: Partial<Record<Kanji10, StrokeGuide | null>>): void {
+  registry = mergeGuides(registry, guides);
 }
 
-register(handGuides);
-// Step 11: the 77 KanjiVG-derived guides, all registered (serving is `hasGuide`'s job). Invalid ones are skipped.
+// All 80 guides come from KanjiVG (stroke guides step 03), all registered (serving is `hasGuide`'s job). Invalid ones are skipped.
 const kanjivg = readKanjivg(kanjivgData, approvedGuides);
 register(kanjivg.guides);
 
@@ -53,10 +47,10 @@ export function guidedKanji(): Kanji10[] {
   return kanji10.filter((kanji) => registry.has(kanji));
 }
 
-/** Test-only: registers, replaces (even a hand guide) or, with `null`, removes guides; returns a function that restores the registry. */
+/** Test-only: registers, replaces or, with `null`, removes guides; returns a function that restores the registry. */
 export function registerGuidesForTest(guides: Partial<Record<Kanji10, StrokeGuide | null>>): () => void {
   const before = registry;
-  register(guides, { overHand: true });
+  register(guides);
   return () => {
     registry = before;
   };

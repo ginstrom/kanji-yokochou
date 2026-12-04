@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { handCharacters } from "./brush";
 import { kanji10 } from "./curriculum";
 import { remainingToday } from "./scheduler";
 import { servedKanji } from "./strokes/served";
@@ -95,7 +94,7 @@ const fixtures: Record<string, { p: () => Progress; day: number; open: string[];
       p.garden.plots[0].wateredOn = D + 5; // step 18: a plant left dry for days now asks for 畑の 世話; this fixture waters it
       p.raincoat.earned = true;
       p.evidence.paint = { variant: "paint", day: D, hinted: false, retried: false } as never;
-      for (const c of handCharacters) p.ranks.shuji[c] = { cleared: 5, best: 95 };
+      for (const c of ["雨", "土", "水"] as const) p.ranks.shuji[c] = { cleared: 5, best: 95 };
       p.homeDoor = "red";
       return p;
     },

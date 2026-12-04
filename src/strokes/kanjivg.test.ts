@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { kanji10 } from "../curriculum";
 import { unapprovedGuides } from "../content-check";
-import { handGuides } from "./hand";
 import { guideFor, guidedKanji, kanjivgHeader, mergeGuides, registerGuidesForTest } from "./index";
 import data from "./kanjivg-k10.json";
 import { readKanjivg } from "./kanjivg";
@@ -26,7 +25,8 @@ describe("the KanjiVG data file (C10)", () => {
     expect(problems).toEqual([]);
     expect(Object.keys(guides)).toEqual([...kanji10]);
     const one = guides.一!;
-    expect(one).toMatchObject({ source: "kanjivg", reviewStatus: "provisional", types: ["㇐"] });
+    expect(one).toMatchObject({ reviewStatus: "provisional", types: ["㇐"] });
+    expect(one).not.toHaveProperty("source");
     expect(one.strokes[0][0]).toEqual({ x: data.guides.一.strokes[0][0][0], y: data.guides.一.strokes[0][0][1] });
     expect(one.numbers).toHaveLength(1);
     expect(kanjivgHeader()).toMatchObject({ source: "KanjiVG", release: "r20260714", license: "CC BY-SA 3.0" });
@@ -80,33 +80,31 @@ describe("the KanjiVG data file (C10)", () => {
 });
 
 describe("the registry after the import", () => {
-  it("holds all 80 guides in ledger order; hand guides win for 雨・土・水", () => {
+  it("holds all 80 guides in ledger order, each exactly as readKanjivg returned it (stroke guides step 03)", () => {
+    const { guides } = readKanjivg(data, [], { strict: true });
     expect(guidedKanji()).toEqual([...kanji10]);
-    for (const k of kanji10) expect(guideFor(k)?.source).toBe(k in handGuides ? "hand" : "kanjivg");
-    expect(guideFor("水")).toBe(handGuides.水);
+    for (const k of kanji10) expect(guideFor(k), k).toEqual(guides[k]);
   });
 });
 
 describe("mergeGuides (the registry's one merge point)", () => {
   const derived = readKanjivg(data, [], { strict: true }).guides;
-  const derivedTsuchi = { ...derived.王!, source: "kanjivg" as const };
 
-  it("keeps a hand guide when a derived guide arrives for the same kanji (review N5)", () => {
-    const merged = mergeGuides(new Map([["土", handGuides.土]]), { 土: derivedTsuchi, 王: derived.王 });
-    expect(merged.get("土")).toBe(handGuides.土);
-    expect(merged.get("王")).toBe(derived.王);
+  it("lets an incoming guide replace the current one, 雨・土・水 included", () => {
+    expect(mergeGuides(new Map([["王", derived.王!]]), { 王: derived.一 }).get("王")).toBe(derived.一);
+    const merged = mergeGuides(new Map([["土", derived.土!]]), { 土: derived.王, 森: derived.森 });
+    expect(merged.get("土")).toBe(derived.王);
+    expect(merged.get("森")).toBe(derived.森);
   });
 
-  it("lets a derived guide replace another derived one, and only the test path override a hand guide", () => {
-    const merged = mergeGuides(new Map([["王", derived.王!]]), { 王: derived.一 });
-    expect(merged.get("王")).toBe(derived.一);
-    expect(mergeGuides(new Map([["土", handGuides.土]]), { 土: derivedTsuchi }, { overHand: true }).get("土")).toBe(derivedTsuchi);
-    expect(mergeGuides(new Map([["土", handGuides.土]]), { 土: null }, { overHand: true }).has("土")).toBe(false);
+  it("removes a guide given as null", () => {
+    expect(mergeGuides(new Map([["土", derived.土!]]), { 土: null }).has("土")).toBe(false);
   });
 
   it("does not change the map it is given", () => {
-    const base = new Map([["土", handGuides.土]] as const);
-    mergeGuides(base, { 王: derived.王 });
+    const base = new Map([["土", derived.土!]] as const);
+    mergeGuides(base, { 王: derived.王, 土: null });
     expect([...base.keys()]).toEqual(["土"]);
+    expect(base.get("土")).toBe(derived.土);
   });
 });
