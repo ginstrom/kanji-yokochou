@@ -915,9 +915,9 @@
     "anims": {},
     "bounds": [
       0,
-      1,
+      0,
       32,
-      11
+      13
     ],
     "canvas": "fish",
     "display_scale": 2,
@@ -926,9 +926,9 @@
       "main": {
         "bounds": [
           0,
-          1,
+          0,
           32,
-          11
+          13
         ],
         "file": "fish_tenagaebi.png"
       }

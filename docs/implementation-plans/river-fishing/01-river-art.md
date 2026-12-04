@@ -102,12 +102,19 @@ No red run applies (no logic changes); say so in the record.
 - `river`: **80 x 104**, anchor (0, 0), display_scale 4 (portrait, 20:26). Use as a background at the stage width, `background-size: 100% 100%` (height = width x 1.3: 416 px at 320 wide, 507 px at 390).
 
 **Positions in `river_scene` (scene pixels, 80 x 104; css px = scene px x stage width / 80).** Anchors are bottom centre unless noted; checked at 320 and 390 with 44 px boxes, no overlaps.
-- Spots (bank edge, pup anchor): stone (12, 68), reeds (38, 68), tree (63, 68). Sign anchors (64 x 48 css): (12, 82), (38, 82), (64, 82).
+- Spots (bank edge, pup anchor): stone (12, 67), reeds (38, 67), tree (63, 67). Sign anchors (64 x 48 css): (12, 80), (38, 80), (64, 80).
 - Bobber water in front of each spot: stone (12, 52), reeds (38, 50), tree (62, 52) (centres of a 24 px bobber).
-- Hut anchor (60, 103), 120 x 88 css, on a sandy patch bottom right.
-- Creatures: kame (30, 41) on the midstream rock; kawasemi (52, 31) on the branch; shirasagi (14, 33) in the far-shore shallows; amenbo (53, 57) on ripple water by the reeds; tonbo (28, 92) over the left grass.
+- Hut anchor (60, 100), 120 x 88 css (its bottom edge is at y*s + 12 px, so the anchor must be at most y 101 to stay inside the 104-high scene), on a sandy patch bottom right.
+- Creatures: kame (30, 41) on the midstream rock; kawasemi (52, 31) on the branch; shirasagi (14, 33) in the far-shore shallows; amenbo (53, 56) on ripple water by the reeds; tonbo (36, 95) over the grass between the stone sign and the hut.
 - The scene also has sandy patches at y 70 under the spots; harmless.
 
 **Art notes.** Resident canvas has no auto outline, so creatures and pup are outlined by hand-drawn A pixels. `pup_fish` is the trainee pup shifted 2 px left, with a rod; `wait` is the first (still) frame; `river_bobber` `float` is first. カメ is olive-brown with a tan head, no red patch. No creature is drawn hooked. Rods carry a short line and bobber inside the icon only. Contact sheets: `$(git rev-parse --git-common-dir)/orchestrator/reports/river-fishing/step01-{chromium,webkit}-{sheet,scene-390,scene-320,scene-bare}.png`; script `river-step01-qa.mjs` (WebKit preflight passed).
 
 **For later steps.** Sprite sizes at display scale: fish 64 x 32, creature 48 x 48, sign 64 x 48, hut 120 x 88, bobber 24 x 24, icons 32 x 32, deco 48 x 64. The tenagaebi (arched shrimp) and dojo (wavy) silhouettes are the closest pair on the board; they remain distinct.
+
+### Review round 1 (found 3, fixed 3)
+1. Blocking, tonbo box overlapped sign 1 at 320 px: fixed. Tonbo moved to (36, 95), and every box pair rechecked in code (`overlaps()` in `river-step01-qa.mjs`: signs 64 x 48, pups 48 x 48, creatures 44 x 44, hut 120 x 88, plus a check that all stay inside the scene) at 320 and 390. Rechecking found two more contacts that the move needed: the amenbo box touched the tree-spot pup box (amenbo moved to y 56) and the hut top touched the signs (signs moved to y 80, pups to y 67, hut to y 100). Result: no overlaps and nothing outside the scene at either width. The positions above are the corrected record.
+2. `fish_tenagaebi` redrawn as a thick pink segmented shrimp with a tail fan, short legs and two long claws; clearly distinct from the loach.
+3. Hut inside the scene: anchor y 100 (see above). The art file was not changed.
+Not done (optional): `creature_amenbo` unchanged.
+Final-state runs, label `river-fishing 01 engineer`: `npm run sprites` #1867, `sprites:check` #1868, `check` #1869, `npm test` #1870 (1427 passed). Sheets regenerated under `reports/river-fishing/step01-*`.
