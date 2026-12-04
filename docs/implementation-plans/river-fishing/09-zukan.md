@@ -287,3 +287,10 @@ Engineer: sonnet. Source revision `1cc2986`.
 - The second tap of a double tap on the back button lands on the page beneath (same as every sheet); it did nothing.
 - The status line is pinned below the scrolling body so a tap's line stays on screen.
 - Provisional strings: none; every string is Appendix A or from `river.ts` / `wallCopy`.
+
+**Review round 1** (reviewer runs #2091 test 1668, #2092 check, #2093 content:check; clean at `b5742b9`).
+- Nit 1 (size stamp overlapped the top right of the sprite at 320): fixed. The cell now has a 30 px top strip that holds the stamp, clear of the 48 px art (`min-height` 108 px). Chromium QA rerun 352/352 (build #2095); 320 and 390 full-board screenshots checked by eye.
+- Nit 2 (empty status strip at 320): accepted. The pinned status line shows a blank strip until a cell is tapped.
+- Nit 3 (unused `event` parameter on the `#open-zukan` click handler): fixed.
+- Nit 4 (the locked-kanji tap is unit-tested only, because all ten river kanji are playable): accepted.
+- WebKit is deferred to step 10 (display asleep).

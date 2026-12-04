@@ -17,7 +17,7 @@
 .zukan-row .wall-cell { width: 100%; }
 .zukan-cell {
   position: relative; display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: center;
-  width: 100%; min-height: 80px; padding: 4px 2px; border: 2px solid #4a3b2c; border-radius: 6px;
+  width: 100%; min-height: 108px; padding: 30px 2px 4px; /* the top strip holds the size stamp, clear of the 48 px art */ border: 2px solid #4a3b2c; border-radius: 6px;
   background: #fffaf0; color: #1f1b16; font-family: inherit; font-size: .8rem; font-weight: 700; line-height: 1.3;
 }
 .zukan-cell[data-state="empty"], .zukan-cell[data-state="needs-rod"] { border-color: #cdbfa5; background: #f1eadb; color: #6a5e50; }

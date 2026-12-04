@@ -290,7 +290,7 @@ const zukan = mountZukan(document.querySelector<HTMLDialogElement>("#zukan")!, {
     return button?.getClientRects().length ? button : visibleHeading();
   },
 });
-document.querySelector("#open-zukan")!.addEventListener("click", (event) => {
+document.querySelector("#open-zukan")!.addEventListener("click", () => {
   zukanOpener = "#open-zukan";
   zukan.open();
   maskChrome();
