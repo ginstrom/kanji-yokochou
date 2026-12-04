@@ -8,8 +8,8 @@ import bobberDipArt from "./assets/sprites/river_bobber__dip.png";
 import { grantSpec } from "./catalog";
 import type { GrantId } from "./catalog";
 import { grantCardHtml } from "./grant-view";
-import { cast, chooseSpot, fish, rodTier, sizeStamps, sizeWords, spotNames, spots } from "./river";
-import type { CastResult, FishId, Spot } from "./river";
+import { cast, chooseSpot, creatures, creaturesToday, findCreature, fish, rodTier, sizeStamps, sizeWords, spotNames, spots } from "./river";
+import type { CastResult, CreatureId, FishId, Spot } from "./river";
 import { baitCount } from "./rewards";
 import type { Progress } from "./progress";
 import { ruby } from "./scenes";
@@ -38,6 +38,9 @@ export const riverCopy = {
   fresh: `はじめて つれた！ ${ruby("川", "かわ")}の ずかんに のったよ。`,
   release: `${ruby("川", "かわ")}に かえす`,
   bye: "またね。",
+  // Step 08: the creatures (the pup's lines; `name` is the bare katakana name).
+  found: (name: string): string => `${name}を ${ruby("見", "み")}つけた！`,
+  again: (name: string): string => `${name}が いるね。`,
   /** The grant card's close button (the user approved とじる, 2026-12-04; the grant and letter UI had no close label). */
   grantDone: "とじる",
 };
@@ -221,6 +224,9 @@ export function createCaster(deps: RiverDeps, changed: (state: CastState) => voi
   };
 }
 
+/** The pup's line after a creature tap (status, with its bare live-region form), until the next cast, spot or redraw. */
+export interface CreatureNote { html: string; live: string }
+
 // ── HTML ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The status line when idle: no rod, then no worms, then the pup's goodbye, then no spot, then the spot (design §4.4). */
@@ -260,12 +266,19 @@ function lineSvg(spot: Spot): string {
     + `<path d="M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}" pathLength="1"/></svg>`;
 }
 
+/** Today's creatures, in `creatureIds` order, each a 44 px button. Found and unfound look the same; only `data-found` differs. */
+export function creaturesHtml(p: Progress, day: number): string {
+  return creaturesToday(p, day).map((id) =>
+    `<button type="button" class="river-creature" data-creature="${id}" data-found="${p.fishing.seen[id] !== undefined}" aria-label="${creatures[id].name}">`
+    + `<img src="${creatures[id].art}" alt="" draggable="false"></button>`).join("");
+}
+
 /**
  * The scene's props: three signs (live text over the art), the hut and the pup at the chosen spot. During a cast, the
  * bobber at the cast's spot (afloat while waiting, dipped from the bite), the line and the fish coming up while reeling,
- * and after release the fish swimming off (only with motion: `still` is reduced motion).
+ * and after release the fish swimming off (only with motion: `still` is reduced motion). `day` picks today's creatures.
  */
-export function riverSceneHtml(p: Progress, glow: boolean, state: CastState = idleCast(), still = false): string {
+export function riverSceneHtml(p: Progress, glow: boolean, state: CastState = idleCast(), still = false, day = 0): string {
   const { spot } = p.fishing;
   const c = state.cast;
   const signs = spots.map((id) =>
@@ -281,7 +294,7 @@ export function riverSceneHtml(p: Progress, glow: boolean, state: CastState = id
   } else if (!c && state.swim && !still) {
     water = `<img class="river-swim" data-spot="${state.swim.spot}" src="${fish[state.swim.fish].art}" alt="" aria-hidden="true" draggable="false">`;
   }
-  return `${water}${pup}${signs}<button type="button" class="river-hut${glow ? " hut-glow" : ""}" data-river-shop aria-label="つり具屋">`
+  return `${water}${creaturesHtml(p, day)}${pup}${signs}<button type="button" class="river-hut${glow ? " hut-glow" : ""}" data-river-shop aria-label="つり具屋">`
     + `<img src="${hutArt}" alt="" draggable="false"></button>`;
 }
 
@@ -305,7 +318,7 @@ export function riverGrantHtml(id: GrantId, p: Progress): string {
 }
 
 /** The panel: status, worm count, the action slot, the two buttons, and over them (inert) the catch or grant card. */
-export function riverPanelHtml(p: Progress, state: CastState = idleCast()): string {
+export function riverPanelHtml(p: Progress, state: CastState = idleCast(), note: string | null = null): string {
   const c = state.cast;
   const phase: CastPhase = c?.phase ?? "idle";
   const ready = rodTier(p) > 0 && baitCount(p) > 0 && p.fishing.spot !== null;
@@ -313,17 +326,17 @@ export function riverPanelHtml(p: Progress, state: CastState = idleCast()): stri
   const label = phase === "idle" || phase === "waiting" ? riverCopy.cast : riverCopy.reel;
   const card = c?.phase === "card" ? (c.grant < 0 ? catchCardHtml(c.result, c.spot) : riverGrantHtml(c.grants[c.grant], p)) : "";
   const busy = c === null ? "" : " disabled";
-  return `<div class="river-controls"${card === "" ? "" : " inert"}><p id="river-status" class="river-status">${c ? castStatus(c) : idleStatus(p, state.line)}</p>`
+  return `<div class="river-controls"${card === "" ? "" : " inert"}><p id="river-status" class="river-status">${c ? castStatus(c) : note ?? idleStatus(p, state.line)}</p>`
     + `<p id="river-worms" class="river-worms">${riverCopy.worms(baitCount(p))}</p>`
     + `<button type="button" id="river-action" class="river-action" data-phase="${phase}"${enabled ? "" : " disabled"}>${label}</button>`
     + `<div class="river-buttons"><button type="button" id="river-board"${busy}>${riverCopy.board}</button>`
     + `<button type="button" id="river-shop"${busy}>${riverCopy.shop}</button></div></div>${card}`;
 }
 
-/** The controls: the live region (kept across redraws), then the panel. */
-export function riverControlsHtml(p: Progress, state: CastState = idleCast()): string {
-  return `<p id="river-live" class="sr-only" aria-live="polite">${state.live}</p>`
-    + `<div class="river-panel" tabindex="-1">${riverPanelHtml(p, state)}</div>`;
+/** The controls: the live region (kept across redraws), then the panel. A creature's line (`note`) takes the status while idle. */
+export function riverControlsHtml(p: Progress, state: CastState = idleCast(), note: CreatureNote | null = null): string {
+  return `<p id="river-live" class="sr-only" aria-live="polite">${note?.live ?? state.live}</p>`
+    + `<div class="river-panel" tabindex="-1">${riverPanelHtml(p, state, note?.html ?? null)}</div>`;
 }
 
 // ── Mount ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -337,33 +350,40 @@ export function mountRiver(scene: () => HTMLElement | null, controls: HTMLElemen
    * until main shows it (review B1: over a masked write card, the river's panel would hide or reveal that page).
    */
   let shown = false;
+  /** The last creature line, shown in the status while idle; any cast, spot choice or redraw from storage drops it. */
+  let note: CreatureNote | null = null;
 
   /** Draws the controls: all of them when main shows the river, else (a cast's change of state) only the panel and live text. */
   function drawControls(full = false): void {
     const p = deps.current();
     const { state } = caster;
+    const line = state.cast ? null : note;
     const panel = controls.querySelector<HTMLElement>(".river-panel");
     const live = controls.querySelector<HTMLElement>("#river-live");
     if (!panel || !live) {
-      if (full) controls.innerHTML = riverControlsHtml(p, state);
+      if (full) controls.innerHTML = riverControlsHtml(p, state, line);
       return;
     }
     // The live region stays the same element, so screen readers announce each new line.
-    panel.innerHTML = riverPanelHtml(p, state);
-    if (live.textContent !== state.live) live.textContent = state.live;
+    panel.innerHTML = riverPanelHtml(p, state, line?.html ?? null);
+    const said = line?.live ?? state.live;
+    if (live.textContent !== said) live.textContent = said;
   }
 
   function drawScene(glow: boolean): void {
     const el = scene();
     if (!el) return;
-    el.innerHTML = riverSceneHtml(deps.current(), glow, caster.state, deps.reducedMotion());
+    el.innerHTML = riverSceneHtml(deps.current(), glow, caster.state, deps.reducedMotion(), deps.day());
     if (!wired.has(el)) {
       wired.add(el);
       el.addEventListener("click", (event) => {
         if (!shown) return;
+        const target = event.target as Element;
+        // A creature never skips: it is met only when idle, and ignored (no skip, no status, no write) during a cast.
+        const creature = target.closest<HTMLElement>("[data-creature]");
+        if (creature) { if (!caster.state.cast) meet(creature.dataset.creature as CreatureId); return; }
         // During a cast the whole scene is the skip: the signs and the hut wait for the cast to end.
         if (caster.state.cast) { caster.skip(); return; }
-        const target = event.target as Element;
         const sign = target.closest<HTMLElement>("[data-river-spot]");
         if (sign) {
           if (caster.allow()) pick(sign.dataset.riverSpot as Spot);
@@ -374,6 +394,7 @@ export function mountRiver(scene: () => HTMLElement | null, controls: HTMLElemen
 
   /** Redraws after a change of cast state. A card takes focus; otherwise focus that was in the controls stays there. */
   function draw(): void {
+    note = null; // a cast moved on (or ended): the status is the cast's again
     if (!shown || !scene()) return;
     const hadFocus = typeof document !== "undefined" && controls.contains(document.activeElement);
     drawScene(false);
@@ -397,7 +418,8 @@ export function mountRiver(scene: () => HTMLElement | null, controls: HTMLElemen
 
   // Choosing a spot is not progress (last writer wins), so there is no catch-up; it persists once.
   function pick(spot: Spot): void {
-    caster.reset(); // the pup's goodbye gives way to the new spot's line
+    caster.reset();
+    note = null; // the pup's goodbye gives way to the new spot's line
     chooseSpot(deps.current(), spot);
     const before = deps.current();
     deps.persist();
@@ -411,9 +433,36 @@ export function mountRiver(scene: () => HTMLElement | null, controls: HTMLElemen
   /** Redraws the shown river from `current()` (an adopted save, a purchase). Nothing while the page shows another place. */
   function refresh(): void {
     caster.reset();
+    note = null;
     if (!shown) return;
     drawScene(false);
     drawControls(true);
+  }
+
+  /**
+   * A tap on a creature while idle. Unfound: catch up with storage (an adopted save is shown as it is, nothing found
+   * here), find it through `findCreature`, one save, then the pup's line. Found: only the pup's line, nothing written.
+   */
+  function meet(id: CreatureId): void {
+    if (!caster.allow()) return;
+    const name = creatures[id].name;
+    if (deps.current().fishing.seen[id] !== undefined) { say(riverCopy.again(name), id); return; }
+    if (deps.catchUp()) { refresh(); return; }
+    const p = deps.current();
+    if (!findCreature(p, id, deps.day())) { drawScene(false); return; }
+    const saved = deps.persist();
+    // The save adopted another tab's save (nothing is found here) or failed: draw what the progress now holds.
+    if (!saved || deps.current() !== p) { refresh(); return; }
+    say(riverCopy.found(name), id);
+    deps.changed();
+  }
+
+  /** Shows the pup's creature line in the status and the live region (the found creature's button is redrawn too). */
+  function say(html: string, id: CreatureId): void {
+    note = { html, live: plainText(html) };
+    drawScene(false);
+    drawControls();
+    scene()?.querySelector<HTMLElement>(`[data-creature="${id}"]`)?.focus({ preventScroll: true }); // the redraw replaced the button the child tapped
   }
 
   controls.addEventListener("click", (event) => {
@@ -431,6 +480,7 @@ export function mountRiver(scene: () => HTMLElement | null, controls: HTMLElemen
   return {
     render() {
       caster.reset();
+      note = null;
       shown = true;
       const p = deps.current();
       const arriving = rodTier(p) === 0;
@@ -439,6 +489,6 @@ export function mountRiver(scene: () => HTMLElement | null, controls: HTMLElemen
       if (arriving) deps.speak(riverCopy.arrival);
     },
     refresh,
-    stop() { caster.reset(); shown = false; },
+    stop() { caster.reset(); note = null; shown = false; },
   };
 }

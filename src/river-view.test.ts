@@ -2,11 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { grantSpec } from "./catalog";
 import { grantCardHtml } from "./grant-view";
 import { baitCount, buy, takeBait } from "./rewards";
-import { cast, chooseSpot, fish, fishIds, sizeStamps, sizeWords, spotNames, spots } from "./river";
+import { cast, chooseSpot, creatureIds, creatures, creaturesToday, fish, fishIds, sizeStamps, sizeWords, spotNames, spots } from "./river";
+import type { CreatureId } from "./river";
 import type { CastResult, Spot } from "./river";
 import { newProgress, readSave, saveUnlessBehind, storedAhead, writeProgress } from "./progress";
 import type { Progress } from "./progress";
-import { createCaster, mountRiver, reelMs, riverControlsHtml, riverCopy, riverSceneHtml } from "./river-view";
+import { createCaster, creaturesHtml, mountRiver, reelMs, riverControlsHtml, riverCopy, riverSceneHtml } from "./river-view";
 import type { Caster, RiverClock, RiverDeps } from "./river-view";
 import { memoryStorage } from "./test-support/memory-storage";
 import { currentSaves, fixtureDay } from "./test-support/fixtures/saves";
@@ -791,6 +792,11 @@ function fakeElement() {
       if (selector === ".river-controls") return el.innerHTML.includes('class="river-controls"') ? {} : null;
       return null;
     },
+    /** A tap on the creature button `id` in the scene (the scene's click handler reads it with `closest`). */
+    tapCreature(id: string) {
+      const target = { closest: (selector: string) => (selector.includes("data-creature") ? { dataset: { creature: id } } : null) };
+      for (const fn of listeners) fn({ target });
+    },
     /** A click on the button with this id. */
     tap(id: string) {
       const button = { id, disabled: false };
@@ -911,5 +917,199 @@ describe("refresh() while another page is showing (review round 2 nit)", () => {
     expect(pg.actions.innerHTML).toBe(pg.other);
     pg.view.refresh(); // the tackle sheet's `changed`, as main.ts called it on atRiver()
     expect(pg.actions.innerHTML).toBe(pg.other);
+  });
+});
+
+// ── Creatures (river fishing step 08) ──────────────────────────────────────────────────────────────────────────────
+
+/** A save at the river (no rod, no worms) with an explicit seed. */
+function riverSeed(seed: number): Progress {
+  const p = river();
+  p.grabSeed = seed;
+  return p;
+}
+const buttons = (html: string): { id: CreatureId; attrs: string; inner: string }[] =>
+  [...html.matchAll(/<button([^>]*data-creature="(\w+)"[^>]*)>([\s\S]*?)<\/button>/g)].map((m) => ({ id: m[2] as CreatureId, attrs: m[1], inner: m[3] }));
+/** The first seed from 1 on which at least `n` creatures are there on `day`. */
+function seedWithCreatures(n: number): number {
+  for (let seed = 1; seed < 500; seed++) if (creaturesToday(riverSeed(seed), day).length >= n) return seed;
+  throw new Error("no seed found");
+}
+const statusOf = (html: string): string => plain(attr(html, /id="river-status"[^>]*>([\s\S]*?)<\/p>/)!);
+
+describe("creatures: the scene (step 08)", () => {
+  it("draws exactly today's creatures as buttons in creatureIds order with bare katakana labels", () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const p = riverSeed(seed);
+      const drawn = buttons(creaturesHtml(p, day));
+      expect(drawn.map((b) => b.id)).toEqual(creaturesToday(p, day));
+      for (const b of drawn) {
+        expect(attr(b.attrs, /aria-label="([^"]*)"/)).toBe(creatures[b.id].name);
+        expect(b.attrs).toContain('type="button"');
+        expect(b.attrs).toContain('data-found="false"');
+        expect(b.inner).toContain(`src="${creatures[b.id].art}"`);
+        expect(b.inner).toMatch(/alt=""/);
+      }
+    }
+  });
+
+  it("has カメ on each of 10 consecutive days, and the same markup for the same seed and day", () => {
+    for (let d = day; d < day + 10; d++) expect(buttons(creaturesHtml(riverSeed(5), d)).map((b) => b.id)).toContain("kame");
+    expect(creaturesHtml(riverSeed(9), day)).toBe(creaturesHtml(riverSeed(9), day));
+    expect(riverSceneHtml(riverSeed(9), false, undefined, false, day)).toContain(creaturesHtml(riverSeed(9), day));
+  });
+
+  it("marks found creatures data-found=true and draws found and unfound the same otherwise", () => {
+    const p = riverSeed(seedWithCreatures(2));
+    const [first] = creaturesToday(p, day);
+    const before = buttons(creaturesHtml(p, day));
+    p.fishing.seen[first] = day;
+    const after = buttons(creaturesHtml(p, day));
+    expect(after.find((b) => b.id === first)!.attrs).toContain('data-found="true"');
+    expect(after.find((b) => b.id === first)!.attrs.replace("true", "false")).toBe(before.find((b) => b.id === first)!.attrs);
+    expect(after.filter((b) => b.id !== first).every((b) => b.attrs.includes('data-found="false"'))).toBe(true);
+  });
+
+  it("draws creatures with no rod and no worms, with no marker that reads as rarity", () => {
+    const html = riverSceneHtml(riverSeed(1), false, undefined, false, day);
+    expect(buttons(html).length).toBeGreaterThan(0);
+    expect(html).not.toMatch(/rare|new/i);
+  });
+
+  it("has the Appendix A strings", () => {
+    expect(plain(riverCopy.found("カメ"))).toBe("カメを 見つけた！");
+    expect(plain(riverCopy.again("カメ"))).toBe("カメが いるね。");
+    expect(riverCopy.found("カメ")).toBe("カメを <ruby>見<rt aria-hidden=\"true\">み</rt></ruby>つけた！");
+  });
+});
+
+describe("creatures: taps (step 08)", () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000); });
+  afterEach(() => vi.useRealTimers());
+
+  /** The page with a spy on persist and the order of catchUp and persist. */
+  function spied(p: Progress) {
+    const storage = stored(p);
+    const pg = page(storage);
+    const calls: string[] = [];
+    const { catchUp, persist } = pg.deps;
+    pg.deps.catchUp = () => { calls.push("catchUp"); return catchUp(); };
+    pg.deps.persist = () => { calls.push("persist"); return persist(); };
+    return { ...pg, storage, calls, status: () => statusOf(pg.actions.innerHTML), live: () => /id="river-live"[^>]*>([^<]*)</.exec(pg.actions.innerHTML)![1] };
+  }
+
+  it("an unfound tap catches up first, writes seen once, persists once and says 見つけた", () => {
+    const pg = spied(riverSeed(1));
+    pg.scene.tapCreature("kame");
+    expect(pg.calls).toEqual(["catchUp", "persist"]);
+    expect(pg.progress().fishing.seen).toEqual({ kame: day });
+    expect(savedIn(pg.storage).fishing.seen).toEqual({ kame: day });
+    expect(pg.status()).toBe("カメを 見つけた！");
+    expect(pg.live()).toBe("カメを 見つけた！");
+    expect(pg.actions.innerHTML).toContain("カメを <ruby>");
+    expect(pg.scene.innerHTML).toMatch(/data-creature="kame"[^>]*data-found="true"/);
+  });
+
+  it("a second tap writes nothing and says いるね, with no catch-up", () => {
+    const pg = spied(riverSeed(1));
+    pg.scene.tapCreature("kame");
+    const saved = JSON.stringify(savedIn(pg.storage));
+    vi.advanceTimersByTime(500);
+    pg.calls.length = 0;
+    pg.scene.tapCreature("kame");
+    expect(pg.calls).toEqual([]);
+    expect(pg.status()).toBe("カメが いるね。");
+    expect(pg.live()).toBe("カメが いるね。");
+    expect(JSON.stringify(savedIn(pg.storage))).toBe(saved);
+  });
+
+  it("works with no rod and no worms, and leaves worms, casts and wallet alone", () => {
+    const p = riverSeed(1);
+    const before = { worms: baitCount(p), casts: p.fishing.casts, wallet: structuredClone(p.wallet) };
+    const pg = spied(p);
+    pg.scene.tapCreature("kame");
+    expect(pg.progress().wallet).toEqual(before.wallet);
+    expect(pg.progress().fishing.casts).toBe(before.casts);
+    expect(baitCount(pg.progress())).toBe(before.worms);
+    expect(pg.status()).toBe("カメを 見つけた！"); // wins over 「つりざおが ないよ。」
+  });
+
+  it("a double tap finds once and writes once (400 ms guard)", () => {
+    const seed = seedWithCreatures(2);
+    const [a, b] = creaturesToday(riverSeed(seed), day);
+    const pg = spied(riverSeed(seed));
+    pg.scene.tapCreature(a);
+    vi.advanceTimersByTime(100);
+    pg.scene.tapCreature(b);
+    expect(pg.calls).toEqual(["catchUp", "persist"]);
+    expect(Object.keys(pg.progress().fishing.seen)).toEqual([a]);
+    vi.advanceTimersByTime(400);
+    pg.scene.tapCreature(b);
+    expect(Object.keys(pg.progress().fishing.seen).sort()).toEqual([a, b].sort());
+  });
+
+  it("a creature that is not here today is not found", () => {
+    const seed = seedWithCreatures(1);
+    const absent = creatureIds.find((id) => !creaturesToday(riverSeed(seed), day).includes(id));
+    if (!absent) return;
+    const pg = spied(riverSeed(seed));
+    pg.scene.tapCreature(absent);
+    expect(pg.calls).toEqual(["catchUp"]);
+    expect(pg.progress().fishing.seen).toEqual({});
+  });
+
+  it("when catch-up adopts another tab's save nothing is found here and nothing is saved", () => {
+    const p = riverSeed(1);
+    const pg = spied(p);
+    const newer = structuredClone(p);
+    newer.fishing.seen.kame = day;
+    writeProgress(pg.storage, key, newer);
+    pg.scene.tapCreature("kame");
+    expect(pg.calls).toEqual(["catchUp"]);
+    expect(pg.progress().fishing.seen).toEqual({ kame: day });
+    expect(pg.status()).not.toContain("見つけた");
+    expect(pg.scene.innerHTML).toMatch(/data-creature="kame"[^>]*data-found="true"/); // redrawn from the adopted save
+  });
+
+  it("when the save adopts another tab's save instead, nothing is shown found", () => {
+    const p = riverSeed(1);
+    const pg = spied(p);
+    const { persist } = pg.deps;
+    pg.deps.persist = () => {
+      const newer = structuredClone(p);
+      newer.fishing.seen.kame = day;
+      newer.fishing.casts = 1;
+      writeProgress(pg.storage, key, newer);
+      return persist();
+    };
+    pg.scene.tapCreature("kame");
+    expect(pg.progress().fishing.casts).toBe(1);
+    expect(pg.status()).not.toContain("見つけた");
+    expect(pg.live()).not.toContain("見つけた");
+  });
+
+  it("a creature tap in every phase of a cast changes nothing and never skips, reels or releases", () => {
+    const seed = seedWhere("reeds", (r) => !r.shadow);
+    const p = angling("reeds", seed);
+    const pg = spied(p);
+    pg.actions.tap("river-action");
+    const snapshot = () => ({ status: pg.status(), phase: /data-phase="(\w+)"/.exec(pg.actions.innerHTML)![1], seen: JSON.stringify(pg.progress().fishing), saved: JSON.stringify(savedIn(pg.storage)) });
+    const tapAndCompare = (phase: string) => {
+      const before = snapshot();
+      expect(before.phase).toBe(phase);
+      vi.advanceTimersByTime(500);
+      pg.calls.length = 0;
+      const during = snapshot();
+      pg.scene.tapCreature("kame");
+      expect(pg.calls).toEqual([]);
+      expect(snapshot()).toEqual(during);
+    };
+    tapAndCompare("waiting");
+    vi.advanceTimersByTime(3000);
+    tapAndCompare("bite");
+    pg.actions.tap("river-action");
+    tapAndCompare("reeling");
+    vi.advanceTimersByTime(reelMs);
+    tapAndCompare("card");
   });
 });

@@ -218,3 +218,13 @@ Test-first: write the failing tests below, record a red run, then implement.
 Note from step 01 review: at 320 px the tree-spot pup box (63, 67) and the amenbo box (53, 56) share about 8 x 4 px of transparent margin; nudge the amenbo up 1 scene unit if its 44 px button meets the pup there.
 
 ## 7. Execution record
+
+**Built.** `src/river-view.ts`: `creaturesHtml(p, day)` (one `button.river-creature[data-creature][data-found][aria-label=bare name]` per `creaturesToday`, `riverSceneHtml` gains a last `day` argument), `riverCopy.found` / `riverCopy.again` (Appendix A), and `meet(id)` in `mountRiver`. The scene click handler checks `[data-creature]` before the cast skip: during a cast a creature tap is ignored (no skip, no guard use, no write). Idle and unfound: shared guard, `catchUp` (adopted: `refresh()`, nothing found), `findCreature` (false: redraw), one `persist()` (adopted or failed: `refresh()`, nothing shown), then the pup's line and `changed()`. Found: the guard, then 「いるね」, no `catchUp`, no write. The line lives in a `note` inside the mount (status and live region, taking precedence over the no-rod and no-worms lines; dropped by any cast, spot choice, `refresh`, `render` or `stop`), so the cast state machine is unchanged. After the redraw focus returns to the tapped creature. `src/river.css`: 44 px buttons, 48 px sprite, idle bob only under `no-preference`. `pup-voice.test.ts` lists both lines. `main.ts` unchanged.
+
+**Evidence.** Red: runlog #2053 (12 failed, the new creature tests; including a creature tap that skipped the wait). Green: #2054 `npm test` 1650, #2055, #2056 `npm run build`. Browser: `.git/orchestrator/river-step08-qa.mjs` (fixtures from `reports/river-fishing/step08-build.mjs`), Chromium (Pixel 7) 264/264 and WebKit (iPhone 13, preflight every combo) 264/264, 390 and 320, furigana on and off, reduced motion on and off. Screenshots `reports/river-fishing/step08-{chromium,webkit}-{390,320}-f{on,off}-{still,motion}-{river,found,cast}.png`, checked by eye. Day change used the playtest `#advance-day` button over 5 days.
+
+**Deviation.** The amenbo moved from step 01's (53, 56) to (25, 55). At 320 its 44 px box touched the 48 px tree-spot pup (64 px at 390) and the reeds bobber square, and no place between the two bobbers and the two pups fits 44 px, so it sits on the water left of the reeds, between the kame and the pups. The step 06 QA creature boxes still use (53, 56): that check only guards the other four.
+
+**Provisional strings.** None.
+
+**For later steps.** Step 09 reads `fishing.seen` through `boardCells`. The first creature QA run found a script bug (release tapped inside the 400 ms guard), not a view bug.

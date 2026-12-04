@@ -52,6 +52,9 @@ function pupLines(): { source: string; line: string }[] {
     // Step 07: the catch line (for a sample name) and the goodbye after 川に かえす.
     { source: "riverCopy.caught(ayu)", line: riverCopy.caught("ayu") },
     { source: "riverCopy.bye", line: riverCopy.bye },
+    // Step 08: finding a creature, and greeting one already found.
+    { source: "riverCopy.found(カメ)", line: riverCopy.found("カメ") },
+    { source: "riverCopy.again(カメ)", line: riverCopy.again("カメ") },
   ];
   return [...greeting, ...moveIn, ...river];
 }
