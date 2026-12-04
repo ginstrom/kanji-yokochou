@@ -5,7 +5,7 @@ import type { PracticeRank, RankProgress } from "./ranks";
 import { ruby } from "./scenes";
 import { guideFor } from "./strokes";
 import { typeCoaching } from "./strokes/coaching";
-import { handGuides } from "./strokes/hand";
+import { handGuides, overrideFor } from "./strokes/hand";
 import { isServed } from "./strokes/served";
 import type { Ink, Point, Stroke, StrokeGuide } from "./strokes/types";
 import { validVisit } from "./visit";
@@ -55,16 +55,13 @@ const maxPoints = 161;
 
 export const rainGuide: Ink = handGuides.雨.strokes;
 
-// Ruby for the 雨 coaching lines (the 土・水 lines live with their guides in strokes/hand.ts).
-const shita = ruby("下", "した");
+// Ruby for the dynamic 雨 hints (the static lines live in strokes/hand.ts).
 const hidari = ruby("左", "ひだり");
 const sen = ruby("線", "せん");
 const ten = ruby("点", "てん");
 const yoko = ruby("横", "よこ");
 const sukoshi = ruby("少", "すこ");
 const naga = ruby("長", "なが");
-const bent = ruby("曲", "ま");
-const mannaka = `${ruby("真", "ま")}ん${ruby("中", "なか")}`;
 const kakou = `${ruby("書", "か")}こう`;
 
 export function emptyBrush(): BrushProgress {
@@ -233,12 +230,7 @@ export function coachRain(ink: Ink): { stroke: Stroke; guide: Stroke; message: s
     if (errors[i] > errors[index]) index = i;
   }
 
-  let message = [
-    `この ${sen}は、${yoko}に ${kakou}。`,
-    `ここから、まっすぐ ${shita}へ おろそう。`,
-    `${yoko}に ${ruby("進", "すす")}んで、${ruby("右", "みぎ")}で ${bent}がって ${shita}へ。`,
-    `${mannaka}の ${sen}を、まっすぐ ${shita}へ。`,
-  ][index];
+  let message = overrideFor("雨", index) ?? "";
 
   if (index === 0 && errors[index] >= 0.09) {
     const [start] = normalized[index];
@@ -275,9 +267,8 @@ export function coachBrush(character: BrushCharacter, ink: Ink): ReturnType<type
   const errors = shapeErrors(ink, model);
   const index = errors.indexOf(Math.max(...errors));
   const guide = model.ink[index].map((point) => toInk(model, point, ink));
-  // Hand coaching (土・水) when the guide has it; else the §4.3 line for the stroke's KanjiVG type (no type: the generic line).
-  const { coaching, types } = model.guide;
-  const message = coaching?.[index] ?? typeCoaching(types?.[index] ?? "", index + 1);
+  // The override line (土・水) when there is one; else the §4.3 line for the stroke's KanjiVG type (no type: the generic line).
+  const message = overrideFor(character, index) ?? typeCoaching(model.guide.types?.[index] ?? "", index + 1);
   return { stroke: ink[index], guide, message };
 }
 

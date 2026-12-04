@@ -12,7 +12,7 @@ import { approvedGuides, isServed, servedKanji } from "./served";
 import type { StrokeGuide } from "./types";
 
 const testGuide: StrokeGuide = {
-  strokes: [[{ x: 60, y: 100 }, { x: 340, y: 100 }]], numbers: null, types: null, turns: {}, coaching: null,
+  strokes: [[{ x: 60, y: 100 }, { x: 340, y: 100 }]], numbers: null, types: null, turns: {},
   source: "kanjivg", reviewStatus: "provisional",
 };
 
@@ -29,9 +29,6 @@ describe("stroke guide registry", () => {
     expect(guideFor("土")!.turns).toEqual({});
     expect(guideFor("土")!.strokes).toHaveLength(3);
     expect(guideFor("水")!.strokes).toHaveLength(4);
-    expect(guideFor("雨")!.coaching).toEqual([]);
-    expect(guideFor("土")!.coaching).toHaveLength(3);
-    expect(guideFor("水")!.coaching).toHaveLength(4);
   });
 
   it("has a derived guide for every other kanji, served or not (step 11)", () => {

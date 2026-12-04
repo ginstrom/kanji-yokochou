@@ -154,7 +154,7 @@ describe("release check and report", () => {
 describe("guideProblems and unapprovedGuides", () => {
   const line = (x1: number, y1: number, x2: number, y2: number) => [{ x: x1, y: y1 }, { x: x2, y: y2 }];
   const guide = (strokes: StrokeGuide["strokes"], over: Partial<StrokeGuide> = {}): StrokeGuide =>
-    ({ strokes, numbers: null, types: null, turns: {}, coaching: null, source: "kanjivg", reviewStatus: "provisional", ...over });
+    ({ strokes, numbers: null, types: null, turns: {}, source: "kanjivg", reviewStatus: "provisional", ...over });
   const withGuides = (guides: Partial<Record<Kanji10, StrokeGuide | null>>, run: () => void) => {
     const restore = registerGuidesForTest(guides);
     try { run(); } finally { restore(); }

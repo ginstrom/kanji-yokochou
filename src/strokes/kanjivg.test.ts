@@ -26,7 +26,7 @@ describe("the KanjiVG data file (C10)", () => {
     expect(problems).toEqual([]);
     expect(Object.keys(guides)).toEqual([...kanji10]);
     const one = guides.一!;
-    expect(one).toMatchObject({ source: "kanjivg", coaching: null, reviewStatus: "provisional", types: ["㇐"] });
+    expect(one).toMatchObject({ source: "kanjivg", reviewStatus: "provisional", types: ["㇐"] });
     expect(one.strokes[0][0]).toEqual({ x: data.guides.一.strokes[0][0][0], y: data.guides.一.strokes[0][0][1] });
     expect(one.numbers).toHaveLength(1);
     expect(kanjivgHeader()).toMatchObject({ source: "KanjiVG", release: "r20260714", license: "CC BY-SA 3.0" });

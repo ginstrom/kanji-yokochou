@@ -81,7 +81,6 @@ export function readKanjivg(data: unknown, approved: readonly Kanji10[], { stric
       numbers: g.numbers.map(toPoint),
       types: [...g.types],
       turns: Object.fromEntries(Object.entries(g.turns).map(([i, bend]) => [Number(i), bend])),
-      coaching: null,
       source: "kanjivg",
       reviewStatus: approved.includes(kanji as Kanji10) ? "approved" : g.reviewStatus,
     };

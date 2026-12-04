@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { guideFor, registerGuidesForTest } from "./strokes";
 import type { StrokeGuide } from "./strokes";
+import { coachingOverrides, overrideFor } from "./strokes/hand";
 import {
   appendStroke, handCharacters, coachBrush, brushScore, chooseBrushCharacter, clearDraft, emptyBrush, hasGuide, plane,
   practicePercent, practiceRanks, rainGuide, saveSheet, shapeScore, strokeCountMismatch, validBrush,
@@ -255,12 +256,12 @@ describe("hand coaching copy (step 05 addendum C)", () => {
   const r = (base: string, reading: string) => `<ruby>${base}<rt aria-hidden=\"true\">${reading}</rt></ruby>`;
 
   it("writes the 土 and 水 lines in kanji with ruby", () => {
-    expect(guideFor("土")!.coaching).toEqual([
+    expect(coachingOverrides.土!.map((entry) => entry!.line)).toEqual([
       `${r("上", "うえ")}の ${r("横線", "よこせん")}は、${r("少", "すこ")}し ${r("短", "みじか")}く。`,
       `${r("真", "ま")}ん${r("中", "なか")}の ${r("線", "せん")}を、まっすぐ ${r("下", "した")}へ。`,
       `${r("下", "した")}の ${r("横線", "よこせん")}を、${r("上", "うえ")}より ${r("長", "なが")}く。`,
     ]);
-    expect(guideFor("水")!.coaching).toEqual([
+    expect(coachingOverrides.水!.map((entry) => entry!.line)).toEqual([
       `${r("真", "ま")}ん${r("中", "なか")}を ${r("下", "した")}へ。${r("終", "お")}わりで、${r("左", "ひだり")}に はねよう。`,
       `${r("左", "ひだり")}の ${r("線", "せん")}は、${r("曲", "ま")}がってから ${r("下", "した")}へ。`,
       `${r("右上", "みぎうえ")}から、${r("真", "ま")}ん${r("中", "なか")}に ${r("向", "む")}かって はらおう。`,
@@ -288,7 +289,7 @@ describe("scorer on thin and tall guides (step 10)", () => {
   const vertical: Ink = [line(200, 60, 200, 340)];
   const kawa: Ink = [line(100, 70, 105, 330), line(200, 60, 200, 340), line(300, 70, 295, 330)];
   const guideOf = (strokes: Ink): StrokeGuide =>
-    ({ strokes, numbers: null, types: null, turns: {}, coaching: null, source: "kanjivg", reviewStatus: "provisional" });
+    ({ strokes, numbers: null, types: null, turns: {}, source: "kanjivg", reviewStatus: "provisional" });
   const jitter = (ink: Ink, seed: number): Ink => {
     let s = seed;
     const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -358,7 +359,7 @@ describe("derived guides (step 11)", () => {
   it("coaches 土 with its hand line and 森 with the line for the worst stroke's KanjiVG type", () => {
     const tsuchi = structuredClone(guideFor("土")!.strokes);
     tsuchi[1] = tsuchi[1].map(({ x, y }) => ({ x: x + 60, y }));
-    expect(coachBrush("土", tsuchi).message).toBe(guideFor("土")!.coaching![1]);
+    expect(coachBrush("土", tsuchi).message).toBe(overrideFor("土", 1));
 
     const mori = guideFor("森")!;
     const off = mori.types!.findIndex((type) => type.startsWith("㇒"));

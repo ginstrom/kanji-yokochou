@@ -13,7 +13,6 @@ export interface StrokeGuide {
   numbers: Point[] | null;                       // stroke-number label positions (null: computed from stroke starts)
   types: string[] | null;                        // KanjiVG kvg:type per stroke (null for hand guides)
   turns: Partial<Record<number, number>>;        // stroke index → index of its bend point
-  coaching: readonly string[] | null;            // hand coaching per stroke (null: from types, step 11)
   source: "hand" | "kanjivg";
   reviewStatus: ReviewStatus;
 }
