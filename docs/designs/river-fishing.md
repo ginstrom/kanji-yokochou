@@ -345,7 +345,7 @@ export interface Fishing {
   casts: number;                                  // monotonic: one per worm used (two-tab record)
   catches: Partial<Record<FishId, Catch>>;
   seen: Partial<Record<CreatureId, number>>;      // creature → day first found; only grows
-  dry: Partial<Record<Spot, number>>;             // casts at a spot since its last new species (R5 guarantee)
+  dry: Partial<Record<Spot, number>>;             // casts at a spot since its last forced or rolled new species; a lucky unforced new species may still raise it, so the forced one only comes sooner (R5 guarantee)
   spot: Spot | null;                              // the last chosen spot (UI; not progress)
   last: { fish: FishId; size: Size; fresh: boolean; shadow: boolean; wait: number } | null; // the last cast's result, for the view after a reload
 }

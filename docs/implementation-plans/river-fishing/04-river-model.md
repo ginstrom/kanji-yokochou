@@ -74,7 +74,7 @@ export interface Fishing {
   casts: number;                                  // monotonic: one per worm used (the two-tab record)
   catches: Partial<Record<FishId, Catch>>;
   seen: Partial<Record<CreatureId, number>>;      // creature → day first found; only grows
-  dry: Partial<Record<Spot, number>>;             // casts at a spot since its last new species (R5 guarantee)
+  dry: Partial<Record<Spot, number>>;             // casts at a spot since its last forced or rolled new species; a lucky unforced new species may still raise it, so the forced one only comes sooner (R5 guarantee)
   spot: Spot | null;                              // last chosen spot (UI; not progress)
   last: { fish: FishId; size: Size; fresh: boolean; shadow: boolean; wait: number } | null; // last cast's result (not progress)
 }
@@ -257,3 +257,9 @@ Engineer (opus), 2026-12-04, against `701fa68`.
 **Deviations.** None from C6. The index row was set to `done` here; the `log.md` line waits for the clean review (coordinator's instruction). Browser QA: none, nothing visible changed.
 
 **Notes for later steps.** `cast` follows the C6 text literally: a non-forced pick (`eligible[h(3) % …]`) can land an uncaught species (`fresh: true`) while still raising `dry`; that only brings the next forced pick sooner. Tests that need どんぐり use `earn(p, { harvest: true })` (uncapped) through the `fund` helper in `river.test.ts`.
+
+**Review round 1 (opus reviewer, clean at `c2c8606`; runs #1925 `npm test` 1548 passed, #1926 `npm run check`, #1927 `npm run content:check`).** Three nits, no code change:
+
+- Nit 1, `dry` wording: the comment on `dry` now says it counts casts since the last forced or rolled new species, that a lucky unforced new species may still raise it, and that this only brings the forced one sooner. Changed in design §5 (`docs/designs/river-fishing.md`), in the C2 copy in the index and in every task file's C2 copy, so the copies stay identical. The algorithm is unchanged. The same comment in `src/river.ts` was left as it was, because this close-out changes docs only.
+- Nit 2, indirect import: `river.ts` imports `rewards.ts`, which imports `ranks.ts`. This cannot be avoided while C6 calls `takeBait` and `grant`. R11 and the step 02 boundary test cover direct imports only, and `river.ts` imports none of the forbidden modules directly.
+- Nit 3, accepted as is: one shadow test ("never at a spot whose tier-2 fish are all caught") copies the reel-rod save's `koi` and `yamame` catch records into a bamboo-rod save by hand, because a rod cannot be removed through game actions.
