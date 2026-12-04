@@ -48,6 +48,19 @@ describe("river scene", () => {
     expect(riverSceneHtml(river(), true)).toContain("hut-glow");
   });
 
+  it("breaks 大きな 木の 下 after 大きな on its sign and names every sign by its bare, unbroken name", () => {
+    const html = riverSceneHtml(river(), false);
+    const signs = [...html.matchAll(/<button([^>]*data-river-spot="(\w+)"[^>]*)>([\s\S]*?)<\/button>/g)];
+    const text = (id: string) => signs.find((m) => m[2] === id)![3];
+    const lines = (id: string) => text(id).replace(/<rt[^>]*>.*?<\/rt>/g, "").split("<br>").map((l) => l.replace(/<[^>]+>/g, "").trim());
+    expect(lines("tree")).toEqual(["大きな", "木の 下"]);
+    expect(lines("stone")).toEqual(["石の 下"]);
+    expect(lines("reeds")).toEqual(["草の 中"]);
+    expect(spotNames.tree).not.toContain("<br>");
+    for (const [, attrs, id] of signs) expect(attr(attrs, /aria-label="([^"]*)"/)).toBe(plain(spotNames[id as keyof typeof spotNames]));
+    expect(attr(html, /data-river-spot="tree"[^>]*aria-label="([^"]*)"/)).toBe("大きな 木の 下");
+  });
+
   it("writes every reading through ruby with aria-hidden and keeps labels bare", () => {
     const html = riverSceneHtml(river(), true);
     expect(html.match(/<rt(?![^>]*aria-hidden="true")/g)).toBeNull();

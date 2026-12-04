@@ -8,9 +8,7 @@
 /* Sign anchors (bottom centre) from step 01: (12, 80), (38, 80), (64, 80) of 80 x 104. */
 .river-sign {
   position: absolute;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  place-items: start stretch;
+  display: block;
   width: clamp(72px, 24%, 80px);
   aspect-ratio: 4 / 3;
   padding: 0;
@@ -18,25 +16,33 @@
   background: transparent;
   transform: translate(-50%, -100%);
   top: calc(80.8 / 104 * 100%);
+  z-index: 1; /* above the hut's transparent top rows, which the tree sign's posts reach */
 }
 .river-sign[data-river-spot="stone"] { left: 15%; }
 .river-sign[data-river-spot="reeds"] { left: 47.5%; }
 .river-sign[data-river-spot="tree"] { left: 80%; }
 .river-sign img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+/* The label is centred over the board face: the 32 x 24 sprite's board inside its dark outline is x 1..31, y 1..18. */
 .river-sign-text {
-  position: relative;
-  display: block;
-  justify-self: center;
-  width: 90%;
-  min-height: 60%;
-  margin-top: 3%;
+  position: absolute;
+  inset: calc(1 / 24 * 100%) calc(1.5 / 32 * 100%) calc(6 / 24 * 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: #4a2f1a;
   font-size: 0.7rem;
   font-weight: 750;
   line-height: 1;
   text-align: center;
+  white-space: nowrap;
 }
 .river-sign-text rt { font-size: 0.5rem; line-height: 0.9; }
+/* The two-line sign (大きな / 木の 下): WebKit's ruby lines need about 43 px, the 4:3 face at 72 px wide is 38 px. So this
+   sign's board is 4:3.5, grown downward with its top where the others' are (the pup stands just above the sign tops; the
+   extra height lands on the hut's transparent top rows), and its text a touch smaller with readings 1 px nearer the kanji. */
+.river-sign[data-river-spot="tree"] { aspect-ratio: 32 / 28; transform: translate(-50%, calc(-100% * 24 / 28)); }
+.river-sign[data-river-spot="tree"] .river-sign-text { font-size: 0.64rem; }
+.river-sign[data-river-spot="tree"] .river-sign-text rt { font-size: 0.44rem; margin-bottom: -1px; }
 .river-sign[aria-pressed="true"] img { filter: drop-shadow(0 0 0 #fff) brightness(1.08) saturate(1.2); }
 .river-sign[aria-pressed="true"]::after {
   content: "";

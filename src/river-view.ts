@@ -8,6 +8,7 @@ import { baitCount } from "./rewards";
 import type { Progress } from "./progress";
 import { ruby } from "./scenes";
 import { createTapGuard } from "./tap-guard";
+import { plainText } from "./minigames/mask";
 
 /** Appendix A copy for the river view (ruby HTML). The pup's lines are listed in `pup-voice.test.ts`. */
 export const riverCopy = {
@@ -44,12 +45,15 @@ function statusLine(p: Progress): string {
   return spot === null ? riverCopy.choose : riverCopy.chosen(spot);
 }
 
+/** A sign's text: 大きな 木の 下 breaks after 大きな so 下 is never stranded on a line of its own (the word space stays, so the text is still the name). */
+const signLabel = (spot: Spot): string => spot === "tree" ? spotNames.tree.replace("きな ", "きな <br>") : spotNames[spot];
+
 /** The scene's props: three signs (live text over the art), the hut and the pup at the chosen spot. */
 export function riverSceneHtml(p: Progress, glow: boolean): string {
   const { spot } = p.fishing;
   const signs = spots.map((id) =>
-    `<button type="button" class="river-sign" data-river-spot="${id}" aria-pressed="${spot === id}">`
-    + `<img src="${signArt}" alt="" draggable="false"><span class="river-sign-text">${spotNames[id]}</span></button>`).join("");
+    `<button type="button" class="river-sign" data-river-spot="${id}" aria-pressed="${spot === id}" aria-label="${plainText(spotNames[id])}">`
+    + `<img src="${signArt}" alt="" draggable="false"><span class="river-sign-text"><span class="river-sign-label">${signLabel(id)}</span></span></button>`).join("");
   const pup = `<span class="river-pup" data-spot="${spot ?? "none"}" aria-hidden="true"><img src="${pupArt}" alt="" draggable="false"></span>`;
   return `${pup}${signs}<button type="button" class="river-hut${glow ? " hut-glow" : ""}" data-river-shop aria-label="つり具屋">`
     + `<img src="${hutArt}" alt="" draggable="false"></button>`;
