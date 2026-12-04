@@ -107,3 +107,4 @@ Why they moved: the KanjiVG guides sit smaller on the plane than the hand guides
 | 水 | j22-3 | 75 75 2 96073 null | 68 68 2 96073 null |
 | 水 | j22-4 | 71 71 1 877091 null | 73 73 1 877091 null |
 | 水 | j22-5 | 78 78 3 736771 null | 71 71 0 873811 null |
+- Step 03 review: clean in round 1, engineer opus, reviewer opus (#1699–1703; report stroke-guides-03-reviewer-1.md). N1: the pins' "wide" ink is a squashed, smaller ink (111/109 units tall vs the 112-unit minimum), not large writing; large, offset and wobbly realistic inks score 95–100 / ≥69. N2 (minExtent float edge) and N3 (self-score content check now unfalsifiable) left for later; N3 comment goes with step 04.
