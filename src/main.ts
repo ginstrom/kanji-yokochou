@@ -7,7 +7,9 @@ import type { Speaker } from "./dialogue";
 import { cueIfSound, makeDialogueSound } from "./dialogue-sound";
 import { gardenTitle, mountGarden } from "./garden-view";
 import { mountInventory } from "./inventory-view";
-import { mountShop } from "./shop-view";
+import { mountShop, tackleShop } from "./shop-view";
+import { mountRiver } from "./river-view";
+import { tackleAvailable } from "./river";
 import { createToyPlayer, mountToyScene } from "./toy-view";
 import { gardenRain, openingPlot, shopAvailable, waterGrowing } from "./garden";
 import { choiceButtons } from "./choice-buttons";
@@ -122,7 +124,7 @@ const chapter = (): GradeId => previewRank ? "9" : progress.chapter;
 // Step 06 (PD25): while a write answer is hidden, the masthead and toolbar show its kanji as kana (e.g. 「おと あり」).
 const chromeMask = createChromeMask(() => [
   document.querySelector(".masthead")!, toolbar, notebook, document.querySelector("#credits")!, document.querySelector("#inventory")!,
-  document.querySelector("#shop")!, document.querySelector("#toy-scene")!, document.querySelector("#rename-dialog")!,
+  document.querySelector("#shop")!, document.querySelector("#tackle")!, document.querySelector("#toy-scene")!, document.querySelector("#rename-dialog")!,
   document.querySelector("#rename-toast")!,
 ]);
 let chromeTarget: Kanji10 | null = null;
@@ -237,6 +239,43 @@ const shop = mountShop(document.querySelector<HTMLDialogElement>("#shop")!, {
   available: () => shopAvailable(progress),
   day: () => day,
 });
+// つり具屋 (river fishing step 06): the same sheet as the shed, opened from the river's hut. It catches up with storage
+// before a purchase, as the shed does, and closes when an adopted save leaves the river (`tackleAvailable`).
+const catchUpFromStorage = (): boolean => {
+  const newer = storedAhead(localStorage, progressKey, progress, day);
+  if (!newer) return false;
+  adoptStored(newer);
+  return true;
+};
+const atRiver = (): boolean => progress.place === "river" && !progress.mapOpen;
+const tackle = mountShop(document.querySelector<HTMLDialogElement>("#tackle")!, {
+  current: () => progress,
+  catchUp: catchUpFromStorage,
+  persist: () => persist(),
+  changed: () => {
+    if (atRiver()) riverView.refresh();
+    maskChrome();
+  },
+  // The hut's button in the controls, or the heading the page now shows.
+  opener: () => document.querySelector<HTMLElement>("#river-shop")?.getClientRects().length ? document.querySelector<HTMLElement>("#river-shop") : visibleHeading(),
+  available: () => tackleAvailable(progress),
+  day: () => day,
+}, tackleShop);
+// 川 (river fishing step 06). `riverShown` makes the arrival narration and the hut's glow happen once per arrival, not on
+// every redraw of the page.
+let riverShown = false;
+const riverView = mountRiver(() => document.querySelector<HTMLElement>("#river-scene"), actions, {
+  current: () => progress,
+  catchUp: catchUpFromStorage,
+  persist: () => persist(),
+  changed: () => { neighborhood.refreshNotebook(); maskChrome(); },
+  day: () => day,
+  reducedMotion: () => matchMedia("(prefers-reduced-motion: reduce)").matches,
+  sound: () => {}, // step 07 plays the cues
+  openShop: () => { tackle.open(); maskChrome(); },
+  openBoard: () => {}, // step 09
+  speak: neighborhood.speak,
+});
 /** The heading the page now shows (never <body>), for focus after another tab's save replaced the page. */
 function visibleHeading(): HTMLElement | null {
   return ["#card-heading", "#brush-title", "#trial-title", "#errand-title", "#map-title", "#onboarding-title", "#title"]
@@ -337,6 +376,7 @@ function adopt(next: Progress): void {
   // 持ち物 redraws from the adopted save, so a toy another tab played is gone and あそぶ follows the new page.
   if (!shopAvailable(progress)) toyScene.close();
   inventory.refresh();
+  if (!tackleAvailable(progress)) tackle.close();
 }
 
 function activeScene(): SceneId | null {
@@ -357,7 +397,7 @@ function activeScene(): SceneId | null {
     case "pond":
     case "studio":
     case "trial":
-    case "river": // river fishing: drawn by the river view (step 06)
+    case "river":
       return null;
     default:
       return assertNever(progress.place);
@@ -466,6 +506,7 @@ function renderView(): void {
   const trialing = !onMap && !conversationReplay && progress.place === "trial";
   const { garden } = progress;
   if (onMap || conversationReplay || progress.place !== "garden") gardenView.leave();
+  if (riverShown && (onMap || conversationReplay || progress.place !== "river")) { riverView.stop(); riverShown = false; }
   const id = onMap || conversationReplay ? null : activeScene();
   const dryReview = id === "reviewDry" ||
     (!onMap && progress.place === "review" && !id && progress.evidence.reviewDry?.day === day);
@@ -536,7 +577,11 @@ function renderView(): void {
       break;
     case "review": actions.innerHTML = renderReview(); break;
     case "brush": case "trial": break; // drawn by their own views above
-    case "river": break; // river fishing: the river view arrives in step 06
+    case "river":
+      title.innerHTML = placeLabel("river");
+      // After renderPlace, so #river-scene exists. The first draw of an arrival narrates; later ones only redraw.
+      if (riverShown) riverView.refresh(); else { riverShown = true; riverView.render(); }
+      break;
     default: return assertNever(progress.place);
   }
 }
@@ -912,6 +957,7 @@ window.addEventListener("storage", (event) => {
       if (loaded.reset) return;
       adoptStored(loaded);
       shop.refresh(); // redraws in the garden; anywhere else the sheet closes
+      tackle.refresh(); // redraws at the river; anywhere else the sheet closes
     } catch (error) {
       saveStatus.innerHTML = error instanceof NewerSaveError ? unreadableMessage : saveFailedMessage;
     }

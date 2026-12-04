@@ -20,6 +20,8 @@ export const copyFiles: readonly string[] = [
   "src/dialogue.ts",
   // River fishing step 02.
   "src/river.ts",
+  // River fishing step 06.
+  "src/river-view.ts",
   // Verification fixes (overall review N2): the onboarding modules that hold §A.6 copy.
   "src/onboarding-view.ts", "src/pup-name.ts", "src/chapters.ts",
 ];
@@ -33,6 +35,11 @@ export const allowList: readonly { file: string; run: string; reason: string }[]
   { file: "src/shop-view.ts", run: "ひき おまけつき", reason: "approved Appendix A copy: 3ひき counter and おまけ are kana in children's books" },
   { file: "src/shop-view.ts", run: "で ためして ごらん", reason: "approved Appendix A copy: ためす and ごらん are kana in children's books" },
   { file: "src/shop-view.ts", run: "さん「たくさん つれると いいね", reason: "approved Appendix A copy: たくさん, つれる and いい are kana in children's books" },
+  { file: "src/quests.ts", run: "で つりざおを", reason: "approved Appendix A copy (river fishing): つりざお is kana in children's books" },
+  { file: "src/quests.ts", run: "で つってみよう", reason: "approved Appendix A copy: つる and auxiliary ～てみる are kana in children's books" },
+  { file: "src/river-view.ts", run: "が きらきら して いる", reason: "approved Appendix A copy: きらきら and the auxiliary いる are kana in children's books" },
+  { file: "src/river-view.ts", run: "つりざおが ないよ。つり", reason: "approved Appendix A copy: つりざお and ない are kana in children's books" },
+  { file: "src/river-view.ts", run: "みみずが ないよ。つり", reason: "approved Appendix A copy: みみず and ない are kana in children's books" },
   { file: "src/trial-view.ts", run: "の おためしだよ", reason: "おためし: the trial's name, kept in kana (appendix B flag); だよ ending" },
   { file: "src/trial-view.ts", run: "んで いないよ", reason: "ending of 選んで and the auxiliary いる" },
   { file: "src/trial-view.ts", run: "を したら、また", reason: "する and また are kana in children's books" },

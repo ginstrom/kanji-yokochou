@@ -173,6 +173,15 @@
 .map-pin[data-place="park"] { grid-area: park; }
 .map-pin[data-place="pond"] { grid-area: pond; }
 .map-pin[data-place="studio"] { grid-area: studio; }
+.map-pin[data-place="river"] { grid-area: river; }
+/* River fishing step 06: with the 川 pin shown the map gains a fourth row (the pin sits at the bottom right, by the river
+   drawn in the ground art). Before the shed opens the map is unchanged. */
+.map-pins:has(.map-pin[data-place="river"]:not([hidden])) {
+  grid-template-areas: "garden brush" "paint park" "pond studio" ". river";
+  grid-template-rows: repeat(4, minmax(106px, 1fr));
+  aspect-ratio: 192 / 262;
+  min-height: 460px;
+}
 
 .pin-illustration {
   display: block;
