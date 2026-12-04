@@ -17,7 +17,7 @@
   #lane-view:has(> #destination-art[data-place="river"]) { container-type: inline-size; }
   #destination-art[data-place="river"] {
     --river-w: calc(100cqw - 4px); /* the inner width: the stage's 2 px border */
-    --river-rest: 456px;
+    --river-rest: 470px;
     aspect-ratio: auto;
     height: clamp(calc(var(--river-w) * 73 / 80 + 48px), calc(100dvh - var(--river-rest)), calc(var(--river-w) * 104 / 80 + 4px));
   }
