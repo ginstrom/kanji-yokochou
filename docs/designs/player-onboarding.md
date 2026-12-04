@@ -449,6 +449,7 @@ This appendix adds only the rules below.
 4. **Exam-like screens.** The trial's chrome (buttons, result rows, stamps) follows the general rules. Trial and practice item text follows the 10級 exam format and is learning content.
 5. **Answer choices are content.** Any label that is itself an answer choice in a reading task stays in the form the task needs. Examples are the colour and count buttons in the paint order and the scene action buttons that the note's words decide.
 6. **No furigana for screen readers.** Every reading goes through `ruby()`. Hand-written `<rt>` is forbidden (and tested).
+7. **The pup's voice is gender-neutral.** The game never asks the player's gender. The pup's own lines use no first-person pronoun (僕, ぼく, 私, わたし, わたくし, 俺, おれ, あたし, うち as a pronoun, or plurals such as ぼくたち, ぼくら) and no strongly gendered sentence ending (〜わ, 〜わよ, 〜のよ, 〜ぜ, 〜ぞ, 〜だぜ). Anyone addressing the pup uses its name alone, never くん, ちゃん or さん after it. NPCs keep their own voices (the frog's 「ぼくの お気に入り」 stays). Tested in `src/pup-voice.test.ts`, which reads the pup's lines from their source data; a new pup line must be added there.
 
 ### A.3 Out of scope for the copy pass
 
