@@ -107,11 +107,22 @@ describe("the review table in the plan's log.md", () => {
   const key = (kanji: string, stroke: number, type: string, ending: string | null) => `${kanji}${stroke} ${type} ${ending}`;
   const jp = { tome: "とめ", hane: "はね", harai: "はらい" } as const;
 
+  // Col 5 is what KanjiVG's type proposes; the optional col 8 is the user's decision, and a row without one is pending.
+  const decided = (c: string[]) => Object.values(jp).find((word) => c[8]?.startsWith(word)) ?? null;
+
   it("has one row for every entry of endingReviewList, no more and no fewer", () => {
     const expected = endingReviewList().map((e) => key(e.kanji, e.stroke + 1, e.type, e.ending && jp[e.ending]));
-    const actual = rows.map((c) => key(c[1], Number.parseInt(c[2], 10), c[4], c[5]));
+    const actual = rows.map((c) => key(c[1], Number.parseInt(c[2], 10), c[4], decided(c) ?? c[5]));
     expect(rows).toHaveLength(endingReviewList().length);
     expect([...actual].sort()).toEqual([...expected].sort());
+  });
+
+  it("shows each row's proposal as the ending the type alone gives", () => {
+    for (const c of rows) expect(c[5], `${c[1]} ${c[2]}`).toBe(jp[strokeEnding(c[4])!]);
+  });
+
+  it("shows a decision only where the ending differs from the type's: 七 alone", () => {
+    expect(rows.filter((c) => decided(c) !== null).map((c) => `${c[1]}${c[2]} ${c[5]}>${decided(c)}`)).toEqual(["七2画目 とめ>はね"]);
   });
 
   it("explains each row: which stroke, what school teaches, why it is doubtful", () => {

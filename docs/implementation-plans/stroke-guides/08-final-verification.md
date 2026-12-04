@@ -222,3 +222,17 @@ List the follow-ups:
 - [ ] Commit `Stroke guides 08: Final verification` on `feature/stroke-guides` (not pushed). Index row 08 is `done` with the hash.
 
 ## 7. Execution record
+
+Step 08 (engineer, sonnet), on `main` after the merge `b8810e4`.
+
+- **Commands:** `npm run check` #1804, #1823 ok. `npm test` #1805: 1407 passed, 64 files; #1824: 1409 passed after the two endings tests below. `npm run content:check` #1810 ok (`guides: 80/80 registered, 12 served`). `node scripts/kanjivg-import.mjs --check` #1811 ok. `content:release-check` #1812 exit 1 as expected (80 unapproved, served 12 first). Build to the scratch outDir `…/scratchpad/dist08` (not `dist/`; port 4173 untouched) #1813: kanjivg chunk 65.29 kB / 20.19 kB gzip, within PD8; main chunk 250.27 kB (94.63 kB gzip) against 144.11 kB at minigame-progression step 11 (other work since).
+- **Test count:** 1321 baseline to 1407 on `main` (steps 01-07: +86; hand tests removed, component, demo, ending, override and gate tests added), 1409 after this step.
+- **Tests named in 4.1** all exist and pass: source scan (`strokes.test.ts`), override lines and `overrideProblems`, 雨・土・水 gate test, `brush-pins.test.ts`, the `brushLink` pin, the C6 森 example and loader validation, `decodeDemo` validation and end check, `strokeEnding` coverage.
+- **Source scan by hand:** matches only the scan test's own pattern list.
+- **Calibration (A4):** all 80 meet the gates; identical to step 03's `03-gates-after.json`; table, min/median and five lowest are in `log.md` (script `strokes-step08-gates.mjs`, #1822). Pins were re-baselined in step 03; `brush-pins.test.ts` is green.
+- **Browser:** `strokes-step08-qa.mjs`, Chromium #1821 160/160, WebKit #1820 160/160 (390 x 844 and 320 x 568; every case includes a no-horizontal-scroll check). Cases 1-7 as in 4.4. Case 5 reaches all six 雨・土・水 trial items (three order, three write). In the real trial (`kind: "trial"`) a reversed-order guide is accepted by `shapeScore`; the errand practice mode (`kind: "practice"`) deliberately keeps the order-strict `brushScore`. Case 6 seeds an in-progress 雨 visit with a draft plus parked 土・水 drafts and 雨・土・水 ranks: no reset line, and the draft is kept and can be checked. Screenshots: `.git/orchestrator/reports/stroke-guides/08-qa/` (`08-雨-checked-*`, `08-土-coaching-*`, `08-水-override-line-*`, `08-credits-*`).
+- **Follow-ups from the step 04 review:** N1 (七 row shows KanjiVG's proposal とめ and the decision はね in separate columns; `endings.test.ts` checks the Proposed column against `strokeEnding(type)` and that only 七 has a decision, +2 tests). N2 (the 水 override line is shown with the クリア sheet dismissed through もう少し練習, and the script asserts the line is not covered; screenshot `08-水-override-line-*`). N3 (README and `docs/assets.md` now list the bend points `turns` among what is taken from KanjiVG; the JSON `changes` field is unchanged).
+- **README:** one line under 習字 says the guide data also carries components, demonstration paths and stroke endings for future grading. No mention of hand-made guides or 77 kanji remains; the reproduce commands are current.
+- **Housekeeping:** `model-regressions.mjs` retired to `.git/orchestrator/retired/`.
+- **Deviations:** none to source code. WebKit input drops in three early runs (#1816-#1818) are recorded in `log.md`; the final runs were clean.
+- **Later steps:** none. The plan is done; follow-ups are in `log.md`.

@@ -57,6 +57,7 @@ Test mode stores its own walk and date offset. **テスト：9級の ちず** is
 - **習字** is a spaced おけいこ: each card is one kanji's 書き順 (`order`) or a kana prompt to write the kanji (`write`). Check your sheet, then tap **次へ**; the toast says when the card comes back. **次へ** with no check skips the card and changes nothing. A card you missed returns after 3 other cards.
 - At most 5 new kanji are introduced per day (a kanji counts when its first card is graded), and a `write` card appears no earlier than the day after its `order` card was first graded. Only the 12 served kanji (`src/strokes/served.ts`) are played; the other 68 show 準備中 on the **字の 壁**.
 - The **字の 壁** lists all 80 10級 kanji with their rank frames (D to S). Tapping one opens it as 選んだ 字, with buttons back to the wall or the queue.
+- The guide data also carries component groups, demonstration paths and stroke endings (とめ・はね・はらい) for future grading; the おけいこ does not use them yet.
 - Ranks earned while tracing (**なぞり**) stop at C; B, A and S need writing in **おてほん** or on a `write` card.
 - With `?playtest` the wall also shows `due {d} ・ new {n}/5 ・ cards {c}`, and **テスト：つぎの ひへ** moves the clock a day to drive the schedule.
 
@@ -66,7 +67,7 @@ The stroke-order guides for all 80 10級 kanji are derived from [KanjiVG](https:
 
 - `src/strokes/kanjivg-k10.json` is a derivative and is licensed CC BY-SA 3.0 as a whole (share-alike). Anyone who redistributes it must keep its notice. The game builds it into its own file, `dist/assets/kanjivg-*.js`.
 - Changes made (the same text as the `changes` field of the JSON): Paths flattened to polylines on a 400-unit plane (a scoring polyline of at most 8 points and a demonstration polyline within 0.5 units of the curve); stroke numbers repositioned; component groups kept as stroke-index ranges; no strokes added, removed or reordered.
-- Everything the game takes from KanjiVG is in that file: the stroke order and shapes (scoring polylines and demonstration paths), the stroke types, the stroke-number positions and the component groups.
+- Everything the game takes from KanjiVG is in that file: the stroke order and shapes (scoring polylines and demonstration paths), the stroke types, the bend points of bent strokes (`turns`), the stroke-number positions and the component groups.
 - The unchanged sources are in `vendor/kanjivg/`, with KanjiVG's `COPYING` and `SOURCE.md` (tag, commit, URLs, retrieval date and a SHA-256 for each file).
 - To reproduce: `node scripts/kanjivg-import.mjs --fetch`, then `npm run kanjivg:import`, then `node scripts/kanjivg-import.mjs --check`.
 - The game's code and the coaching overrides in `src/strokes/hand.ts` (hand-written hints for 雨・土・水, keyed by stroke) are project-owned and not covered by that licence.

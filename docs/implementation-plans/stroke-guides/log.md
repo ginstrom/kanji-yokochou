@@ -164,12 +164,12 @@ A long stroke at the bottom left that rises to the right. Books describe its end
 
 In 山 and 出 the corner is a real stop and the proposal とめ is right. 七 is different: KanjiVG draws no hook, but school writes a はね at the end.
 
-| Kanji | Stroke | Which stroke | KanjiVG type | Proposed | What school (書写) usually teaches | Why it is doubtful |
-| --- | --- | --- | --- | --- | --- | --- |
-| 七 | 2画目 | the second stroke: it goes down, bends right and ends | ㇄ | はね | probably はね | High. KanjiVG has no hook here, but in school 七 this stroke ends with a はね. Decided by the user, 2026-12-04: はね (the type mapping proposed とめ), as a per-stroke override in `src/strokes/endings.ts`. |
-| 山 | 2画目 | the bottom stroke: down, then right along the base | ㇄a | とめ | とめ | Low. A real stop; accept. |
-| 出 | 2画目 | the upper 山's bottom stroke: down, then right | ㇄a | とめ | とめ | Low. A real stop; accept. |
-| 出 | 4画目 | the lower 山's bottom stroke: down, then right | ㇄a | とめ | とめ | Low. A real stop; accept. |
+| Kanji | Stroke | Which stroke | KanjiVG type | Proposed (by KanjiVG type) | What school (書写) usually teaches | Why it is doubtful | Decided |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 七 | 2画目 | the second stroke: it goes down, bends right and ends | ㇄ | とめ | probably はね | High. KanjiVG has no hook here, but in school 七 this stroke ends with a はね. | はね (user, 2026-12-04; a per-stroke override in `src/strokes/endings.ts`) |
+| 山 | 2画目 | the bottom stroke: down, then right along the base | ㇄a | とめ | とめ | Low. A real stop; accept. | pending |
+| 出 | 2画目 | the upper 山's bottom stroke: down, then right | ㇄a | とめ | とめ | Low. A real stop; accept. | pending |
+| 出 | 4画目 | the lower 山's bottom stroke: down, then right | ㇄a | とめ | とめ | Low. A real stop; accept. | pending |
 
 #### E. Bends that finish short (㇛ and ㇜): 女 糸
 
@@ -201,3 +201,85 @@ Counts: 400 strokes in the 80 guides; 376 decided by type alone; 24 on the revie
 - Step 07 outcome: done. Engineer sonnet, reviewer sonnet; changes needed in round 1 (B1 missing 花7 row, B2 table unreadable for the user; fixed in `351d751`), clean in round 2 (#1771–1772). Round 2 wording notes applied by the orchestrator: group C (耳5, 虫5) now Medium, 女1 and 気6 descriptions.
 - Step 04: done (code `dc27827`); engineer sonnet. Part A is ready for the coordinator to merge. Credits body 「この ゲームの 書き順は、KanjiVG を もとに しています。」; 七 2画目 decided はね (override); Part A browser check 156/156 on Chromium and WebKit (#1791).
 - Step 04 outcome: done. Engineer sonnet, reviewer sonnet; clean in round 1 (#1792–1795; merged tree with main 1407 tests). N1 (七 row's Proposed column now shows the decision), N2 (desk screenshots covered by the クリア sheet), N3 (README list omits turns) passed to step 08.
+
+
+## Step 08: final verification
+
+Run on `main` at `b8810e4` plus this step's docs and test edits. Command runs (runlog): `npm run check` #1804, again #1823; `npm test` #1805 (1407 tests in 64 files, the baseline on `main`), #1824 after this step's two added endings tests (1409 tests); `content:check` #1810 (`guides: 80/80 registered, 12 served`); `kanjivg-import.mjs --check` #1811; `content:release-check` #1812 (exit 1 as expected); build to a scratch outDir #1813; calibration #1822; browser Chromium #1821 and WebKit #1820. Tests against the 1321 plan baseline: +86, from the new component, demo, ending, coaching-override and gate tests of steps 01-07 (and the +6 test files' worth that other work added to `main` since: 1388 at step 06, 1407 on `main`).
+
+### Chunk size against PD8
+
+The kanjivg chunk is 65.29 kB minified, 20.19 kB gzip (PD8: at most 80 kB and 25 kB gzip; before the plan 31.90 kB / 10.16 kB gzip). The main chunk is 250.27 kB (94.63 kB gzip), up from 144.11 kB at minigame-progression step 11; the growth since then is other work (the trial, おけいこ, onboarding, rewards), and this plan added about 1.2 kB (step 05 and 06 records).
+
+### Calibration table (all 80, ledger order)
+
+Gate numbers as in step 03: self score, the content check's gate jitter (±8, seed `20260307 + code point`), the lowest of 20 extra seeds (`+1 ... +20`), reversed stroke order. Script `.git/orchestrator/strokes-step08-gates.mjs`; data `.git/orchestrator/reports/stroke-guides/08-gates.json`. The numbers are identical for every guide to step 03's `03-gates-after.json` (Part B did not touch the scoring polylines). 一 has one stroke, so reversing it changes nothing.
+
+Summary: self 100 for all 80. Gate jitter min 80, median 89. Lowest of 20 extra seeds min 77, median 86. Reversed order scores `null` for all 79 multi-stroke guides. Every guide meets the gates (jitter at least 80, self 100, reversed null); none is a blocker. The five lowest by gate jitter: 日 80, 口 83, 目 83, 月 84, 出 85. The five lowest by extra seeds: 月 77, 女 79, 四 80, 日 81, 気 82. Against step 11's record (日 80, 口 83; 月 78 on extra seeds) the lowest are the same kanji; 月's lowest extra-seed score is 77 (step 03 already recorded 77). 雨 gate 88, lowest 87; 土 91 / 87; 水 92 / 86 (step 03's figures, unchanged).
+
+| Kanji | Self | Gate | Low 20 | Reversed | Kanji | Self | Gate | Low 20 | Reversed |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 一 | 100 | 98 | 94 | n/a (1 stroke) | 右 | 100 | 90 | 86 | null |
+| 雨 | 100 | 88 | 87 | null | 円 | 100 | 87 | 85 | null |
+| 王 | 100 | 90 | 87 | null | 音 | 100 | 89 | 89 | null |
+| 下 | 100 | 88 | 88 | null | 火 | 100 | 92 | 85 | null |
+| 花 | 100 | 88 | 86 | null | 貝 | 100 | 88 | 84 | null |
+| 学 | 100 | 88 | 86 | null | 気 | 100 | 91 | 82 | null |
+| 九 | 100 | 91 | 85 | null | 休 | 100 | 88 | 87 | null |
+| 玉 | 100 | 87 | 85 | null | 金 | 100 | 90 | 87 | null |
+| 空 | 100 | 91 | 85 | null | 月 | 100 | 84 | 77 | null |
+| 犬 | 100 | 92 | 88 | null | 見 | 100 | 89 | 85 | null |
+| 五 | 100 | 89 | 83 | null | 口 | 100 | 83 | 82 | null |
+| 校 | 100 | 87 | 88 | null | 左 | 100 | 89 | 88 | null |
+| 三 | 100 | 86 | 85 | null | 山 | 100 | 88 | 83 | null |
+| 子 | 100 | 91 | 87 | null | 四 | 100 | 87 | 80 | null |
+| 糸 | 100 | 87 | 85 | null | 字 | 100 | 89 | 88 | null |
+| 耳 | 100 | 90 | 85 | null | 七 | 100 | 94 | 83 | null |
+| 車 | 100 | 88 | 86 | null | 手 | 100 | 90 | 88 | null |
+| 十 | 100 | 93 | 91 | null | 出 | 100 | 85 | 84 | null |
+| 女 | 100 | 92 | 79 | null | 小 | 100 | 89 | 85 | null |
+| 上 | 100 | 93 | 88 | null | 森 | 100 | 92 | 88 | null |
+| 人 | 100 | 93 | 89 | null | 水 | 100 | 92 | 86 | null |
+| 正 | 100 | 90 | 85 | null | 生 | 100 | 90 | 86 | null |
+| 青 | 100 | 88 | 88 | null | 夕 | 100 | 89 | 83 | null |
+| 石 | 100 | 89 | 85 | null | 赤 | 100 | 91 | 87 | null |
+| 千 | 100 | 92 | 88 | null | 川 | 100 | 92 | 87 | null |
+| 先 | 100 | 88 | 86 | null | 早 | 100 | 92 | 86 | null |
+| 草 | 100 | 88 | 86 | null | 足 | 100 | 90 | 86 | null |
+| 村 | 100 | 91 | 83 | null | 大 | 100 | 92 | 87 | null |
+| 男 | 100 | 88 | 83 | null | 竹 | 100 | 92 | 88 | null |
+| 中 | 100 | 88 | 87 | null | 虫 | 100 | 88 | 85 | null |
+| 町 | 100 | 90 | 85 | null | 天 | 100 | 91 | 83 | null |
+| 田 | 100 | 89 | 85 | null | 土 | 100 | 91 | 87 | null |
+| 二 | 100 | 88 | 84 | null | 日 | 100 | 80 | 81 | null |
+| 入 | 100 | 91 | 88 | null | 年 | 100 | 89 | 88 | null |
+| 白 | 100 | 90 | 84 | null | 八 | 100 | 88 | 83 | null |
+| 百 | 100 | 88 | 86 | null | 文 | 100 | 91 | 86 | null |
+| 木 | 100 | 90 | 87 | null | 本 | 100 | 90 | 89 | null |
+| 名 | 100 | 89 | 85 | null | 目 | 100 | 83 | 82 | null |
+| 立 | 100 | 92 | 85 | null | 力 | 100 | 90 | 86 | null |
+| 林 | 100 | 89 | 89 | null | 六 | 100 | 88 | 86 | null |
+
+### Source scan
+
+`grep -rn "handKanji\|handGuides\|handCharacters\|rainGuide\|confidentRain\|coachRain\|\"hand\"" src scripts` matches only the scan test's own pattern list (`src/strokes/strokes.test.ts` lines 129-130).
+
+### Content check
+
+`content:release-check` (exit 1, expected) lists 80 unapproved guides: served (12) `一 右 雨 円 王 音 下 火 花 貝 水 土`, then unserved (68), after the provisional items. Served order follows the ledger, where 水 comes before 土 (the plan's text had 土 水); the served set is the same.
+
+### Browser regression
+
+`.git/orchestrator/strokes-step08-qa.mjs` (cases 1-7; case 8 layout is a no-horizontal-scroll check inside every case plus 320 px screenshots). Pixel 7 Chromium (#1821) and iPhone 13 WebKit (#1820) at 390 x 844 and 320 x 568, real mouse input: 160/160 checks each, no page or console errors. Screenshots and summaries in `.git/orchestrator/reports/stroke-guides/08-qa/`. WebKit input drops: three earlier WebKit runs (#1816, #1817, #1818) each failed one check at a different place because a drawn sequence left the sheet empty (the check or submit button stayed disabled) while the preflight click had passed; the script now redraws once and logs `RETRY`. The final WebKit run needed no retry (#1819 and #1820 passed with `input retries: 0`), so no application defect was seen, but the cause is WebKit input in the harness, not proven.
+
+### Follow-ups
+
+- Part C (grading features: components, demonstration paths and stroke endings used to grade): after the M3 beta; needs a design and user approval.
+- The user's stroke-order review of all 80 guides into `approvedGuides` (M2).
+- The user's review of `endingReviewList` (the step 07 table above; only 七 is decided).
+- Drawing the お手本 from `demo` (optional; not asked for).
+
+### Housekeeping
+
+- `.git/orchestrator/model-regressions.mjs` (untracked tooling) has failed since step 03 (`confidentRain is not a function`) because the 雨 special case it exercised is gone. Retired: moved to `.git/orchestrator/retired/model-regressions.mjs`.
+- The step 07 review table for 七 now shows KanjiVG's proposal (とめ) and the decision (はね) in separate columns; `src/strokes/endings.test.ts` checks the Proposed column against `strokeEnding(type)` and that only 七 carries a decision.
