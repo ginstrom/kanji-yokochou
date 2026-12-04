@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { balanceHtml } from "./balance-view";
 import { newProgress } from "./progress";
 import type { Progress } from "./progress";
-import { buy, shopOffers } from "./rewards";
+import { buy } from "./rewards";
+import { shops } from "./catalog";
 import { boughtLine, mountShop, shopCopy, shopHtml } from "./shop-view";
 import type { ShopDeps } from "./shop-view";
 import type { ShopState } from "./shop-view";
@@ -41,10 +42,10 @@ describe("むぎの 納屋 sheet (step 21)", () => {
     noBareKanji(html);
   });
 
-  it("lists the offers in shopOffers order, then the trowel; never the hanamaru lantern", () => {
+  it("lists the offers in shops.mugi order, then the trowel; never the hanamaru lantern", () => {
     const html = shopHtml(rich(0), idle, 10);
     const order = [...html.matchAll(/data-item="([a-z-]+)"/g)].map((m) => m[1]);
-    expect(order).toEqual([...shopOffers.slice(0, 6), "trowel", ...shopOffers.slice(6)]);
+    expect(order).toEqual([...shops.mugi.slice(0, 6), "trowel", ...shops.mugi.slice(6)]);
     expect(html).not.toContain("lantern-hanamaru");
     expect(plain(html)).not.toContain("花丸");
   });

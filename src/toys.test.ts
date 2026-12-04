@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { catalog, grabPrize, grantSpec, toyIds, validGrantId } from "./catalog";
+import { catalog, grabPrize, grantSpec, shops, toyIds, validGrantId } from "./catalog";
 import type { ToyId } from "./catalog";
 import { isBehind, newProgress, NewerSaveError, readSave, refuseNewerSave, saveUnlessBehind, saveVersion, storedAhead } from "./progress";
 import type { Progress } from "./progress";
-import { balance, buy, grabId, grabTaken, grant, pickGrab, shopOffers, toyCount, useToy } from "./rewards";
+import { balance, buy, grabId, grabTaken, grant, pickGrab, toyCount, useToy } from "./rewards";
 import { memoryStorage } from "./test-support/memory-storage";
 
 // Step 23b: the daily おたのしみ ぶくろ and its toys (play once, then a memory).
@@ -23,7 +23,8 @@ describe("toys in the catalog", () => {
       expect(catalog[id]).toMatchObject({ id, kind: "toy", stackable: true, unique: false, price: null });
       expect(plain(catalog[id].name)).toBe(names[id]);
       arts.add(catalog[id].art);
-      expect(shopOffers).not.toContain(id);
+      expect(shops.mugi).not.toContain(id);
+      expect(shops.tackle).not.toContain(id);
     }
     expect(arts.size).toBe(4);
     expect(arts.has(catalog.scarecrow.art)).toBe(false);
@@ -254,8 +255,8 @@ describe("toys and two tabs (rule 5a stays for tools and decorations)", () => {
 describe("toys in the current save (step 23b)", () => {
   it("a new save is the current version with no toys, no memories and the given seed", () => {
     const a = newProgress(day, 1234);
-    expect(a.version).toBe(7);
-    expect(saveVersion).toBe(7);
+    expect(a.version).toBe(8);
+    expect(saveVersion).toBe(8);
     expect(a.inventory.toys).toEqual({});
     expect(a.memories).toEqual([]);
     expect(a.grabSeed).toBe(1234);
@@ -306,12 +307,12 @@ describe("toys in the current save (step 23b)", () => {
     }
   });
 
-  it("a stored v8 save is never overwritten", () => {
+  it("a stored v9 save is never overwritten", () => {
     const storage = memoryStorage();
-    storage.setItem("k", JSON.stringify({ version: 8 }));
+    storage.setItem("k", JSON.stringify({ version: 9 }));
     expect(() => refuseNewerSave(storage, "k")).toThrow(NewerSaveError);
     expect(() => saveUnlessBehind(storage, "k", p(), day)).toThrow(NewerSaveError);
-    storage.setItem("k", JSON.stringify({ ...p(), version: 7 }));
+    storage.setItem("k", JSON.stringify({ ...p(), version: 8 }));
     expect(() => refuseNewerSave(storage, "k")).not.toThrow();
   });
 });

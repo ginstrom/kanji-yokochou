@@ -1,13 +1,13 @@
 import type { BrushMode } from "./brush";
 import type { Kanji10 } from "./curriculum";
-import { catalog } from "./catalog";
+import { catalog, shops } from "./catalog";
 import { atLeast } from "./chapters";
 import type { DecorationId, ToolId } from "./catalog";
 import { gardenRain, openingPlot, shopOpen } from "./garden";
 import { shujiFilter } from "./minigames/shuji-content";
 import { needsWater } from "./plot-board";
 import { nextReview } from "./progress";
-import { balance, owns, shopOffers } from "./rewards";
+import { balance, owns } from "./rewards";
 import type { Place, Progress } from "./progress";
 import { remainingToday } from "./scheduler";
 import { reviewGroups, ruby } from "./scenes";
@@ -210,7 +210,7 @@ function gardenCare(p: Progress, day: number): Rule {
 function shop(p: Progress): Rule {
   if (!shopOpen(p.garden)) return null;
   if (p.wallet.spent > 0) return { state: "done" };
-  const unowned = shopOffers.filter((id) => !catalog[id].unique || !owns(p, id as ToolId | DecorationId));
+  const unowned = shops.mugi.filter((id) => !catalog[id].unique || !owns(p, id as ToolId | DecorationId));
   return unowned.some((id) => balance(p) >= (catalog[id].price ?? Infinity)) ? { state: "new" } : null;
 }
 

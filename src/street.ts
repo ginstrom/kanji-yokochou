@@ -1,6 +1,7 @@
 import { assertNever } from "./assert-never";
 import { atLeast } from "./chapters";
 import type { GradeId } from "./chapters";
+import { shopOpen } from "./garden";
 import type { Garden } from "./garden";
 import type { Place, Progress } from "./progress";
 import type { SceneId } from "./scenes";
@@ -33,6 +34,8 @@ export function canVisit(place: Place, progress: Progress, chapter: GradeId): bo
     case "paint":
     case "brush":
       return isStreetOpen(progress.garden);
+    case "river":
+      return shopOpen(progress.garden); // river fishing: the river opens with Mugi's shed
     default:
       return assertNever(place);
   }

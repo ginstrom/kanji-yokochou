@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { kanji10 } from "./curriculum";
+import { catalog } from "./catalog";
 import { ruby } from "./scenes";
 import {
   clueTexts, creatureIds, creatures, emptyFishing, fish, fishHint, fishIds, rodNeeded, riverKanji, sanitizeFishing,
@@ -69,8 +70,8 @@ describe("river copy (Appendix A)", () => {
 });
 
 describe("AC8: river clue kanji are 10級", () => {
-  // Step 03 adds the catalog rod names here: catalog["rod-bamboo"].name, catalog["rod-reel"].name.
-  const extraClueSources: string[] = [];
+  // The rod names are clue copy too (design 4.6); they live in the catalog.
+  const extraClueSources: string[] = [catalog["rod-bamboo"].name, catalog["rod-reel"].name];
   const known = new Set<string>(kanji10);
   it("every Han character in clue copy is in kanji10", () => {
     const text = [...clueTexts(), ...extraClueSources].map(stripReadings).join("");

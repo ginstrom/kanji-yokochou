@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { finishScene, isBehind, newProgress, readSave, saveUnlessBehind, storedAhead } from "./progress";
 import type { Progress } from "./progress";
-import { addSeeds, backPay, balance, buy, earn, grant, owns, pickGrab, place, placedAt, seedCount, shopOffers, spotOf, takeBackPayNote, takeSeed, toyCount, unplace, unplacedDecorations } from "./rewards";
+import {
+  addItem, addSeeds, backPay, baitCount, balance, buy, buyCheck, earn, grant, owns, pickGrab, place, placedAt, seedCount, spotOf, takeBackPayNote,
+  takeBait, takeSeed, toyCount, unplace, unplacedDecorations, useToy,
+} from "./rewards";
+import { rates, shops } from "./catalog";
 import type { CatalogId } from "./catalog";
 import trialSource from "./trial.ts?raw";
 import { memoryStorage } from "./test-support/memory-storage";
@@ -274,7 +278,7 @@ describe("backPay (step 20)", () => {
     a.garden = { ...a.garden, opening: "sprout", openingSeed: "flower" };
     expect(backPay(a, 20)).toEqual([]);
     expect(a.notes.backPay).toBeNull();
-    expect(a.inventory).toEqual({ seeds: {}, tools: [], decorations: [], toys: {} });
+    expect(a.inventory).toEqual({ seeds: {}, tools: [], decorations: [], toys: {}, bait: {} });
   });
 
   it("gives the first-harvest trowel to a save that harvested before grants existed", () => {
@@ -477,7 +481,7 @@ describe("back pay and two tabs (step 20)", () => {
 
 describe("a played save with no grants recorded (step 20)", () => {
   it("rank tiers and quests earned back-pay once", () => {
-    const a = load({ ...currentSaves.rich(), grants: {}, notes: { backPay: null }, inventory: { seeds: {}, tools: [], decorations: [], toys: {} } });
+    const a = load({ ...currentSaves.rich(), grants: {}, notes: { backPay: null }, inventory: { seeds: {}, tools: [], decorations: [], toys: {}, bait: {} } });
     const paid = backPay(a, 300);
     expect(paid).toContain("quest:sprout");
     expect(paid).toContain("quest:first-harvest");
@@ -487,7 +491,7 @@ describe("a played save with no grants recorded (step 20)", () => {
   });
 });
 
-describe("buy and shopOffers (step 21)", () => {
+describe("buy and shops.mugi (step 21)", () => {
   const rich = (earned: number, spent = 0): Progress => {
     const a = p();
     a.wallet.earned = earned;
@@ -558,7 +562,7 @@ describe("buy and shopOffers (step 21)", () => {
   it("writes no grants and never touches earned or today's caps", () => {
     const a = rich(300);
     const { grants, wallet: { earned, today } } = structuredClone(a);
-    for (const id of shopOffers) buy(a, id);
+    for (const id of shops.mugi) buy(a, id);
     expect(a.grants).toEqual(grants);
     expect(a.wallet.earned).toBe(earned);
     expect(a.wallet.today).toEqual(today);
@@ -567,7 +571,7 @@ describe("buy and shopOffers (step 21)", () => {
   });
 
   it("offers seeds, then the sprinkler, then decorations, without the trowel or the hanamaru lantern", () => {
-    expect(shopOffers).toEqual(
+    expect(shops.mugi).toEqual(
       ["flower", "komatsuna", "red-flower", "blue-flower", "daikon", "sprinkler", "scarecrow", "lantern", "tanuki"],
     );
   });
@@ -887,5 +891,203 @@ describe("one item of each kind, through grant and buy (characterization)", () =
     const before = structuredClone(a);
     for (const id of ["sparkler", "bubbles", "pinwheel", "balloon", "trowel", "lantern-hanamaru"] as const) expect(buy(a, id)).toBe(false);
     expect(a).toEqual(before);
+  });
+});
+
+describe("the tackle shop (river-fishing 03, C4)", () => {
+  /** A fresh save with `n` どんぐり to spend (the purchase tests above build their wallets the same way). */
+  const funded = (n: number): Progress => {
+    const a = p();
+    a.wallet.earned = n;
+    return a;
+  };
+  /** A fresh save holding `worms` worms and no rod, bought in packs and then used (PD4 fixtures). */
+  const holding = (worms: number, extra = 0): Progress => {
+    const packs = Math.ceil(worms / 5);
+    const a = funded(packs * 5 + extra);
+    for (let i = 0; i < packs; i++) expect(buy(a, "worms", "tackle")).toBe(true);
+    while (baitCount(a) > worms) expect(takeBait(a)).toBe(true);
+    expect(baitCount(a)).toBe(worms);
+    return a;
+  };
+
+  it("AC2: with exactly 40, 竹の つりざお leaves 0 and gives the rod and 3 worms", () => {
+    const a = funded(40);
+    expect(buyCheck(a, "rod-bamboo", "tackle")).toBe("ok");
+    expect(buy(a, "rod-bamboo", "tackle")).toBe(true);
+    expect(balance(a)).toBe(0);
+    expect(a.wallet.spent).toBe(40);
+    expect(owns(a, "rod-bamboo")).toBe(true);
+    expect(a.inventory.tools).toEqual(["rod-bamboo"]);
+    expect(baitCount(a)).toBe(3);
+    expect(a.inventory.bait).toEqual({ worms: 3 });
+  });
+
+  it("each shop sells only its own offers: no rod from Mugi, no lantern from the tackle shop", () => {
+    const a = funded(1000);
+    const before = structuredClone(a);
+    expect(buyCheck(a, "rod-bamboo")).toBe("unavailable");
+    expect(buy(a, "rod-bamboo")).toBe(false);
+    expect(buyCheck(a, "worms", "mugi")).toBe("unavailable");
+    expect(buy(a, "worms", "mugi")).toBe(false);
+    expect(buyCheck(a, "lantern", "tackle")).toBe("unavailable");
+    expect(buy(a, "lantern", "tackle")).toBe(false);
+    for (const id of ["koinobori", "medaka-tank", "trowel", "nope", "__proto__", "toString"]) {
+      expect(buyCheck(a, id as CatalogId, "tackle"), id).toBe("unavailable");
+      expect(buy(a, id as CatalogId, "tackle"), id).toBe(false);
+    }
+    expect(a).toEqual(before);
+  });
+
+  it("buyCheck reports held, requires, short and ok in that order; the reel rod sits beside the bamboo rod", () => {
+    const a = funded(40 + 149);
+    expect(buyCheck(a, "rod-reel", "tackle")).toBe("requires");
+    expect(buy(a, "rod-reel", "tackle")).toBe(false);
+    expect(buy(a, "rod-bamboo", "tackle")).toBe(true);
+    expect(buyCheck(a, "rod-bamboo", "tackle")).toBe("held");
+    expect(buyCheck(a, "rod-reel", "tackle")).toBe("short");
+    const short = structuredClone(a);
+    expect(buy(a, "rod-reel", "tackle")).toBe(false);
+    expect(a).toEqual(short);
+    a.wallet.earned += 1;
+    expect(buyCheck(a, "rod-reel", "tackle")).toBe("ok");
+    expect(buy(a, "rod-reel", "tackle")).toBe(true);
+    expect(a.inventory.tools).toEqual(["rod-bamboo", "rod-reel"]);
+    expect(balance(a)).toBe(0);
+    expect(buyCheck(a, "rod-reel", "tackle")).toBe("held");
+    expect(buyCheck(a, "rod-bamboo", "tackle")).toBe("held");
+  });
+
+  it("requires is reported even with 150 to spend, and held before short", () => {
+    const rich = funded(150);
+    expect(buyCheck(rich, "rod-reel", "tackle")).toBe("requires");
+    const broke = funded(40);
+    expect(buy(broke, "rod-bamboo", "tackle")).toBe(true);
+    expect(buyCheck(broke, "rod-bamboo", "tackle")).toBe("held");
+    expect(buyCheck(broke, "worms", "tackle")).toBe("short");
+  });
+
+  it("worms: +5 and spent +5 per pack", () => {
+    const a = funded(10);
+    expect(buy(a, "worms", "tackle")).toBe(true);
+    expect(baitCount(a)).toBe(5);
+    expect(a.wallet.spent).toBe(5);
+    expect(buy(a, "worms", "tackle")).toBe(true);
+    expect(baitCount(a)).toBe(10);
+    expect(a.wallet.spent).toBe(10);
+    expect(buyCheck(a, "worms", "tackle")).toBe("short");
+  });
+
+  it("PD4: at 15 worms a pack fills to 20; from 16 to 20 it is full and nothing changes", () => {
+    const at15 = holding(15, 5);
+    expect(buyCheck(at15, "worms", "tackle")).toBe("ok");
+    expect(buy(at15, "worms", "tackle")).toBe(true);
+    expect(baitCount(at15)).toBe(rates.baitCap);
+    for (const n of [16, 17, 18, 19, 20]) {
+      const a = holding(n, 100);
+      expect(buyCheck(a, "worms", "tackle"), String(n)).toBe("full");
+      const before = structuredClone(a);
+      expect(buy(a, "worms", "tackle"), String(n)).toBe(false);
+      expect(a).toEqual(before);
+    }
+  });
+
+  it("full is reported before short", () => {
+    const a = holding(16);
+    expect(balance(a)).toBe(0);
+    expect(buyCheck(a, "worms", "tackle")).toBe("full");
+  });
+
+  it("the rod's bonus worms are clamped to the cap: 19 worms and a rod make 20, not 22", () => {
+    const a = holding(19, 40);
+    expect(buy(a, "rod-bamboo", "tackle")).toBe(true);
+    expect(baitCount(a)).toBe(20);
+    expect(owns(a, "rod-bamboo")).toBe(true);
+  });
+
+  it("addItem with bait adds counts clamped to the cap (the path give and the rod's bonus share)", () => {
+    const a = p();
+    addItem(a, "worms", 3);
+    expect(baitCount(a)).toBe(3);
+    addItem(a, "worms", 30);
+    expect(baitCount(a)).toBe(rates.baitCap);
+    expect(a.wallet).toEqual(p().wallet);
+    expect(a.grants).toEqual({});
+  });
+
+  it("takeBait: one worm per call; false with nothing changed at 0; never touches the wallet", () => {
+    const a = funded(5);
+    expect(baitCount(a)).toBe(0);
+    const empty = structuredClone(a);
+    expect(takeBait(a)).toBe(false);
+    expect(a).toEqual(empty);
+    expect(buy(a, "worms", "tackle")).toBe(true);
+    const wallet = structuredClone(a.wallet);
+    for (let left = 4; left >= 0; left--) {
+      expect(takeBait(a)).toBe(true);
+      expect(baitCount(a)).toBe(left);
+    }
+    expect(a.wallet).toEqual(wallet);
+    const spent = structuredClone(a);
+    expect(takeBait(a, "worms")).toBe(false);
+    expect(a).toEqual(spent);
+  });
+
+  it("no purchase or worm used writes grants or wallet.earned", () => {
+    const a = funded(500);
+    const { grants, wallet: { earned, today } } = structuredClone(a);
+    expect(buy(a, "rod-bamboo", "tackle")).toBe(true);
+    expect(buy(a, "worms", "tackle")).toBe(true);
+    expect(buy(a, "rod-reel", "tackle")).toBe(true);
+    expect(takeBait(a)).toBe(true);
+    expect(a.grants).toEqual(grants);
+    expect(a.wallet.earned).toBe(earned);
+    expect(a.wallet.today).toEqual(today);
+    expect(a.wallet.spent).toBe(40 + 5 + 150);
+  });
+
+  it("the river gifts are decorations with no どんぐり, granted once", () => {
+    const a = p();
+    expect(grant(a, "quest:river-tier1", 3)?.acorns).toBe(0);
+    expect(grant(a, "quest:river-all", 4)?.acorns).toBe(0);
+    expect(grant(a, "quest:river-tier1", 5)).toBeNull();
+    expect(a.inventory.decorations).toEqual(["koinobori", "medaka-tank"]);
+    expect(a.wallet).toEqual(p().wallet);
+    expect(a.grants).toEqual({ "quest:river-tier1": 3, "quest:river-all": 4 });
+  });
+
+  it("Mugi's items still buy exactly as before with the default shop", () => {
+    for (const id of shops.mugi) {
+      const viaDefault = funded(200);
+      const viaMugi = funded(200);
+      expect(buy(viaDefault, id)).toBe(true);
+      expect(buy(viaMugi, id, "mugi")).toBe(true);
+      expect(viaDefault).toEqual(viaMugi);
+      expect(viaDefault.inventory.bait).toEqual({});
+    }
+  });
+
+  it("useToy and takeBait are separate: playing a toy leaves the worms alone", () => {
+    const a = holding(5);
+    const toy = pickGrab(a, 3)!;
+    expect(useToy(a, toy, 3)).toBe(true);
+    expect(baitCount(a)).toBe(5);
+  });
+});
+
+describe("single writer of inventory.bait (R11)", () => {
+  const sources = import.meta.glob<string>(["./**/*.ts", "!./**/*.test.ts"], { query: "?raw", import: "default", eager: true });
+  // An assignment to inventory.bait or one of its keys, a delete, or an increment or decrement.
+  const write = /inventory\.bait(\[[^\]]*\]|\.\w+)?\s*(=(?!=)|\+=|-=|\+\+|--)|delete\s+[\w.]*inventory\.bait|(\+\+|--)\s*[\w.]*inventory\.bait/;
+
+  it("the pattern catches the writes it is meant to", () => {
+    for (const line of ["p.inventory.bait[bait] = n - 1;", "p.inventory.bait = {};", "p.inventory.bait.worms += 5;", "delete p.inventory.bait.worms;",
+      "p.inventory.bait[id]++;"]) expect(write.test(line), line).toBe(true);
+    for (const line of ["const n = p.inventory.bait[bait] ?? 0;", "if (p.inventory.bait.worms === 3) {}"]) expect(write.test(line), line).toBe(false);
+  });
+
+  it("only rewards.ts writes it", () => {
+    const writers = Object.entries(sources).filter(([, text]) => write.test(text)).map(([path]) => path);
+    expect(writers).toEqual(["./rewards.ts"]);
   });
 });

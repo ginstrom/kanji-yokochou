@@ -258,3 +258,41 @@ Test-first: write the failing tests below, record a red run, then implement.
 - [ ] Index row 03 updated to `done` with the commit hash; deviations recorded below; a log line added to [log.md](log.md).
 
 ## 7. Execution record
+
+Engineer, 2026-12-04, from `f0d6a9e` (steps 01, 02 and the prep refactor `2c88756` in place). One commit, `River fishing 03: Catalog, rewards and save v8`; not pushed.
+
+**Runs** (runlog label `river-fishing 03 engineer`):
+
+| Run | Command | Result |
+| --- | --- | --- |
+| #1890 | `npm test` (baseline at `f0d6a9e`) | 1445 passed |
+| #1891 | `npm test` (red: new and changed tests, no implementation) | 71 failed / 1414 passed, all assertion failures on the missing behaviour |
+| #1892 | `npm run check` | exit 0 |
+| #1893 | `npm test` | 4 failed: three older tests pinning the v7 shape (`validCurrent` version list, two literal inventories without `bait`) and the copy check on the two approved grant lines; fixed as deliberate shape changes and allow-list entries |
+| #1894 | `npm test` (green) | 1504 passed |
+| #1895 | `npm run build` | exit 0 |
+
+Final checks after the commit (state with no `+` suffix) are listed in the engineer's report to the coordinator.
+
+**What changed.**
+
+- `catalog.ts`: C3 exactly. `toolIds` / `decorationIds` appended, `baitIds`, `BaitId`, `knownBait`, `ShopId`, `shops`, `CatalogEntry` gains optional `pack`, `requires`, `bonus` (`ItemKind` gains `"bait"`), `Inventory.bait`, `emptyInventory` and `validInventory` (bait a record of counts ≥ 0, unknown keys pass), the five entries with their C1 art, the two grant specs (0 どんぐり), `rates.baitCap: 20`. `unique()` takes an optional `{ requires, bonus }`; a `bait()` builder sits beside it.
+- `rewards.ts`: `shopOffers` removed; `buyCheck` (order unavailable → held → requires → full → short → ok), shop-aware `buy` (`pack`, then each `bonus`, all through `addItem`), `baitCount`, `takeBait`. The `bait` case is in `addItem` only (clamped to the cap; non-positive counts ignored), so `give` and the rod bonus share it. Header comment names bait.
+- `progress.ts`: `places` + `"river"`, `version: 8`, `fishing: Fishing`, `newProgress` (`emptyFishing()`), `validCurrent` (`validFishing`), `sanitize` (bait filtered by `knownBait`, `sanitizeFishing`), `isBehind` casts and seen rules beside the memories rule, rule 5a comment extended (rods and gifts covered; toys and worms leave, with `memories` and `fishing.casts` as records), doc comment, `saveVersion = 8`.
+- `street.ts` `case "river": return shopOpen(...)`; `quests.ts` and `shop-view.ts` read `shops.mugi`; `canBuy` is `buyCheck(p, id, "mugi") === "ok"`. Do-nothing `case "river":` in `main.ts` (`activeScene`, `render`) and `neighborhood.ts` (`renderPlace`); `pins` satisfies `Exclude<Place, "review" | "trial" | "river">`.
+- `inventory-view.ts` unchanged (PD9): it lists `inventory.tools` / `decorations` directly and has no switch over `kind`, so rods and gifts show as tools and decorations and worms are not listed.
+
+**Tests.** `catalog.test.ts` (C3 entries with art imports and `<rt aria-hidden>`, `shops`, `baitCap`, `knownBait`, river grant specs, `validGrantId`, bait validation), `rewards.test.ts` (AC2, per-shop availability, `buyCheck` order, worms and PD4 cap at 15–20, full before short, bonus clamp 19 → 20, `addItem` bait clamp, `takeBait`, no grants/earned, gifts, Mugi default unchanged, and a source scan proving only `rewards.ts` writes `inventory.bait`), `progress.test.ts` (v8 pins, v7 reset rows and AC11 first write, invalid v8 shapes, sanitize of bait/fish/creature/dry/last, `place: "river"` round trip, v9 refused, two new two-tab rows, and an `isBehind fishing rules` block), `street.test.ts` (`canVisit("river")` per opening; characterization tables gain `river`), `toys.test.ts` (8 / 9), `river.test.ts` (AC8 covers both rod names), `shop-view.test.ts` (import only; the shed's HTML tests pass untouched).
+
+**Deviations and notes.**
+
+- `cast` does not exist until step 04, so the casts and seen `isBehind` tests set `fishing.casts` / `fishing.seen` directly, as the existing `isBehind field rules` tests set `garden.sown`. Everything else in those tests (rod, worms, gifts) comes from `buy`, `takeBait` and `grant`. The equal-cast race is step 04's.
+- `give` has no bait grant to test through, so the clamp is tested on `addItem` (the code `give` and `buy`'s bonus share) and through `buy`'s bonus path.
+- `currentSaves.rich()` is not extended (optional in the step): adding a rod would change `rich`'s `spent` and the counts other suites pin. `currentSaves.angler()` is step 04's.
+- `copy-check.test.ts` allow-list gains five runs from the two Appendix A grant lines (approved copy; reasons recorded per entry).
+- Older tests that pinned the v7 shape were updated as deliberate shape changes: `newProgress` pins, `validCurrent` version list, newer-save rows 8 → 9, literal inventories gain `bait: {}`.
+
+**Browser QA.** `.git/orchestrator/river-step03-qa.mjs` through `awake.sh`, against `npm run preview` after `npm run build`: 184/184 on Pixel 7 Chromium and iPhone 13 WebKit (preflight passed), 390 × 844 and 320 × 568, furigana on and off, reduced motion on. Cases: v7 shed-open save resets with the reset line and the first action writes v8 with `fishing.casts: 0` and `inventory.bait: {}`; `{"version":9,"x":1}` byte-identical after load and an action with the newer-save message; fresh game name sheet → move-in → garden, reload resumes at v8; the shed at sprout with 48 どんぐり shows the same rows, prices and order, a double tap on the card's 買う buys once, and the map has no 川 pin. Fixtures `reports/river-fishing/step03-fixtures.json` (built in Node from `currentSaves` and `grant`), results `step03-qa.json`, screenshots `step03-*.png`. My preview server was stopped; another `vite preview --host 0.0.0.0` on 4173 (PID 74121, started 10:30, not mine) was left running.
+
+**For later steps.** `buy(p, id, "tackle")` and `buyCheck` are ready for step 05's rows (`canBuy` takes no shop yet; C7 adds it). `takeBait` and `baitCount` default to worms. Grant specs `quest:river-tier1` / `quest:river-all` exist for step 04's `cast`. `places` includes `"river"` with empty switch cases and no pin, for step 06 to fill.
+

@@ -59,7 +59,8 @@ const pins = {
   pond: { art: pondPin, label: `${ruby("池", "いけ")}の ほとり` },
   studio: { art: studioPin, label: `ペンキ${ruby("工房", "こうぼう")}` },
 // review and trial are opened from elsewhere (the letter, the collar errand) and have no map pin; every other place needs one.
-} as const satisfies Record<Exclude<Place, "review" | "trial">, { art: string; label: string }>;
+// The river's pin arrives with its place (river fishing step 06); until then nothing reaches it.
+} as const satisfies Record<Exclude<Place, "review" | "trial" | "river">, { art: string; label: string }>;
 type Pin = keyof typeof pins;
 
 /** The ruby HTML name of a place that has a map pin; the page title and the pin read the same words. */
@@ -237,6 +238,7 @@ export function mountNeighborhood(
         break;
       case "brush":
       case "trial":
+      case "river": // river fishing: the river scene arrives in step 06
         break;
       default:
         return assertNever(place);

@@ -357,6 +357,7 @@ function activeScene(): SceneId | null {
     case "pond":
     case "studio":
     case "trial":
+    case "river": // river fishing: drawn by the river view (step 06)
       return null;
     default:
       return assertNever(progress.place);
@@ -535,6 +536,7 @@ function renderView(): void {
       break;
     case "review": actions.innerHTML = renderReview(); break;
     case "brush": case "trial": break; // drawn by their own views above
+    case "river": break; // river fishing: the river view arrives in step 06
     default: return assertNever(progress.place);
   }
 }

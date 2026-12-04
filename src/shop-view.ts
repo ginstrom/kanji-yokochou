@@ -1,9 +1,9 @@
 import acorn from "./assets/sprites/acorn.png";
 import { balanceHtml } from "./balance-view";
-import { catalog } from "./catalog";
+import { catalog, shops } from "./catalog";
 import type { CatalogId, DecorationId, ToolId, ToyId } from "./catalog";
 import type { Progress } from "./progress";
-import { balance, buy, grabTaken, owns, pickGrab, shopOffers } from "./rewards";
+import { balance, buy, buyCheck, grabTaken, owns, pickGrab } from "./rewards";
 import { bagCardHtml, bagRowHtml, toyCopy } from "./toy-view";
 import { ruby } from "./scenes";
 import { createTapGuard } from "./tap-guard";
@@ -51,8 +51,7 @@ const held = (p: Progress, id: CatalogId): boolean => catalog[id].unique && owns
 
 /** True when `id` is on offer, not held (unless it stacks) and affordable: exactly the cases `buy` accepts. */
 export function canBuy(p: Progress, id: CatalogId): boolean {
-  const price = catalog[id].price;
-  return shopOffers.includes(id) && price !== null && !held(p, id) && balance(p) >= price;
+  return buyCheck(p, id, "mugi") === "ok";
 }
 
 function offerRow(p: Progress, id: CatalogId): string {
@@ -89,7 +88,7 @@ function section(id: string, heading: string, rows: string[]): string {
  * once today's pick is taken. The bag comes first (step 23b): it is free, once a day.
  */
 export function shopHtml(p: Progress, state: ShopState, day: number): string {
-  const kind = (k: "seed" | "tool" | "decoration") => shopOffers.filter((id) => catalog[id].kind === k).map((id) => offerRow(p, id));
+  const kind = (k: "seed" | "tool" | "decoration") => shops.mugi.filter((id) => catalog[id].kind === k).map((id) => offerRow(p, id));
   const confirm = state.confirm !== null && canBuy(p, state.confirm) ? state.confirm : null;
   const grab = state.grab === "ask" && grabTaken(p, day) ? null : state.grab;
   const card = grab !== null ? bagCardHtml(grab) : confirm === null ? "" : `<div class="shop-confirm" role="alertdialog" aria-modal="true" aria-labelledby="shop-ask">
