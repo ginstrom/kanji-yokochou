@@ -2,7 +2,10 @@
 
 ## State
 
-- **Status.** Queued 2026-12-04 from a conversation with the user. Not started. Order: after `player-onboarding`, **before `river-fishing`** (coordinator default; the user may reorder). Reason: release-plan M2 needs the stroke-order review of every 10級 guide, and that review should be done once, on the final data. To start it, run `/orchestrator stroke-guides`.
+- **Status.** Phase 3 Plan (Part A), started 2026-12-04 by the player-onboarding coordinator on the user's go-ahead ("you can queue stroke guides now"). Branch `feature/stroke-guides` in worktree `/Users/ryan/personal/kanji-yokochou-strokes` (from `1d23cb3`); merge to `main` after each clean step under the standing authorization (merge and push when tests pass), since `player-onboarding` follow-ups run on `main` meanwhile.
+- **Next action.** Opus planner writing `docs/implementation-plans/stroke-guides/` for Part A (and Part B if it plans cleanly); wait id `stroke-guides-plan-planner-1`. Questions asked of the user 2026-12-04: Part C before or after the M3 beta; Part B raw curves vs dense polyline.
+- **Status thread.** `C0CMCLX2G8G`, ts `"1796349661.815919"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796349661815919
+- **Tiers.** Planner opus.
 - **Objective (user, 2026-12-04).** "I just want to avoid special cases for the initial three characters, and I want to make grading easier. In particular, I might want to enhance grading with things like better hints, analysis of problem areas, and teacher demonstrations of tricky areas."
 - **Decisions in force (user, 2026-12-04).**
   - All 80 10級 guides come from KanjiVG. This reverses R10 / step 11's "雨・土・水 keep their hand-authored guides" (`docs/implementation-plans/minigame-progression/11-kanjivg-import.md`).
