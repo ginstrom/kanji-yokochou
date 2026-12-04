@@ -77,13 +77,13 @@ function image(art: string, className = ""): string {
   return `<img src="${art}" class="${className}" alt="" draggable="false">`;
 }
 
-/** The 花丸 stamp for the 手帳 rank block (step 13 places it). */
 /** N4: the 手帳 heading, with the pup's name when it has one. */
 export function notebookTitleHtml(p: { pup: PupName | null }): string {
   const title = ruby("漢字手帳", "かんじてちょう");
   return p.pup ? `${pupName(p)}の ${title}` : title;
 }
 
+/** The 花丸 stamp for the 手帳 rank block (step 13 places it). */
 export function collarStamp(): string {
   return `<img src="${hanamaru}" class="collar-stamp" alt="10級の しるし" draggable="false">`;
 }

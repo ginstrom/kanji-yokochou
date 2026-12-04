@@ -44,6 +44,16 @@ describe("validateName (design 5.2 table)", () => {
     expect(validateName("abcXYZ", "")).toEqual(ok("abcXYZ", null));
     expect(validateName("人々", "ひとびと")).toEqual(ok("人々", "ひとびと"));
   });
+  it("rejects a name made only of prolonged-sound or iteration marks", () => {
+    for (const marks of ["ー", "ーー", "ヽ", "ヾ", "ゝ", "ゞ", "々", "々々", "〻", "ゝー", "ヽヾ", "ｰ"]) {
+      expect(validateName(marks, "ひとびと"), marks).toEqual(err("chars"));
+    }
+  });
+  it("keeps marks after a letter, and other valid kana", () => {
+    expect(validateName("ハナゝ", "")).toEqual(ok("ハナゝ", null));
+    expect(validateName("ヷン", "")).toEqual(ok("ヷン", null));
+    expect(validateName("ゟ", "")).toEqual(ok("より", null)); // NFKC folds the より ligature
+  });
 });
 
 describe("limits and readings", () => {

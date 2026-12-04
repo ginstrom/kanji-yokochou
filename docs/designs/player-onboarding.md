@@ -286,8 +286,9 @@ export function validateName(rawName: string, rawReading: string): NameResult;
 2. An empty name gives `empty`.
 3. Any whitespace in the name gives `space`.
 4. Any code point outside `[\p{Script=Hiragana}\p{Script=Katakana}ー々\p{Script=Han}A-Za-z]` gives `chars`. Hiragana and katakana iteration marks are in their scripts, and ・ is not allowed.
-5. More than 8 code points gives `long`.
-6. If the name contains `\p{Script=Han}`, the reading is required. Reading = `rawReading.normalize("NFKC").trim()`, with katakana converted to hiragana (code point − 0x60 for ァ–ヶ; ー is kept). Empty gives `reading-needed`. Anything outside hiragana plus ー gives `reading-chars`. More than 12 gives `reading-long`. Otherwise the reading is `null` and any typed reading is ignored.
+5. A name made only of prolonged-sound or iteration marks (ー ヽ ヾ ゝ ゞ 々 〻, alone or repeated) gives `chars` (verification fixes). After a letter they stay allowed (「ハナゝ」, 「人々」).
+6. More than 8 code points gives `long`.
+7. If the name contains `\p{Script=Han}`, the reading is required. Reading = `rawReading.normalize("NFKC").trim()`, with katakana converted to hiragana (code point − 0x60 for ァ–ヶ; ー is kept). Empty gives `reading-needed`. Anything outside hiragana plus ー gives `reading-chars`. More than 12 gives `reading-long`. Otherwise the reading is `null` and any typed reading is ignored.
 
 | Input (name / reading) | Result |
 | --- | --- |
@@ -299,6 +300,7 @@ export function validateName(rawName: string, rawReading: string): NameResult;
 | ` ` / – | `empty` |
 | `ポチ たろう` | `space` |
 | `ポチ2`, `<b>`, `🐶`, `ポチ・タ` | `chars` |
+| `ー`, `ゝゞ`, `々` | `chars` |
 | `アレクサンダーくん` (9) | `long` |
 
 `pupName(p)` returns `ruby(escape(name), escape(reading))` or `escape(name)`, or the fallback 「こいぬ」 when `p.pup` is null. `pupNamePlain(p)` returns the bare name, or 「子犬」 for N2 and 「こいぬ」 for N3 (§4.1 table). `escape` replaces `& < > " '` for defence in depth, even though rule 4 already excludes them.
@@ -473,6 +475,7 @@ Ruby is written as 字(よみ). The build uses `ruby()`.
 | Key | Copy |
 | --- | --- |
 | sheet heading | はじめまして |
+| rename dialog heading (added in the verification fixes) | 名前(なまえ)を 変(か)える |
 | prompt | この 子犬(こいぬ)の 名前(なまえ)は？ |
 | field label | 名前(なまえ) |
 | field hint | ひらがな・カタカナ・漢字(かんじ)・ローマ字(じ)で 8文字(もじ)まで |
@@ -643,7 +646,7 @@ Kept on purpose (not rows): the `window.confirm` text 「いまの きろくを 
 
 ### B.2b Step 09: `index.html` and the remaining §4.3 files
 
-Kept on purpose (not rows): the static N1/N2 placeholders in `index.html` (replaced at runtime by the §A.6 lines); the paint colour and count buttons and the scene action buttons in `choice-buttons.ts` (answer choices, §A.2.5); the gloss reading lines in `reading.ts`; catalog item names (こて, かかし, ちょうちん, かざぐるま, 紙ふうせん …); the trademark notice and the KanjiVG attribution in `credits.ts`; the playtest-only 「80字の ちず」 button and coverage legend; the remaining step 23b toy lines (carried in B.0) where they already follow §A; the aria-label 「むぎと話す」. `balance-view.ts`, `inventory-view.ts`, `shop-view.ts`, `play.ts`, `grant-view.ts`, `garden.ts` and `credits.ts` needed no change.
+Kept on purpose (not rows): the static N1/N2 placeholders in `index.html` (replaced at runtime by the §A.6 lines; removed in the verification fixes, so `main.ts` is their only source); the paint colour and count buttons and the scene action buttons in `choice-buttons.ts` (answer choices, §A.2.5); the gloss reading lines in `reading.ts`; catalog item names (こて, かかし, ちょうちん, かざぐるま, 紙ふうせん …); the trademark notice and the KanjiVG attribution in `credits.ts`; the playtest-only 「80字の ちず」 button and coverage legend; the remaining step 23b toy lines (carried in B.0) where they already follow §A; the aria-label 「むぎと話す」. `balance-view.ts`, `inventory-view.ts`, `shop-view.ts`, `play.ts`, `grant-view.ts`, `garden.ts` and `credits.ts` needed no change.
 
 | # | File | Key or context | Old | New | §A rule | Status |
 | ---: | --- | --- | --- | --- | --- | --- |
@@ -714,6 +717,13 @@ Kept on purpose (not rows): the static N1/N2 placeholders in `index.html` (repla
 | 183 | `src/dialogue.ts` | Mugi greeting, line 4 | 花(はな)がいい？　それとも、小松菜(こまつな)？ | 花(はな)が いい？　それとも、小松菜(こまつな)？ | W | provisional |
 | 184 | `src/dialogue.ts` | greeting last button | 種(たね)を選(えら)ぶ | 種(たね)を 選(えら)ぶ | W | provisional |
 
+### B.2c Verification fixes
+
+| # | File | Key or context | Old | New | §A rule | Status |
+| ---: | --- | --- | --- | --- | --- | --- |
+| 185 | `src/onboarding-view.ts` | rename dialog heading (also the dialog's accessible name; §A.6 row added) | はじめまして (shared with the sheet) | 名前(なまえ)を 変(か)える | K, W | provisional |
+| 186 | `src/dialogue.ts` | Mugi greeting skip button 「>>」 (aria-label, bare kanji) | 会話をスキップ | 会話を スキップ | W, R13 | provisional |
+
 ### B.3 Flagged for the reviewer
 
 1. **おためし** (quests title, trial heading and intro, trial-reset status) stays in kana as the trial's name, matching the out-of-scope lines that say it (`curriculum-items.ts`, the 手帳 coverage legend). 「お試(ため)し」 is the alternative.
@@ -737,3 +747,5 @@ Kept on purpose (not rows): the static N1/N2 placeholders in `index.html` (repla
 18. **No kanji above the elementary list is new in this step.** 袋 (bag title, packets line) was already listed in item 7.
 19. **Script left mixed on purpose**: the toy bag's 「なにが 出(で)るかな？」 (kana なに) versus the greeting's 何(なに); 「とばす」 stays in kana. These are carried step 23b lines (B.0) and were not rewritten beyond the rows above.
 20. **Row 171 「確(たし)かめよう」** uses 確, a 5th-grade kanji (with ruby, as in rows 28 and 109). First-grade books write 「たしかめよう」 in kana, which is the alternative.
+21. **Row 186 「会話を スキップ」** keeps the katakana スキップ that the button had before; 「会話を とばす」 is the kana alternative for a younger listener. Screen readers only.
+22. **Row 185 「名前(なまえ)を 変(か)える」** repeats the 手帳 button that opens the dialog, so the player sees where they are; 「名前(なまえ)を つけなおす」 is a softer alternative.

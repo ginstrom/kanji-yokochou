@@ -19,7 +19,8 @@ const copy = {
   heading: "はじめまして",
   prompt: `この ${ruby("子犬", "こいぬ")}の ${ruby("名前", "なまえ")}は？`,
   label: ruby("名前", "なまえ"),
-  hint: `ひらがな・カタカナ・${ruby("漢字", "かんじ")}・ローマ${ruby("字", "じ")}で 8${ruby("文字", "もじ")}まで`,
+  // QA D3: 「8文字」 is kept on one line (.keep).
+  hint: `ひらがな・カタカナ・${ruby("漢字", "かんじ")}・ローマ${ruby("字", "じ")}で <span class="keep">8${ruby("文字", "もじ")}</span>まで`,
   suggestions: `${ruby("名前", "なまえ")}の れい`,
   readingLabel: `${ruby("読", "よ")}み${ruby("方", "かた")}（ひらがな）`,
   readingHint: `${ruby("漢字", "かんじ")}の ${ruby("名前", "なまえ")}には ${ruby("読", "よ")}み${ruby("方", "かた")}も ${ruby("入", "い")}れてね`,
@@ -145,6 +146,13 @@ describe("name slots N1 and N2 (C9)", () => {
 });
 
 describe("rename mode (step 06)", () => {
+  it("has its own heading 「名前を 変える」, still the dialog's label", () => {
+    const html = sheet("ハナ", "", null, "rename");
+    expect(html).toContain(`<h2 id="onboarding-title" tabindex="-1">${ruby("名前", "なまえ")}を ${ruby("変", "か")}える</h2>`);
+    expect(html).not.toContain(copy.heading);
+    expect(sheet()).toContain(`>${copy.heading}</h2>`);
+  });
+
   it("prefills the name and, for a kanji name, the reading", () => {
     const html = sheet("花子", "はなこ", null, "rename");
     expect(tag(html, "pup-name")).toContain('value="花子"');

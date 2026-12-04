@@ -19,7 +19,8 @@ rt {
   letter-spacing: normal;
 }
 
-.furigana-off rt { visibility: hidden; }
+/* Hidden furigana takes no space, so 一級 does not read 一　級 (simulated user). rt stays aria-hidden either way. */
+.furigana-off rt { display: none; }
 
 body {
   margin: 0;

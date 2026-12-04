@@ -445,13 +445,14 @@ function render(): void {
 function renderView(): void {
   const step = replayingMoveIn ? null : onboardingStep(progress, chapters, noneOwned);
   const naming = step === "name" || step === "grade";
-  onboardingSection.hidden = !naming;
   if (naming) {
     for (const section of [moveIn, map, toolbar, lane, desk, trialSection, restart, advanceDay, previewChapter, previewPicker]) section.hidden = true;
     if (step !== shownOnboarding) onboarding.render(step);
     shownOnboarding = step;
     return;
   }
+  // Whoever moved past onboarding (this tab's commit, another tab's save, a replay), the section is emptied (B1).
+  onboarding.hide();
   shownOnboarding = null;
   const opening = !progress.introSeen || replayingMoveIn;
   const conversationReplay = greetingReplay !== null;

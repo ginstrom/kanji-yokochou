@@ -16,6 +16,8 @@ const name = ruby("名前", "なまえ");
 const yomikata = `${ruby("読", "よ")}み${ruby("方", "かた")}`;
 const ireru = `${ruby("入", "い")}れ`;
 const moji = ruby("文字", "もじ");
+/** The rename dialog's heading (provisional, appendix B). */
+const renameHeading = `${name}を ${ruby("変", "か")}える`;
 
 const errorText: Record<NameError, string> = {
   empty: `${name}を ${ireru}てね`,
@@ -57,11 +59,11 @@ export function nameSheetHtml(state: SheetState): string {
   const cancel = state.mode === "rename" ? '<button type="button" id="pup-cancel">やめる</button>' : "";
   return `<div class="onboarding-sheet paper">
     <img src="${hachimakiPup}" class="onboarding-pup" alt="" draggable="false">
-    <h2 id="onboarding-title" tabindex="-1">はじめまして</h2>
+    <h2 id="onboarding-title" tabindex="-1">${state.mode === "rename" ? renameHeading : "はじめまして"}</h2>
     <p class="onboarding-prompt">この ${ruby("子犬", "こいぬ")}の ${name}は？</p>
     <label for="pup-name">${name}</label>
     <input id="pup-name" ${fieldAttributes} aria-describedby="pup-name-hint pup-error" value="${escapeHtml(state.name)}">
-    <p id="pup-name-hint" class="field-hint">ひらがな・カタカナ・${ruby("漢字", "かんじ")}・ローマ${ruby("字", "じ")}で 8${moji}まで</p>
+    <p id="pup-name-hint" class="field-hint">ひらがな・カタカナ・${ruby("漢字", "かんじ")}・ローマ${ruby("字", "じ")}で <span class="keep">8${moji}</span>まで</p>
     <h3 class="sr-only" id="pup-suggest-title">${name}の れい</h3>
     <div class="pup-suggestions" role="group" aria-labelledby="pup-suggest-title">${suggestions}</div>
     <div id="pup-reading-slot">${hasKanji(state.name) ? readingFieldHtml(state.reading) : ""}</div>
@@ -92,8 +94,15 @@ export interface OnboardingDeps {
   done: () => void;
 }
 
+/**
+ * The onboarding section's one owner (overall review B1): the sheet's ids (`#pup-name`, `#pup-error`,
+ * `#onboarding-title` …) exist in one place at a time, so the rename dialog's labels always point at its own fields.
+ */
 export interface OnboardingView {
+  /** Shows the section with the step's sheet, drawn anew; closes a rename dialog left open (another tab's restart). */
   render(step: "name" | "grade"): void;
+  /** Hides and empties the section. Every path that stops showing the sheet calls this. */
+  hide(): void;
   /** Opens the sheet in `dialog` prefilled with the current name; `onClose(true)` after a saved rename. */
   openRename(dialog: HTMLDialogElement, onClose: (renamed: boolean) => void): void;
 }
@@ -221,33 +230,40 @@ export function mountOnboarding(section: HTMLElement, deps: OnboardingDeps): Onb
     commitName(deps.current(), value, deps.registry(), deps.owned());
     deps.persist();
     deps.done();
-    // The sheet's ids must not outlive it: the rename dialog draws the same ones.
-    if (section.hidden) section.innerHTML = "";
   }, () => {});
   const picker = startPicker(deps);
   section.addEventListener("click", (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-grade]");
     if (!button || !section.contains(button) || section.hidden) return;
-    if (picker.choose(button.dataset.grade) && section.hidden) section.innerHTML = "";
+    picker.choose(button.dataset.grade);
   });
   let renameBinding: SheetBinding | null = null;
   let renameDialog: HTMLDialogElement | null = null;
+  let closeRename: ((renamed: boolean) => void) | null = null;
 
   return {
     render(step) {
       sheet.reset();
       picker.reset();
-      if (step === "grade") {
-        section.innerHTML = pickerHtml(pickerOptions(deps.registry(), deps.owned()));
-        section.querySelector<HTMLElement>("#onboarding-title")?.focus({ preventScroll: true });
-        return;
-      }
-      section.innerHTML = nameSheetHtml({ mode: "new", name: "", reading: "", error: null });
+      // The dialog draws the same ids: close it (no rename) before the section draws them.
+      closeRename?.(false);
+      section.hidden = false;
+      section.innerHTML = step === "grade"
+        ? pickerHtml(pickerOptions(deps.registry(), deps.owned()))
+        : nameSheetHtml({ mode: "new", name: "", reading: "", error: null });
       section.querySelector<HTMLElement>("#onboarding-title")?.focus({ preventScroll: true });
     },
+    hide() {
+      section.hidden = true;
+      if (!section.firstChild) return;
+      section.innerHTML = "";
+      sheet.reset();
+      picker.reset();
+    },
     openRename(dialog, onClose) {
-      const close = (renamed: boolean) => {
+      const close = closeRename = (renamed: boolean) => {
         if (!dialog.open) return;
+        closeRename = null;
         dialog.close();
         dialog.innerHTML = "";
         onClose(renamed);

@@ -23,6 +23,6 @@ export function greetingCard(index: number, replaying: boolean, pupLabel: string
       <span class="dialogue-line">「${line}」</span>
       <span class="dialogue-next">${next} <span aria-hidden="true">›</span></span>
     </button>
-    <div class="dialogue-footer"><button type="button" data-action="dialogue-skip" aria-label="会話をスキップ">&gt;&gt;</button></div>
+    <div class="dialogue-footer"><button type="button" data-action="dialogue-skip" aria-label="会話を スキップ">&gt;&gt;</button></div>
   </div>`;
 }

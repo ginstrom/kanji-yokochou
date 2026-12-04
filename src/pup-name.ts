@@ -15,6 +15,8 @@ const normalise = (raw: string) => raw.normalize("NFKC").trim();
 const kanjiPattern = /\p{Script=Han}/u;
 const allowedName = /^[\p{Script=Hiragana}\p{Script=Katakana}ー々\p{Script=Han}A-Za-z]+$/u;
 const allowedReading = /^[\p{Script=Hiragana}ー]+$/u;
+/** Prolonged-sound and iteration marks: allowed after a letter, but not a name on their own. */
+const marksOnly = /^[ーヽヾゝゞ々〻]+$/u;
 
 const toHiragana = (text: string) =>
   text.replace(/[ァ-ヶ]/g, (c) => String.fromCodePoint(c.codePointAt(0)! - 0x60));
@@ -27,7 +29,7 @@ export function validateName(rawName: string, rawReading: string): NameResult {
   const name = normalise(rawName);
   if (name === "") return { ok: false, error: "empty" };
   if (/\s/u.test(name)) return { ok: false, error: "space" };
-  if (!allowedName.test(name)) return { ok: false, error: "chars" };
+  if (!allowedName.test(name) || marksOnly.test(name)) return { ok: false, error: "chars" };
   if ([...name].length > maxNameLength) return { ok: false, error: "long" };
   if (!kanjiPattern.test(name)) return { ok: true, value: { name, reading: null } };
 

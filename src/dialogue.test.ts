@@ -25,3 +25,9 @@ describe("greetingCard nameplate (N3)", () => {
     expect(ruby("花子", "はなこ")).toContain('<rt aria-hidden="true">はなこ</rt>');
   });
 });
+
+describe("greetingCard skip button", () => {
+  it("names the 「>>」 button in Japanese for screen readers (bare kanji, provisional)", () => {
+    expect(greetingCard(0, false, named("ハナ"))).toMatch(/<button type="button" data-action="dialogue-skip" aria-label="会話を スキップ">&gt;&gt;<\/button>/);
+  });
+});

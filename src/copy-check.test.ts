@@ -18,6 +18,8 @@ export const copyFiles: readonly string[] = [
   "src/toy-view.ts", "src/catalog.ts", "src/plot-board.ts", "src/garden-view.ts", "src/shop-view.ts", "src/inventory-view.ts",
   "src/balance-view.ts", "src/credits.ts", "src/play.ts", "src/grant-view.ts", "src/garden.ts", "src/choice-buttons.ts",
   "src/dialogue.ts",
+  // Verification fixes (overall review N2): the onboarding modules that hold §A.6 copy.
+  "src/onboarding-view.ts", "src/pup-name.ts", "src/chapters.ts",
 ];
 
 /**
@@ -60,7 +62,6 @@ export const allowList: readonly { file: string; run: string; reason: string }[]
   // Step 09.
   { file: "index.html", run: "って おいで。まずは ご", reason: "teacher's letter: auxiliary ～ておいで and まずは, kana in children's books" },
   { file: "index.html", run: "に ごあいさつ", reason: "あいさつ (挨拶 is not a school kanji)" },
-  { file: "index.html", run: "はちまきをした こいぬが にもつを はこんでくる", reason: "static placeholder of the N2 aria-label; main.ts always replaces it with the §A.6 line (moveInStageLabel)" },
   { file: "src/reading.ts", run: "を あげる こと", reason: "あげる and the formal noun こと (§A) are kana" },
   { file: "src/reading.ts", run: "が ふってくるよ", reason: "ふる (降 is a 6th-grade kanji; children's books write 雨が ふる) and ～てくる" },
   { file: "src/reading.ts", run: "いつも する ことを、その", reason: "いつも, する, the formal noun こと (§A) and その are kana in children's books" },
@@ -95,6 +96,12 @@ export const allowList: readonly { file: string; run: string; reason: string }[]
   { file: "src/choice-buttons.ts", run: "じょうろを おいておく", reason: "a scene action button, an answer choice the note's words decide (§A.2.5)" },
   { file: "src/dialogue.ts", run: "そう。じゃ、この", reason: "interjections and the demonstrative この are kana" },
   { file: "src/dialogue.ts", run: "が いい？　それとも", reason: "いい and それとも are kana in children's books" },
+  // Verification fixes: design §A.6 onboarding copy (provisional, the user's review), not rewritten by the copy pass.
+  { file: "src/onboarding-view.ts", run: "までに してね", reason: "§A.6 errors long and reading-long: まで, に and してね are kana" },
+  { file: "src/onboarding-view.ts", run: "は ひらがなで", reason: "§A.6 error reading-chars: ひらがな is the word itself" },
+  { file: "src/onboarding-view.ts", run: "はちまきを した", reason: "§A.6 N2: はちまき (鉢巻 is not a school kanji) and した" },
+  { file: "src/onboarding-view.ts", run: "はじめまして", reason: "§A.6 sheet heading: a greeting, kana in children's books" },
+  { file: "src/onboarding-view.ts", run: "から はじめる", reason: "§A.6 picker heading: はじめる as in the restart button" },
 ];
 
 const sources = import.meta.glob<string>(["./**/*.ts", "!./**/*.test.ts"], { query: "?raw", import: "default", eager: true });
