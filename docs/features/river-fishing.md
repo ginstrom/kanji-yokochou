@@ -2,9 +2,10 @@
 
 ## State
 
-- **Status.** Phase 3 Planning, from 2026-12-04. Size: large. Work on `main`.
+- **Status.** Phase 4 Implementation ready, from 2026-12-04. Size: large. Work on `main`. Plan committed; all steps pending.
 - **Decisions in force.** Design approved by the user 2026-12-04 ("aprove fishing and onboarding lines"): D1–D7 recommendations accepted, Appendix A copy approved. The same message approved the four player-onboarding follow-up copy rows.
-- **Next action.** Planner (opus) writes `docs/implementation-plans/river-fishing/` from [the design](../designs/river-fishing.md); then check the index and assign step tiers (design §8 suggests opus for save v8, `river.ts` and the cast interaction).
+- **Next action.** Run step 01 (river art) through `plan-implementer/step-loop.md` at the tiers in the plan index (sonnet/sonnet; opus/opus for 03, 04, 07). Step 07 uses provisional 「とじる」 for the grant card close button: get the user's approval before 10.
+- **Prep refactor (user request 2026-12-04): done.** `2c88756`: exhaustive `addItem` in `rewards.ts`, explicit `canVisit` cases + never checks in `main.ts`/`neighborhood.ts`, `pins` typed over places, `placeLabel`. Engineer sonnet; review sonnet clean (runlog #1854 test 1427, #1853/#1857 check, #1855 content:check). Nit kept: no test grants seeds with count > 1. Plan steps 03 and 06 carry notes on the stubs this requires.
 - **Status thread.** `C0CMCLX2G8G`, ts `"1796358567.872009"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796358567872009
 - **Scope, from the notes.**
   - A fishing shop is a second way to spend どんぐり. It sells a rod and bait (worms), and どんぐり also pay for rod upgrades that unlock rarer and bigger fish.
