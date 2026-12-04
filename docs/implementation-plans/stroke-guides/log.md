@@ -196,5 +196,5 @@ KanjiVG gives two possible shapes for these strokes. 校 村 林 森 are easy: t
 | 空 | 5画目 | the right-hand stroke of the 八 inside 穴, under the lid | ㇟a/㇏ | はね | unsure: a short はね, or a sweep | High. KanjiVG cannot decide between a hook and a sweep. Check the textbook. |
 
 Counts: 400 strokes in the 80 guides; 376 decided by type alone; 24 on the review list (by type: ㇟ 3, ㇟a 1, ㇟a/㇏ 1, ㇁ 4, ㇀ 2, ㇛ 1, ㇜ 2, ㇄ 1, ㇄a 3, ㇔/㇏ 5, ㇔/㇒ 1). No stroke has an unknown type (none is `—`).
-- Step 07: done (code `afc08da`); engineer sonnet.
+- Step 07: done (code `afc08da`); engineer sonnet. Review round 1 fixes (`351d751`): 花7 row added, table regrouped with plain-language columns and checked by test against `endingReviewList()`, ㇌ now はね (#1768-1770).
 - Step 06 review: clean in round 1, engineer sonnet, reviewer sonnet (#1746–1751; independent fidelity measure 1.0004 max). N1 (pin worst fidelity value) and N2 (format touches more files than planned) accepted; N3 README "Changes made" line goes to step 04.

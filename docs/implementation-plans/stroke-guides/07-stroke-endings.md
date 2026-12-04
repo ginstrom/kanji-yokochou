@@ -159,10 +159,19 @@ None. The step adds no UI, no copy and no runtime path that a player reaches (no
 - Review list: 24 of 400 strokes (table in [log.md](log.md)); 376 decided by type alone.
 
 **Deviations**
-1. The mapping table is unchanged (Unicode names match: Gou G/WG/SG/SWG/HZG/HZWG/HG/ST/T/SZWG = はね; P/SP/N/HP/HZZP/HPWG = はらい).
+1. The mapping table changed in one row only (review round 1, N5): Unicode names give Gou G/WG/SG/SWG/HZG/HZWG/HG/ST/T/SZWG/HPWG = はね (㇌ HPWG ends in a hook; no guide uses it) and P/SP/N/HP/HZZP = はらい. First version wrongly put ㇌ under はらい.
 2. Review set gained ㇄ (CJK STROKE SW). The task's example "㇟ in 七" does not match the data: 七's second stroke is ㇄ (no hook in KanjiVG), proposed とめ, but school 七 ends with a はね. ㇄a (山 ×1, 出 ×2) is listed too although those are real stops; the user can accept them in one pass. Test 5 was adapted to 七 ㇄ → tome.
 3. `㇔/㇏` occurs 5 times (校 森 村 林 六), not 6 as the planner counted; the test asserts 5. `㇔/㇒` (気) also lists, since its parts differ (とめ vs はらい).
 
 **For Part C**
 - Coaching vs ending disagreements: coaching treats ㇆ ㇈ ㇖ ㇙ as "turns" (ending はね) and ㇇ as a turn (ending はらい); ㇛ ㇜ ㇄ ㇕ ㇅ ㇗ are turns with とめ; ㇀ is coached as 「はね上げ」 and ends はね; ㇚ ㇟ ㇁ hooks agree (はね).
 - Nothing imports `endings.ts` outside tests.
+
+### Review round 1 fixes (`351d751`)
+
+- B1 fixed: the 花 7画目 row was missing from the log table (23 rows, 24 entries). Added, and a test now parses the table in `log.md` and compares it with `endingReviewList()` (count and each kanji, stroke, type, proposed ending).
+- B2 fixed: the table is regrouped by stroke type (A-F) with, per row, the stroke in plain words, KanjiVG's type, the proposed ending, what school 書写 usually teaches, and why it is doubtful. A test checks those cells are filled.
+- N3, N4 fixed: the left 木's 4th stroke is stated as a 点 (とめ, proposal right); 七's 2nd stroke is flagged High, "probably はね" at school (proposal left as とめ, the data's value).
+- N5 fixed: ㇌ moved to はね in `endings.ts` and in the test lists; the justification above is corrected.
+- N6 not done (optional).
+- Runs (runlog): red #1768, `npm test` 1400 passed #1769, `npm run check` #1770.
