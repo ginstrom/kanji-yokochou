@@ -5,3 +5,105 @@ Run histories, measurements and review summaries for the [plan](index.md). Newes
 - Step 01: done; engineer sonnet, reviewer sonnet, clean in round 1 (#1662–1665; report stroke-guides-01-reviewer-1.md). kanjivg chunk 31.90 kB (gzip 10.16) to 33.15 kB (gzip 10.53) with 80 guides (runlog #1660). Tests 1321 to 1326.
 - Step 02: done (code `41265c1`); engineer sonnet; order-correspondence max error 0.051 (雨 0.019–0.051, 土 0.012–0.051, 水 0.013–0.050), threshold 0.15; no stroke-index mismatch. Tests 1326 to 1336 (runlog #1669–1673).
 - Step 02 review: clean in round 1, engineer sonnet, reviewer sonnet (#1675–1677; report stroke-guides-02-reviewer-1.md). N1 (margin skips same-type pairs) accepted: the 0.15 absolute bound covers it.
+- Step 03: done (code `949bd2c`); engineer opus. 雨・土・水 switched to KanjiVG with no per-kanji tuning and no conversion or scorer change; gates met (tables below). 72 of 87 pins moved. Tests 1336 to 1359 (runlog #1685–1690, browser #1697).
+
+### Step 03 calibration
+
+Gate numbers from the current scorer (`brush.ts`): self score, the content check's gate jitter (±8, seed `20260307 + code point`), the lowest of 20 extra seeds (`+1 … +20`), reversed stroke order. Full before/after for all 80: `03-gates-before.json` and `03-gates-after.json` in `$(git rev-parse --git-common-dir)/orchestrator/reports/stroke-guides/`. Only 雨・土・水 changed; the other 77 are identical before and after. All 80 score 100 against themselves, every gate jitter is at least 80 (lowest 日, 80), and every guide of two or more strokes is `null` reversed (一 reversed is itself).
+
+| Kanji | Guide | Self | Gate jitter | Lowest of 20 | Reversed |
+| --- | --- | --- | --- | --- | --- |
+| 雨 | hand → KanjiVG | 100 → 100 | 90 → 88 | 89 → 87 | null → null |
+| 土 | hand → KanjiVG | 100 → 100 | 92 → 91 | 86 → 87 | null → null |
+| 水 | hand → KanjiVG | 100 → 100 | 90 → 92 | 85 → 86 | null → null |
+| 月 | KanjiVG (unchanged) | 100 | 84 | 77 | null |
+| 女 | KanjiVG (unchanged) | 100 | 92 | 79 | null |
+| 四 | KanjiVG (unchanged) | 100 | 87 | 80 | null |
+| 日 | KanjiVG (unchanged) | 100 | 80 | 81 | null |
+| 口 | KanjiVG (unchanged) | 100 | 83 | 82 | null |
+| 目 | KanjiVG (unchanged) | 100 | 83 | 82 | null |
+| 気 | KanjiVG (unchanged) | 100 | 91 | 82 | null |
+| 山 | KanjiVG (unchanged) | 100 | 88 | 83 | null |
+| 男 | KanjiVG (unchanged) | 100 | 88 | 83 | null |
+| 八 | KanjiVG (unchanged) | 100 | 88 | 83 | null |
+
+### Step 03 pins
+
+`src/brush-pins.test.ts` re-captured; `.git/orchestrator/pins.json` re-baselined (old file kept as `pins-pre-stroke-guides.json`). Full old list: `03-pins-before.json` (same folder as above). Columns: `brushScore shapeScore coach-stroke-index message-hash mismatch`. 72 of 87 lines changed; the 15 unchanged are every `reversed`, `short` and `swapped` line, 土 `guide`/`small`/`j8-1`, and 水 `guide`/`j4-5`/`j14-4`.
+
+Why they moved: the KanjiVG guides sit smaller on the plane than the hand guides (雨 98–300 tall against 74–337), so the pins' fixed-pixel jitters are relatively larger (scores mostly 1–10 lower), and a `wide` ink (height × 0.55) of 雨 and 土 now falls under the general size check (`null`, was 83). The coach index and message hash follow the general worst-stroke rule; on an exact guide (all errors 0) it is stroke 1, where `coachRain` used to pick a dot.
+
+| Kanji | Ink | Before | After |
+| --- | --- | --- | --- |
+| 雨 | guide | 100 100 4 107831 null | 100 100 0 868802 null |
+| 雨 | narrow | null null 4 107831 null | null null 2 836149 null |
+| 雨 | flat | null null 4 107831 null | null null 0 868802 null |
+| 雨 | small | 99 99 4 107831 null | 99 99 3 557145 null |
+| 雨 | wide | 83 83 4 107831 null | null null 0 868802 null |
+| 雨 | tall | 82 82 4 107831 null | 82 82 2 836149 null |
+| 雨 | j4-1 | 94 94 4 107831 null | 94 94 4 580875 null |
+| 雨 | j4-2 | 96 96 4 107831 null | 93 93 0 868802 null |
+| 雨 | j4-3 | 96 96 4 107831 null | 93 93 5 635615 null |
+| 雨 | j4-4 | 96 96 4 107831 null | 94 94 2 836149 null |
+| 雨 | j4-5 | 95 95 4 107831 null | 94 94 1 801155 null |
+| 雨 | j8-1 | 90 90 4 107831 null | 86 86 0 868802 null |
+| 雨 | j8-2 | 90 90 4 107831 null | 90 90 5 635615 null |
+| 雨 | j8-3 | 90 90 4 107831 null | 84 84 5 635615 null |
+| 雨 | j8-4 | 92 92 5 107831 null | 89 89 4 580875 null |
+| 雨 | j8-5 | 91 91 4 107831 null | 89 89 2 836149 null |
+| 雨 | j14-1 | 84 84 4 680474 null | 82 82 5 635615 null |
+| 雨 | j14-2 | 86 86 4 107831 null | 81 81 0 868802 null |
+| 雨 | j14-3 | 88 88 4 107831 null | 86 86 1 801155 null |
+| 雨 | j14-4 | 79 79 2 836149 null | 82 82 2 836149 null |
+| 雨 | j14-5 | 87 87 6 107831 null | 79 79 0 868802 null |
+| 雨 | j22-1 | 76 76 0 592631 null | 66 66 5 635615 null |
+| 雨 | j22-2 | 79 79 5 680474 null | 74 74 4 580875 null |
+| 雨 | j22-3 | 78 78 5 107831 null | 72 72 2 836149 null |
+| 雨 | j22-4 | 74 74 2 836149 null | 68 68 5 635615 null |
+| 雨 | j22-5 | 79 79 0 868802 null | 71 71 3 557145 null |
+| 土 | narrow | null null 1 557145 null | null null 0 498496 null |
+| 土 | flat | null null 0 498496 null | null null 2 227102 null |
+| 土 | wide | 83 83 2 227102 null | null null 2 227102 null |
+| 土 | tall | 83 83 0 498496 null | 82 82 0 498496 null |
+| 土 | j4-1 | 97 97 0 498496 null | 96 96 0 498496 null |
+| 土 | j4-2 | 95 95 0 498496 null | 94 94 0 498496 null |
+| 土 | j4-3 | 95 95 1 557145 null | 95 95 0 498496 null |
+| 土 | j4-4 | 96 96 0 498496 null | 95 95 1 557145 null |
+| 土 | j4-5 | 96 96 0 498496 null | 94 94 0 498496 null |
+| 土 | j8-2 | 90 90 0 498496 null | 89 89 0 498496 null |
+| 土 | j8-3 | 91 91 0 498496 null | 93 93 1 557145 null |
+| 土 | j8-4 | 93 93 0 498496 null | 91 91 1 557145 null |
+| 土 | j8-5 | 93 93 0 498496 null | 90 90 0 498496 null |
+| 土 | j14-1 | 87 87 0 498496 null | 84 84 1 557145 null |
+| 土 | j14-2 | 83 83 0 498496 null | 80 80 0 498496 null |
+| 土 | j14-3 | 85 85 0 498496 null | 83 83 0 498496 null |
+| 土 | j14-4 | 85 85 0 498496 null | 84 84 1 557145 null |
+| 土 | j14-5 | 85 85 0 498496 null | 82 82 0 498496 null |
+| 土 | j22-1 | 71 71 0 498496 null | 81 81 1 557145 null |
+| 土 | j22-2 | 81 81 0 498496 null | 74 74 1 557145 null |
+| 土 | j22-3 | 81 81 0 498496 null | 74 74 0 498496 null |
+| 土 | j22-4 | 77 77 0 498496 null | 81 81 0 498496 null |
+| 土 | j22-5 | 76 76 0 498496 null | 69 69 0 498496 null |
+| 水 | narrow | null null 1 877091 null | null null 2 96073 null |
+| 水 | flat | null null 1 877091 null | null null 2 96073 null |
+| 水 | small | 99 99 1 877091 null | 99 99 0 873811 null |
+| 水 | wide | 82 82 3 736771 null | 82 82 2 96073 null |
+| 水 | tall | 83 83 0 873811 null | 82 82 1 877091 null |
+| 水 | j4-1 | 96 96 1 877091 null | 95 95 3 736771 null |
+| 水 | j4-2 | 96 96 0 873811 null | 95 95 0 873811 null |
+| 水 | j4-3 | 94 94 1 877091 null | 94 94 0 873811 null |
+| 水 | j4-4 | 95 95 1 877091 null | 95 95 0 873811 null |
+| 水 | j8-1 | 87 87 2 96073 null | 86 86 1 877091 null |
+| 水 | j8-2 | 91 91 2 96073 null | 90 90 1 877091 null |
+| 水 | j8-3 | 93 93 1 877091 null | 86 86 1 877091 null |
+| 水 | j8-4 | 91 91 0 873811 null | 88 88 0 873811 null |
+| 水 | j8-5 | 91 91 1 877091 null | 88 88 0 873811 null |
+| 水 | j14-1 | 83 83 0 873811 null | 80 80 1 877091 null |
+| 水 | j14-2 | 83 83 1 877091 null | 81 81 3 736771 null |
+| 水 | j14-3 | 91 91 1 877091 null | 86 86 0 873811 null |
+| 水 | j14-5 | 87 87 2 96073 null | 83 83 0 873811 null |
+| 水 | j22-1 | 78 78 1 877091 null | 76 76 3 736771 null |
+| 水 | j22-2 | 77 77 0 873811 null | 68 68 3 736771 null |
+| 水 | j22-3 | 75 75 2 96073 null | 68 68 2 96073 null |
+| 水 | j22-4 | 71 71 1 877091 null | 73 73 1 877091 null |
+| 水 | j22-5 | 78 78 3 736771 null | 71 71 0 873811 null |
