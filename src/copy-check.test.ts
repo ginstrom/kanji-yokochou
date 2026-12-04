@@ -18,6 +18,8 @@ export const copyFiles: readonly string[] = [
   "src/toy-view.ts", "src/catalog.ts", "src/plot-board.ts", "src/garden-view.ts", "src/shop-view.ts", "src/inventory-view.ts",
   "src/balance-view.ts", "src/credits.ts", "src/play.ts", "src/grant-view.ts", "src/garden.ts", "src/choice-buttons.ts",
   "src/dialogue.ts",
+  // River fishing step 02.
+  "src/river.ts",
   // Verification fixes (overall review N2): the onboarding modules that hold §A.6 copy.
   "src/onboarding-view.ts", "src/pup-name.ts", "src/chapters.ts",
 ];
@@ -103,6 +105,10 @@ export const allowList: readonly { file: string; run: string; reason: string }[]
   { file: "src/onboarding-view.ts", run: "はじめまして", reason: "§A.6 sheet heading: a greeting, kana in children's books" },
   { file: "src/onboarding-view.ts", run: "から はじめる", reason: "§A.6 picker heading: はじめる as in the restart button" },
   { file: "src/onboarding-view.ts", run: "むの？ ひらがなで", reason: "§A.6 reading prompt (follow-up 2026-12-04): okurigana of 読む, the question の, and ひらがな is the word itself" },
+  // River fishing step 02 (Appendix A, approved 2026-12-04).
+  { file: "src/river.ts", run: "で ひなたぼっこ して いるよ", reason: "Appendix A, approved 2026-12-04" },
+  { file: "src/river.ts", run: "を とんで いるよ", reason: "Appendix A, approved 2026-12-04" },
+  { file: "src/river.ts", run: "の つりざおが いるよ", reason: "Appendix A, approved 2026-12-04" },
 ];
 
 const sources = import.meta.glob<string>(["./**/*.ts", "!./**/*.test.ts"], { query: "?raw", import: "default", eager: true });

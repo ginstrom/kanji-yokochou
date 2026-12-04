@@ -155,3 +155,10 @@ Test-first: write the failing tests, record a red run, then implement.
 - [ ] Index row 02 updated to `done` with the commit hash; a line added to [log.md](log.md).
 
 ## 7. Execution record
+
+- Red: runlog #1877 (`npx vitest run src/river.test.ts`, exit 1: `./river` missing). Targeted file run rather than `npm test`.
+- Green: `npm test` #1878 passed 1445 with river.ts in place before the copy-check entries; #1879 failed `copy-check` on three Appendix A hiragana runs; #1881 green (1445) after adding the allow-list entries.
+- Added `src/river.ts` (C2 exactly), `src/river.test.ts`, `"src/river.ts"` in `copyFiles`, and three allow-list entries in `src/copy-check.test.ts` ("Appendix A, approved 2026-12-04"): `で ひなたぼっこ して いるよ`, `を とんで いるよ`, `の つりざおが いるよ`.
+- `rb()` (Appendix A notation to `ruby()`) is a private helper in `river.ts`, as `catalog.ts` has its own; the test has a copy.
+- AC8 test keeps an `extraClueSources` array: step 03 pushes the two rod names there.
+- Deviations: none. Final checks after the commit: see the engineer report (runlog IDs).
