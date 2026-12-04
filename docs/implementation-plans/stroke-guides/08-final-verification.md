@@ -226,7 +226,7 @@ List the follow-ups:
 Step 08 (engineer, sonnet), on `main` after the merge `b8810e4`.
 
 - **Commands:** `npm run check` #1804, #1823 ok. `npm test` #1805: 1407 passed, 64 files; #1824: 1409 passed after the two endings tests below. `npm run content:check` #1810 ok (`guides: 80/80 registered, 12 served`). `node scripts/kanjivg-import.mjs --check` #1811 ok. `content:release-check` #1812 exit 1 as expected (80 unapproved, served 12 first). Build to the scratch outDir `…/scratchpad/dist08` (not `dist/`; port 4173 untouched) #1813: kanjivg chunk 65.29 kB / 20.19 kB gzip, within PD8; main chunk 250.27 kB (94.63 kB gzip) against 144.11 kB at minigame-progression step 11 (other work since).
-- **Test count:** 1321 baseline to 1407 on `main` (steps 01-07: +86; hand tests removed, component, demo, ending, override and gate tests added), 1409 after this step.
+- **Test count:** 1321 at the plan baseline, 1388 after step 06, 1407 on the merged `main` (step 07 and other work on `main` included), 1409 after this step.
 - **Tests named in 4.1** all exist and pass: source scan (`strokes.test.ts`), override lines and `overrideProblems`, 雨・土・水 gate test, `brush-pins.test.ts`, the `brushLink` pin, the C6 森 example and loader validation, `decodeDemo` validation and end check, `strokeEnding` coverage.
 - **Source scan by hand:** matches only the scan test's own pattern list.
 - **Calibration (A4):** all 80 meet the gates; identical to step 03's `03-gates-after.json`; table, min/median and five lowest are in `log.md` (script `strokes-step08-gates.mjs`, #1822). Pins were re-baselined in step 03; `brush-pins.test.ts` is green.

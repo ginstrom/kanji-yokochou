@@ -37,7 +37,7 @@
 | 06 | [06-demonstration-paths.md](06-demonstration-paths.md) | Each stroke carries a dense demonstration polyline (C7), format isolated in one encoder and one decoder; sizes measured; kanjivg chunk within budget | 05 | no | done (`55ca06e`) |
 | 07 | [07-stroke-endings.md](07-stroke-endings.md) | `strokeEnding(type)` maps every stroke type in the 80 guides to とめ・はね・はらい or flags it for review; coverage test; review list for the user | 03 | no | done (`afc08da`) |
 | **Verification** | | | | | |
-| 08 | [08-final-verification.md](08-final-verification.md) | Full command pass, reproducibility check, chunk size, browser regression on the desk and the trial, README and log updated | 06, 07 | no | pending |
+| 08 | [08-final-verification.md](08-final-verification.md) | Full command pass, reproducibility check, chunk size, browser regression on the desk and the trial, README and log updated | 06, 07 | no | done (`43dcede`) |
 
 **Execution order.** 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08.
 

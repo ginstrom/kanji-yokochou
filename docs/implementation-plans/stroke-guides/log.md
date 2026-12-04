@@ -205,7 +205,7 @@ Counts: 400 strokes in the 80 guides; 376 decided by type alone; 24 on the revie
 
 ## Step 08: final verification
 
-Run on `main` at `b8810e4` plus this step's docs and test edits. Command runs (runlog): `npm run check` #1804, again #1823; `npm test` #1805 (1407 tests in 64 files, the baseline on `main`), #1824 after this step's two added endings tests (1409 tests); `content:check` #1810 (`guides: 80/80 registered, 12 served`); `kanjivg-import.mjs --check` #1811; `content:release-check` #1812 (exit 1 as expected); build to a scratch outDir #1813; calibration #1822; browser Chromium #1821 and WebKit #1820. Tests against the 1321 plan baseline: +86, from the new component, demo, ending, coaching-override and gate tests of steps 01-07 (and the +6 test files' worth that other work added to `main` since: 1388 at step 06, 1407 on `main`).
+Run on `main` at `b8810e4` plus this step's docs and test edits. Command runs (runlog): `npm run check` #1804, again #1823; `npm test` #1805 (1407 tests in 64 files, the baseline on `main`), #1824 after this step's two added endings tests (1409 tests); `content:check` #1810 (`guides: 80/80 registered, 12 served`); `kanjivg-import.mjs --check` #1811; `content:release-check` #1812 (exit 1 as expected); build to a scratch outDir #1813; calibration #1822; browser Chromium #1821 and WebKit #1820. Test count: 1321 at the plan baseline, 1388 after step 06, 1407 on the merged `main` (step 07 and the other work on `main` included; this step adds 2).
 
 ### Chunk size against PD8
 
@@ -283,3 +283,4 @@ Summary: self 100 for all 80. Gate jitter min 80, median 89. Lowest of 20 extra 
 
 - `.git/orchestrator/model-regressions.mjs` (untracked tooling) has failed since step 03 (`confidentRain is not a function`) because the 雨 special case it exercised is gone. Retired: moved to `.git/orchestrator/retired/model-regressions.mjs`.
 - The step 07 review table for 七 now shows KanjiVG's proposal (とめ) and the decision (はね) in separate columns; `src/strokes/endings.test.ts` checks the Proposed column against `strokeEnding(type)` and that only 七 carries a decision.
+- Step 08: done (code `43dcede`); engineer sonnet. Plan complete. All 80 guides meet the gates (min gate jitter 80, min extra-seed 77); kanjivg chunk 65.29 kB / 20.19 kB gzip within PD8; browser 160/160 on Chromium (#1821) and WebKit (#1820); step 04 review N1-N3 applied; `model-regressions.mjs` retired. Tests 1407 to 1409 (#1824).
