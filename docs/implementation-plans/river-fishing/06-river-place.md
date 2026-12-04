@@ -367,3 +367,10 @@ Blocking: the sign labels. With furigana on, 大きな 木の 下 wrapped as 大
 - Measured label heights at 320: WebKit tree 41.3 px in a 44.6 px face, single 22.9 px in 38.3 px; Chromium tree 32.2 px, single 19.2 px.
 - Browser script `.git/orchestrator/river-step06-qa.mjs` new checks: every label's box (range plus each ruby and rt) lies inside the board face; the tree label is 大きな / 木の 下 and the other two are one line (checked word by word); every label is centred vertically (gaps within 2 px); the tree sign's top is level with the others; the signs don't overlap the hut's drawn roof; the tree's posts tap the sign and the hut body taps the hut. Red against the round-2 build: #1991, 602/636 (both defects on both engines, plus the WebKit spill). Green: #1995, 660/660, Chromium (Pixel 7) and WebKit (iPhone 13, preflight passed), 390 x 844 and 320 x 568, furigana on and off, reduced motion on and off. Pup, rod, bobber water and step 01 creature boxes are re-verified by the existing checks. The 8 `step06-{chromium,webkit}-{390,320}-f{on,off}-river.png` were checked by eye.
 - Not done: the optional nit, giving the pup's feet 1–2 px of clearance. It has 1 px at 320 and 5 px at 390, unchanged.
+
+The round 3 fix is commit `983257b` (amended by the coordinator only to drop the trailer; the tree is unchanged).
+
+### Review round 3 (opus): clean at `983257b`
+Reviewer runs #2006 (`npm test` 1596 passed), #2007 (`npm run check`), #2008 (`npm run content:check`). Two nits deferred:
+- (a) In Chromium with furigana on, the tree sign's second-line ruby nearly touches the 大きな line (`src/river.css:44-45`, line-height 1).
+- (b) The sign `aria-label` (`src/river-view.ts:56`) is not HTML-escaped. That is safe for the current names, which contain no markup characters.
