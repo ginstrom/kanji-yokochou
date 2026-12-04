@@ -5,16 +5,24 @@
    at y 31): the stage keeps at least (104 - 31) scene px plus 44 px, its whole 44 px button
    (48 px with the stage's 2 px borders: the height is the border box). Its 48 px sprite's top 8 px are
    transparent (4 empty rows), so its art, bobbing 2 px, stays inside too. `--river-rest` is the height
-   of everything else on the screen (the bar above, the controls card below). */
-#lane-view:has(> #destination-art[data-place="river"]) { container-type: inline-size; }
+   of everything else on the screen (the bar above, the controls card below).
+   Browsers without container query units or dynamic viewport units (Safari < 16, Chrome < 108) keep the whole
+   scene (the base rules); only the cropping stage sits behind @supports. */
 #destination-art[data-place="river"] {
-  --river-w: calc(100cqw - 4px); /* the inner width: the stage's 2 px border */
-  --river-rest: 456px;
-  aspect-ratio: auto;
-  height: clamp(calc(var(--river-w) * 73 / 80 + 48px), calc(100dvh - var(--river-rest)), calc(var(--river-w) * 104 / 80 + 4px));
+  aspect-ratio: 80 / 104;
   background: #8fc4c0 var(--river-art) 0 100% / 100% auto no-repeat;
 }
-.river-scene { position: absolute; inset: auto 0 0 0; height: calc(var(--river-w) * 104 / 80); z-index: 2; }
+.river-scene { position: absolute; inset: 0; z-index: 2; }
+@supports (width: 1cqw) and (height: 1dvh) {
+  #lane-view:has(> #destination-art[data-place="river"]) { container-type: inline-size; }
+  #destination-art[data-place="river"] {
+    --river-w: calc(100cqw - 4px); /* the inner width: the stage's 2 px border */
+    --river-rest: 456px;
+    aspect-ratio: auto;
+    height: clamp(calc(var(--river-w) * 73 / 80 + 48px), calc(100dvh - var(--river-rest)), calc(var(--river-w) * 104 / 80 + 4px));
+  }
+  .river-scene { inset: auto 0 0 0; height: calc(var(--river-w) * 104 / 80); }
+}
 
 /* Sign anchors (bottom centre) from step 01: (12, 80), (38, 80), (64, 80) of 80 x 104. */
 .river-sign {
@@ -110,14 +118,6 @@
 .river-controls > :not(.river-status, .river-worms) { grid-column: 1 / -1; }
 .river-status { margin: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.7; }
 .river-worms { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.7; white-space: nowrap; }
-/* A short screen (320 x 568): the place's title 「川」 stays for screen readers only, and the card's spacing is tighter. */
-@media (max-height: 700px) {
-  #lane-view:has(> #destination-art[data-place="river"]) > .paper { margin-top: 3px; padding-block: 3px 6px; }
-  #lane-view:has(> #destination-art[data-place="river"]) > #street-say:not(:empty) { margin-top: 2px; padding-block: 2px; line-height: 1.35; }
-  #lane-view:has(> #destination-art[data-place="river"]) #errand-title {
-    position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-  }
-}
 .river-action {
   width: 100%;
   min-height: 60px;
@@ -283,11 +283,18 @@
 }
 .river-buttons button:disabled { opacity: 0.58; cursor: default; }
 
-/* Short screens (overall review): the controls at their minimum sizes, so that they fit 320 x 568 on arrival. */
+/* Short screens (320 x 568, overall review): the place's title 「川」 stays for screen readers only; the narration,
+   the card and the controls are at their tightest (投げる keeps 56 px, the buttons 44 px), so that the controls fit
+   on arrival with room to spare. Last in the file, so these win over the rules above. */
 @media (max-height: 700px) {
-  .river-controls { row-gap: 6px; }
+  #lane-view:has(> #destination-art[data-place="river"]) > .paper { margin-top: 2px; padding-block: 2px 6px; }
+  #lane-view:has(> #destination-art[data-place="river"]) > #street-say:not(:empty) { margin-top: 1px; padding-block: 1px; font-size: 0.85rem; line-height: 1.2; }
+  #lane-view:has(> #destination-art[data-place="river"]) #errand-title {
+    position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .river-controls { row-gap: 4px; }
   .river-status { font-size: 1rem; }
-  .river-status, .river-worms { line-height: 1.35; }
+  .river-status, .river-worms { line-height: 1.2; }
   .river-status rt, #lane-view:has(> #destination-art[data-place="river"]) > #street-say rt { line-height: 1; }
   .river-action { min-height: 56px; }
   .river-buttons button { min-height: 44px; padding-block: 2px; }

@@ -894,12 +894,11 @@ button.quest-row:active { transform: translateY(2px); box-shadow: none; }
     padding-top: 4px;
   }
   .walk:has(> #place-toolbar:not([hidden])) > * { grid-column: 1 / -1; }
-  .walk:has(> #place-toolbar:not([hidden])) > .masthead { grid-row: 1; grid-column: 2; padding: 0; }
+  .walk:has(> #place-toolbar:not([hidden])) > .masthead { grid-row: 1; grid-column: 2; align-self: start; padding: 0; }
   .walk:has(> #place-toolbar:not([hidden])) > .masthead h1 {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
   .walk:has(> #place-toolbar:not([hidden])) > #place-toolbar { grid-row: 1; grid-column: 1; gap: 4px; margin: 0 0 2px; }
-  .walk:has(> #place-toolbar:not([hidden])) > .masthead { align-self: start; }
   #place-toolbar .place-options { gap: 4px; }
   #place-toolbar button { min-width: 44px; }
   #place-toolbar .quiet-button { padding-inline: 4px; }
