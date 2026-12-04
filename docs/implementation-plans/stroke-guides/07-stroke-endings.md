@@ -151,3 +151,18 @@ None. The step adds no UI, no copy and no runtime path that a player reaches (no
 - [ ] Execution record lists any mapping correction, the coaching-vs-ending pairs noticed (for Part C), and the review-list counts.
 
 ## 7. Execution record
+
+### Run 1 (engineer)
+
+- Red (runlog #1752): `npx vitest run src/strokes/endings.test.ts` failed because `./endings.ts` did not exist (ENOENT on the `?raw` import). Green after `endings.ts`: 1 test was wrong on my side (count of `㇔/㇏`), fixed below.
+- Final: `npm test` 1398 passed (runlog #1761; 1388 before, +10 new); `npm run check` exit 0 (#1762); `npm run content:check` ok (#1763).
+- Review list: 24 of 400 strokes (table in [log.md](log.md)); 376 decided by type alone.
+
+**Deviations**
+1. The mapping table is unchanged (Unicode names match: Gou G/WG/SG/SWG/HZG/HZWG/HG/ST/T/SZWG = はね; P/SP/N/HP/HZZP/HPWG = はらい).
+2. Review set gained ㇄ (CJK STROKE SW). The task's example "㇟ in 七" does not match the data: 七's second stroke is ㇄ (no hook in KanjiVG), proposed とめ, but school 七 ends with a はね. ㇄a (山 ×1, 出 ×2) is listed too although those are real stops; the user can accept them in one pass. Test 5 was adapted to 七 ㇄ → tome.
+3. `㇔/㇏` occurs 5 times (校 森 村 林 六), not 6 as the planner counted; the test asserts 5. `㇔/㇒` (気) also lists, since its parts differ (とめ vs はらい).
+
+**For Part C**
+- Coaching vs ending disagreements: coaching treats ㇆ ㇈ ㇖ ㇙ as "turns" (ending はね) and ㇇ as a turn (ending はらい); ㇛ ㇜ ㇄ ㇕ ㇅ ㇗ are turns with とめ; ㇀ is coached as 「はね上げ」 and ends はね; ㇚ ㇟ ㇁ hooks agree (はね).
+- Nothing imports `endings.ts` outside tests.

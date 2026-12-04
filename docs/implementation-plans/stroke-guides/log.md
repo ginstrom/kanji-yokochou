@@ -111,3 +111,44 @@ Why they moved: the KanjiVG guides sit smaller on the plane than the hand guides
 - Step 05: done (code `de64416`); engineer sonnet. 138 components across the 80 guides (27 guides have none; 五 石 虫 年 本 have strokes outside any group). JSON 42,344 to 54,699 bytes (components 8,761 bytes compact, 1,113 gzip alone); kanjivg chunk 33.15 kB (gzip 10.53) to 43.25 kB (gzip 11.96), main chunk +1.16 kB; room left for step 06 against PD8: 36.7 kB / 13.0 kB gzip. Tests 1359 to 1378 (runlog #1708 red, #1714 green).
 - Step 05 review: clean in round 1, engineer sonnet, reviewer sonnet (#1722–1726; independent SVG parse matches all 80 guides). N1 (misplaced guideProblems JSDoc in content-check.ts) to fix with step 06; N2 accepted.
 - Step 06: done (code `55ca06e`); engineer sonnet. Demo polylines: 21,342 bytes compact JSON (8,008 gzip), 2,591 points, max 27 per stroke, worst deviation 1.000 plane units (limit 1.2). JSON 54,699 to 77,404 bytes; kanjivg chunk 43.25 kB (gzip 11.96) to 65.29 kB (gzip 20.19), within PD8; main chunk 249.08 to 249.91 kB. Tests 1378 to 1388 (runlog #1728 red, #1743 green). README `changes` line still lacks the demonstration clause (step 04 deferred). Step 05 review N1 fixed.
+
+## Step 07: stroke endings for review
+
+Mapping by the first character of `kvg:type` (Unicode CJK Strokes names checked; no row of the planned table changed):
+
+| Ending | Characters |
+| --- | --- |
+| とめ | ㇐ ㇑ ㇔ ㇕ ㇄ ㇗ ㇛ ㇜ ㇅ |
+| はね | ㇚ ㇟ ㇁ ㇆ ㇈ ㇖ ㇙ ㇀ ㇉ |
+| はらい | ㇒ ㇓ ㇏ ㇇ ㇋ ㇌ |
+
+KanjiVG types follow general CJK stroke shapes, and Japanese school convention may end some of these strokes differently. The user decides each stroke below before Part C checks endings. `七`'s bend is KanjiVG type ㇄ (not ㇟ as the plan's example said); it is proposed as とめ, but school writing gives it a はね, so ㇄ was added to the review set. Strokes are 1-based.
+
+| kanji | stroke | type | proposed ending |
+| --- | --- | --- | --- |
+| 学 | 7画目 | ㇁ | はね |
+| 気 | 6画目 | ㇔/㇒ | とめ |
+| 空 | 5画目 | ㇟a/㇏ | はね |
+| 見 | 7画目 | ㇟ | はね |
+| 校 | 4画目 | ㇔/㇏ | とめ |
+| 山 | 2画目 | ㇄a | とめ |
+| 子 | 2画目 | ㇁ | はね |
+| 四 | 4画目 | ㇟a | はね |
+| 糸 | 1画目 | ㇜ | とめ |
+| 糸 | 2画目 | ㇜ | とめ |
+| 字 | 5画目 | ㇁ | はね |
+| 耳 | 5画目 | ㇀ | はね |
+| 七 | 2画目 | ㇄ | とめ |
+| 手 | 4画目 | ㇁ | はね |
+| 出 | 2画目 | ㇄a | とめ |
+| 出 | 4画目 | ㇄a | とめ |
+| 女 | 1画目 | ㇛ | とめ |
+| 森 | 8画目 | ㇔/㇏ | とめ |
+| 先 | 6画目 | ㇟ | はね |
+| 村 | 4画目 | ㇔/㇏ | とめ |
+| 虫 | 5画目 | ㇀ | はね |
+| 林 | 4画目 | ㇔/㇏ | とめ |
+| 六 | 4画目 | ㇔/㇏ | とめ |
+
+Counts: 400 strokes in the 80 guides; 376 decided by type alone; 24 on the review list (by type: ㇟ 3, ㇟a 1, ㇟a/㇏ 1, ㇁ 4, ㇀ 2, ㇛ 1, ㇜ 2, ㇄ 1, ㇄a 3, ㇔/㇏ 5, ㇔/㇒ 1). No stroke has an unknown type (none is `—`).
+- Step 07: done (code `afc08da`); engineer sonnet.
