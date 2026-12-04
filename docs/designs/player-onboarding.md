@@ -428,7 +428,7 @@ function onboardingStep(p: Progress, registry, owned): Step {
 - **A5.** Learning content (scene notes, items, answer choices, write prompts) is not part of the copy pass.
 - **A6.** 「きみ」 remains acceptable second-person copy outside N1–N4.
 
-## A. Copy rules for the child audience (copy approved 2026-12-04; later additions `provisional`)
+## A. Copy rules for the child audience (copy approved 2026-12-04, follow-up rows included)
 
 ### A.1 Base rules
 
@@ -468,11 +468,11 @@ Scene notes (`scenes.ts`), practice and trial items (`curriculum-items.ts`), the
 - Onboarding copy is in §A.6.
 - The copy pass's old → new table is appendix B, produced by the plan.
 - The user's review approves rows or requests changes in place. Nothing in the code flags UI copy, as is the project's practice.
-- **Review 2026-12-04.** The user approved the §A.6 and appendix B copy ("Japanese looks good"); the B.3 choices stand as written except item 17. The follow-up round of the same day changed or added the rows marked `provisional` in §A.6 and appendix B; they wait for a quick look.
+- **Review 2026-12-04.** The user approved the §A.6 and appendix B copy ("Japanese looks good"); the B.3 choices stand as written except item 17. The follow-up round of the same day changed or added four rows in §A.6 and appendix B; the user approved them later the same day ("approve … onboarding lines").
 
 ### A.6 Onboarding copy
 
-Ruby is written as 字(よみ). The build uses `ruby()`. Approved 2026-12-04; rows changed or added by the follow-up round of that day are `provisional`.
+Ruby is written as 字(よみ). The build uses `ruby()`. Approved 2026-12-04, including the rows changed or added by that day's follow-up round.
 
 | Key | Copy | Status |
 | --- | --- | --- |
@@ -484,7 +484,7 @@ Ruby is written as 字(よみ). The build uses `ruby()`. Approved 2026-12-04; ro
 | suggestions (heading, visually hidden) | 名前(なまえ)の れい | approved |
 | suggestions | ハナ ・ コロ ・ タロウ | approved |
 | reading label | 読(よ)み方(かた)（ひらがな） | approved |
-| reading prompt (follow-up 2026-12-04: replaces the reading hint 「漢字(かんじ)の 名前(なまえ)には 読(よ)み方(かた)も 入(い)れてね」 and sits above the reading field) | 漢字(かんじ)の 名前(なまえ)だね。なんて 読(よ)むの？ ひらがなで 入(い)れてね。 | provisional |
+| reading prompt (follow-up 2026-12-04: replaces the reading hint 「漢字(かんじ)の 名前(なまえ)には 読(よ)み方(かた)も 入(い)れてね」 and sits above the reading field) | 漢字(かんじ)の 名前(なまえ)だね。なんて 読(よ)むの？ ひらがなで 入(い)れてね。 | approved |
 | error empty | 名前(なまえ)を 入(い)れてね | approved |
 | error long | 8文字(もじ)までに してね | approved |
 | error space | 空白(くうはく)は 入(い)れないでね | approved |
@@ -497,19 +497,19 @@ Ruby is written as 字(よみ). The build uses `ruby()`. Approved 2026-12-04; ro
 | cancel (rename) | やめる | approved |
 | existing-save intro line | この 子(こ)に 名前(なまえ)を つけよう。 | approved |
 | 手帳 button (in 思い出) | 名前(なまえ)を 変(か)える | approved |
-| 手帳 heading button (follow-up 2026-12-04: under the pup's name in the 手帳 header; ✎ is hidden from screen readers) | ✎ 名前(なまえ)を 変(か)える | provisional |
+| 手帳 heading button (follow-up 2026-12-04: under the pup's name in the 手帳 header; ✎ is hidden from screen readers) | ✎ 名前(なまえ)を 変(か)える | approved |
 | renamed status (follow-up 2026-12-04: also shown for about 4 s as a note at the top of the screen) | 名前(なまえ)を {名前}に したよ。 | approved |
 | picker heading | どの 級(きゅう)から はじめる？ | approved |
 | picker option line 1 | {n}級(きゅう)の 漢字(かんじ) | approved |
 | picker option line 2 | {小学(しょうがく)1年生(ねんせい)}で 習(なら)う {count}字(じ) | approved |
 | picker footer | ほかの 級(きゅう)は 準備中(じゅんびちゅう)だよ。 | approved |
-| N1 (follow-up 2026-12-04: いつか added; was 「{名前}、一級(いっきゅう)を めざす。」) | {名前}、いつか 一級(いっきゅう)を めざす。 | provisional |
+| N1 (follow-up 2026-12-04: いつか added; was 「{名前}、一級(いっきゅう)を めざす。」) | {名前}、いつか 一級(いっきゅう)を めざす。 | approved |
 | N2 (aria) | はちまきを した {名前}が 荷物を 運んでくる | approved |
 | N4 | {名前}の 漢字手帳(かんじてちょう) | approved |
 
 ## B. Copy pass: old → new (produced by the plan's copy step; approved 2026-12-04)
 
-Written by plan step 08 (`trial-view.ts`, `main.ts`, `quests.ts`); step 09 adds the remaining files below. The user's Japanese review approved every row on 2026-12-04. Row 144 changed in the follow-up round of that day and is `provisional` again.
+Written by plan step 08 (`trial-view.ts`, `main.ts`, `quests.ts`); step 09 adds the remaining files below. The user's Japanese review approved every row on 2026-12-04. Row 144, changed in the follow-up round of that day, was approved later the same day.
 
 ### B.0 Carried review items (R14)
 
@@ -678,7 +678,7 @@ Kept on purpose (not rows): the static N1/N2 placeholders in `index.html` (repla
 | 141 | `src/neighborhood.ts` | map pin, garden | むぎの畑(はたけ) | むぎの 畑(はたけ) | W | approved |
 | 142 | `src/neighborhood.ts` | map pin, paint stall | ペンキの屋台(やたい) | ペンキの 屋台(やたい) | W | approved |
 | 143 | `src/neighborhood.ts` | map pin, pond | 池(いけ)のほとり | 池(いけ)の ほとり | W | approved |
-| 144 | `src/neighborhood.ts` | map pin badge (studio; follow-up 2026-12-04, was 新(あたら)しい, B.3 item 17) | あたらしい | 【新(しん)】 | K ⚑ | provisional |
+| 144 | `src/neighborhood.ts` | map pin badge (studio; follow-up 2026-12-04, was 新(あたら)しい, B.3 item 17) | あたらしい | 【新(しん)】 | K ⚑ | approved |
 | 145 | `src/neighborhood.ts` | keepsake name, daikon (also its aria-label, bare: 大根) | だいこん | 大根(だいこん) | K ⚑ | approved |
 | 146 | `src/neighborhood.ts` | keepsake line, daikon | 「みつかった？ これは むぎの おひるの ぶん。」 | 「見(み)つかった？ これは むぎの お昼(ひる)の 分(ぶん)。」 | K | approved |
 | 147 | `src/neighborhood.ts` | keepsake name, frog (also its aria-label, bare: 池の かえる) | いけの かえる | 池(いけ)の かえる | K | approved |
