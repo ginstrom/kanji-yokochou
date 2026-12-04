@@ -181,3 +181,5 @@ Copying or symlinking the main checkout's `node_modules` is fine if the lockfile
 - [ ] Index row 10 `done` with the hash(es); a row added to [log.md](log.md).
 
 ## 7. Execution record
+
+**Note from step 08.** The アメンボ moved from step 01's (53, 56) to (25, 55) (scene px, bottom centre) so its 44 px box clears the 48 px tree-spot pup and the reeds bobber square at 320. `.git/orchestrator/river-step06-qa.mjs:170` still checks the old box, so the final QA must use the real creature positions (kame (30, 41), kawasemi (52, 31), shirasagi (14, 33), amenbo (25, 55), tonbo (36, 95)), as `river-step08-qa.mjs` does by measuring the rendered buttons.

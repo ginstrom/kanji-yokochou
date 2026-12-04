@@ -228,3 +228,7 @@ Note from step 01 review: at 320 px the tree-spot pup box (63, 67) and the amenb
 **Provisional strings.** None.
 
 **For later steps.** Step 09 reads `fishing.seen` through `boardCells`. The first creature QA run found a script bug (release tapped inside the 400 ms guard), not a view bug.
+
+### Review round 1 (clean at `9f77226`)
+Nit 1 (tests only, fixed): a creature tap after `stop()`, and after `catchUp` adopted a save at another place, writes nothing and leaves `#actions` alone; two tests in `river-view.test.ts` ("creature taps while the river is not shown"). The code was already right. Run #2068 failed on my first fixture (a place change alone is not "behind"), #2069 green, 1652 tests. Nit 2 (creature buttons stay focusable during a cast) is accepted: a tap on one is ignored.
+

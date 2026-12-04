@@ -907,6 +907,44 @@ describe("casting: an adopted save elsewhere (review B1)", () => {
   });
 });
 
+describe("creature taps while the river is not shown (step 08 review nit 1)", () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000); });
+  afterEach(() => vi.useRealTimers());
+
+  it("a creature tap after stop() writes nothing and leaves #actions alone", () => {
+    const storage = stored(riverSeed(1));
+    const pg = page(storage);
+    const raw = storage.getItem(key);
+    const persist = vi.spyOn(pg.deps, "persist");
+    pg.view.stop();
+    const html = pg.actions.innerHTML;
+    pg.scene.tapCreature("kame");
+    expect(persist).not.toHaveBeenCalled();
+    expect(storage.getItem(key)).toBe(raw);
+    expect(pg.progress().fishing.seen).toEqual({});
+    expect(pg.actions.innerHTML).toBe(html);
+  });
+
+  it("a creature tap after catch-up adopted a save at another place writes nothing and leaves #actions alone", () => {
+    const p = riverSeed(1);
+    const storage = stored(p);
+    const pg = page(storage);
+    const newer = elsewhere(p, 0);
+    newer.fishing.seen.kawasemi = day; // a found creature is progress, so this tab is behind
+    writeProgress(storage, key, newer);
+    expect(pg.deps.catchUp()).toBe(true); // main.ts stopped the river and drew the other place
+    expect(pg.actions.innerHTML).toBe(pg.other);
+    const raw = storage.getItem(key);
+    const persist = vi.spyOn(pg.deps, "persist");
+    vi.advanceTimersByTime(1000);
+    pg.scene.tapCreature("kame");
+    expect(persist).not.toHaveBeenCalled();
+    expect(storage.getItem(key)).toBe(raw);
+    expect(pg.progress().fishing.seen).toEqual({ kawasemi: day });
+    expect(pg.actions.innerHTML).toBe(pg.other);
+  });
+});
+
 describe("refresh() while another page is showing (review round 2 nit)", () => {
   it("a tackle change after the page left the river leaves #actions alone", () => {
     const p = angling();
