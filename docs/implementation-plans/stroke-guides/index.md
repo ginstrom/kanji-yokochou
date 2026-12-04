@@ -33,7 +33,7 @@
 | 03 | [03-kanjivg-only-recalibrate.md](03-kanjivg-only-recalibrate.md) | Hand guides, `source`, the hand-wins rule, `rainGuide`, `rainModel`, `confidentRain`, `coachRain`, `handCharacters` removed; 雨・土・水 scored by the general scorer and pass step 11's gates; score pins re-baselined without per-kanji tuning | 02 | **yes** (scorer, calibration) | done (`949bd2c`) |
 | 04 | [04-credits-docs.md](04-credits-docs.md) | Credits body, README and `docs/assets.md` say all 80 guides come from KanjiVG; whole Part A browser check | 03 | no | pending |
 | **Part B** | | **richer import** | | | |
-| 05 | [05-component-groups.md](05-component-groups.md) | Each guide carries KanjiVG's component groups (`element`, `original`, `position`, `radical`, `part`, nesting) as stroke-index ranges (C6) | 04 | no | pending |
+| 05 | [05-component-groups.md](05-component-groups.md) | Each guide carries KanjiVG's component groups (`element`, `original`, `position`, `radical`, `part`, nesting) as stroke-index ranges (C6) | 04 | no | done (`de64416`) |
 | 06 | [06-demonstration-paths.md](06-demonstration-paths.md) | Each stroke carries a dense demonstration polyline (C7), format isolated in one encoder and one decoder; sizes measured; kanjivg chunk within budget | 05 | no | pending |
 | 07 | [07-stroke-endings.md](07-stroke-endings.md) | `strokeEnding(type)` maps every stroke type in the 80 guides to とめ・はね・はらい or flags it for review; coverage test; review list for the user | 03 | no | pending |
 | **Verification** | | | | | |

@@ -183,3 +183,12 @@ None. This step adds data that nothing renders (PD10), and the scoring inputs (`
 - [ ] Index row 05 set to `done` with the commit hash.
 
 ## 7. Execution record
+
+Engineer: sonnet. Run ahead of step 04 (deferred for the credits wording) on the orchestrator's go-ahead; step 04's files untouched. Commit `de64416`.
+
+- **Red:** #1708 (importer tests, 6 failed), #1711 (loader, `componentsAt`, content check: 10 failed). **Green:** `npm test` #1714 (1378 passed, was 1359), `npm run check` #1715, `kanjivg-import.mjs --check` #1716 (byte-identical), `npm run content:check` #1717, `npm run build` #1718 (the last run after #1717). `src/brush-pins.test.ts` unchanged.
+- **Sizes:** JSON 42,344 to 54,699 bytes. All `components` arrays: 8,761 bytes compact JSON, 1,113 bytes gzip on their own. `dist/assets/kanjivg-*.js` 33.15 kB (gzip 10.53) to 43.25 kB (gzip 11.96). Main chunk 247.92 to 249.08 kB (loader and content-check code). Left for step 06 under PD8 (80 kB / 25 kB gzip): 36.7 kB / 13.0 kB gzip.
+- **Deviation (test 9, census):** the task expected every stroke to be in a component whenever a guide has components. The data says otherwise: strokes sit directly under the root, outside any listed group, in 五 (1,2), 石 (0,1), 虫 (4,5), 年 (3,4), 本 (4) (0-based). The importer allows this (only listed groups must be non-empty and contiguous). The test pins the exact census instead: 138 components; no components in 一雨火月口山子糸耳車手十女小人水生夕川大田土日入木目力 (27, including 雨・土・水). Part C must treat "no component" as normal for a stroke.
+- **Importer details:** unknown `<g>` ids, a non-numeric `kvg:part`, an unbalanced tag, an empty or non-contiguous group, and a stroke index out of range all throw naming the kanji. `format()` prints a component on one line. `changes` and the README line now match. `StrokeGuide.components` is `readonly GuideComponent[]`; `makeGuide` fills `[]`.
+- **Content check:** `guideProblems()` reports a range outside the strokes, a child escaping its parent, and overlap without nesting.
+- **Browser QA:** none; nothing renders and the scoring inputs are unchanged (`--check`, unchanged pins).
