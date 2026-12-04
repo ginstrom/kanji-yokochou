@@ -3,7 +3,7 @@
 ## State
 
 - **Status.** Phase 2 Design, started 2026-12-04 by the coordinator after `stroke-guides` finished (the default order). Size: large (new shop, new scene, collection, save fields). Work on `main`.
-- **Next action.** Designer (opus), wait id `river-fishing-designer-1`, writes `docs/designs/river-fishing.md` with recommended answers to the open questions; then the user's design gate.
+- **Next action.** Design `c540953` ([docs/designs/river-fishing.md](../designs/river-fishing.md)) awaits the user's design gate: approve, and decide D1–D7 (§8; recommendations given). Then planner (opus).
 - **Status thread.** `C0CMCLX2G8G`, ts `"1796358567.872009"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796358567872009
 - **Scope, from the notes.**
   - A fishing shop is a second way to spend どんぐり. It sells a rod and bait (worms), and どんぐり also pay for rod upgrades that unlock rarer and bigger fish.
