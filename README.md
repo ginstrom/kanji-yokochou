@@ -62,13 +62,14 @@ Test mode stores its own walk and date offset. **テスト：9級の ちず** is
 
 ## Third-party data: KanjiVG
 
-The stroke-order guides for the 77 kanji other than 雨・土・水 are derived from [KanjiVG](https://kanjivg.tagaini.net/) release [`r20260714`](https://github.com/KanjiVG/kanjivg/releases/tag/r20260714) (commit `d95a97627fd9fe5b2c8d06ca81e38149609c0c1e`), © Ulrich Apel, licensed [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+The stroke-order guides for all 80 10級 kanji are derived from [KanjiVG](https://kanjivg.tagaini.net/) release [`r20260714`](https://github.com/KanjiVG/kanjivg/releases/tag/r20260714) (commit `d95a97627fd9fe5b2c8d06ca81e38149609c0c1e`), © Ulrich Apel, licensed [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 
 - `src/strokes/kanjivg-k10.json` is a derivative and is licensed CC BY-SA 3.0 as a whole (share-alike). Anyone who redistributes it must keep its notice. The game builds it into its own file, `dist/assets/kanjivg-*.js`.
-- Changes made: paths flattened to polylines on a 400-unit plane; stroke numbers repositioned; component groups kept as stroke-index ranges; no strokes added, removed or reordered.
+- Changes made (the same text as the `changes` field of the JSON): Paths flattened to polylines on a 400-unit plane (a scoring polyline of at most 8 points and a demonstration polyline within 0.5 units of the curve); stroke numbers repositioned; component groups kept as stroke-index ranges; no strokes added, removed or reordered.
+- Everything the game takes from KanjiVG is in that file: the stroke order and shapes (scoring polylines and demonstration paths), the stroke types, the stroke-number positions and the component groups.
 - The unchanged sources are in `vendor/kanjivg/`, with KanjiVG's `COPYING` and `SOURCE.md` (tag, commit, URLs, retrieval date and a SHA-256 for each file).
 - To reproduce: `node scripts/kanjivg-import.mjs --fetch`, then `npm run kanjivg:import`, then `node scripts/kanjivg-import.mjs --check`.
-- The game's code and the hand-made guides in `src/strokes/hand.ts` are not covered by that licence.
+- The game's code and the coaching overrides in `src/strokes/hand.ts` (hand-written hints for 雨・土・水, keyed by stroke) are project-owned and not covered by that licence.
 - In the game, the notice is under **手帳** → おもいで → **このゲームについて**, and on the 習字 wall (**字の 壁**) footer.
 
 ## Development

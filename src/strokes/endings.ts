@@ -5,7 +5,7 @@ import { guideFor } from "./index";
 // a final pie (P) or na (N) = はらい (㇌ HPWG ends in a hook, so it is はね), otherwise とめ. The shape names follow general CJK convention; Japanese school
 // handwriting sometimes ends a stroke differently (七's bend is written with a はね, 糸's bends are stops or short
 // sweeps). The types where that can happen are on `reviewTypes`, and `endingReviewList()` hands them to the user to decide
-// (plan PD9). Per-stroke corrections wait for the Part C design.
+// (plan PD9). Decided exceptions are per-stroke `endingOverrides`; the type mapping itself never changes for them.
 export type StrokeEnding = "tome" | "hane" | "harai";
 
 const endings: Record<StrokeEnding, Set<string>> = {
@@ -16,6 +16,10 @@ const endings: Record<StrokeEnding, Set<string>> = {
 // ㇟ ㇀ ㇛ ㇜ ㇁ are the planned set; ㇄ is added because 七's ㇄ is a stop here but a はね in school writing.
 const reviewTypes = new Set([..."㇟㇀㇛㇜㇁㇄"]);
 
+/** Decided per-stroke endings (0-based stroke) that differ from the type mapping. User, 2026-12-04: 七's 2nd stroke is a
+ *  はね (school convention) although KanjiVG's ㇄ has no hook. Every other review-list proposal was accepted as is. */
+export const endingOverrides: Partial<Record<Kanji10, Record<number, StrokeEnding>>> = { 七: { 1: "hane" } };
+
 const first = (type: string) => [...type][0] ?? "";
 
 /** The ending a KanjiVG kvg:type implies, by its first character; null when the type does not decide it alone. */
@@ -23,6 +27,14 @@ export function strokeEnding(type: string): StrokeEnding | null {
   const c = first(type);
   for (const ending of ["tome", "hane", "harai"] as const) if (endings[ending].has(c)) return ending;
   return null;
+}
+
+/** The ending of one stroke of a registered guide: the decided override, else the type's; null when undecided. */
+export function endingFor(kanji: Kanji10, stroke: number): StrokeEnding | null {
+  const override = endingOverrides[kanji]?.[stroke];
+  if (override) return override;
+  const type = guideFor(kanji)?.types[stroke];
+  return type === undefined ? null : strokeEnding(type);
 }
 
 function needsReview(type: string): boolean {
@@ -36,7 +48,7 @@ function needsReview(type: string): boolean {
 export function endingReviewList(): { kanji: Kanji10; stroke: number; type: string; ending: StrokeEnding | null }[] {
   return kanji10.flatMap((kanji) =>
     (guideFor(kanji)?.types ?? []).flatMap((type, stroke) =>
-      needsReview(type) ? [{ kanji, stroke, type, ending: strokeEnding(type) }] : [],
+      needsReview(type) ? [{ kanji, stroke, type, ending: endingFor(kanji, stroke) }] : [],
     ),
   );
 }

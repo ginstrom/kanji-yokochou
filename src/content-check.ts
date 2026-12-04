@@ -175,6 +175,9 @@ export function contentProblems(data: ContentData = { items: shippedItems, trial
 
 const jitterAmount = 8;
 export const jitterSeed = 20260307;
+// Since stroke-guides step 03 the guide is also the scoring reference (there is no hand-made guide to compare it with), so
+// writing a guide's own strokes against itself scores 100 by construction and this check can no longer fail. It stays as
+// a cheap tripwire for the scorer itself (a regression there would break it first), not as a check on the data.
 const selfScore = 96;
 const jitterScore = 50;
 /** Reversed strokes count as "differently shaped" when some stroke error against the original is at least this. */

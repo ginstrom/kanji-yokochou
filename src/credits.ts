@@ -19,7 +19,8 @@ export const creditsCopy = {
   row: "このゲームについて",
   heading: "このゲームについて",
   subheading: `${ruby("書", "か")}き${ruby("順", "じゅん")}の データ`,
-  body: `${ruby("雨", "あめ")}・${ruby("土", "つち")}・${ruby("水", "みず")} ${ruby("以外", "いがい")}の 77${ruby("字", "じ")}の ${ruby("書", "か")}き${ruby("順", "じゅん")}は、KanjiVG を もとに しています。`,
+  // stroke-guides PD6: all 80 guides come from KanjiVG, so the body names no kanji and no count.
+  body: `この ゲームの ${ruby("書", "か")}き${ruby("順", "じゅん")}は、KanjiVG を もとに しています。`,
   changes: `このゲームで ${ruby("使", "つか")}う ${ruby("形", "かたち")}に ${ruby("直", "なお")}して あります（${ruby("線", "せん")}の ${ruby("数", "かず")}と ${ruby("順番", "じゅんばん")}は ${ruby("変", "か")}えて いません）。`,
   pageLink: "KanjiVG のページ ›",
   licenceLink: "ライセンス ›",

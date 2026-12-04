@@ -2,7 +2,7 @@ import source from "./endings.ts?raw";
 import log from "../../docs/implementation-plans/stroke-guides/log.md?raw";
 import { describe, expect, it } from "vitest";
 import { kanji10 } from "../curriculum";
-import { endingReviewList, strokeEnding } from "./endings";
+import { endingFor, endingOverrides, endingReviewList, strokeEnding } from "./endings";
 import { guideFor, guidedKanji } from "./index";
 
 const tome = [..."㇐㇑㇔㇕㇄㇗㇛㇜㇅"];
@@ -30,6 +30,31 @@ describe("strokeEnding", () => {
     expect(strokeEnding("")).toBeNull();
     expect(strokeEnding("x")).toBeNull();
     expect(strokeEnding("㇣")).toBeNull();
+  });
+});
+
+describe("endingFor (per-stroke decisions over the type mapping)", () => {
+  it("overrides only 七's 2nd stroke (user, 2026-12-04: school writes a hane)", () => {
+    expect(endingOverrides).toEqual({ 七: { 1: "hane" } });
+    expect(strokeEnding("㇄")).toBe("tome");
+    expect(endingFor("七", 1)).toBe("hane");
+  });
+
+  it("falls back to the type mapping everywhere else", () => {
+    expect(endingFor("七", 0)).toBe("tome");
+    expect(endingFor("山", 1)).toBe("tome");
+    expect(endingFor("出", 3)).toBe("tome");
+    expect(endingFor("七", 9)).toBeNull();
+  });
+
+  it("every override names a real stroke of a registered guide, and differs from the type mapping", () => {
+    for (const [kanji, byStroke] of Object.entries(endingOverrides)) {
+      for (const [stroke, ending] of Object.entries(byStroke)) {
+        const type = guideFor(kanji as never)!.types[Number(stroke)];
+        expect(type, `${kanji} ${stroke}`).toBeDefined();
+        expect(ending, `${kanji} ${stroke}`).not.toBe(strokeEnding(type));
+      }
+    }
   });
 });
 
@@ -65,11 +90,11 @@ describe("endingReviewList", () => {
   });
 
   it("proposes the ending in each entry, null when the type does not decide", () => {
-    for (const e of list) expect(e.ending).toBe(strokeEnding(e.type));
+    for (const e of list) expect(e.ending).toBe(endingFor(e.kanji, e.stroke));
   });
 
-  it("lists 七's bend (KanjiVG ㇄) with the proposed tome", () => {
-    expect(listed("七", 1)).toEqual({ kanji: "七", stroke: 1, type: "㇄", ending: "tome" });
+  it("lists 七's bend (KanjiVG ㇄) with the decided hane, not the type's tome", () => {
+    expect(listed("七", 1)).toEqual({ kanji: "七", stroke: 1, type: "㇄", ending: "hane" });
   });
 });
 

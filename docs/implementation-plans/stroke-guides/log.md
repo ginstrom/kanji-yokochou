@@ -166,7 +166,7 @@ In 山 and 出 the corner is a real stop and the proposal とめ is right. 七 i
 
 | Kanji | Stroke | Which stroke | KanjiVG type | Proposed | What school (書写) usually teaches | Why it is doubtful |
 | --- | --- | --- | --- | --- | --- | --- |
-| 七 | 2画目 | the second stroke: it goes down, bends right and ends | ㇄ | とめ | probably はね | High. KanjiVG has no hook here, but in school 七 this stroke ends with a はね. Proposed とめ is probably wrong; consider はね. |
+| 七 | 2画目 | the second stroke: it goes down, bends right and ends | ㇄ | はね | probably はね | High. KanjiVG has no hook here, but in school 七 this stroke ends with a はね. Decided by the user, 2026-12-04: はね (the type mapping proposed とめ), as a per-stroke override in `src/strokes/endings.ts`. |
 | 山 | 2画目 | the bottom stroke: down, then right along the base | ㇄a | とめ | とめ | Low. A real stop; accept. |
 | 出 | 2画目 | the upper 山's bottom stroke: down, then right | ㇄a | とめ | とめ | Low. A real stop; accept. |
 | 出 | 4画目 | the lower 山's bottom stroke: down, then right | ㇄a | とめ | とめ | Low. A real stop; accept. |
@@ -199,3 +199,4 @@ Counts: 400 strokes in the 80 guides; 376 decided by type alone; 24 on the revie
 - Step 07: done (code `afc08da`); engineer sonnet. Review round 1 fixes (`351d751`): 花7 row added, table regrouped with plain-language columns and checked by test against `endingReviewList()`, ㇌ now はね (#1768-1770).
 - Step 06 review: clean in round 1, engineer sonnet, reviewer sonnet (#1746–1751; independent fidelity measure 1.0004 max). N1 (pin worst fidelity value) and N2 (format touches more files than planned) accepted; N3 README "Changes made" line goes to step 04.
 - Step 07 outcome: done. Engineer sonnet, reviewer sonnet; changes needed in round 1 (B1 missing 花7 row, B2 table unreadable for the user; fixed in `351d751`), clean in round 2 (#1771–1772). Round 2 wording notes applied by the orchestrator: group C (耳5, 虫5) now Medium, 女1 and 気6 descriptions.
+- Step 04: done (code `CODEHASH`); engineer sonnet. Part A is ready for the coordinator to merge. Credits body 「この ゲームの 書き順は、KanjiVG を もとに しています。」; 七 2画目 decided はね (override); Part A browser check 156/156 on Chromium and WebKit (#1791).

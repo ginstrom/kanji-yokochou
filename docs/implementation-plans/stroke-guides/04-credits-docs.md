@@ -120,3 +120,14 @@ Cases:
 - [ ] Index row 04 set to `done` with the commit hash, and a line added to [log.md](log.md) saying Part A is ready for the coordinator to merge.
 
 ## 7. Execution record
+
+Engineer (sonnet), 2026-12-04. Code commit: see the index row.
+
+- Credits body is exactly the PD6 text (user-approved wording, no longer only provisional copy). `src/credits.test.ts` red on the old body (runlog #1775), green after (#1776).
+- README "Third-party data" now says all 80 guides; the `hand.ts` sentence says coaching overrides. The "Changes made" bullet is the JSON `changes` text verbatim (step 06 review N3), plus a line listing everything taken from KanjiVG (order and shapes, scoring polylines and demonstration paths, types, number positions, component groups). `docs/assets.md` carries the same text and list.
+- `src/main.ts` comment reworded; masking unchanged.
+- Follow-up decisions: (a) stroke endings: all proposals accepted except 七 2画目 = はね, as `endingOverrides` plus `endingFor(kanji, stroke)` in `src/strokes/endings.ts` (the type mapping is unchanged; `endingReviewList()` reports the decided ending). Tests added; the review-table row in `log.md` shows the decision (the table test compares the Proposed column with the decided ending, so the cell reads はね and the decision is in the last column). (b) Step 03 review N3: comment at `selfScore` in `src/content-check.ts`.
+- Verification: `npm test` 1403 passed (#1783), `check` (#1784), `build` (#1785), `content:check` (#1786), `kanjivg-import --check` (#1787) all exit 0. `content:release-check` exit 1 (#1782): 80 guides unapproved, served 12 listed first, 68 unserved.
+- Browser QA: `.git/orchestrator/strokes-step04-qa.mjs` (preview on 4183, stopped afterwards), run #1791: 156/156 passed on Pixel 7 Chromium and iPhone 13 WebKit (WebKit preflight passed), 390x844 and 320x568. Credits from 手帳 and the wall (furigana on and off: body text, no 以外/77, every `rt` aria-hidden and hidden when off, two links, no horizontal scroll); trial 雨 order item (8 number buttons, model painted) and write item peek painted; 習字 desk 雨・土・水 model order clears, 水 stroke 1 shifted 60 units shows 「真ん中を 下へ。終わりで、左に はねよう。」; no page errors. An earlier run (#1789/#1790) failed only because the script tested `visibility` instead of `display:none` for hidden ruby; script fixed, not the game. Screenshots: `.git/orchestrator/reports/stroke-guides/04-qa/` (summary `04-summary.json`).
+- Stale mentions found, not edited (historical): `docs/designs/kanken10-first-route-content.md` lines 109-110 ("77 characters").
+- `.git/orchestrator/model-regressions.mjs` is untracked tooling on main, not touched; it can be retired by the coordinator.
