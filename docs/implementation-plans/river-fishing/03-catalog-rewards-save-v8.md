@@ -296,3 +296,8 @@ Final checks after the commit (state with no `+` suffix) are listed in the engin
 
 **For later steps.** `buy(p, id, "tackle")` and `buyCheck` are ready for step 05's rows (`canBuy` takes no shop yet; C7 adds it). `takeBait` and `baitCount` default to worms. Grant specs `quest:river-tier1` / `quest:river-all` exist for step 04's `cast`. `places` includes `"river"` with empty switch cases and no pin, for step 06 to fill.
 
+**Review round 1** (opus reviewer, clean at `0c8b664`; reviewer runs #1906 `npm test` 1504 passed, #1907 `npm run check`, #1908 `npm run content:check`). No findings to fix. Two nits deferred:
+
+- (a) `sanitize` does not clamp `inventory.bait` counts above `rates.baitCap`, so a hand-edited save can load 25 worms, though the `Inventory.bait` comment (`catalog.ts:48`) says counts never exceed the cap. No game action can exceed it (`addItem` clamps, `buyCheck` reports `full`).
+- (b) The browser QA used port 4173 while the user's own preview server (PID 74121) also listens there. Later steps must use a different port (index.md Shared constraints, Browser checks).
+
