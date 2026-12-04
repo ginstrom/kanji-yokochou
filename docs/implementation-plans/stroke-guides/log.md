@@ -278,6 +278,8 @@ Summary: self 100 for all 80. Gate jitter min 80, median 89. Lowest of 20 extra 
 - The user's stroke-order review of all 80 guides into `approvedGuides` (M2).
 - The user's review of `endingReviewList` (the step 07 table above; only 七 is decided).
 - Drawing the お手本 from `demo` (optional; not asked for).
+- Size check float boundary (step 03 review N2): `minExtent` is `400*0.28` = 112.00000000000001, so an ink exactly 112 units tall is rejected for every kanji, as before this feature.
+- The content check's self-score branch can no longer fail (step 03 review N3); a later scorer pass should drop or replace it.
 
 ### Housekeeping
 

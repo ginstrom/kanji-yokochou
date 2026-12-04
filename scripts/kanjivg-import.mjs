@@ -28,7 +28,7 @@ const licenceSentence = "This work is distributed under the conditions of the Cr
 const website = "http://kanjivg.tagaini.net";
 /** The notice asks users to state their use of KanjiVG and link to its website; the rest is the SVG header's own lines. */
 const attribution = `KanjiVG (${website}). ${copyrightLine} ${licenceSentence} ${licenseUrl}`;
-const changes = "Paths flattened to polylines on a 400-unit plane (a scoring polyline of at most 8 points and a demonstration polyline within 0.5 units of the curve); stroke numbers repositioned; component groups kept as stroke-index ranges; no strokes added, removed or reordered.";
+const changes = "Paths flattened to polylines on a 400-unit plane (a scoring polyline of at most 8 points and a demonstration polyline within 1 unit of the curve, after simplification and rounding to whole units); stroke numbers repositioned; component groups kept as stroke-index ranges; no strokes added, removed or reordered.";
 const extraFiles = ["COPYING", "README.md"];
 
 // --- Conversion constants (one place) ---------------------------------------------------------------------------------

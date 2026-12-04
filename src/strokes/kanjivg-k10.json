@@ -4,7 +4,7 @@
   "commit": "d95a97627fd9fe5b2c8d06ca81e38149609c0c1e",
   "license": "CC BY-SA 3.0",
   "attribution": "KanjiVG (http://kanjivg.tagaini.net). Copyright (C) 2009/2010/2011 Ulrich Apel. This work is distributed under the conditions of the Creative Commons Attribution-Share Alike 3.0 Licence. https://creativecommons.org/licenses/by-sa/3.0/",
-  "changes": "Paths flattened to polylines on a 400-unit plane (a scoring polyline of at most 8 points and a demonstration polyline within 0.5 units of the curve); stroke numbers repositioned; component groups kept as stroke-index ranges; no strokes added, removed or reordered.",
+  "changes": "Paths flattened to polylines on a 400-unit plane (a scoring polyline of at most 8 points and a demonstration polyline within 1 unit of the curve, after simplification and rounding to whole units); stroke numbers repositioned; component groups kept as stroke-index ranges; no strokes added, removed or reordered.",
   "demo": {
     "format": "polyline",
     "tolerance": 0.5

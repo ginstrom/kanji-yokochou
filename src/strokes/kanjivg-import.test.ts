@@ -369,7 +369,9 @@ describe("demonstration paths (stroke guides step 06, C7)", () => {
         expect(gap, `${kanji}`).toBeLessThanOrEqual(1.2);
       });
     }
-    expect(worst).toBeGreaterThan(0);
+    // Pinned to the measured worst (竹, stroke 1: 1.0004); the licence `changes` text says "within 1 unit".
+    expect(worst).toBeGreaterThan(0.99);
+    expect(worst).toBeLessThanOrEqual(1.01);
   });
 
   it("leaves the scoring flattening at 16 segments per cubic", () => {
