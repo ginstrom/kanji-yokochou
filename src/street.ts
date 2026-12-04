@@ -1,3 +1,4 @@
+import { assertNever } from "./assert-never";
 import { atLeast } from "./chapters";
 import type { GradeId } from "./chapters";
 import type { Garden } from "./garden";
@@ -28,8 +29,12 @@ export function canVisit(place: Place, progress: Progress, chapter: GradeId): bo
       return atLeast(chapter, "9");
     case "trial":
       return isStreetOpen(progress.garden) && (!!progress.trial || !progress.badges["collar-10"] || !!progress.errand);
-    default:
+    case "park":
+    case "paint":
+    case "brush":
       return isStreetOpen(progress.garden);
+    default:
+      return assertNever(place);
   }
 }
 

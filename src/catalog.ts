@@ -103,8 +103,9 @@ export const validMemories = (value: unknown): boolean => Array.isArray(value) &
   value.every((m) => isRecord(m) && typeof m.toy === "string" && safeInt(m.day));
 
 export type CatalogId = SeedId | ToolId | DecorationId | ToyId;
+export type ItemKind = "seed" | "tool" | "decoration" | "toy";
 export interface CatalogEntry {
-  id: CatalogId; kind: "seed" | "tool" | "decoration" | "toy"; name: string; art: string;
+  id: CatalogId; kind: ItemKind; name: string; art: string;
   stackable: boolean; unique: boolean; price: number | null; // name is ruby HTML (design A.4); price is どんぐり
 }
 

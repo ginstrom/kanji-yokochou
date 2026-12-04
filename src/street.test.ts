@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { newProgress } from "./progress";
+import { newProgress, places } from "./progress";
 import { canVisit, isStreetOpen, studioIsNew } from "./street";
+import { currentSaves } from "./test-support/fixtures/saves";
 import { openingGarden } from "./test-support/fixtures/gardens";
 
 describe("isStreetOpen (v5 opening)", () => {
@@ -45,5 +46,22 @@ describe("canVisit studio", () => {
     expect(canVisit("studio", p, "9")).toBe(true);
     expect(canVisit("studio", p, "8")).toBe(true);
     expect(canVisit("studio", p, "1")).toBe(true);
+  });
+});
+
+describe("canVisit for every place (characterization)", () => {
+  const fresh = { garden: true, park: false, paint: false, brush: false, pond: false, studio: false, review: true, trial: false };
+  const streetOpen = { garden: true, park: true, paint: true, brush: true, pond: false, studio: false, review: true, trial: true };
+
+  it("the tables cover every place", () => {
+    expect(Object.keys(fresh).sort()).toEqual([...places].sort());
+    expect(Object.keys(streetOpen).sort()).toEqual([...places].sort());
+  });
+
+  it.each(places)("%s on a fresh save and with the street open", (place) => {
+    expect(canVisit(place, currentSaves.fresh(), "10")).toBe(fresh[place]);
+    const open = currentSaves.garden("planted");
+    expect(isStreetOpen(open.garden)).toBe(true);
+    expect(canVisit(place, open, "10")).toBe(streetOpen[place]);
   });
 });

@@ -43,6 +43,7 @@ import { kanjivgHeader } from "./strokes";
 import { ruby } from "./scenes";
 import { canVisit, studioIsNew } from "./street";
 import { memoriesHtml } from "./toy-view";
+import { assertNever } from "./assert-never";
 import type { Discovery } from "./street";
 import { gradeLabel } from "./chapters";
 import type { GradeId } from "./chapters";
@@ -57,8 +58,12 @@ const pins = {
   park: { art: parkPin, label: ruby("公園", "こうえん") },
   pond: { art: pondPin, label: `${ruby("池", "いけ")}の ほとり` },
   studio: { art: studioPin, label: `ペンキ${ruby("工房", "こうぼう")}` },
-} as const;
+// review and trial are opened from elsewhere (the letter, the collar errand) and have no map pin; every other place needs one.
+} as const satisfies Record<Exclude<Place, "review" | "trial">, { art: string; label: string }>;
 type Pin = keyof typeof pins;
+
+/** The ruby HTML name of a place that has a map pin; the page title and the pin read the same words. */
+export const placeLabel = (place: Pin): string => pins[place].label;
 const pinIds = Object.keys(pins) as Pin[];
 
 /** `name` and `line` are static ruby HTML; the discovery button's `aria-label` uses `name` as bare kanji. */
@@ -230,6 +235,11 @@ export function mountNeighborhood(
       case "review":
         props = '<span class="scene-letter" aria-hidden="true"></span>';
         break;
+      case "brush":
+      case "trial":
+        break;
+      default:
+        return assertNever(place);
     }
     stage.dataset.place = place;
     stage.dataset.weather = rainy && place !== "studio" ? "rain" : "clear";

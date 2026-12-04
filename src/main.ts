@@ -15,7 +15,7 @@ import { recordSceneExposure } from "./learning";
 import { shuji } from "./minigames/shuji";
 import type { MinigameTarget } from "./minigames/types";
 import type { Kanji10 } from "./curriculum";
-import { mountNeighborhood } from "./neighborhood";
+import { mountNeighborhood, placeLabel } from "./neighborhood";
 import { atLeast, chapters, gradeLabel, noneOwned, previewChapters } from "./chapters";
 import type { GradeId } from "./chapters";
 import { renderMailbox, renderOrder, renderStudioDoor } from "./paint";
@@ -32,6 +32,7 @@ import type { Hint } from "./reading";
 import { pupName } from "./pup-name";
 import { colors, ruby, scenes } from "./scenes";
 import type { ChoiceAction, PaintColor, SceneId } from "./scenes";
+import { assertNever } from "./assert-never";
 import { canVisit, parkScene } from "./street";
 import { startErrand } from "./trial";
 import type { QuestTarget } from "./quests";
@@ -357,6 +358,8 @@ function activeScene(): SceneId | null {
     case "studio":
     case "trial":
       return null;
+    default:
+      return assertNever(progress.place);
   }
 }
 
@@ -521,16 +524,18 @@ function renderView(): void {
     case "park": actions.innerHTML = renderPark(id); break;
     case "paint": actions.innerHTML = renderPaint(id); break;
     case "pond":
-      title.innerHTML = `${ruby("池", "いけ")}の ほとり`;
+      title.innerHTML = placeLabel("pond");
       actions.innerHTML = `<p class="intro">ちゃぷん。${ruby("池", "いけ")}の ${ruby("葉", "は")}っぱが ゆれている。</p>`;
       break;
     case "studio":
-      title.innerHTML = `ペンキ${ruby("工房", "こうぼう")}`;
+      title.innerHTML = placeLabel("studio");
       actions.innerHTML = (progress.homeDoor === null
         ? `<p class="painter-line"><span class="painter-name">ペンキやさん</span>「${ruby("隣", "となり")}に ${ruby("引", "ひ")}っ${ruby("越", "こ")}して きたよ！ ${ruby("最初", "さいしょ")}の お${ruby("仕事", "しごと")}は、きみの ${ruby("家", "いえ")}の ${ruby("戸", "と")}だね。」</p>` : "")
         + renderStudioDoor(progress.homeDoor, progress.homeDoor !== null);
       break;
     case "review": actions.innerHTML = renderReview(); break;
+    case "brush": case "trial": break; // drawn by their own views above
+    default: return assertNever(progress.place);
   }
 }
 

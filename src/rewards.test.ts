@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { finishScene, isBehind, newProgress, readSave, saveUnlessBehind, storedAhead } from "./progress";
 import type { Progress } from "./progress";
-import { addSeeds, backPay, balance, buy, earn, grant, owns, place, placedAt, seedCount, shopOffers, spotOf, takeBackPayNote, takeSeed, unplace, unplacedDecorations } from "./rewards";
+import { addSeeds, backPay, balance, buy, earn, grant, owns, pickGrab, place, placedAt, seedCount, shopOffers, spotOf, takeBackPayNote, takeSeed, toyCount, unplace, unplacedDecorations } from "./rewards";
 import type { CatalogId } from "./catalog";
 import trialSource from "./trial.ts?raw";
 import { memoryStorage } from "./test-support/memory-storage";
@@ -788,5 +788,104 @@ describe("place and unplace (step 23)", () => {
     unplace(a, "scarecrow");
     expect(isBehind(a, stored)).toBe(false);
     expect(isBehind(stored, a)).toBe(false);
+  });
+});
+
+describe("one item of each kind, through grant and buy (characterization)", () => {
+  const rich = () => {
+    const a = p();
+    a.wallet.earned = 500;
+    return a;
+  };
+
+  it("grant: seeds stack", () => {
+    const a = p();
+    grant(a, "quest:paint", 1);
+    grant(a, "quest:sprout", 2);
+    grant(a, "story:first-packets", 3);
+    expect(a.inventory.seeds).toEqual({ "red-flower": 1, flower: 2, komatsuna: 2 });
+    expect(a.inventory.tools).toEqual([]);
+    expect(a.inventory.decorations).toEqual([]);
+  });
+
+  it("grant: a tool and a decoration are added once, into their own list", () => {
+    const a = p();
+    grant(a, "quest:first-harvest", 1);
+    grant(a, "badge:collar-10", 1);
+    expect(a.inventory.tools).toEqual(["trowel"]);
+    expect(a.inventory.decorations).toEqual(["lantern-hanamaru"]);
+    expect(a.inventory.seeds).toEqual({});
+  });
+
+  it("grant: a held tool or decoration is skipped while the grant is still recorded", () => {
+    const a = p();
+    a.inventory.tools.push("trowel");
+    a.inventory.decorations.push("lantern-hanamaru");
+    grant(a, "quest:first-harvest", 1);
+    grant(a, "badge:collar-10", 2);
+    expect(a.inventory.tools).toEqual(["trowel"]);
+    expect(a.inventory.decorations).toEqual(["lantern-hanamaru"]);
+    expect(a.grants).toEqual({ "quest:first-harvest": 1, "badge:collar-10": 2 });
+  });
+
+  it("grant: toys stack across days and touch neither tools nor decorations", () => {
+    const a = p();
+    const counts: Record<string, number> = {};
+    for (const day of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const toy = pickGrab(a, day)!;
+      counts[toy] = (counts[toy] ?? 0) + 1;
+      expect(toyCount(a, toy)).toBe(counts[toy]);
+    }
+    expect(a.inventory.toys).toEqual(counts);
+    expect(a.inventory.tools).toEqual([]);
+    expect(a.inventory.decorations).toEqual([]);
+    expect(a.wallet).toEqual(p().wallet);
+  });
+
+  it("buy: a seed stacks and charges its price each time", () => {
+    const a = rich();
+    expect(buy(a, "daikon")).toBe(true);
+    expect(buy(a, "daikon")).toBe(true);
+    expect(seedCount(a, "daikon")).toBe(2);
+    expect(a.wallet.spent).toBe(40);
+    expect(a.wallet.earned).toBe(500);
+    expect(a.grants).toEqual({});
+  });
+
+  it("buy: a tool goes to tools, once; a second purchase is refused and charges nothing", () => {
+    const a = rich();
+    expect(buy(a, "sprinkler")).toBe(true);
+    expect(a.inventory.tools).toEqual(["sprinkler"]);
+    expect(a.inventory.decorations).toEqual([]);
+    expect(a.wallet.spent).toBe(120);
+    const after = structuredClone(a);
+    expect(buy(a, "sprinkler")).toBe(false);
+    expect(a).toEqual(after);
+  });
+
+  it("buy: a decoration goes to decorations, once; a second purchase is refused and charges nothing", () => {
+    const a = rich();
+    expect(buy(a, "scarecrow")).toBe(true);
+    expect(a.inventory.decorations).toEqual(["scarecrow"]);
+    expect(a.inventory.tools).toEqual([]);
+    expect(a.wallet.spent).toBe(60);
+    const after = structuredClone(a);
+    expect(buy(a, "scarecrow")).toBe(false);
+    expect(a).toEqual(after);
+  });
+
+  it("buy: a decoration held through a grant is refused", () => {
+    const a = rich();
+    a.inventory.decorations.push("lantern");
+    const after = structuredClone(a);
+    expect(buy(a, "lantern")).toBe(false);
+    expect(a).toEqual(after);
+  });
+
+  it("buy: a toy, a trowel and the hanamaru lantern are never on offer, so nothing changes", () => {
+    const a = rich();
+    const before = structuredClone(a);
+    for (const id of ["sparkler", "bubbles", "pinwheel", "balloon", "trowel", "lantern-hanamaru"] as const) expect(buy(a, id)).toBe(false);
+    expect(a).toEqual(before);
   });
 });

@@ -3,6 +3,7 @@ import type { CatalogId, DecorationId, FrontSpot, GrantId, GrantSpec, SeedId, To
 import type { Kanji10, KanjiSkill } from "./curriculum";
 import type { Progress } from "./progress";
 import { practiceRanks } from "./ranks";
+import { assertNever } from "./assert-never";
 
 export type { FrontSpot } from "./catalog";
 export { grabPrize } from "./catalog";
@@ -29,17 +30,33 @@ export function owns(p: Progress, id: ToolId | DecorationId): boolean {
   return (p.inventory.tools as string[]).includes(id) || (p.inventory.decorations as string[]).includes(id);
 }
 
+/**
+ * The one place an item enters the inventory, by its catalog kind. Seeds and toys stack; a tool or decoration already
+ * held is never added twice. A new `ItemKind` fails to compile here until it says where it is stored.
+ */
+export function addItem(p: Progress, id: CatalogId, count: number): void {
+  const entry = catalog[id];
+  switch (entry.kind) {
+    case "seed":
+      addSeeds(p, id as SeedId, count);
+      return;
+    case "toy":
+      p.inventory.toys[id as ToyId] = toyCount(p, id as ToyId) + count;
+      return;
+    case "tool":
+      if (!owns(p, id as ToolId)) p.inventory.tools.push(id as ToolId);
+      return;
+    case "decoration":
+      if (!owns(p, id as DecorationId)) p.inventory.decorations.push(id as DecorationId);
+      return;
+    default:
+      return assertNever(entry.kind);
+  }
+}
+
 /** Adds a spec's items and どんぐり. Seeds stack; a tool or decoration already held is never added twice. */
 function give(p: Progress, spec: GrantSpec): void {
-  for (const { id: item, count } of spec.items) {
-    const entry = catalog[item];
-    if (entry.kind === "seed") addSeeds(p, item as SeedId, count);
-    else if (entry.kind === "toy") p.inventory.toys[item as ToyId] = toyCount(p, item as ToyId) + count;
-    else if (!owns(p, item as ToolId | DecorationId)) {
-      if (entry.kind === "tool") p.inventory.tools.push(item as ToolId);
-      else p.inventory.decorations.push(item as DecorationId);
-    }
-  }
+  for (const { id, count } of spec.items) addItem(p, id, count);
   if (spec.acorns > 0) p.wallet.earned += spec.acorns;
 }
 
@@ -140,11 +157,9 @@ export function buy(p: Progress, id: CatalogId): boolean {
   if (!shopOffers.includes(id)) return false;
   const entry = catalog[id];
   if (entry.price === null || balance(p) < entry.price) return false;
-  if (entry.kind !== "seed" && owns(p, id as ToolId | DecorationId)) return false;
+  if (entry.unique && owns(p, id as ToolId | DecorationId)) return false;
   p.wallet.spent += entry.price;
-  if (entry.kind === "seed") addSeeds(p, id as SeedId, 1);
-  else if (entry.kind === "tool") p.inventory.tools.push(id as ToolId);
-  else p.inventory.decorations.push(id as DecorationId);
+  addItem(p, id, 1);
   return true;
 }
 

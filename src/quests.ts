@@ -210,7 +210,7 @@ function gardenCare(p: Progress, day: number): Rule {
 function shop(p: Progress): Rule {
   if (!shopOpen(p.garden)) return null;
   if (p.wallet.spent > 0) return { state: "done" };
-  const unowned = shopOffers.filter((id) => catalog[id].kind === "seed" || !owns(p, id as ToolId | DecorationId));
+  const unowned = shopOffers.filter((id) => !catalog[id].unique || !owns(p, id as ToolId | DecorationId));
   return unowned.some((id) => balance(p) >= (catalog[id].price ?? Infinity)) ? { state: "new" } : null;
 }
 
