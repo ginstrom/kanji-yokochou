@@ -220,3 +220,9 @@ From HEAD `05695d7`; commit `River fishing 10: overall review fixes`. Runlog lab
 **Fix 3 (plan text).** index.md shared constraints, 06 (three places), 07 and 10 now put the action button above 川の ずかん and つり具屋 (design §4.2), not "at the bottom of the controls". Check: `grep -rn "bottom of the controls"` in the plan folder, 5 matches before and 0 after.
 
 **Checks.** #2127 `npm test` 1671 passed; #2128 `npm run check` exit 0. A flaky bite wait in case 4 (390, motion on, #2125) passed on rerun (#2126).
+
+**Browser QA after the fixes (committed build `1bc1326`, preview on 4174, runlog label `river-fishing overall engineer`).**
+- Chromium (Pixel 7): #2139 390x844 741/741; #2140 320x568 729/741. The 12 failures are all the new `fold` assertion at 320 x 568, 3 per combo: first arrival 689 (furigana on and off), angler and creatures arrival 619 on, 612 off. Every geometry, 準備中 and 下 check passes.
+- WebKit (iPhone 13), display awake, preflight before each combo: #2141 390x844 741/741. #2142 320x568 663/692: the 12 fold failures (first arrival 702 with furigana on, 689 off; angler and creatures 620 on, 612 off), plus mouse-misrouting failures in the last combo (furigana off, motion on) from case 5 on. Rerun of that combo #2144: 182/185, only its 3 fold failures. So WebKit agrees with Chromium: everything passes except the fold at 320 x 568.
+- Old-page check, WebKit: #2145 6/6 (7ca5f37 build served on 4175 from a temporary worktree, since removed).
+- Step 10 stays in progress: AC12's controls-above-the-fold goal fails at 320 x 568 (see Fix 2), and that needs a decision.
