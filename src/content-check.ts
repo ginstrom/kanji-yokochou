@@ -5,6 +5,7 @@ import { brushScore, plane, strokeErrors } from "./brush";
 import type { Ink } from "./brush";
 import { guideFor, guidedKanji, kanjivgHeader, kanjivgLoadProblems } from "./strokes";
 import { overrideProblems } from "./strokes/hand";
+import type { StrokeGuide } from "./strokes/types";
 import { isServed, servedKanji } from "./strokes/served";
 import { scenes } from "./scenes";
 
@@ -202,6 +203,28 @@ export function jittered(ink: Ink, seed: number): Ink {
  * reverse order (design §5.5). The KanjiVG provenance header is present and the data loaded cleanly. The coaching
  * overrides (strokes/hand.ts) match the registered guides' stroke counts and types.
  */
+/** Component ranges outside the strokes, a child that escapes its parent, and overlaps that are not nesting (C6). */
+function componentProblems({ strokes, components }: StrokeGuide): string[] {
+  const problems: string[] = [];
+  const ancestors = (i: number): number[] => {
+    const chain: number[] = [];
+    for (let at = components[i].parent; at !== null && at < i && !chain.includes(at); at = components[at].parent) chain.push(at);
+    return chain;
+  };
+  components.forEach((c, i) => {
+    if (c.from < 0 || c.to < c.from || c.to >= strokes.length) problems.push(`component ${i} (${c.from}-${c.to}) is outside the ${strokes.length} strokes`);
+    const parent = c.parent === null ? undefined : components[c.parent];
+    if (parent && (c.from < parent.from || c.to > parent.to)) problems.push(`component ${i} escapes its parent's strokes`);
+  });
+  for (let b = 1; b < components.length; b++) {
+    for (let a = 0; a < b; a++) {
+      const overlap = components[a].from <= components[b].to && components[b].from <= components[a].to;
+      if (overlap && !ancestors(b).includes(a)) problems.push(`components ${a} and ${b} overlap without nesting`);
+    }
+  }
+  return problems;
+}
+
 export function guideProblems(): string[] {
   const problems: string[] = [...kanjivgLoadProblems];
   for (const kanji of kanji10) if (!guideFor(kanji)) problems.push(`guide ${kanji}: no stroke guide`);
@@ -219,6 +242,7 @@ export function guideProblems(): string[] {
       Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x <= plane && y >= 0 && y <= plane));
     if (!onPlane) { fail(`has a point that is not an integer on the 0-${plane} plane`); continue; }
     if (!statuses.includes(guide.reviewStatus)) fail(`invalid reviewStatus ${String(guide.reviewStatus)}`);
+    for (const message of componentProblems(guide)) fail(message);
 
     const self = brushScore(kanji, strokes);
     if (self === null || self < selfScore) fail(`scores ${self ?? "null"} against itself (needs ${selfScore})`);

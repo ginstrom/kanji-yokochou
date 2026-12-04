@@ -1,7 +1,7 @@
 import type { Ink, StrokeGuide } from "../strokes/types";
 
 /**
- * A synthetic guide for tests (contract C2): `numbers` from the stroke starts, `types` all "", no turns, provisional.
+ * A synthetic guide for tests (contract C2): `numbers` from the stroke starts, `types` all "", no turns or components, provisional.
  * Every test that builds a `StrokeGuide` by hand goes through here, so a new field touches only this helper.
  */
 export function makeGuide(strokes: Ink, extra: Partial<StrokeGuide> = {}): StrokeGuide {
@@ -10,6 +10,7 @@ export function makeGuide(strokes: Ink, extra: Partial<StrokeGuide> = {}): Strok
     numbers: strokes.map((stroke) => ({ ...stroke[0] })),
     types: strokes.map(() => ""),
     turns: {},
+    components: [],
     reviewStatus: "provisional",
     ...extra,
   };

@@ -178,6 +178,20 @@ describe("guideProblems and unapprovedGuides", () => {
       expect(guideProblems()).toContain("override 水: has 4 entries, the guide has 3 strokes"));
   });
 
+  it("reports a component outside the strokes, a child that escapes its parent, and overlapping components that are not nested", () => {
+    const comp = (from: number, to: number, parent: number | null = null) =>
+      ({ element: null, original: null, position: null, radical: null, part: null, from, to, parent });
+    const run = (components: StrokeGuide["components"]) => {
+      let problems = "";
+      withGuides({ 三: guide(good.strokes, { components }) }, () => { problems = guideProblems().join("\n"); });
+      return problems;
+    };
+    expect(run([comp(0, 2), comp(0, 1, 0)])).toBe("");
+    expect(run([comp(0, 3)])).toMatch(/三: component 0 .*outside/);
+    expect(run([comp(0, 1), comp(1, 2, 0)])).toMatch(/三: component 1 .*escapes/);
+    expect(run([comp(0, 1), comp(1, 2)])).toMatch(/三: components 0 and 1 overlap/);
+  });
+
   it("flags a missing guide, so all 80 stay covered", () => {
     withGuides({ 森: null }, () => expect(guideProblems().join("\n")).toMatch(/森.*no stroke guide/));
   });

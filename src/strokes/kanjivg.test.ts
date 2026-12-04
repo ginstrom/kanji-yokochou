@@ -108,3 +108,56 @@ describe("mergeGuides (the registry's one merge point)", () => {
     expect(base.get("土")).toBe(derived.土);
   });
 });
+
+describe("component groups in the data file (stroke guides step 05, C6)", () => {
+  it("loads 森 with its groups, absent keys as null", () => {
+    const { guides } = readKanjivg(data, [], { strict: true });
+    expect(guides.森!.components).toEqual([
+      { element: "木", original: null, position: "top", radical: "general", part: null, from: 0, to: 3, parent: null },
+      { element: "林", original: null, position: "bottom", radical: null, part: null, from: 4, to: 11, parent: null },
+      { element: "木", original: null, position: null, radical: null, part: null, from: 4, to: 7, parent: 1 },
+      { element: "木", original: null, position: null, radical: null, part: null, from: 8, to: 11, parent: 1 },
+    ]);
+    expect(guides.一!.components).toEqual([]);
+  });
+
+  it("census: 138 components; 27 guides have none; five have strokes that sit directly under the root, outside any group", () => {
+    const { guides } = readKanjivg(data, [], { strict: true });
+    const none: string[] = [];
+    const uncovered: string[] = [];
+    let total = 0;
+    for (const [kanji, guide] of Object.entries(guides)) {
+      total += guide!.components.length;
+      if (guide!.components.length === 0) { none.push(kanji); continue; }
+      const bare = guide!.strokes.map((_, i) => i).filter((i) => !guide!.components.some((c) => c.from <= i && i <= c.to));
+      if (bare.length) uncovered.push(`${kanji}:${bare.join(",")}`);
+    }
+    expect(total).toBe(138);
+    expect(none.join("")).toBe("一雨火月口山子糸耳車手十女小人水生夕川大田土日入木目力");
+    expect(uncovered).toEqual(["五:1,2", "石:0,1", "虫:4,5", "年:3,4", "本:4"]);
+  });
+
+  const doctor = (change: (components: Record<string, unknown>[]) => void, kanji = "森") => {
+    const bad = copy();
+    change(bad.guides[kanji].components as Record<string, unknown>[]);
+    return bad;
+  };
+  it.each([
+    ["a range past the last stroke", (c: Record<string, unknown>[]) => { c[0].to = 12; }],
+    ["a child outside its parent", (c: Record<string, unknown>[]) => { c[2].from = 0; }],
+    ["a parent that is not before the child", (c: Record<string, unknown>[]) => { c[1].parent = 3; }],
+    ["a non-integer part", (c: Record<string, unknown>[]) => { c[0].part = 1.5; }],
+    ["an empty element", (c: Record<string, unknown>[]) => { c[0].element = ""; }],
+    ["an unknown key", (c: Record<string, unknown>[]) => { c[0].phon = "x"; }],
+  ])("strict mode rejects %s; lenient skips the guide", (_name, change) => {
+    const bad = doctor(change);
+    expect(() => readKanjivg(bad, [], { strict: true })).toThrow(/森.*component/);
+    expect(readKanjivg(bad, []).guides.森).toBeUndefined();
+  });
+
+  it("rejects a guide without components", () => {
+    const bad = copy();
+    delete bad.guides.森.components;
+    expect(() => readKanjivg(bad, [], { strict: true })).toThrow(/森.*component/);
+  });
+});

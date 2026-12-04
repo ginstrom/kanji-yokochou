@@ -273,3 +273,55 @@ describe("the committed conversion", () => {
     expect(y).toBeLessThan(110);
   });
 });
+
+describe("component groups (stroke guides step 05, C6)", () => {
+  const components = (kanji: string) => convertSvg(read(vendorFile(kanji)), kanji, ledger[kanji as keyof typeof ledger].strokes).components;
+
+  it("keeps 森 as 木 (top) plus 林 (bottom) = 木 木, with nesting", () => {
+    expect(components("森")).toEqual([
+      { element: "木", position: "top", radical: "general", from: 0, to: 3, parent: null },
+      { element: "林", position: "bottom", from: 4, to: 11, parent: null },
+      { element: "木", from: 4, to: 7, parent: 1 },
+      { element: "木", from: 8, to: 11, parent: 1 },
+    ]);
+  });
+
+  it("keeps the parts of a split element as separate components with their own ranges", () => {
+    const four = components("四").filter((c) => c.element === "囗");
+    expect(four).toHaveLength(2);
+    expect(four.map((c) => c.part)).toEqual([1, 2]);
+    expect(four.every((c) => c.position === "kamae" && c.radical === "general")).toBe(true);
+    expect(four[0].to).toBeLessThan(four[1].from);
+    for (const kanji of ["五", "年"]) {
+      expect(components(kanji).filter((c) => c.part !== undefined).map((c) => c.part).sort()).toEqual([1, 2]);
+    }
+  });
+
+  it("lists a position-only group without an element, and drops phon", () => {
+    expect(components("三").some((c) => c.position === "bottom" && !("element" in c))).toBe(true);
+    const phonOnly = components("円").find((c) => !("element" in c) && !("position" in c));
+    expect(phonOnly).toBeDefined();
+    expect(JSON.stringify(components("円"))).not.toMatch(/phon|員/);
+  });
+
+  it("gives a kanji with no groups an empty list", () => {
+    expect(components("一")).toEqual([]);
+  });
+
+  describe("structural failures", () => {
+    const svg = read(vendorFile("森"));
+    const mori = (text: string) => () => convertSvg(text, "森", 12);
+    it("rejects an empty group, naming it", () => {
+      expect(mori(svg.replace('<g id="kvg:068ee-g2"', '<g id="kvg:068ee-g9"></g>\n<g id="kvg:068ee-g2"'))).toThrow(/森.*g9/);
+    });
+    it("rejects a group whose strokes are not contiguous", () => {
+      // Pull stroke 5's path out of its group (g3) and put it after the group, so g3 spans a gap.
+      const path = svg.match(/\t*<path id="kvg:068ee-s5"[^>]*\/>\n/)![0];
+      const moved = svg.replace(path, "").replace(/(<path id="kvg:068ee-s6"[^>]*\/>\n)/, `$1${path}`);
+      expect(mori(moved)).toThrow(/森/);
+    });
+    it("rejects an unbalanced closing tag", () => {
+      expect(mori(svg.replace('<g id="kvg:068ee-g2"', "</g>\n<g id=\"kvg:068ee-g2\""))).toThrow(/森/);
+    });
+  });
+});

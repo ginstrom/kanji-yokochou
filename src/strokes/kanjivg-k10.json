@@ -4,7 +4,7 @@
   "commit": "d95a97627fd9fe5b2c8d06ca81e38149609c0c1e",
   "license": "CC BY-SA 3.0",
   "attribution": "KanjiVG (http://kanjivg.tagaini.net). Copyright (C) 2009/2010/2011 Ulrich Apel. This work is distributed under the conditions of the Creative Commons Attribution-Share Alike 3.0 Licence. https://creativecommons.org/licenses/by-sa/3.0/",
-  "changes": "Paths flattened to polylines on a 400-unit plane; stroke numbers repositioned; no strokes added, removed or reordered.",
+  "changes": "Paths flattened to polylines on a 400-unit plane; stroke numbers repositioned; component groups kept as stroke-index ranges; no strokes added, removed or reordered.",
   "guides": {
     "一": {
       "strokes": [
@@ -13,6 +13,7 @@
       "numbers": [[59,199]],
       "types": ["㇐"],
       "turns": {},
+      "components": [],
       "reviewStatus": "provisional"
     },
     "右": {
@@ -28,6 +29,10 @@
       "turns": {
         "3": 2
       },
+      "components": [
+        {"element":"丆","from":0,"to":1,"parent":null},
+        {"element":"口","radical":"general","from":2,"to":4,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "雨": {
@@ -46,6 +51,7 @@
       "turns": {
         "2": 2
       },
+      "components": [],
       "reviewStatus": "provisional"
     },
     "円": {
@@ -60,6 +66,10 @@
       "turns": {
         "1": 2
       },
+      "components": [
+        {"element":"冂","radical":"general","from":0,"to":1,"parent":null},
+        {"from":2,"to":3,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "王": {
@@ -72,6 +82,9 @@
       "numbers": [[106,109],[175,136],[106,202],[60,303]],
       "types": ["㇐","㇑a","㇐","㇐"],
       "turns": {},
+      "components": [
+        {"element":"王","original":"玉","radical":"general","from":0,"to":3,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "音": {
@@ -91,6 +104,12 @@
       "turns": {
         "6": 3
       },
+      "components": [
+        {"element":"立","position":"top","from":0,"to":4,"parent":null},
+        {"element":"亠","position":"top","from":0,"to":1,"parent":0},
+        {"position":"bottom","from":2,"to":4,"parent":0},
+        {"element":"日","position":"bottom","from":5,"to":8,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "下": {
@@ -102,6 +121,10 @@
       "numbers": [[66,111],[178,140],[222,137]],
       "types": ["㇐","㇑","㇔"],
       "turns": {},
+      "components": [
+        {"element":"一","radical":"general","from":0,"to":0,"parent":null},
+        {"element":"卜","from":1,"to":2,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "火": {
@@ -114,6 +137,7 @@
       "numbers": [[94,138],[256,122],[164,88],[202,235]],
       "types": ["㇔","㇒","㇒","㇏"],
       "turns": {},
+      "components": [],
       "reviewStatus": "provisional"
     },
     "花": {
@@ -131,6 +155,12 @@
       "turns": {
         "6": 3
       },
+      "components": [
+        {"element":"艹","original":"艸","position":"top","radical":"general","from":0,"to":2,"parent":null},
+        {"element":"化","position":"bottom","from":3,"to":6,"parent":null},
+        {"element":"亻","original":"人","from":3,"to":4,"parent":1},
+        {"element":"匕","from":5,"to":6,"parent":1}
+      ],
       "reviewStatus": "provisional"
     },
     "貝": {
@@ -148,6 +178,10 @@
       "turns": {
         "1": 3
       },
+      "components": [
+        {"element":"目","position":"top","from":0,"to":4,"parent":null},
+        {"element":"八","position":"bottom","from":5,"to":6,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "学": {
@@ -168,6 +202,12 @@
         "5": 3,
         "6": 5
       },
+      "components": [
+        {"position":"top","from":0,"to":4,"parent":null},
+        {"element":"⺍","original":"つ","from":0,"to":2,"parent":0},
+        {"element":"冖","from":3,"to":4,"parent":0},
+        {"element":"子","position":"bottom","radical":"general","from":5,"to":7,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "気": {
@@ -184,6 +224,12 @@
       "turns": {
         "3": 2
       },
+      "components": [
+        {"element":"气","position":"kamae","radical":"general","from":0,"to":3,"parent":null},
+        {"element":"𠂉","from":0,"to":1,"parent":0},
+        {"element":"乂","from":4,"to":5,"parent":null},
+        {"element":"丿","from":4,"to":4,"parent":2}
+      ],
       "reviewStatus": "provisional"
     },
     "九": {
@@ -196,6 +242,10 @@
       "turns": {
         "1": 1
       },
+      "components": [
+        {"element":"丿","radical":"nelson","from":0,"to":0,"parent":null},
+        {"element":"乙","radical":"tradit","from":1,"to":1,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "休": {
@@ -210,6 +260,10 @@
       "numbers": [[119,91],[105,211],[155,150],[194,88],[189,186],[253,183]],
       "types": ["㇒","㇑","㇐","㇑","㇒","㇏"],
       "turns": {},
+      "components": [
+        {"element":"亻","original":"人","position":"left","radical":"general","from":0,"to":1,"parent":null},
+        {"element":"木","position":"right","from":2,"to":5,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "玉": {
@@ -223,6 +277,10 @@
       "numbers": [[108,116],[175,144],[105,207],[68,301],[228,228]],
       "types": ["㇐","㇑a","㇐","㇐","㇔"],
       "turns": {},
+      "components": [
+        {"element":"王","original":"玉","from":0,"to":3,"parent":null},
+        {"element":"丶","from":4,"to":4,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "金": {
@@ -239,6 +297,11 @@
       "numbers": [[169,84],[217,108],[166,169],[108,234],[206,200],[113,267],[267,256],[77,318]],
       "types": ["㇒","㇏","㇐","㇐","㇑a","㇔","㇒","㇐"],
       "turns": {},
+      "components": [
+        {"position":"top","from":0,"to":1,"parent":null},
+        {"position":"bottom","from":2,"to":7,"parent":null},
+        {"from":2,"to":3,"parent":1}
+      ],
       "reviewStatus": "provisional"
     },
     "空": {
@@ -258,6 +321,13 @@
         "2": 4,
         "4": 3
       },
+      "components": [
+        {"element":"穴","position":"top","radical":"general","from":0,"to":4,"parent":null},
+        {"element":"宀","from":0,"to":2,"parent":0},
+        {"element":"冖","from":1,"to":2,"parent":1},
+        {"element":"八","from":3,"to":4,"parent":0},
+        {"element":"工","position":"bottom","from":5,"to":7,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "月": {
@@ -272,6 +342,7 @@
       "turns": {
         "1": 2
       },
+      "components": [],
       "reviewStatus": "provisional"
     },
     "犬": {
@@ -284,6 +355,10 @@
       "numbers": [[80,180],[159,91],[222,203],[217,102]],
       "types": ["㇐","㇒","㇏","㇔"],
       "turns": {},
+      "components": [
+        {"element":"大","from":0,"to":2,"parent":null},
+        {"element":"丶","from":3,"to":3,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "見": {
@@ -302,6 +377,10 @@
         "1": 2,
         "6": 3
       },
+      "components": [
+        {"element":"目","position":"top","from":0,"to":4,"parent":null},
+        {"element":"儿","position":"bottom","from":5,"to":6,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "五": {
@@ -316,6 +395,11 @@
       "turns": {
         "2": 4
       },
+      "components": [
+        {"element":"二","radical":"tradit","part":1,"from":0,"to":0,"parent":null},
+        {"element":"一","radical":"nelson","from":0,"to":0,"parent":0},
+        {"element":"二","radical":"tradit","part":2,"from":3,"to":3,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "口": {
@@ -329,6 +413,7 @@
       "turns": {
         "1": 3
       },
+      "components": [],
       "reviewStatus": "provisional"
     },
     "校": {
@@ -347,6 +432,12 @@
       "numbers": [[63,164],[100,94],[102,194],[147,186],[211,82],[180,127],[189,164],[245,161],[248,189],[220,211]],
       "types": ["㇐","㇑","㇒","㇔/㇏","㇑a","㇐","㇒","㇔","㇒","㇏"],
       "turns": {},
+      "components": [
+        {"element":"木","position":"left","radical":"general","from":0,"to":3,"parent":null},
+        {"element":"交","position":"right","from":4,"to":9,"parent":null},
+        {"element":"亠","from":4,"to":5,"parent":1},
+        {"element":"父","from":6,"to":9,"parent":1}
+      ],
       "reviewStatus": "provisional"
     },
     "左": {
@@ -360,6 +451,10 @@
       "numbers": [[77,161],[172,85],[175,220],[192,256],[127,297]],
       "types": ["㇐","㇒","㇐","㇑a","㇐"],
       "turns": {},
+      "components": [
+        {"position":"kamae","from":0,"to":1,"parent":null},
+        {"element":"工","radical":"general","from":2,"to":4,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "三": {
@@ -371,6 +466,12 @@
       "numbers": [[98,120],[100,207],[58,304]],
       "types": ["㇐","㇐","㇐"],
       "turns": {},
+      "components": [
+        {"element":"一","position":"top","radical":"general","from":0,"to":0,"parent":null},
+        {"position":"bottom","from":1,"to":2,"parent":null},
+        {"element":"一","from":1,"to":1,"parent":1},
+        {"element":"一","from":2,"to":2,"parent":1}
+      ],
       "reviewStatus": "provisional"
     },
     "山": {
@@ -384,6 +485,7 @@
       "turns": {
         "1": 4
       },
+      "components": [],
       "reviewStatus": "provisional"
     },
     "子": {
@@ -398,6 +500,7 @@
         "0": 3,
         "1": 5
       },
+      "components": [],
       "reviewStatus": "provisional"
     },
     "四": {
@@ -414,6 +517,12 @@
         "1": 3,
         "3": 3
       },
+      "components": [
+        {"element":"囗","position":"kamae","radical":"general","part":1,"from":0,"to":1,"parent":null},
+        {"element":"儿","original":"八","from":2,"to":3,"parent":null},
+        {"element":"丿","from":2,"to":2,"parent":1},
+        {"element":"囗","position":"kamae","radical":"general","part":2,"from":4,"to":4,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "糸": {
@@ -431,6 +540,7 @@
         "0": 5,
         "1": 5
       },
+      "components": [],
       "reviewStatus": "provisional"
     },
     "字": {
@@ -449,6 +559,11 @@
         "3": 4,
         "4": 5
       },
+      "components": [
+        {"element":"宀","position":"top","radical":"nelson","from":0,"to":2,"parent":null},
+        {"element":"冖","from":1,"to":2,"parent":0},
+        {"element":"子","position":"bottom","radical":"tradit","from":3,"to":5,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "耳": {
@@ -463,6 +578,7 @@
       "numbers": [[82,108],[130,133],[169,136],[169,182],[71,262],[228,119]],
       "types": ["㇐","㇑a","㇐a","㇐a","㇀","㇑"],
       "turns": {},
+      "components": [],
       "reviewStatus": "provisional"
     },
     "七": {
@@ -475,6 +591,10 @@
       "turns": {
         "1": 3
       },
+      "components": [
+        {"element":"一","radical":"tradit","from":0,"to":0,"parent":null},
+        {"element":"乙","radical":"nelson","from":1,"to":1,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "車": {
@@ -492,6 +612,7 @@
       "turns": {
         "2": 3
       },
+      "components": [],
       "reviewStatus": "provisional"
     },
     "手": {
@@ -506,6 +627,7 @@
       "turns": {
         "3": 5
       },
+      "components": [],
       "reviewStatus": "provisional"
     },
     "十": {
@@ -516,6 +638,7 @@
       "numbers": [[63,194],[167,82]],
       "types": ["㇐","㇑"],
       "turns": {},
+      "components": [],
       "reviewStatus": "provisional"
     },
     "出": {
@@ -532,6 +655,11 @@
         "1": 3,
         "3": 3
       },
+      "components": [
+        {"element":"山","from":0,"to":2,"parent":null},
+        {"element":"丨","radical":"nelson","from":0,"to":0,"parent":0},
+        {"element":"凵","radical":"tradit","from":3,"to":4,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "女": {
@@ -545,6 +673,7 @@
       "turns": {
         "0": 3
       },
+      "components": [],
       "reviewStatus": "provisional"
     },
     "小": {
@@ -558,6 +687,7 @@
       "turns": {
         "0": 5
       },
+      "components": [],
       "reviewStatus": "provisional"
     },
     "上": {
@@ -569,6 +699,10 @@
       "numbers": [[169,93],[216,164],[63,295]],
       "types": ["㇑a","㇐b/㇔","㇐"],
       "turns": {},
+      "components": [
+        {"element":"卜","radical":"nelson","from":0,"to":1,"parent":null},
+        {"element":"一","radical":"tradit","from":2,"to":2,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "森": {
@@ -589,6 +723,12 @@
       "numbers": [[110,111],[178,69],[119,153],[239,133],[62,225],[119,197],[96,259],[169,239],[197,206],[209,161],[194,242],[267,239]],
       "types": ["㇐","㇑","㇒","㇏","㇐","㇑","㇒","㇔/㇏","㇐","㇑","㇒","㇏"],
       "turns": {},
+      "components": [
+        {"element":"木","position":"top","radical":"general","from":0,"to":3,"parent":null},
+        {"element":"林","position":"bottom","from":4,"to":11,"parent":null},
+        {"element":"木","from":4,"to":7,"parent":1},
+        {"element":"木","from":8,"to":11,"parent":1}
+      ],
       "reviewStatus": "provisional"
     },
     "人": {
@@ -599,6 +739,7 @@
       "numbers": [[175,102],[194,203]],
       "types": ["㇒","㇏"],
       "turns": {},
+      "components": [],
       "reviewStatus": "provisional"
     },
     "水": {
@@ -614,6 +755,7 @@
         "0": 5,
         "1": 3
       },
+      "components": [],
       "reviewStatus": "provisional"
     },
     "正": {
@@ -627,6 +769,11 @@
       "numbers": [[102,116],[180,149],[214,189],[96,206],[68,298]],
       "types": ["㇐","㇑a","㇐b","㇑a","㇐"],
       "turns": {},
+      "components": [
+        {"element":"一","radical":"nelson","from":0,"to":0,"parent":null},
+        {"element":"止","radical":"tradit","from":1,"to":4,"parent":null},
+        {"element":"卜","from":1,"to":2,"parent":1}
+      ],
       "reviewStatus": "provisional"
     },
     "生": {
@@ -640,6 +787,7 @@
       "numbers": [[111,119],[148,152],[166,77],[108,233],[71,298]],
       "types": ["㇒","㇐","㇑a","㇐","㇐"],
       "turns": {},
+      "components": [],
       "reviewStatus": "provisional"
     },
     "青": {
@@ -658,6 +806,10 @@
       "turns": {
         "5": 2
       },
+      "components": [
+        {"element":"龶","position":"top","from":0,"to":3,"parent":null},
+        {"element":"月","position":"bottom","from":4,"to":7,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "夕": {
@@ -671,6 +823,7 @@
       "turns": {
         "1": 2
       },
+      "components": [],
       "reviewStatus": "provisional"
     },
     "石": {
@@ -686,6 +839,9 @@
       "turns": {
         "3": 3
       },
+      "components": [
+        {"element":"口","from":2,"to":4,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "赤": {
@@ -703,6 +859,10 @@
       "turns": {
         "4": 5
       },
+      "components": [
+        {"element":"土","position":"top","from":0,"to":2,"parent":null},
+        {"position":"bottom","from":3,"to":6,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "千": {
@@ -714,6 +874,10 @@
       "numbers": [[220,70],[62,195],[183,147]],
       "types": ["㇒","㇐","㇑"],
       "turns": {},
+      "components": [
+        {"element":"丿","position":"top","radical":"nelson","from":0,"to":0,"parent":null},
+        {"element":"十","position":"bottom","radical":"tradit","from":1,"to":2,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "川": {
@@ -725,6 +889,7 @@
       "numbers": [[99,119],[176,113],[259,94]],
       "types": ["㇒","㇑","㇑"],
       "turns": {},
+      "components": [],
       "reviewStatus": "provisional"
     },
     "先": {
@@ -741,6 +906,11 @@
       "turns": {
         "5": 3
       },
+      "components": [
+        {"position":"top","from":0,"to":3,"parent":null},
+        {"element":"儿","original":"八","position":"bottom","radical":"general","from":4,"to":5,"parent":null},
+        {"element":"丿","from":4,"to":4,"parent":1}
+      ],
       "reviewStatus": "provisional"
     },
     "早": {
@@ -757,6 +927,10 @@
       "turns": {
         "1": 4
       },
+      "components": [
+        {"element":"日","position":"top","radical":"general","from":0,"to":3,"parent":null},
+        {"element":"十","position":"bottom","from":4,"to":5,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "草": {
@@ -776,6 +950,12 @@
       "turns": {
         "4": 3
       },
+      "components": [
+        {"element":"艹","original":"艸","position":"top","radical":"general","from":0,"to":2,"parent":null},
+        {"element":"早","position":"bottom","from":3,"to":8,"parent":null},
+        {"element":"日","from":3,"to":6,"parent":1},
+        {"element":"十","from":7,"to":8,"parent":1}
+      ],
       "reviewStatus": "provisional"
     },
     "足": {
@@ -793,6 +973,10 @@
       "turns": {
         "1": 3
       },
+      "components": [
+        {"element":"口","position":"top","from":0,"to":2,"parent":null},
+        {"element":"龰","position":"bottom","from":3,"to":6,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "村": {
@@ -810,6 +994,10 @@
       "turns": {
         "5": 5
       },
+      "components": [
+        {"element":"木","position":"left","radical":"general","from":0,"to":3,"parent":null},
+        {"element":"寸","position":"right","from":4,"to":6,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "大": {
@@ -821,6 +1009,7 @@
       "numbers": [[83,186],[161,99],[220,203]],
       "types": ["㇐","㇒","㇏"],
       "turns": {},
+      "components": [],
       "reviewStatus": "provisional"
     },
     "男": {
@@ -839,6 +1028,10 @@
         "1": 4,
         "5": 3
       },
+      "components": [
+        {"element":"田","position":"top","radical":"general","from":0,"to":4,"parent":null},
+        {"element":"力","position":"bottom","from":5,"to":6,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "竹": {
@@ -855,6 +1048,10 @@
       "turns": {
         "5": 5
       },
+      "components": [
+        {"position":"left","from":0,"to":2,"parent":null},
+        {"position":"right","from":3,"to":5,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "中": {
@@ -869,6 +1066,10 @@
       "turns": {
         "1": 4
       },
+      "components": [
+        {"element":"口","from":0,"to":2,"parent":null},
+        {"element":"丨","radical":"general","from":3,"to":3,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "虫": {
@@ -885,6 +1086,11 @@
       "turns": {
         "1": 3
       },
+      "components": [
+        {"element":"中","from":0,"to":3,"parent":null},
+        {"element":"口","from":0,"to":2,"parent":0},
+        {"element":"丨","from":3,"to":3,"parent":0}
+      ],
       "reviewStatus": "provisional"
     },
     "町": {
@@ -903,6 +1109,12 @@
         "1": 3,
         "6": 5
       },
+      "components": [
+        {"element":"田","position":"left","radical":"general","from":0,"to":4,"parent":null},
+        {"element":"丁","position":"right","from":5,"to":6,"parent":null},
+        {"element":"一","from":5,"to":5,"parent":1},
+        {"element":"亅","from":6,"to":6,"parent":1}
+      ],
       "reviewStatus": "provisional"
     },
     "天": {
@@ -915,6 +1127,10 @@
       "numbers": [[83,111],[96,191],[167,149],[230,220]],
       "types": ["㇐","㇐","㇒","㇏"],
       "turns": {},
+      "components": [
+        {"element":"一","position":"top","radical":"nelson","from":0,"to":0,"parent":null},
+        {"element":"大","position":"bottom","radical":"tradit","from":1,"to":3,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "田": {
@@ -930,6 +1146,7 @@
       "turns": {
         "1": 4
       },
+      "components": [],
       "reviewStatus": "provisional"
     },
     "土": {
@@ -941,6 +1158,7 @@
       "numbers": [[102,191],[164,96],[66,290]],
       "types": ["㇐","㇑a","㇐"],
       "turns": {},
+      "components": [],
       "reviewStatus": "provisional"
     },
     "二": {
@@ -951,6 +1169,10 @@
       "numbers": [[96,140],[57,276]],
       "types": ["㇐","㇐"],
       "turns": {},
+      "components": [
+        {"position":"top","from":0,"to":0,"parent":null},
+        {"position":"bottom","from":1,"to":1,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "日": {
@@ -965,6 +1187,7 @@
       "turns": {
         "1": 2
       },
+      "components": [],
       "reviewStatus": "provisional"
     },
     "入": {
@@ -975,6 +1198,7 @@
       "numbers": [[173,190],[127,106]],
       "types": ["㇒","㇏"],
       "turns": {},
+      "components": [],
       "reviewStatus": "provisional"
     },
     "年": {
@@ -989,6 +1213,12 @@
       "numbers": [[138,80],[178,102],[136,164],[124,197],[66,242],[189,141]],
       "types": ["㇒","㇐","㇐","㇑a","㇐","㇑"],
       "turns": {},
+      "components": [
+        {"element":"丿","radical":"nelson","from":0,"to":0,"parent":null},
+        {"element":"干","radical":"tradit","part":1,"from":1,"to":2,"parent":null},
+        {"element":"十","from":2,"to":2,"parent":1},
+        {"element":"干","radical":"tradit","part":2,"from":5,"to":5,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "白": {
@@ -1004,6 +1234,10 @@
       "turns": {
         "2": 3
       },
+      "components": [
+        {"position":"top","from":0,"to":0,"parent":null},
+        {"element":"日","position":"bottom","from":1,"to":4,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "八": {
@@ -1014,6 +1248,10 @@
       "numbers": [[125,165],[192,111]],
       "types": ["㇒","㇏"],
       "turns": {},
+      "components": [
+        {"position":"left","from":0,"to":0,"parent":null},
+        {"position":"right","from":1,"to":1,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "百": {
@@ -1030,6 +1268,12 @@
       "turns": {
         "3": 3
       },
+      "components": [
+        {"element":"一","position":"top","radical":"nelson","from":0,"to":0,"parent":null},
+        {"element":"白","position":"bottom","radical":"tradit","from":1,"to":5,"parent":null},
+        {"position":"top","from":1,"to":1,"parent":1},
+        {"element":"日","position":"bottom","from":2,"to":5,"parent":1}
+      ],
       "reviewStatus": "provisional"
     },
     "文": {
@@ -1042,6 +1286,10 @@
       "numbers": [[163,85],[71,141],[220,155],[119,178]],
       "types": ["㇑a","㇐","㇒","㇏"],
       "turns": {},
+      "components": [
+        {"element":"亠","position":"top","from":0,"to":1,"parent":null},
+        {"element":"乂","position":"bottom","from":2,"to":3,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "木": {
@@ -1054,6 +1302,7 @@
       "numbers": [[82,164],[166,80],[152,189],[234,186]],
       "types": ["㇐","㇑","㇒","㇏"],
       "turns": {},
+      "components": [],
       "reviewStatus": "provisional"
     },
     "本": {
@@ -1067,6 +1316,10 @@
       "numbers": [[85,144],[166,80],[155,172],[234,169],[122,264]],
       "types": ["㇐","㇑","㇒","㇏","㇐"],
       "turns": {},
+      "components": [
+        {"element":"木","radical":"tradit","from":0,"to":3,"parent":null},
+        {"element":"丨","radical":"nelson","from":1,"to":1,"parent":0}
+      ],
       "reviewStatus": "provisional"
     },
     "名": {
@@ -1084,6 +1337,10 @@
         "1": 2,
         "4": 3
       },
+      "components": [
+        {"element":"夕","position":"top","radical":"nelson","from":0,"to":2,"parent":null},
+        {"element":"口","position":"bottom","radical":"tradit","from":3,"to":5,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "目": {
@@ -1099,6 +1356,7 @@
       "turns": {
         "1": 3
       },
+      "components": [],
       "reviewStatus": "provisional"
     },
     "立": {
@@ -1112,6 +1370,10 @@
       "numbers": [[167,91],[85,155],[115,186],[229,172],[68,304]],
       "types": ["㇑a","㇐","㇔","㇒","㇐"],
       "turns": {},
+      "components": [
+        {"element":"亠","position":"top","from":0,"to":1,"parent":null},
+        {"position":"bottom","from":2,"to":4,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "力": {
@@ -1124,6 +1386,7 @@
       "turns": {
         "0": 2
       },
+      "components": [],
       "reviewStatus": "provisional"
     },
     "林": {
@@ -1140,6 +1403,10 @@
       "numbers": [[57,161],[105,91],[99,194],[158,183],[186,144],[206,85],[208,186],[267,178]],
       "types": ["㇐","㇑","㇒","㇔/㇏","㇐","㇑","㇒","㇏"],
       "turns": {},
+      "components": [
+        {"element":"木","position":"left","radical":"general","from":0,"to":3,"parent":null},
+        {"element":"木","position":"right","from":4,"to":7,"parent":null}
+      ],
       "reviewStatus": "provisional"
     },
     "六": {
@@ -1152,6 +1419,10 @@
       "numbers": [[166,97],[63,170],[124,212],[217,212]],
       "types": ["㇑a","㇐","㇒","㇔/㇏"],
       "turns": {},
+      "components": [
+        {"element":"亠","position":"top","radical":"nelson","from":0,"to":1,"parent":null},
+        {"element":"八","position":"bottom","radical":"tradit","from":2,"to":3,"parent":null}
+      ],
       "reviewStatus": "provisional"
     }
   }

@@ -28,7 +28,7 @@ const licenceSentence = "This work is distributed under the conditions of the Cr
 const website = "http://kanjivg.tagaini.net";
 /** The notice asks users to state their use of KanjiVG and link to its website; the rest is the SVG header's own lines. */
 const attribution = `KanjiVG (${website}). ${copyrightLine} ${licenceSentence} ${licenseUrl}`;
-const changes = "Paths flattened to polylines on a 400-unit plane; stroke numbers repositioned; no strokes added, removed or reordered.";
+const changes = "Paths flattened to polylines on a 400-unit plane; stroke numbers repositioned; component groups kept as stroke-index ranges; no strokes added, removed or reordered.";
 const extraFiles = ["COPYING", "README.md"];
 
 // --- Conversion constants (one place) ---------------------------------------------------------------------------------
@@ -276,6 +276,66 @@ export function svgProblems(svg, kanji) {
   return problems.map((problem) => `${kanji} (${hex}.svg): ${problem}`);
 }
 
+/**
+ * The component groups of one SVG (contract C6): every `<g id="kvg:<hex>-g<n>">` below the root group, in document order,
+ * as inclusive stroke-index ranges with the nearest listed ancestor. Tag text only, no XML library (the vendored files are untrusted).
+ * `section` is the text from the StrokePaths id up to the StrokeNumbers id. Throws, naming the kanji and the group.
+ */
+function readComponents(section, kanji, hex, strokeCount) {
+  const groupId = new RegExp(`^kvg:${hex}-g\\d+$`);
+  const list = [];
+  const stack = [{ id: `kvg:StrokePaths_${hex}`, listed: null }];   // the section starts inside this group's opening tag
+  let seen = 0;
+  for (const m of section.slice(section.indexOf(">") + 1).matchAll(/<(\/?)(g|path)\b([^>]*?)(\/?)>/g)) {
+    const [, closing, name, rest, selfClosing] = m;
+    if (name === "g" && closing) {
+      if (stack.length === 0) throw new Error(`${kanji}: unbalanced </g> in the stroke paths`);
+      stack.pop();
+    } else if (name === "g") {
+      const attrs = attributes(rest);
+      if (attrs.id === `kvg:${hex}` || groupId.test(attrs.id ?? "")) {
+        const listed = groupId.test(attrs.id) ? list.length : null;
+        if (listed !== null) {
+          if (attrs["kvg:part"] !== undefined && !/^\d+$/.test(attrs["kvg:part"])) {
+            throw new Error(`${kanji}: group ${attrs.id} has kvg:part "${attrs["kvg:part"]}"`);
+          }
+          const parent = [...stack].reverse().find((open) => open.listed !== null)?.listed ?? null;
+          list.push({ id: attrs.id, attrs, from: null, to: null, count: 0, parent });
+        }
+        if (!selfClosing) stack.push({ id: attrs.id, listed });
+      } else {
+        throw new Error(`${kanji}: unexpected group ${attrs.id ?? "(no id)"} in the stroke paths`);
+      }
+    } else if (name === "path" && !closing) {
+      const n = Number(attributes(rest).id?.match(/-s(\d+)$/)?.[1]) - 1;
+      if (!(n >= 0 && n < strokeCount)) throw new Error(`${kanji}: a stroke index is outside 0-${strokeCount - 1}`);
+      seen += 1;
+      for (const open of stack) {
+        if (open.listed === null) continue;
+        const group = list[open.listed];
+        group.from ??= n;
+        group.to = n;
+        group.count += 1;
+      }
+    }
+  }
+  if (stack.length) throw new Error(`${kanji}: unbalanced <g> in the stroke paths (${stack.at(-1).id} is not closed)`);
+  if (seen !== strokeCount) throw new Error(`${kanji}: ${seen} strokes in the groups, expected ${strokeCount}`);
+  return list.map(({ id, attrs, from, to, count, parent }) => {
+    if (from === null) throw new Error(`${kanji}: group ${id} has no strokes`);
+    if (count !== to - from + 1) throw new Error(`${kanji}: group ${id} is not contiguous (strokes ${from + 1}-${to + 1}, ${count} inside)`);
+    const part = attrs["kvg:part"];
+    return {
+      ...(attrs["kvg:element"] !== undefined && { element: attrs["kvg:element"] }),
+      ...(attrs["kvg:original"] !== undefined && { original: attrs["kvg:original"] }),
+      ...(attrs["kvg:position"] !== undefined && { position: attrs["kvg:position"] }),
+      ...(attrs["kvg:radical"] !== undefined && { radical: attrs["kvg:radical"] }),
+      ...(part !== undefined && { part: Number(part) }),
+      from, to, parent,
+    };
+  });
+}
+
 /** One KanjiVG SVG to a guide on the 400-unit plane (design §5.5). Throws, naming the kanji, on anything unexpected. */
 export function convertSvg(svg, kanji, ledgerStrokes) {
   const problems = svgProblems(svg, kanji);
@@ -313,7 +373,8 @@ export function convertSvg(svg, kanji, ledgerStrokes) {
   });
   if (labels.length !== strokes.length) throw new Error(`${kanji}: ${labels.length} stroke number labels for ${strokes.length} strokes`);
 
-  return { strokes, numbers, types, turns, reviewStatus: "provisional" };
+  const components = readComponents(svg.slice(pathsAt, numbersAt), kanji, hex, strokes.length);
+  return { strokes, numbers, types, turns, components, reviewStatus: "provisional" };
 }
 
 // --- Output -------------------------------------------------------------------------------------------------------------
@@ -328,6 +389,7 @@ function format(value, indent = "") {
     return `[\n${value.map((v) => inner + format(v, inner)).join(",\n")}\n${indent}]`;
   }
   if (!primitive(value)) {
+    if (Object.values(value).every(primitive) && "from" in value && "to" in value) return JSON.stringify(value);   // a component: one line
     const keys = Object.keys(value);
     if (keys.length === 0) return "{}";
     return `{\n${keys.map((k) => `${inner}${JSON.stringify(k)}: ${format(value[k], inner)}`).join(",\n")}\n${indent}}`;

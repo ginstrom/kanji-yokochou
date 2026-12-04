@@ -1,11 +1,16 @@
 // Types for scripts/kanjivg-import.mjs, so the importer's tests type-check (the script itself stays plain Node).
 export interface PathPoint { x: number; y: number }
 export interface PathSegment { type: "C" | "L"; points: PathPoint[] }
+export interface ConvertedComponent {
+  element?: string; original?: string; position?: string; radical?: string; part?: number;
+  from: number; to: number; parent: number | null;
+}
 export interface ConvertedGuide {
   strokes: [number, number][][];
   numbers: [number, number][];
   types: string[];
   turns: Record<string, number>;
+  components: ConvertedComponent[];
   reviewStatus: "provisional";
 }
 export const release: string;
