@@ -6,6 +6,7 @@ import { contentProblems, coverageReport, guideProblems, unapprovedGuides, unapp
 import { guideFor, registerGuidesForTest } from "./strokes";
 import type { StrokeGuide } from "./strokes";
 import { isServed } from "./strokes/served";
+import { makeGuide } from "./test-support/guides";
 
 const read = items["t10-read-yasu-01"] as ReadItem;
 const write = items["t10-write-ame-01"] as WriteItem;
@@ -153,23 +154,55 @@ describe("release check and report", () => {
 
 describe("guideProblems and unapprovedGuides", () => {
   const line = (x1: number, y1: number, x2: number, y2: number) => [{ x: x1, y: y1 }, { x: x2, y: y2 }];
-  const guide = (strokes: StrokeGuide["strokes"], over: Partial<StrokeGuide> = {}): StrokeGuide =>
-    ({ strokes, numbers: null, types: null, turns: {}, coaching: null, source: "kanjivg", reviewStatus: "provisional", ...over });
+  const guide = (strokes: StrokeGuide["strokes"], over: Partial<StrokeGuide> = {}): StrokeGuide => makeGuide(strokes, over);
   const withGuides = (guides: Partial<Record<Kanji10, StrokeGuide | null>>, run: () => void) => {
     const restore = registerGuidesForTest(guides);
     try { run(); } finally { restore(); }
   };
   const good = guide([line(60, 100, 340, 100), line(60, 200, 340, 200), line(60, 300, 340, 300)]);   // 三
 
-  it("is empty for all 80 shipped guides; the 77 derived ones are unapproved, served first", () => {
+  it("is empty for all 80 shipped guides; all 80 are unapproved, served first (stroke guides step 03: 雨・土・水 too)", () => {
     expect(guideProblems()).toEqual([]);
     const open = unapprovedGuides();
-    expect(open).toHaveLength(77);
-    expect(open.slice(0, 9)).toEqual(["一", "右", "円", "王", "音", "下", "火", "花", "貝"]);
-    expect(open).not.toContain("雨");
-    expect(open).not.toContain("土");
-    expect(open).not.toContain("水");
-    expect(open.slice(9)).toEqual(kanji10.filter((k) => !isServed(k)));
+    expect(open).toHaveLength(80);
+    expect(open.slice(0, 12)).toEqual(["一", "右", "雨", "円", "王", "音", "下", "火", "花", "貝", "水", "土"]);
+    expect(open.slice(12)).toEqual(kanji10.filter((k) => !isServed(k)));
+  });
+
+  it("checks the coaching overrides against the registered guides", () => {
+    const tsuchi = guideFor("土")!;
+    withGuides({ 土: { ...tsuchi, types: [tsuchi.types[0], "㇒", tsuchi.types[2]] } }, () =>
+      expect(guideProblems()).toContain("override 土: stroke 2 expects ㇑, the guide has ㇒"));
+    const mizu = guideFor("水")!;
+    withGuides({ 水: { ...mizu, strokes: mizu.strokes.slice(0, 3), numbers: mizu.numbers.slice(0, 3), types: mizu.types.slice(0, 3) } }, () =>
+      expect(guideProblems()).toContain("override 水: has 4 entries, the guide has 3 strokes"));
+  });
+
+  it("reports a component outside the strokes, a child that escapes its parent, and overlapping components that are not nested", () => {
+    const comp = (from: number, to: number, parent: number | null = null) =>
+      ({ element: null, original: null, position: null, radical: null, part: null, from, to, parent });
+    const run = (components: StrokeGuide["components"]) => {
+      let problems = "";
+      withGuides({ 三: guide(good.strokes, { components }) }, () => { problems = guideProblems().join("\n"); });
+      return problems;
+    };
+    expect(run([comp(0, 2), comp(0, 1, 0)])).toBe("");
+    expect(run([comp(0, 3)])).toMatch(/三: component 0 .*outside/);
+    expect(run([comp(0, 1), comp(1, 2, 0)])).toMatch(/三: component 1 .*escapes/);
+    expect(run([comp(0, 1), comp(1, 2)])).toMatch(/三: components 0 and 1 overlap/);
+  });
+
+  it("reports a demo path that is missing or whose ends are more than 2 units from the scoring stroke (step 06, C7)", () => {
+    const run = (demo: StrokeGuide["demo"]) => {
+      let problems = "";
+      withGuides({ 三: guide(good.strokes, { demo }) }, () => { problems = guideProblems().join("\n"); });
+      return problems;
+    };
+    expect(run(good.strokes.map((stroke) => [...stroke.slice(0, -1), { x: 340, y: stroke[0].y }, { x: 341, y: stroke[0].y + 1 }]))).toBe("");
+    expect(run(good.strokes.slice(0, 2))).toMatch(/三: demo has 2 strokes, the guide has 3/);
+    expect(run([line(65, 100, 340, 100), line(60, 200, 340, 200), line(60, 300, 340, 300)])).toMatch(/三: demo stroke 1 starts 5.0 units/);
+    expect(run([line(60, 100, 340, 100), line(60, 200, 340, 210), line(60, 300, 340, 300)])).toMatch(/三: demo stroke 2 ends 10.0 units/);
+    expect(run([line(60, 100, 340, 100), [{ x: 60, y: 200 }], line(60, 300, 340, 300)])).toMatch(/三: demo stroke 2 has fewer than 2 points/);
   });
 
   it("flags a missing guide, so all 80 stay covered", () => {
@@ -194,9 +227,11 @@ describe("guideProblems and unapprovedGuides", () => {
       expect(guideProblems().join("\n")).toMatch(/三.*plane/));
   });
 
-  it("flags a guide that does not score 96 against itself", () => {
+  it("has no kanji-specific model left: a doctored 雨 guide is its own model and scores 100 against itself (stroke guides step 03)", () => {
+    // Until step 03 this was flagged, because 雨 was also held to the hand-authored model. Every guide is
+    // now its own model, so the self check guards the scorer, not the data.
     const bent = { ...guideFor("雨")!, strokes: guideFor("雨")!.strokes.map((s, i) => (i === 4 ? s.map(({ x, y }) => ({ x: x + 120, y: y + 60 })) : s)) };
-    withGuides({ 雨: bent }, () => expect(guideProblems().join("\n")).toMatch(/雨.*against itself/));
+    withGuides({ 雨: bent }, () => expect(guideProblems().join("\n")).not.toMatch(/against itself/));
   });
 
   it("flags a guide that a +-8 jitter pushes below D", () => {
@@ -217,7 +252,7 @@ describe("guideProblems and unapprovedGuides", () => {
   it("lists registered guides that are not approved, served ones first", () => {
     withGuides({ 森: good, 火: guide([line(60, 100, 340, 100)], { reviewStatus: "approved" }) }, () => {
       const open = unapprovedGuides();
-      expect(open.slice(0, 8)).toEqual(["一", "右", "円", "王", "音", "下", "花", "貝"]);
+      expect(open.slice(0, 11)).toEqual(["一", "右", "雨", "円", "王", "音", "下", "花", "貝", "水", "土"]);
       expect(open).toContain("森");
       expect(open).not.toContain("火");
     });

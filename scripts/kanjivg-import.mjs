@@ -28,9 +28,7 @@ const licenceSentence = "This work is distributed under the conditions of the Cr
 const website = "http://kanjivg.tagaini.net";
 /** The notice asks users to state their use of KanjiVG and link to its website; the rest is the SVG header's own lines. */
 const attribution = `KanjiVG (${website}). ${copyrightLine} ${licenceSentence} ${licenseUrl}`;
-const changes = "Paths flattened to polylines on a 400-unit plane; stroke numbers repositioned; no strokes added, removed or reordered.";
-/** Hand-guided in src/strokes/hand.ts: never vendored or converted. */
-export const handKanji = ["雨", "土", "水"];
+const changes = "Paths flattened to polylines on a 400-unit plane (a scoring polyline of at most 8 points and a demonstration polyline within 0.5 units of the curve); stroke numbers repositioned; component groups kept as stroke-index ranges; no strokes added, removed or reordered.";
 const extraFiles = ["COPYING", "README.md"];
 
 // --- Conversion constants (one place) ---------------------------------------------------------------------------------
@@ -41,6 +39,9 @@ const planeMin = 60;
 const planeSpan = 280;
 const plane = 400;
 const curveSegments = 16;
+/** The demonstration polyline (contract C7): cubics flattened finely, then Ramer–Douglas–Peucker with no point cap. */
+const demoSegments = 32;
+const demoTolerance = 0.5;
 /** A point is a corner when the path turns by more than this many degrees across `cornerWindow` plane units each way. */
 const cornerAngle = 45;
 const cornerWindow = 6;
@@ -78,7 +79,7 @@ export function readLedger(text) {
 
 export const vendorFile = (kanji) => `${kanji.codePointAt(0).toString(16).padStart(5, "0")}.svg`;
 
-export const targets = (kanji) => kanji.filter((k) => !handKanji.includes(k)).map((k) => ({ kanji: k, file: vendorFile(k) }));
+export const targets = (kanji) => kanji.map((k) => ({ kanji: k, file: vendorFile(k) }));
 
 // --- Path parsing and flattening -------------------------------------------------------------------------------------
 const tokenPattern = /[A-Za-z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g;
@@ -156,7 +157,7 @@ function bezier([p0, p1, p2, p3], t) {
 }
 
 /** One polyline: cubics by fixed subdivision, lines by their end points; consecutive duplicates dropped. */
-export function flattenPath(d) {
+export function flattenPath(d, perCurve = curveSegments) {
   const segments = parsePath(d);
   if (segments.length === 0) throw new Error(`path: no segments in ${d}`);
   const points = [segments[0].points[0]];
@@ -164,7 +165,7 @@ export function flattenPath(d) {
     const end = points.at(-1);
     if (end.x !== p[0].x || end.y !== p[0].y) throw new Error(`path: more than one subpath in ${d}`);
     if (type === "L") points.push(p[1]);
-    else for (let s = 1; s <= curveSegments; s++) points.push(s === curveSegments ? p[3] : bezier(p, s / curveSegments));
+    else for (let s = 1; s <= perCurve; s++) points.push(s === perCurve ? p[3] : bezier(p, s / perCurve));
   }
   return { points: points.filter((q, k) => k === 0 || q.x !== points[k - 1].x || q.y !== points[k - 1].y) };
 }
@@ -248,6 +249,36 @@ export function simplify(points) {
   return out;
 }
 
+/** Ramer–Douglas–Peucker, no point cap: the indices kept, in order, so that no dropped point is farther than `limit` from the result. */
+function douglasPeucker(points, limit) {
+  const keep = new Set([0, points.length - 1]);
+  const pending = [[0, points.length - 1]];
+  while (pending.length) {
+    const [a, b] = pending.pop();
+    let worst = { gap: limit, k: -1 };
+    for (let k = a + 1; k < b; k++) {
+      const gap = distanceToSegment(points[k], points[a], points[b]);
+      if (gap > worst.gap) worst = { gap, k };
+    }
+    if (worst.k < 0) continue;
+    keep.add(worst.k);
+    pending.push([a, worst.k], [worst.k, b]);
+  }
+  return [...keep].sort((a, b) => a - b).map((k) => points[k]);
+}
+
+/**
+ * The demonstration path of one stroke (contract C7, the only encoder): a flat integer array `[x0, y0, x1, y1, …]` on the
+ * 400-unit plane, within `demoTolerance` of the curve (plus at most 0.71 from rounding), consecutive duplicates dropped.
+ */
+export function encodeDemo(d) {
+  const kept = douglasPeucker(flattenPath(d, demoSegments).points.map(toPlane), demoTolerance)
+    .map(({ x, y }) => [Math.round(x), Math.round(y)]);
+  const out = kept.filter(([x, y], k) => k === 0 || x !== kept[k - 1][0] || y !== kept[k - 1][1]);
+  if (out.length < 2) out.push(out[0]);
+  return out.flat();
+}
+
 /**
  * Index of the bend of a simplified stroke, or undefined when it has no interior point: the sharpest interior point
  * (turn angle over `cornerWindow`, as for corners). For a turn, only corners sharper than `cornerAngle` with `minLeg` of
@@ -278,6 +309,66 @@ export function svgProblems(svg, kanji) {
   return problems.map((problem) => `${kanji} (${hex}.svg): ${problem}`);
 }
 
+/**
+ * The component groups of one SVG (contract C6): every `<g id="kvg:<hex>-g<n>">` below the root group, in document order,
+ * as inclusive stroke-index ranges with the nearest listed ancestor. Tag text only, no XML library (the vendored files are untrusted).
+ * `section` is the text from the StrokePaths id up to the StrokeNumbers id. Throws, naming the kanji and the group.
+ */
+function readComponents(section, kanji, hex, strokeCount) {
+  const groupId = new RegExp(`^kvg:${hex}-g\\d+$`);
+  const list = [];
+  const stack = [{ id: `kvg:StrokePaths_${hex}`, listed: null }];   // the section starts inside this group's opening tag
+  let seen = 0;
+  for (const m of section.slice(section.indexOf(">") + 1).matchAll(/<(\/?)(g|path)\b([^>]*?)(\/?)>/g)) {
+    const [, closing, name, rest, selfClosing] = m;
+    if (name === "g" && closing) {
+      if (stack.length === 0) throw new Error(`${kanji}: unbalanced </g> in the stroke paths`);
+      stack.pop();
+    } else if (name === "g") {
+      const attrs = attributes(rest);
+      if (attrs.id === `kvg:${hex}` || groupId.test(attrs.id ?? "")) {
+        const listed = groupId.test(attrs.id) ? list.length : null;
+        if (listed !== null) {
+          if (attrs["kvg:part"] !== undefined && !/^\d+$/.test(attrs["kvg:part"])) {
+            throw new Error(`${kanji}: group ${attrs.id} has kvg:part "${attrs["kvg:part"]}"`);
+          }
+          const parent = [...stack].reverse().find((open) => open.listed !== null)?.listed ?? null;
+          list.push({ id: attrs.id, attrs, from: null, to: null, count: 0, parent });
+        }
+        if (!selfClosing) stack.push({ id: attrs.id, listed });
+      } else {
+        throw new Error(`${kanji}: unexpected group ${attrs.id ?? "(no id)"} in the stroke paths`);
+      }
+    } else if (name === "path" && !closing) {
+      const n = Number(attributes(rest).id?.match(/-s(\d+)$/)?.[1]) - 1;
+      if (!(n >= 0 && n < strokeCount)) throw new Error(`${kanji}: a stroke index is outside 0-${strokeCount - 1}`);
+      seen += 1;
+      for (const open of stack) {
+        if (open.listed === null) continue;
+        const group = list[open.listed];
+        group.from ??= n;
+        group.to = n;
+        group.count += 1;
+      }
+    }
+  }
+  if (stack.length) throw new Error(`${kanji}: unbalanced <g> in the stroke paths (${stack.at(-1).id} is not closed)`);
+  if (seen !== strokeCount) throw new Error(`${kanji}: ${seen} strokes in the groups, expected ${strokeCount}`);
+  return list.map(({ id, attrs, from, to, count, parent }) => {
+    if (from === null) throw new Error(`${kanji}: group ${id} has no strokes`);
+    if (count !== to - from + 1) throw new Error(`${kanji}: group ${id} is not contiguous (strokes ${from + 1}-${to + 1}, ${count} inside)`);
+    const part = attrs["kvg:part"];
+    return {
+      ...(attrs["kvg:element"] !== undefined && { element: attrs["kvg:element"] }),
+      ...(attrs["kvg:original"] !== undefined && { original: attrs["kvg:original"] }),
+      ...(attrs["kvg:position"] !== undefined && { position: attrs["kvg:position"] }),
+      ...(attrs["kvg:radical"] !== undefined && { radical: attrs["kvg:radical"] }),
+      ...(part !== undefined && { part: Number(part) }),
+      from, to, parent,
+    };
+  });
+}
+
 /** One KanjiVG SVG to a guide on the 400-unit plane (design §5.5). Throws, naming the kanji, on anything unexpected. */
 export function convertSvg(svg, kanji, ledgerStrokes) {
   const problems = svgProblems(svg, kanji);
@@ -290,6 +381,7 @@ export function convertSvg(svg, kanji, ledgerStrokes) {
   const paths = [...svg.slice(pathsAt, numbersAt).matchAll(/<path\b([^>]*?)\/?>/g)].map((m) => attributes(m[1]));
   if (paths.length !== ledgerStrokes) throw new Error(`${kanji}: KanjiVG has ${paths.length} strokes, the ledger says ${ledgerStrokes}`);
   const strokes = [];
+  const demo = [];
   const types = [];
   const turns = {};
   paths.forEach((path, i) => {
@@ -298,6 +390,7 @@ export function convertSvg(svg, kanji, ledgerStrokes) {
     const type = path["kvg:type"] ?? "";
     const stroke = simplify(flattenPath(path.d).points.map(toPlane));
     strokes.push(stroke.map(({ x, y }) => [x, y]));
+    demo.push(encodeDemo(path.d));
     types.push(type);
     const first = [...type][0];
     if (turnTypes.has(first) || hookTypes.has(first)) {
@@ -315,7 +408,8 @@ export function convertSvg(svg, kanji, ledgerStrokes) {
   });
   if (labels.length !== strokes.length) throw new Error(`${kanji}: ${labels.length} stroke number labels for ${strokes.length} strokes`);
 
-  return { strokes, numbers, types, turns, reviewStatus: "provisional" };
+  const components = readComponents(svg.slice(pathsAt, numbersAt), kanji, hex, strokes.length);
+  return { strokes, numbers, types, turns, components, demo, reviewStatus: "provisional" };
 }
 
 // --- Output -------------------------------------------------------------------------------------------------------------
@@ -330,6 +424,7 @@ function format(value, indent = "") {
     return `[\n${value.map((v) => inner + format(v, inner)).join(",\n")}\n${indent}]`;
   }
   if (!primitive(value)) {
+    if (Object.values(value).every(primitive) && "from" in value && "to" in value) return JSON.stringify(value);   // a component: one line
     const keys = Object.keys(value);
     if (keys.length === 0) return "{}";
     return `{\n${keys.map((k) => `${inner}${JSON.stringify(k)}: ${format(value[k], inner)}`).join(",\n")}\n${indent}}`;
@@ -347,7 +442,7 @@ export function convertAll(read, curriculumText) {
   for (const target of targets(kanji)) {
     guides[target.kanji] = convertSvg(read(target.file), target.kanji, strokes[target.kanji]);
   }
-  const data = { source: "KanjiVG", release, commit, license: "CC BY-SA 3.0", attribution, changes, guides };
+  const data = { source: "KanjiVG", release, commit, license: "CC BY-SA 3.0", attribution, changes, demo: { format: "polyline", tolerance: demoTolerance }, guides };
   return `${format(data)}\n`;
 }
 
@@ -382,6 +477,30 @@ function sourceMarkdown(files, date) {
   ].join("\n");
 }
 
+/**
+ * The SOURCE.md text after a fetch (pure, so it needs no network). Listed files are verified against their hash and their
+ * rows are never rewritten; unlisted files are appended as rows (the table is re-emitted in `files` order) with one extra
+ * retrieval line. `existing` null means a first fetch.
+ */
+export function mergeSource(existing, files, date) {
+  if (existing === null) return { text: sourceMarkdown(files, date), problems: [] };
+  const listed = readHashes(existing);
+  const problems = files.filter(({ file, hash }) => listed.has(file) && listed.get(file) !== hash).map(({ file }) => `${file}: SHA-256 differs from SOURCE.md`);
+  const added = files.filter(({ file }) => !listed.has(file));
+  if (problems.length || !added.length) return { text: existing, problems };
+  const rows = new Map(existing.split("\n").filter((line) => /^\| `[^`]+` \|/.test(line)).map((line) => [line.split("`")[1], line]));
+  const table = files.map(({ file, kanji, hash }) => rows.get(file) ?? `| \`${file}\` | ${kanji} | \`${hash}\` |`);
+  const names = added.map(({ kanji }) => kanji).filter(Boolean).join("・");
+  const retrieved = `- Retrieved: ${date}${names ? ` (${names})` : ""}, with \`node scripts/kanjivg-import.mjs --fetch --date ${date}\``;
+  const lines = existing.split("\n");
+  const lastRetrieved = lines.map((line) => line.startsWith("- Retrieved:")).lastIndexOf(true);
+  const first = lines.findIndex((line) => line.startsWith("| `"));
+  let last = first;
+  while (lines[last + 1]?.startsWith("| `")) last++;
+  const out = [...lines.slice(0, lastRetrieved + 1), retrieved, ...lines.slice(lastRetrieved + 1, first), ...table, ...lines.slice(last + 1)];
+  return { text: out.join("\n"), problems: [] };
+}
+
 function hashProblems(dir, files) {
   const sourcePath = join(dir, "SOURCE.md");
   if (!existsSync(sourcePath)) return ["vendor/kanjivg/SOURCE.md is missing"];
@@ -393,7 +512,8 @@ function hashProblems(dir, files) {
     else if (!existsSync(path)) problems.push(`${file}: missing`);
     else if (sha256(readFileSync(path)) !== listed.get(file)) problems.push(`${file}: SHA-256 differs from SOURCE.md`);
   }
-  if (listed.size !== files.length) problems.push(`SOURCE.md lists ${listed.size} files, expected ${files.length}`);
+  const expected = new Set(files.map(({ file }) => file));
+  for (const file of listed.keys()) if (!expected.has(file)) problems.push(`${file}: listed in SOURCE.md but not expected`);
   return problems;
 }
 
@@ -418,17 +538,15 @@ async function fetchAll(date) {
       entry.hash = sha256(bytes);
     }
     const sourcePath = join(vendorDir, "SOURCE.md");
-    const verify = existsSync(sourcePath);
-    if (verify) {
-      const listed = readHashes(readFileSync(sourcePath, "utf8"));
-      const problems = files.filter(({ file, hash }) => listed.get(file) !== hash).map(({ file }) => `${file}: SHA-256 differs from SOURCE.md`);
-      if (listed.size !== files.length) problems.push(`SOURCE.md lists ${listed.size} files, expected ${files.length}`);
-      if (problems.length) throw new Error(problems.join("\n"));
-    }
+    const existing = existsSync(sourcePath) ? readFileSync(sourcePath, "utf8") : null;
+    const { text, problems } = mergeSource(existing, files, date);
+    if (problems.length) throw new Error(problems.join("\n"));
+    const listed = existing === null ? 0 : readHashes(existing).size;
     mkdirSync(vendorDir, { recursive: true });
     for (const { file } of files) copyFileSync(join(temp, file), join(vendorDir, file));
-    if (!verify) writeFileSync(sourcePath, sourceMarkdown(files, date));
-    console.log(`fetched ${files.length} files at ${release} into vendor/kanjivg/; hashes ${verify ? "verified against" : "written to"} SOURCE.md`);
+    if (text !== existing) writeFileSync(sourcePath, text);
+    const verified = files.filter(({ file }) => existing !== null && readHashes(existing).has(file)).length;
+    console.log(`fetched ${files.length} files at ${release} into vendor/kanjivg/; ${verified} verified against SOURCE.md, ${files.length - verified} added (${listed} rows were listed)`);
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }

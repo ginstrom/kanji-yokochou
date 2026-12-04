@@ -1,24 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { guideFor, registerGuidesForTest } from "./strokes";
-import type { StrokeGuide } from "./strokes";
+import { coachingOverrides, overrideFor } from "./strokes/hand";
 import {
-  appendStroke, handCharacters, coachBrush, brushScore, chooseBrushCharacter, clearDraft, emptyBrush, hasGuide, plane,
-  practicePercent, practiceRanks, rainGuide, saveSheet, shapeScore, strokeCountMismatch, validBrush,
+  appendStroke, coachBrush, brushScore, chooseBrushCharacter, clearDraft, emptyBrush, hasGuide, plane,
+  practicePercent, practiceRanks, saveSheet, shapeScore, strokeCountMismatch, validBrush,
 } from "./brush";
 import type { Ink, Stroke } from "./brush";
 import { kanji10 } from "./curriculum";
 import * as ranksModule from "./ranks";
 import { writeAcceptScore } from "./trial";
+import { makeGuide } from "./test-support/guides";
+
+/** The three kanji that had hand guides until stroke guides step 03; now KanjiVG guides like the rest. */
+const formerHand = ["雨", "土", "水"] as const;
+const rain = (): Ink => guideFor("雨")!.strokes;
 
 describe("strokeCountMismatch", () => {
   it("returns the model stroke count when 雨 has one stroke too many", () => {
-    const ink: Ink = [...rainGuide, [{ x: 10, y: 10 }, { x: 20, y: 20 }]];
+    const ink: Ink = [...rain(), [{ x: 10, y: 10 }, { x: 20, y: 20 }]];
     expect(ink).toHaveLength(9);
     expect(strokeCountMismatch("雨", ink)).toBe(8);
   });
 
   it("returns null when the stroke count matches", () => {
-    expect(strokeCountMismatch("雨", rainGuide)).toBeNull();
+    expect(strokeCountMismatch("雨", rain())).toBeNull();
   });
 
   it("returns 3 for 土 written with 2 strokes", () => {
@@ -57,13 +62,13 @@ describe("brushScore at the trial's accept score (identity, not beauty)", () => 
     });
   }
 
-  it.each(handCharacters)("accepts %s written in the model's stroke order with a hand's wobble", (character) => {
+  it.each(formerHand)("accepts %s written in the model's stroke order with a hand's wobble", (character) => {
     seed = 11;
     const scores = Array.from({ length: 200 }, () => brushScore(character, handwritten(guideFor(character)!.strokes)));
     expect(scores.filter((score) => score !== null && score >= writeAcceptScore)).toHaveLength(200);
   });
 
-  it.each(handCharacters)("still needs the right stroke count for %s", (character) => {
+  it.each(formerHand)("still needs the right stroke count for %s", (character) => {
     seed = 12;
     const ink = handwritten(guideFor(character)!.strokes);
     expect(brushScore(character, ink.slice(1))).toBeNull();
@@ -113,7 +118,7 @@ describe("brushScore at the trial's accept score (identity, not beauty)", () => 
       expect(shapeScore("雨", [top, left, hook, middle, reversed(dot1), dot2, reversed(dot3), dot4])).toBeGreaterThanOrEqual(writeAcceptScore);
     });
 
-    it.each(handCharacters)("accepts %s written by hand in any stroke order", (character) => {
+    it.each(formerHand)("accepts %s written by hand in any stroke order", (character) => {
       seed = 13;
       const shuffled = (ink: Ink): Ink => {
         const out = [...ink];
@@ -127,7 +132,7 @@ describe("brushScore at the trial's accept score (identity, not beauty)", () => 
       expect(scores.filter((score) => score !== null && score >= writeAcceptScore)).toHaveLength(200);
     });
 
-    it.each(handCharacters)("still needs the right stroke count for %s", (character) => {
+    it.each(formerHand)("still needs the right stroke count for %s", (character) => {
       const guide = guideFor(character)!.strokes;
       expect(shapeScore(character, guide.slice(1))).toBeNull();
       expect(shapeScore(character, [...guide, [{ x: 200, y: 200 }, { x: 210, y: 210 }]])).toBeNull();
@@ -139,7 +144,7 @@ describe("brushScore at the trial's accept score (identity, not beauty)", () => 
       expect(shapeScore("雨", [...split(soil[0], 3), ...split(soil[1], 3), ...split(soil[2], 2)])).toBeNull();
       expect(shapeScore("土", [water[0], water[1], [water[2][0], water[3].at(-1)!]])).toBeNull();
       expect(shapeScore("水", [soil[0], soil[1], ...split(soil[2], 2)])).toBeNull();
-      expect(shapeScore("土", [...rainGuide.slice(0, 2), rainGuide[3]])).toBeNull();
+      expect(shapeScore("土", [...rain().slice(0, 2), rain()[3]])).toBeNull();
     });
 
     it("leaves 習字's brushScore strict about order", () => {
@@ -255,12 +260,12 @@ describe("hand coaching copy (step 05 addendum C)", () => {
   const r = (base: string, reading: string) => `<ruby>${base}<rt aria-hidden=\"true\">${reading}</rt></ruby>`;
 
   it("writes the 土 and 水 lines in kanji with ruby", () => {
-    expect(guideFor("土")!.coaching).toEqual([
+    expect(coachingOverrides.土!.map((entry) => entry!.line)).toEqual([
       `${r("上", "うえ")}の ${r("横線", "よこせん")}は、${r("少", "すこ")}し ${r("短", "みじか")}く。`,
       `${r("真", "ま")}ん${r("中", "なか")}の ${r("線", "せん")}を、まっすぐ ${r("下", "した")}へ。`,
       `${r("下", "した")}の ${r("横線", "よこせん")}を、${r("上", "うえ")}より ${r("長", "なが")}く。`,
     ]);
-    expect(guideFor("水")!.coaching).toEqual([
+    expect(coachingOverrides.水!.map((entry) => entry!.line)).toEqual([
       `${r("真", "ま")}ん${r("中", "なか")}を ${r("下", "した")}へ。${r("終", "お")}わりで、${r("左", "ひだり")}に はねよう。`,
       `${r("左", "ひだり")}の ${r("線", "せん")}は、${r("曲", "ま")}がってから ${r("下", "した")}へ。`,
       `${r("右上", "みぎうえ")}から、${r("真", "ま")}ん${r("中", "なか")}に ${r("向", "む")}かって はらおう。`,
@@ -271,7 +276,8 @@ describe("hand coaching copy (step 05 addendum C)", () => {
   it("writes the 雨 lines in kanji with ruby", () => {
     const reversed = structuredClone(guideFor("雨")!.strokes);
     reversed[0] = [...reversed[0]].reverse();
-    expect(coachBrush("雨", reversed).message).toBe(`${r("左", "ひだり")}から ${r("右", "みぎ")}へ、${r("横", "よこ")}に ${r("書", "か")}こう。`);
+    // Stroke guides step 03: the ink-dependent 「左から 右へ」 hint is gone (Part C input); the stroke's own line remains.
+    expect(coachBrush("雨", reversed).message).toBe(`この ${r("線", "せん")}は、${r("横", "よこ")}に ${r("書", "か")}こう。`);
     const messages = new Set<string>();
     for (let i = 0; i < 8; i++) {
       const ink = structuredClone(guideFor("雨")!.strokes);
@@ -282,13 +288,32 @@ describe("hand coaching copy (step 05 addendum C)", () => {
   });
 });
 
+describe("no kanji-specific scoring rule (stroke guides step 03)", () => {
+  it("scores the same strokes the same whether they are registered as 雨 or as 土", () => {
+    const strokes = structuredClone(guideFor("雨")!.strokes);
+    const restore = registerGuidesForTest({ 雨: makeGuide(strokes), 土: makeGuide(strokes) });
+    try {
+      // One stroke moved right by dx: far enough (80-100) to fall between the general rule (0.36) and 雨's old 0.26/0.3.
+      const moved = (index: number, dx: number): Ink => strokes.map((stroke, i) =>
+        i === index ? stroke.map(({ x, y }) => ({ x: Math.min(plane, x + dx), y })) : stroke);
+      const inks: Ink[] = [strokes, [...strokes].reverse(), strokes.slice(1), moved(0, 30), moved(0, 100), moved(3, 80), moved(3, 90),
+        moved(5, 90), strokes.map((stroke) => stroke.map(({ x, y }) => ({ x: Math.round(200 + (x - 200) * 0.7), y })))];
+      for (const [i, ink] of inks.entries()) {
+        expect(brushScore("雨", ink), `ink ${i}`).toBe(brushScore("土", ink));
+        expect(shapeScore("雨", ink), `ink ${i}`).toBe(shapeScore("土", ink));
+      }
+    } finally {
+      restore();
+    }
+  });
+});
+
 describe("scorer on thin and tall guides (step 10)", () => {
   const line = (x1: number, y1: number, x2: number, y2: number): Stroke => [{ x: x1, y: y1 }, { x: x2, y: y2 }];
   const one: Ink = [line(60, 200, 340, 200)];
   const vertical: Ink = [line(200, 60, 200, 340)];
   const kawa: Ink = [line(100, 70, 105, 330), line(200, 60, 200, 340), line(300, 70, 295, 330)];
-  const guideOf = (strokes: Ink): StrokeGuide =>
-    ({ strokes, numbers: null, types: null, turns: {}, coaching: null, source: "kanjivg", reviewStatus: "provisional" });
+  const guideOf = (strokes: Ink) => makeGuide(strokes);
   const jitter = (ink: Ink, seed: number): Ink => {
     let s = seed;
     const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -358,10 +383,10 @@ describe("derived guides (step 11)", () => {
   it("coaches 土 with its hand line and 森 with the line for the worst stroke's KanjiVG type", () => {
     const tsuchi = structuredClone(guideFor("土")!.strokes);
     tsuchi[1] = tsuchi[1].map(({ x, y }) => ({ x: x + 60, y }));
-    expect(coachBrush("土", tsuchi).message).toBe(guideFor("土")!.coaching![1]);
+    expect(coachBrush("土", tsuchi).message).toBe(overrideFor("土", 1));
 
     const mori = guideFor("森")!;
-    const off = mori.types!.findIndex((type) => type.startsWith("㇒"));
+    const off = mori.types.findIndex((type) => type.startsWith("㇒"));
     const ink = structuredClone(mori.strokes);
     ink[off] = ink[off].map(({ x, y }) => ({ x: Math.max(0, x - 50), y: Math.min(plane, y + 40) }));
     const coach = coachBrush("森", ink);

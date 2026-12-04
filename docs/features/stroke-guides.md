@@ -2,7 +2,10 @@
 
 ## State
 
-- **Status.** Queued 2026-12-04 from a conversation with the user. Not started. Order: after `player-onboarding`, **before `river-fishing`** (coordinator default; the user may reorder). Reason: release-plan M2 needs the stroke-order review of every 10級 guide, and that review should be done once, on the final data. To start it, run `/orchestrator stroke-guides`.
+- **Status.** Phase 3 Plan (Part A), started 2026-12-04 by the player-onboarding coordinator on the user's go-ahead ("you can queue stroke guides now"). Branch `feature/stroke-guides` in worktree `/Users/ryan/personal/kanji-yokochou-strokes` (from `1d23cb3`); merge to `main` after each clean step under the standing authorization (merge and push when tests pass), since `player-onboarding` follow-ups run on `main` meanwhile.
+- **Next action.** Steps 01–03, 05–07 done and reviewed. Step 04 engineer (sonnet), wait id `stroke-guides-04-engineer-1`: credits, README, docs, 七 override, whole Part A browser check; then review, merge Part A+B to `main`, push; then step 08. Earlier: plan committed `e7ff910` ([index](../implementation-plans/stroke-guides/index.md), 8 steps; PD1–PD11 accepted except PD6 credits wording, asked of the user). Step 01 engineer (sonnet), wait id `stroke-guides-01-engineer-1`, in the worktree. Decisions (user, 2026-12-04): Part C after the M3 beta; Part B demonstration data as a dense polyline (0.5-unit tolerance, ~21 kB JSON / 7.9 kB gzip; chunk est. 65 kB / 19 kB gzip after Part B).
+- **Status thread.** `C0CMCLX2G8G`, ts `"1796349661.815919"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796349661815919
+- **Tiers.** Planner opus. Engineer/reviewer: 03 opus/opus (scorer, calibration); 01, 02, 04–07 sonnet/sonnet; 08 sonnet engineer, overall review opus. Escalations: none.
 - **Objective (user, 2026-12-04).** "I just want to avoid special cases for the initial three characters, and I want to make grading easier. In particular, I might want to enhance grading with things like better hints, analysis of problem areas, and teacher demonstrations of tricky areas."
 - **Decisions in force (user, 2026-12-04).**
   - All 80 10級 guides come from KanjiVG. This reverses R10 / step 11's "雨・土・水 keep their hand-authored guides" (`docs/implementation-plans/minigame-progression/11-kanjivg-import.md`).
@@ -27,6 +30,4 @@
     - Copy follows the child-audience rules (kanji with ruby, simple Japanese, screen readers skip furigana).
 - **Builds on.** `minigame-progression` steps 10 (guide registry, scorer) and 11 (KanjiVG import, type coaching); `player-onboarding` copy rules.
 - **Release plan.** Feeds M2: after Part A, the stroke-order review covers all 80 guides in `approvedGuides` (the three formerly hand guides included). Part C is not required for the beta unless the user says so.
-- **Open questions for the coordinator to bring to the user.**
-  - Is Part C in scope before the M3 beta, or after?
-  - Part B: ship raw curves or a dense polyline for demonstrations (size vs. fidelity)?
+- **Answered questions (user, 2026-12-04).** Part C after the M3 beta. Part B demonstrations as a dense polyline. Credits wording (PD6): replace the 77字 line with 「この ゲームの 書き順は、KanjiVG を もとに しています。」. Stroke endings (step 07 review table in the plan log): accept every proposal except 七 2画目, which is はね (school convention), as a per-stroke override over KanjiVG's ㇄.

@@ -4,6 +4,8 @@ import { items as shippedItems, served, trialPrompts, trialSlots as shippedSlots
 import { brushScore, plane, strokeErrors } from "./brush";
 import type { Ink } from "./brush";
 import { guideFor, guidedKanji, kanjivgHeader, kanjivgLoadProblems } from "./strokes";
+import { overrideProblems } from "./strokes/hand";
+import type { StrokeGuide } from "./strokes/types";
 import { isServed, servedKanji } from "./strokes/served";
 import { scenes } from "./scenes";
 
@@ -172,7 +174,10 @@ export function contentProblems(data: ContentData = { items: shippedItems, trial
 }
 
 const jitterAmount = 8;
-const jitterSeed = 20260307;
+export const jitterSeed = 20260307;
+// Since stroke-guides step 03 the guide is also the scoring reference (there is no hand-made guide to compare it with), so
+// writing a guide's own strokes against itself scores 100 by construction and this check can no longer fail. It stays as
+// a cheap tripwire for the scorer itself (a regression there would break it first), not as a check on the data.
 const selfScore = 96;
 const jitterScore = 50;
 /** Reversed strokes count as "differently shaped" when some stroke error against the original is at least this. */
@@ -189,22 +194,62 @@ function prng(seed: number): () => number {
   };
 }
 
-function jittered(ink: Ink, seed: number): Ink {
+/** The content check's ±8 jitter with a fixed seed (the calibration gate; exported for its test). */
+export function jittered(ink: Ink, seed: number): Ink {
   const random = prng(seed);
   const move = (value: number) => Math.round(Math.min(plane, Math.max(0, value + (random() * 2 - 1) * jitterAmount)));
   return ink.map((stroke) => stroke.map(({ x, y }) => ({ x: move(x), y: move(y) })));
 }
 
+/** Component ranges outside the strokes, a child that escapes its parent, and overlaps that are not nesting (C6). */
+function componentProblems({ strokes, components }: StrokeGuide): string[] {
+  const problems: string[] = [];
+  const ancestors = (i: number): number[] => {
+    const chain: number[] = [];
+    for (let at = components[i].parent; at !== null && at < i && !chain.includes(at); at = components[at].parent) chain.push(at);
+    return chain;
+  };
+  components.forEach((c, i) => {
+    if (c.from < 0 || c.to < c.from || c.to >= strokes.length) problems.push(`component ${i} (${c.from}-${c.to}) is outside the ${strokes.length} strokes`);
+    const parent = c.parent === null ? undefined : components[c.parent];
+    if (parent && (c.from < parent.from || c.to > parent.to)) problems.push(`component ${i} escapes its parent's strokes`);
+  });
+  for (let b = 1; b < components.length; b++) {
+    for (let a = 0; a < b; a++) {
+      const overlap = components[a].from <= components[b].to && components[b].from <= components[a].to;
+      if (overlap && !ancestors(b).includes(a)) problems.push(`components ${a} and ${b} overlap without nesting`);
+    }
+  }
+  return problems;
+}
+
+/** A demo path per stroke, each starting and ending within `demoEndGap` plane units of the scoring stroke's ends (C7). */
+const demoEndGap = 2;
+function demoProblems({ strokes, demo }: StrokeGuide): string[] {
+  if (demo.length !== strokes.length) return [`demo has ${demo.length} strokes, the guide has ${strokes.length}`];
+  const problems: string[] = [];
+  demo.forEach((path, i) => {
+    if (path.length < 2) { problems.push(`demo stroke ${i + 1} has fewer than 2 points`); return; }
+    const start = Math.hypot(path[0].x - strokes[i][0].x, path[0].y - strokes[i][0].y);
+    const end = Math.hypot(path.at(-1)!.x - strokes[i].at(-1)!.x, path.at(-1)!.y - strokes[i].at(-1)!.y);
+    if (start > demoEndGap) problems.push(`demo stroke ${i + 1} starts ${start.toFixed(1)} units from the scoring stroke (at most ${demoEndGap})`);
+    if (end > demoEndGap) problems.push(`demo stroke ${i + 1} ends ${end.toFixed(1)} units from the scoring stroke (at most ${demoEndGap})`);
+  });
+  return problems;
+}
+
 /**
  * All 80 kanji have a guide (R10). Every registered guide, served or not: stroke count, plane, self score, jitter,
- * reverse order (design §5.5). Derived guides: the KanjiVG provenance header is present and the data loaded cleanly.
+ * reverse order (design §5.5). The KanjiVG provenance header is present and the data loaded cleanly. The coaching
+ * overrides (strokes/hand.ts) match the registered guides' stroke counts and types.
  */
 export function guideProblems(): string[] {
   const problems: string[] = [...kanjivgLoadProblems];
   for (const kanji of kanji10) if (!guideFor(kanji)) problems.push(`guide ${kanji}: no stroke guide`);
-  if (guidedKanji().some((kanji) => guideFor(kanji)!.source === "kanjivg") && !kanjivgHeader()) {
+  if (guidedKanji().length > 0 && !kanjivgHeader()) {
     problems.push("kanjivg: the provenance header (source, release, commit, license, attribution, changes) is invalid");
   }
+  problems.push(...overrideProblems(guideFor));
   for (const kanji of guidedKanji()) {
     const guide = guideFor(kanji)!;
     const fail = (message: string) => problems.push(`guide ${kanji}: ${message}`);
@@ -215,6 +260,8 @@ export function guideProblems(): string[] {
       Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x <= plane && y >= 0 && y <= plane));
     if (!onPlane) { fail(`has a point that is not an integer on the 0-${plane} plane`); continue; }
     if (!statuses.includes(guide.reviewStatus)) fail(`invalid reviewStatus ${String(guide.reviewStatus)}`);
+    for (const message of componentProblems(guide)) fail(message);
+    for (const message of demoProblems(guide)) fail(message);
 
     const self = brushScore(kanji, strokes);
     if (self === null || self < selfScore) fail(`scores ${self ?? "null"} against itself (needs ${selfScore})`);

@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { kanji10, ledger } from "../curriculum";
-import { handGuides } from "./hand";
 import {
-  convertAll, convertSvg, flattenPath, parsePath, readLedger, simplify, targets, toPlane, vendorFile,
+  convertAll, convertSvg, encodeDemo, flattenPath, mergeSource, parsePath, readLedger, simplify, targets, toPlane, vendorFile,
 } from "../../scripts/kanjivg-import.mjs";
 
 import curriculum from "../curriculum.ts?raw";
@@ -24,12 +23,61 @@ describe("ledger and targets", () => {
     for (const k of kanji10) expect(read.strokes[k]).toBe(ledger[k].strokes);
   });
 
-  it("targets the 77 kanji without a hand guide, named by 5-digit hex code point", () => {
+  it("targets all 80 kanji in ledger order, named by 5-digit hex code point", () => {
     const list = targets(readLedger(curriculum).kanji);
-    expect(list.map((t) => t.kanji)).toEqual(kanji10.filter((k) => !(k in handGuides)));
-    expect(list).toHaveLength(77);
+    expect(list.map((t) => t.kanji)).toEqual([...kanji10]);
+    expect(list).toHaveLength(80);
     expect(vendorFile("水")).toBe("06c34.svg");
     expect(list[0]).toEqual({ kanji: "一", file: "04e00.svg" });
+    const file = (k: string) => list.find((t) => t.kanji === k)?.file;
+    expect([file("雨"), file("土"), file("水")]).toEqual(["096e8.svg", "0571f.svg", "06c34.svg"]);
+  });
+});
+
+describe("mergeSource (SOURCE.md update, no network)", () => {
+  const hash = (c: string) => c.repeat(64);
+  const file = (name: string, kanji: string, c: string) => ({ file: name, kanji, hash: hash(c) });
+  const a = file("04e00.svg", "一", "a");
+  const b = file("096e8.svg", "雨", "b");
+  const c = file("0571f.svg", "土", "c");
+  const copying = file("COPYING", "", "d");
+
+  it("writes the full document when there is no existing text", () => {
+    const { text, problems } = mergeSource(null, [a, b], "2026-12-03");
+    expect(problems).toEqual([]);
+    expect(text).toContain("- Retrieved: 2026-12-03, with `node scripts/kanjivg-import.mjs --fetch --date 2026-12-03`");
+    expect(text).toContain(`| \`04e00.svg\` | 一 | \`${hash("a")}\` |`);
+  });
+
+  it("appends only unlisted files, keeps listed rows byte-identical, and adds one retrieval line", () => {
+    const first = mergeSource(null, [a, c, copying], "2026-12-03").text;
+    const { text, problems } = mergeSource(first, [a, b, c, copying], "2026-12-04");
+    expect(problems).toEqual([]);
+    const rows = (t: string) => t.split("\n").filter((l) => l.startsWith("| `"));
+    expect(rows(text).map((r) => r.split("`")[1])).toEqual(["04e00.svg", "096e8.svg", "0571f.svg", "COPYING"]);
+    for (const row of rows(first)) expect(rows(text)).toContain(row);
+    const lines = text.split("\n").filter((l) => l.startsWith("- Retrieved:"));
+    expect(lines).toEqual([
+      "- Retrieved: 2026-12-03, with `node scripts/kanjivg-import.mjs --fetch --date 2026-12-03`",
+      "- Retrieved: 2026-12-04 (雨), with `node scripts/kanjivg-import.mjs --fetch --date 2026-12-04`",
+    ]);
+  });
+
+  it("names every added kanji in the new retrieval line", () => {
+    const first = mergeSource(null, [a], "2026-12-03").text;
+    const { text } = mergeSource(first, [a, b, c], "2026-12-04");
+    expect(text).toContain("- Retrieved: 2026-12-04 (雨・土), with `node scripts/kanjivg-import.mjs --fetch --date 2026-12-04`");
+  });
+
+  it("reports a listed file whose hash differs", () => {
+    const first = mergeSource(null, [a, b], "2026-12-03").text;
+    const { problems } = mergeSource(first, [a, { ...b, hash: hash("e") }], "2026-12-04");
+    expect(problems).toEqual(["096e8.svg: SHA-256 differs from SOURCE.md"]);
+  });
+
+  it("returns the text unchanged when every file is listed and matching", () => {
+    const first = mergeSource(null, [a, b, copying], "2026-12-03").text;
+    expect(mergeSource(first, [a, b, copying], "2026-12-04")).toEqual({ text: first, problems: [] });
   });
 });
 
@@ -202,7 +250,7 @@ describe("turn detection (review N1, N2)", () => {
 
 describe("the committed conversion", () => {
   it("is deterministic and equals src/strokes/kanjivg-k10.json byte for byte", () => {
-    expect(Object.keys(vendored)).toHaveLength(77);
+    expect(Object.keys(vendored)).toHaveLength(80);
     const first = convertAll(read, curriculum);
     expect(convertAll(read, curriculum)).toBe(first);
     expect(committed).toBe(first);
@@ -223,5 +271,116 @@ describe("the committed conversion", () => {
     const [x, y] = guides.円.strokes[1][guides.円.turns[1]];
     expect(x).toBeGreaterThan(270);
     expect(y).toBeLessThan(110);
+  });
+});
+
+describe("component groups (stroke guides step 05, C6)", () => {
+  const components = (kanji: string) => convertSvg(read(vendorFile(kanji)), kanji, ledger[kanji as keyof typeof ledger].strokes).components;
+
+  it("keeps 森 as 木 (top) plus 林 (bottom) = 木 木, with nesting", () => {
+    expect(components("森")).toEqual([
+      { element: "木", position: "top", radical: "general", from: 0, to: 3, parent: null },
+      { element: "林", position: "bottom", from: 4, to: 11, parent: null },
+      { element: "木", from: 4, to: 7, parent: 1 },
+      { element: "木", from: 8, to: 11, parent: 1 },
+    ]);
+  });
+
+  it("keeps the parts of a split element as separate components with their own ranges", () => {
+    const four = components("四").filter((c) => c.element === "囗");
+    expect(four).toHaveLength(2);
+    expect(four.map((c) => c.part)).toEqual([1, 2]);
+    expect(four.every((c) => c.position === "kamae" && c.radical === "general")).toBe(true);
+    expect(four[0].to).toBeLessThan(four[1].from);
+    for (const kanji of ["五", "年"]) {
+      expect(components(kanji).filter((c) => c.part !== undefined).map((c) => c.part).sort()).toEqual([1, 2]);
+    }
+  });
+
+  it("lists a position-only group without an element, and drops phon", () => {
+    expect(components("三").some((c) => c.position === "bottom" && !("element" in c))).toBe(true);
+    const phonOnly = components("円").find((c) => !("element" in c) && !("position" in c));
+    expect(phonOnly).toBeDefined();
+    expect(JSON.stringify(components("円"))).not.toMatch(/phon|員/);
+  });
+
+  it("gives a kanji with no groups an empty list", () => {
+    expect(components("一")).toEqual([]);
+  });
+
+  describe("structural failures", () => {
+    const svg = read(vendorFile("森"));
+    const mori = (text: string) => () => convertSvg(text, "森", 12);
+    it("rejects an empty group, naming it", () => {
+      expect(mori(svg.replace('<g id="kvg:068ee-g2"', '<g id="kvg:068ee-g9"></g>\n<g id="kvg:068ee-g2"'))).toThrow(/森.*g9/);
+    });
+    it("rejects a group whose strokes are not contiguous", () => {
+      // Pull stroke 5's path out of its group (g3) and put it after the group, so g3 spans a gap.
+      const path = svg.match(/\t*<path id="kvg:068ee-s5"[^>]*\/>\n/)![0];
+      const moved = svg.replace(path, "").replace(/(<path id="kvg:068ee-s6"[^>]*\/>\n)/, `$1${path}`);
+      expect(mori(moved)).toThrow(/森/);
+    });
+    it("rejects an unbalanced closing tag", () => {
+      expect(mori(svg.replace('<g id="kvg:068ee-g2"', "</g>\n<g id=\"kvg:068ee-g2\""))).toThrow(/森/);
+    });
+  });
+});
+
+describe("demonstration paths (stroke guides step 06, C7)", () => {
+  const first = "M52.77,15.08c1.08,1.08,1.67,2.49,1.76,5.52c0.4,14.55-0.26,62.16-0.26,67.12c0,9.78-7.52,0.03-9.02-1.22";
+  const pairs = (flatArray: number[]) => Array.from({ length: flatArray.length / 2 }, (_, k) => ({ x: flatArray[2 * k], y: flatArray[2 * k + 1] }));
+
+  it("encodes a curve as integers with more points than the scoring stroke, ends on the rounded path ends", () => {
+    const demo = encodeDemo(first);
+    const points = pairs(demo);
+    expect(demo.length % 2).toBe(0);
+    expect(demo.every((n) => Number.isInteger(n) && n >= 0 && n <= 400)).toBe(true);
+    expect(points.length).toBeGreaterThan(simplify(flattenPath(first).points.map(toPlane)).length);
+    const start = toPlane({ x: 52.77, y: 15.08 });
+    const end = toPlane(flattenPath(first).points.at(-1)!);
+    expect(points[0]).toEqual({ x: Math.round(start.x), y: Math.round(start.y) });
+    expect(points.at(-1)).toEqual({ x: Math.round(end.x), y: Math.round(end.y) });
+    expect(points.every((p, k) => k === 0 || p.x !== points[k - 1].x || p.y !== points[k - 1].y)).toBe(true);
+  });
+
+  it("encodes a straight line as exactly 2 points", () => {
+    expect(encodeDemo("M10,10L60,10")).toHaveLength(4);
+    expect(encodeDemo("M10,10L30,10L60,10")).toHaveLength(4);
+  });
+
+  it("keeps every vendored stroke within 1.2 plane units of the 128-segment curve, both ways (worst value reported)", () => {
+    const toSegment = (p: { x: number; y: number }, line: { x: number; y: number }[]) =>
+      Math.min(...line.slice(1).map((b, k) => {
+        const a = line[k];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+      }));
+    let worst = 0;
+    for (const kanji of kanji10) {
+      const svg = read(vendorFile(kanji));
+      const ds = [...svg.slice(0, svg.indexOf("kvg:StrokeNumbers")).matchAll(/<path\b[^>]*?\sd="([^"]+)"/g)].map((m) => m[1]);
+      expect(ds).toHaveLength(ledger[kanji].strokes);
+      ds.forEach((d) => {
+        const demo = pairs(encodeDemo(d));
+        const fine = flattenPath(d, 128).points.map(toPlane);
+        const gap = Math.max(...fine.map((p) => toSegment(p, demo)), ...demo.map((p) => toSegment(p, fine)));
+        worst = Math.max(worst, gap);
+        expect(gap, `${kanji}`).toBeLessThanOrEqual(1.2);
+      });
+    }
+    expect(worst).toBeGreaterThan(0);
+  });
+
+  it("leaves the scoring flattening at 16 segments per cubic", () => {
+    expect(flattenPath(first).points).toHaveLength(1 + 3 * 16);
+    expect(flattenPath(first, 32).points).toHaveLength(1 + 3 * 32);
+  });
+
+  it("puts a demo array per stroke in every converted guide, between components and reviewStatus", () => {
+    const guide = convertSvg(read("06c34.svg"), "水", ledger["水"].strokes);
+    expect(guide.demo).toHaveLength(4);
+    expect(Object.keys(guide)).toEqual(["strokes", "numbers", "types", "turns", "components", "demo", "reviewStatus"]);
+    expect(JSON.parse(committed).demo).toEqual({ format: "polyline", tolerance: 0.5 });
   });
 });

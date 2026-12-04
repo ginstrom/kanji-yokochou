@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creditsHtml, kanjivgLinks } from "./credits";
+import { creditsCopy, creditsHtml, kanjivgLinks } from "./credits";
 import { mountWall } from "./kanji-wall";
 import { newProgress } from "./progress";
 import { servedKanji } from "./strokes/served";
@@ -33,7 +33,7 @@ describe("credits panel", () => {
     const lines = [
       "このゲームについて",
       "書き順の データ",
-      "雨・土・水 以外の 77字の 書き順は、KanjiVG を もとに しています。",
+      "この ゲームの 書き順は、KanjiVG を もとに しています。",
       header.attribution,
       header.license,
       "KanjiVG のページ ›",
@@ -46,9 +46,10 @@ describe("credits panel", () => {
       expect(at, line).toBeGreaterThan(from);
       from = at;
     }
-    for (const [base, reading] of [["雨", "あめ"], ["土", "つち"], ["水", "みず"], ["字", "じ"], ["閉", "と"]]) {
+    for (const [base, reading] of [["書", "か"], ["順", "じゅん"], ["閉", "と"]]) {
       expect(html).toContain(`<ruby>${base}<rt aria-hidden=\"true\">${reading}</rt></ruby>`);
     }
+    for (const gone of ["雨", "土", "水", "以外", "77"]) expect(plain(creditsCopy.body), gone).not.toContain(gone);
     expect(plain(html)).toContain("閉じる");
     expect(html).toContain("KanjiVG");
   });

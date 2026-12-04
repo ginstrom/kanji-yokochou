@@ -2,10 +2,9 @@ import { kanji10 } from "./curriculum";
 import type { Kanji10 } from "./curriculum";
 import { practicePercent, practiceRanks } from "./ranks";
 import type { PracticeRank, RankProgress } from "./ranks";
-import { ruby } from "./scenes";
 import { guideFor } from "./strokes";
 import { typeCoaching } from "./strokes/coaching";
-import { handGuides } from "./strokes/hand";
+import { overrideFor } from "./strokes/hand";
 import { isServed } from "./strokes/served";
 import type { Ink, Point, Stroke, StrokeGuide } from "./strokes/types";
 import { validVisit } from "./visit";
@@ -17,7 +16,6 @@ export type { PracticeRank, RankProgress };
 export type { Ink, Point, Stroke };
 /** The desk's saved mode: おてほん or なぞり. A write card's attempt is "recall" (`AttemptMode` in play.ts), never saved. */
 export type BrushMode = "model" | "trace";
-export const handCharacters = ["雨", "土", "水"] as const;
 export type BrushCharacter = Kanji10;
 
 /** The minigames' playable check: served (strokes/served.ts) and a registered guide. Cheap: a Set and a Map lookup. */
@@ -52,20 +50,6 @@ export const plane = 400;
 const minExtent = plane * 0.28;
 const maxStrokes = 32;
 const maxPoints = 161;
-
-export const rainGuide: Ink = handGuides.雨.strokes;
-
-// Ruby for the 雨 coaching lines (the 土・水 lines live with their guides in strokes/hand.ts).
-const shita = ruby("下", "した");
-const hidari = ruby("左", "ひだり");
-const sen = ruby("線", "せん");
-const ten = ruby("点", "てん");
-const yoko = ruby("横", "よこ");
-const sukoshi = ruby("少", "すこ");
-const naga = ruby("長", "なが");
-const bent = ruby("曲", "ま");
-const mannaka = `${ruby("真", "ま")}ん${ruby("中", "なか")}`;
-const kakou = `${ruby("書", "か")}こう`;
 
 export function emptyBrush(): BrushProgress {
   return {
@@ -126,7 +110,7 @@ const aspect = ({ width, height }: { width: number; height: number }): number =>
 /** Guides longer than this (一 and the like) are normalised by one scale, so a thin line stays thin. */
 const uniformAspect = 3;
 
-/** Per-axis normalisation (every guide up to 3:1, so 雨・土・水 score as before), or one scale by the larger side. */
+/** Per-axis normalisation (every guide up to 3:1), or one scale by the larger side (longer guides such as 一). */
 function normalizeInk(ink: Ink, uniform = false): Ink {
   const { left, top, width, height } = bounds(ink);
   if (uniform) {
@@ -171,15 +155,7 @@ function toInk(model: Model, point: Point, ink: Ink): Point {
   return { x: left + point.x * scale - (scale - width) / 2, y: top + point.y * scale - (scale - height) / 2 };
 }
 
-const sample = normalizeInk(rainGuide);
-/** The hand-authored 雨 as shipped: `confidentRain` and `coachRain` stay specific to it, whatever the registry holds. */
-const rainModel: Model = { guide: handGuides.雨, ink: sample, uniform: false, bounds: bounds(rainGuide) };
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
-const midpoint = (stroke: Stroke): Point => ({
-  x: (stroke[0].x + stroke[stroke.length - 1].x) / 2,
-  y: (stroke[0].y + stroke[stroke.length - 1].y) / 2,
-});
-
 function distanceFromStroke(point: Point, stroke: Stroke): number {
   let gap = distance(point, stroke[0]);
   for (let i = 1; i < stroke.length; i++) {
@@ -215,76 +191,23 @@ export function strokeErrors(character: Kanji10, ink: Ink): number[] {
   return model ? shapeErrors(ink, model) : [];
 }
 
-export function confidentRain(ink: Ink): boolean {
-  if (ink.length !== sample.length) return false;
+/** The worst stroke, the model stroke drawn on the ink's box, and the line for it. */
+export interface BrushCoaching { stroke: Stroke; guide: Stroke; message: string }
 
-  const { width, height } = bounds(ink);
-  if (width < minExtent || height < minExtent) return false;
-
-  const errors = shapeErrors(ink, rainModel);
-  return errors.slice(0, 4).every((error) => error < 0.26) && errors.slice(4).every((error) => error < 0.3);
-}
-
-export function coachRain(ink: Ink): { stroke: Stroke; guide: Stroke; message: string } {
-  const normalized = normalizeInk(ink);
-  const errors = shapeErrors(ink, rainModel);
-  let index = 0;
-  for (let i = 1; i < errors.length; i++) {
-    if (errors[i] > errors[index]) index = i;
-  }
-
-  let message = [
-    `この ${sen}は、${yoko}に ${kakou}。`,
-    `ここから、まっすぐ ${shita}へ おろそう。`,
-    `${yoko}に ${ruby("進", "すす")}んで、${ruby("右", "みぎ")}で ${bent}がって ${shita}へ。`,
-    `${mannaka}の ${sen}を、まっすぐ ${shita}へ。`,
-  ][index];
-
-  if (index === 0 && errors[index] >= 0.09) {
-    const [start] = normalized[index];
-    const end = normalized[index].at(-1)!;
-    const modelWidth = sample[0][1].x - sample[0][0].x;
-    const delta = end.x - start.x - modelWidth;
-    if (end.x < start.x) {
-      message = `${hidari}から ${ruby("右", "みぎ")}へ、${yoko}に ${kakou}。`;
-    } else if (Math.abs(end.y - start.y) < 0.14) {
-      if (delta > 0.08) message = `この ${yoko}の ${sen}を、もう ${sukoshi}し ${ruby("短", "みじか")}く。`;
-      else if (delta < -0.08) message = `この ${yoko}の ${sen}を、もう ${sukoshi}し ${naga}く。`;
-    }
-  }
-
-  if (index >= 4 || (ink.length === 8 && errors[index] < 0.09)) {
-    index = Math.max(4, index);
-    const delta = midpoint(normalized[index]).x - midpoint(sample[index]).x;
-    message = delta > 0.06
-      ? `この ${ten}を、もう ${sukoshi}し ${hidari}に。`
-      : delta < -0.06
-        ? `この ${ten}を、もう ${sukoshi}し ${ruby("右", "みぎ")}に。`
-        : `この ${ten}と、となりの ${ten}の ${ruby("間", "あいだ")}を ${ruby("確", "たし")}かめよう。`;
-  }
-  const { left, top, width, height } = bounds(ink);
-  const guide = sample[index].map(({ x, y }) => ({ x: left + x * width, y: top + y * height }));
-  return { stroke: ink[index], guide, message };
-}
-
-export function coachBrush(character: BrushCharacter, ink: Ink): ReturnType<typeof coachRain> {
-  if (character === "雨") return coachRain(ink);
-
+export function coachBrush(character: BrushCharacter, ink: Ink): BrushCoaching {
   const model = modelOf(character);
   if (!model) return { stroke: ink[0] ?? [], guide: [], message: typeCoaching("", 1) };
   const errors = shapeErrors(ink, model);
   const index = errors.indexOf(Math.max(...errors));
   const guide = model.ink[index].map((point) => toInk(model, point, ink));
-  // Hand coaching (土・水) when the guide has it; else the §4.3 line for the stroke's KanjiVG type (no type: the generic line).
-  const { coaching, types } = model.guide;
-  const message = coaching?.[index] ?? typeCoaching(types?.[index] ?? "", index + 1);
+  // The hand-written override line (雨・土・水) when there is one; else the §4.3 line for the stroke's KanjiVG type.
+  const message = overrideFor(character, index) ?? typeCoaching(model.guide.types[index] ?? "", index + 1);
   return { stroke: ink[index], guide, message };
 }
 
 export function brushScore(character: BrushCharacter, ink: Ink): number | null {
   const model = modelOf(character);
   if (!model || ink.length !== model.ink.length) return null;
-  if (character === "雨" && !confidentRain(ink)) return null;
   if (!bigEnough(model, ink)) return null;
   return scoreErrors(model, shapeErrors(ink, model), ink);
 }
@@ -362,7 +285,6 @@ export function shapeScore(character: BrushCharacter, ink: Ink): number | null {
   if (!model || ink.length !== model.ink.length) return null;
   if (!bigEnough(model, ink)) return null;
   const errors = matchedErrors(ink, model);
-  if (character === "雨" && !(errors.slice(0, 4).every((error) => error < 0.26) && errors.slice(4).every((error) => error < 0.3))) return null;
   return scoreErrors(model, errors, ink);
 }
 

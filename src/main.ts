@@ -131,7 +131,7 @@ const shujiView = shuji.mount(desk, {
   current: () => progress, persist: () => persist(), leave: showMap, day: () => day, playtest: testEnabled,
   maskChrome: (target) => { chromeTarget = target; maskChrome(); },
   cue: (name) => cueIfSound(soundEnabled, (cue) => speechSound.play(cue), name),
-  // Step 12: `neighborhood` is created after the adapter, so pass a closure. The panel names 雨・土・水, so mask it too.
+  // Step 12: `neighborhood` is created after the adapter, so pass a closure. The credits panel is chrome over the desk, so it is masked like the rest of the chrome while a write card is open.
   credits: () => { neighborhood.openCredits(); maskChrome(); },
 });
 // The second tap of a double tap on the trial's leave button (「くびわを つける」) must not land on the map that replaces

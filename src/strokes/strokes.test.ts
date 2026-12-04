@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { handCharacters, hasGuide, rainGuide } from "../brush";
+import { hasGuide } from "../brush";
 import { kanji10 } from "../curriculum";
 import type { Kanji10 } from "../curriculum";
 import { emptyLearning, recordSceneExposure } from "../learning";
@@ -9,34 +9,34 @@ import { shuji, queueFilter } from "../minigames/shuji";
 import { emptySession, emptySrs, nextCard } from "../scheduler";
 import { guideFor, guidedKanji, registerGuidesForTest } from "./index";
 import { approvedGuides, isServed, servedKanji } from "./served";
-import type { StrokeGuide } from "./types";
+import data from "./kanjivg-k10.json";
+import { readKanjivg } from "./kanjivg";
+import { makeGuide } from "../test-support/guides";
 
-const testGuide: StrokeGuide = {
-  strokes: [[{ x: 60, y: 100 }, { x: 340, y: 100 }]], numbers: null, types: null, turns: {}, coaching: null,
-  source: "kanjivg", reviewStatus: "provisional",
-};
+const testGuide = makeGuide([[{ x: 60, y: 100 }, { x: 340, y: 100 }]]);
 
 describe("stroke guide registry", () => {
-  it("holds 雨・土・水 as hand guides, approved", () => {
-    expect(handCharacters).toEqual(["雨", "土", "水"]);
-    for (const k of handCharacters) {
+  it("takes 雨・土・水 from KanjiVG like every other kanji (stroke guides step 03)", () => {
+    const { guides } = readKanjivg(data, [], { strict: true });
+    for (const k of ["雨", "土", "水"] as const) {
       const guide = guideFor(k)!;
-      expect(guide).toMatchObject({ source: "hand", reviewStatus: "approved", numbers: null, types: null });
+      expect(guide).toEqual(guides[k]);
+      expect(guide.reviewStatus).toBe("provisional");
+      expect(guide).not.toHaveProperty("source");
+      expect(guide.numbers).toHaveLength(guide.strokes.length);
+      expect(guide.types).toHaveLength(guide.strokes.length);
     }
-    expect(guideFor("雨")!.strokes).toEqual(rainGuide);
-    expect(guideFor("雨")!.turns).toEqual({ 2: 1 });
-    expect(guideFor("水")!.turns).toEqual({ 0: 2, 1: 1 });
-    expect(guideFor("土")!.turns).toEqual({});
+    expect(guideFor("雨")!.strokes).toHaveLength(8);
     expect(guideFor("土")!.strokes).toHaveLength(3);
     expect(guideFor("水")!.strokes).toHaveLength(4);
-    expect(guideFor("雨")!.coaching).toEqual([]);
-    expect(guideFor("土")!.coaching).toHaveLength(3);
-    expect(guideFor("水")!.coaching).toHaveLength(4);
+    expect(guideFor("雨")!.turns).toEqual(data.guides.雨.turns);
+    expect(guideFor("水")!.turns).toEqual(data.guides.水.turns);
+    expect(guideFor("土")!.turns).toEqual({});
   });
 
   it("has a derived guide for every other kanji, served or not (step 11)", () => {
-    expect(guideFor("火")).toMatchObject({ source: "kanjivg", reviewStatus: "provisional" });
-    expect(guideFor("森")).toMatchObject({ source: "kanjivg", reviewStatus: "provisional" });
+    expect(guideFor("火")).toMatchObject({ reviewStatus: "provisional" });
+    expect(guideFor("森")).toMatchObject({ reviewStatus: "provisional" });
   });
 
   it("can drop a guide for a test and restore it", () => {
@@ -74,6 +74,7 @@ describe("served kanji", () => {
   });
 
   it("keeps a registered but unserved kanji out of the minigames", () => {
+    const kept = guideFor("森");
     const restore = registerGuidesForTest({ 森: testGuide, 一: testGuide });
     try {
       expect(guideFor("森")).toBeDefined();
@@ -92,7 +93,7 @@ describe("served kanji", () => {
     } finally {
       restore();
     }
-    expect(guideFor("森")?.source).toBe("kanjivg");
+    expect(guideFor("森")).toBe(kept);
     expect(guidedKanji()).toEqual([...kanji10]);
   });
 
@@ -121,5 +122,24 @@ describe("served kanji", () => {
     expect(all.every(isServed)).toBe(true);
     expect(new Set(all)).toEqual(new Set(servedKanji));
     expect(all).not.toContain("森");
+  });
+});
+
+describe("no hand-guide special case is left (stroke guides step 03)", () => {
+  const removed = ["handGuides", "handCharacters", "handKanji", "rainGuide", "rainModel", "confidentRain", "coachRain", "overHand",
+    'source: "hand"', '"hand" |'];
+  const sources = {
+    ...import.meta.glob<string>(["/src/**/*.{ts,json}", "!/src/strokes/strokes.test.ts"], { query: "?raw", import: "default", eager: true }),
+    ...import.meta.glob<string>("/scripts/*.{mjs,mts}", { query: "?raw", import: "default", eager: true }),
+  };
+
+  it("reads src/ and scripts/", () => {
+    expect(Object.keys(sources)).toContain("/src/brush.ts");
+    expect(Object.keys(sources)).toContain("/scripts/kanjivg-import.mjs");
+    expect(Object.keys(sources)).toContain("/scripts/kanjivg-import.d.mts");
+  });
+
+  it.each(removed)("no file names %s", (name) => {
+    for (const [file, text] of Object.entries(sources)) expect(text.includes(name), file).toBe(false);
   });
 });
