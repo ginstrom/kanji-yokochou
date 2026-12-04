@@ -29,6 +29,10 @@ export const copyFiles: readonly string[] = [
  * run only in its own `file`.
  */
 export const allowList: readonly { file: string; run: string; reason: string }[] = [
+  { file: "src/shop-view.ts", run: "さん「いらっしゃい。ゆっくり", reason: "approved Appendix A copy (river fishing); いらっしゃい and ゆっくり are kana in children's books" },
+  { file: "src/shop-view.ts", run: "ひき おまけつき", reason: "approved Appendix A copy: 3ひき counter and おまけ are kana in children's books" },
+  { file: "src/shop-view.ts", run: "で ためして ごらん", reason: "approved Appendix A copy: ためす and ごらん are kana in children's books" },
+  { file: "src/shop-view.ts", run: "さん「たくさん つれると いいね", reason: "approved Appendix A copy: たくさん, つれる and いい are kana in children's books" },
   { file: "src/trial-view.ts", run: "の おためしだよ", reason: "おためし: the trial's name, kept in kana (appendix B flag); だよ ending" },
   { file: "src/trial-view.ts", run: "んで いないよ", reason: "ending of 選んで and the auxiliary いる" },
   { file: "src/trial-view.ts", run: "を したら、また", reason: "する and また are kana in children's books" },

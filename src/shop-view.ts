@@ -1,7 +1,7 @@
 import acorn from "./assets/sprites/acorn.png";
 import { balanceHtml } from "./balance-view";
 import { catalog, shops } from "./catalog";
-import type { CatalogId, DecorationId, ToolId, ToyId } from "./catalog";
+import type { CatalogId, ShopId, ToyId } from "./catalog";
 import type { Progress } from "./progress";
 import { balance, buy, buyCheck, grabTaken, owns, pickGrab } from "./rewards";
 import { bagCardHtml, bagRowHtml, toyCopy } from "./toy-view";
@@ -40,34 +40,111 @@ export interface ShopState { confirm: CatalogId | null; line: string | null; pop
 
 const fresh = (): ShopState => ({ confirm: null, line: null, pop: 0, grab: null });
 
+/** つり具屋 (river fishing 05, design Appendix A). Ruby HTML. */
+export const tackleCopy = {
+  title: `つり${ruby("具屋", "ぐや")}`,
+  back: `‹ ${ruby("川", "かわ")}へ`,
+  greeting: `つり${ruby("具屋", "ぐや")}さん「いらっしゃい。ゆっくり ${ruby("見", "み")}て いってね。」`,
+  rods: "さお",
+  bait: "えさ",
+  /** The line under a rod that comes with bait. */
+  bonus: (count: number): string => `みみず ${count}ひき おまけつき`,
+  full: "いっぱい",
+  boughtRod: `つり${ruby("具屋", "ぐや")}さん「まいど！ ${ruby("川", "かわ")}で ためして ごらん。」`,
+  boughtBait: `つり${ruby("具屋", "ぐや")}さん「たくさん つれると いいね。」`,
+  /** `${rod}が 先だよ`, the reel rod's line until the bamboo rod is owned. */
+  requires: (name: string): string => `${name}が ${ruby("先", "さき")}だよ`,
+} as const;
+
+/** One headed list of offers. `id` is the heading's element id. */
+export interface ShopSection { id: string; heading: string; offers: readonly CatalogId[] }
+
+/** What differs between the shops: the sheet is drawn and driven from this and `Progress` alone (design §5.6). */
+export interface ShopConfig {
+  /** Passed to `buy` and `buyCheck`. */
+  id: ShopId;
+  /** Ruby HTML. */
+  title: string; back: string; greeting: string;
+  sections: readonly ShopSection[];
+  /** The keeper's thanks after a purchase. */
+  boughtLine: (id: CatalogId) => string;
+  /** The おたのしみ ぶくろ section and card (Mugi only). */
+  grabBag: boolean;
+  /** Rows added to a section after its offers (Mugi: the trowel's information row). */
+  extraRows?: (p: Progress, sectionId: string) => string[];
+}
+
+const mugiOffers = (kind: "seed" | "tool" | "decoration"): CatalogId[] => shops.mugi.filter((id) => catalog[id].kind === kind);
+
 /** Mugi's thanks after a purchase (design §4.5). */
-export const boughtLine = (id: CatalogId): string =>
+const mugiBoughtLine = (id: CatalogId): string =>
   `むぎ「${catalog[id].kind === "decoration" ? shopCopy.boughtDecoration : shopCopy.boughtOther}」`;
+export const boughtLine = mugiBoughtLine;
+
+export const mugiShop: ShopConfig = {
+  id: "mugi",
+  title: shopCopy.title,
+  back: shopCopy.back,
+  greeting: shopCopy.greeting,
+  sections: [
+    { id: "shop-seeds", heading: shopCopy.seeds, offers: mugiOffers("seed") },
+    { id: "shop-tools", heading: shopCopy.tools, offers: mugiOffers("tool") },
+    { id: "shop-decorations", heading: shopCopy.decorations, offers: mugiOffers("decoration") },
+  ],
+  boughtLine: mugiBoughtLine,
+  grabBag: true,
+  extraRows: (p, sectionId) => (sectionId === "shop-tools" ? [trowelRow(p)] : []),
+};
+
+export const tackleShop: ShopConfig = {
+  id: "tackle",
+  title: tackleCopy.title,
+  back: tackleCopy.back,
+  greeting: tackleCopy.greeting,
+  sections: [
+    { id: "tackle-rods", heading: tackleCopy.rods, offers: shops.tackle.filter((id) => catalog[id].kind === "tool") },
+    { id: "tackle-bait", heading: tackleCopy.bait, offers: shops.tackle.filter((id) => catalog[id].kind === "bait") },
+  ],
+  boughtLine: (id) => (catalog[id].kind === "bait" ? tackleCopy.boughtBait : tackleCopy.boughtRod),
+  grabBag: false,
+};
 
 /** Ruby HTML to the words an `aria-label` uses: bare kanji, no readings. */
 const bare = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 
-const held = (p: Progress, id: CatalogId): boolean => catalog[id].unique && owns(p, id as ToolId | DecorationId);
-
 /** True when `id` is on offer, not held (unless it stacks) and affordable: exactly the cases `buy` accepts. */
-export function canBuy(p: Progress, id: CatalogId): boolean {
-  return buyCheck(p, id, "mugi") === "ok";
+export function canBuy(p: Progress, id: CatalogId, shop: ShopId = "mugi"): boolean {
+  return buyCheck(p, id, shop) === "ok";
 }
 
-function offerRow(p: Progress, id: CatalogId): string {
+/** The line under a name for what comes with the purchase (a rod's worms), or "". */
+function bonusNote(id: CatalogId): string {
+  const worms = catalog[id].bonus?.find((b) => b.id === "worms");
+  return worms === undefined ? "" : `<span class="shop-note">${tackleCopy.bonus(worms.count)}</span>`;
+}
+
+function offerRow(p: Progress, id: CatalogId, shop: ShopId): string {
   const { art, name, price } = catalog[id];
   const n = price ?? 0;
+  const check = buyCheck(p, id, shop);
   let button: string;
-  if (held(p, id)) {
+  let cls = "shop-row";
+  if (check === "held") {
     button = `<button type="button" class="shop-buy" disabled aria-label="${bare(name)} ${bare(shopCopy.owned)}">${shopCopy.owned}</button>`;
-  } else if (balance(p) < n) {
+  } else if (check === "requires") {
+    const text = tackleCopy.requires(catalog[catalog[id].requires!].name);
+    cls += " shop-locked";
+    button = `<button type="button" class="shop-buy shop-needs" disabled aria-label="${bare(name)} ${bare(text)}">${text}</button>`;
+  } else if (check === "full") {
+    button = `<button type="button" class="shop-buy" disabled aria-label="${bare(name)} ${tackleCopy.full}">${tackleCopy.full}</button>`;
+  } else if (check === "short" || check === "unavailable") {
     const short = shopCopy.short(n - balance(p));
     button = `<button type="button" class="shop-buy shop-short" disabled aria-label="${bare(name)} どんぐり ${short}">${short}</button>`;
   } else {
     button = `<button type="button" class="shop-buy" data-shop-buy="${id}" aria-label="${bare(name)}を 買う（どんぐり ${n}）">${shopCopy.buy}</button>`;
   }
-  return `<li class="shop-row" data-item="${id}"><img class="shop-art" src="${art}" width="32" height="32" alt="">`
-    + `<span class="shop-name">${name}</span>`
+  return `<li class="${cls}" data-item="${id}"><img class="shop-art" src="${art}" width="32" height="32" alt="">`
+    + `<span class="shop-name">${name}${bonusNote(id)}</span>`
     + `<span class="shop-price"><img src="${acorn}" width="16" height="16" alt="どんぐり">${n}</span>${button}</li>`;
 }
 
@@ -87,25 +164,23 @@ function section(id: string, heading: string, rows: string[]): string {
  * The dialog's inner HTML on `day`. A confirm for an item that can no longer be bought is not drawn, nor the bag's ask
  * once today's pick is taken. The bag comes first (step 23b): it is free, once a day.
  */
-export function shopHtml(p: Progress, state: ShopState, day: number): string {
-  const kind = (k: "seed" | "tool" | "decoration") => shops.mugi.filter((id) => catalog[id].kind === k).map((id) => offerRow(p, id));
-  const confirm = state.confirm !== null && canBuy(p, state.confirm) ? state.confirm : null;
-  const grab = state.grab === "ask" && grabTaken(p, day) ? null : state.grab;
+export function shopHtml(p: Progress, state: ShopState, day: number, config: ShopConfig = mugiShop): string {
+  const sections = config.sections.map((s) => section(s.id, s.heading, [...s.offers.map((id) => offerRow(p, id, config.id)), ...(config.extraRows?.(p, s.id) ?? [])]));
+  const confirm = state.confirm !== null && canBuy(p, state.confirm, config.id) ? state.confirm : null;
+  const grab = config.grabBag && !(state.grab === "ask" && grabTaken(p, day)) ? state.grab : null;
   const card = grab !== null ? bagCardHtml(grab) : confirm === null ? "" : `<div class="shop-confirm" role="alertdialog" aria-modal="true" aria-labelledby="shop-ask">
     <p id="shop-ask">${shopCopy.ask(catalog[confirm].name, catalog[confirm].price!)}</p>
     <div class="shop-confirm-buttons"><button type="button" class="shop-yes" data-shop-confirm="${confirm}">${shopCopy.buy}</button>`
     + `<button type="button" class="quiet-button shop-no" data-shop-cancel>${shopCopy.cancel}</button></div></div>`;
   return `<div class="shop-body"${card === "" ? "" : " inert"}>
     <header class="shop-header">
-      <button type="button" class="quiet-button shop-back" data-shop-close>${shopCopy.back}</button>
-      <h2 id="shop-title" tabindex="-1">${shopCopy.title}</h2>
+      <button type="button" class="quiet-button shop-back" data-shop-close>${config.back}</button>
+      <h2 id="shop-title" tabindex="-1">${config.title}</h2>
       ${balanceHtml(balance(p), state.pop)}
     </header>
-    <p class="shop-line" role="status">${state.line ?? shopCopy.greeting}</p>
-    ${section("shop-grab", toyCopy.bagTitle, [bagRowHtml(grabTaken(p, day))])}
-    ${section("shop-seeds", shopCopy.seeds, kind("seed"))}
-    ${section("shop-tools", shopCopy.tools, [...kind("tool"), trowelRow(p)])}
-    ${section("shop-decorations", shopCopy.decorations, kind("decoration"))}
+    <p class="shop-line" role="status">${state.line ?? config.greeting}</p>
+    ${config.grabBag ? section("shop-grab", toyCopy.bagTitle, [bagRowHtml(grabTaken(p, day))]) : ""}
+    ${sections.join("\n    ")}
   </div>${card}`;
 }
 
@@ -133,7 +208,7 @@ export interface ShopView {
   isOpen(): boolean;
 }
 
-export function mountShop(dialog: HTMLDialogElement, deps: ShopDeps): ShopView {
+export function mountShop(dialog: HTMLDialogElement, deps: ShopDeps, config: ShopConfig = mugiShop): ShopView {
   let state: ShopState = fresh();
   /** Buy, confirm, やめる and the bag's buttons share one quiet period: the second tap of a double tap does nothing. */
   const guard = createTapGuard(() => performance.now());
@@ -143,8 +218,8 @@ export function mountShop(dialog: HTMLDialogElement, deps: ShopDeps): ShopView {
    * took the pick, or closed the card), the sheet's title takes focus, so it never falls to <body>.
    */
   function draw(focus: string | null): void {
-    if (state.grab === "ask" && grabTaken(deps.current(), deps.day())) state.grab = null;
-    dialog.innerHTML = shopHtml(deps.current(), state, deps.day());
+    if (state.grab === "ask" && grabTaken(deps.current(), deps.day())) state.grab = null; // (never set for a shop without the bag)
+    dialog.innerHTML = shopHtml(deps.current(), state, deps.day(), config);
     state.pop = 0;
     if (state.confirm !== null && !dialog.querySelector(".shop-confirm")) state.confirm = null;
     if (focus === null) return;
@@ -185,14 +260,14 @@ export function mountShop(dialog: HTMLDialogElement, deps: ShopDeps): ShopView {
     }
     const progress = deps.current();
     const before = balance(progress);
-    if (!buy(progress, id)) {
+    if (!buy(progress, id, config.id)) {
       draw("#shop-title");
       return;
     }
     const saved = deps.persist();
     const adopted = deps.current() !== progress;
     // An adopted save means the purchase did not land in this tab: no thanks, and the sheet shows the stored save.
-    state = adopted || !saved ? fresh() : { ...fresh(), line: boughtLine(id), pop: balance(progress) - before };
+    state = adopted || !saved ? fresh() : { ...fresh(), line: config.boughtLine(id), pop: balance(progress) - before };
     if (!stillHere()) return;
     draw("#shop-title");
     deps.changed(); // after the draw, so the chrome mask sees the sheet as drawn
@@ -264,13 +339,14 @@ export function mountShop(dialog: HTMLDialogElement, deps: ShopDeps): ShopView {
     }
     const { shopBuy, shopConfirm, grabOpen, grabPick, grabDone } = button.dataset;
     const bag = grabOpen !== undefined || grabPick !== undefined || grabDone !== undefined || button.hasAttribute("data-grab-cancel");
+    if (bag && !config.grabBag) return;
     if (shopBuy === undefined && shopConfirm === undefined && !bag && !button.hasAttribute("data-shop-cancel")) return;
     if (!guard.allow()) return;
     if (grabOpen !== undefined) openBag();
     else if (grabPick !== undefined) pick(button);
     else if (bag) { if (state.grab !== null) closeBag(); }
     else if (shopBuy !== undefined) {
-      if (state.confirm !== null || !canBuy(deps.current(), shopBuy as CatalogId)) return;
+      if (state.confirm !== null || !canBuy(deps.current(), shopBuy as CatalogId, config.id)) return;
       state = { ...fresh(), confirm: shopBuy as CatalogId };
       draw(".shop-no");
     } else if (shopConfirm !== undefined) confirm(button, shopConfirm as CatalogId);
