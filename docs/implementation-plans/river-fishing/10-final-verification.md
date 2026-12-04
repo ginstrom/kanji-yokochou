@@ -33,7 +33,7 @@ AC4, AC5 (model half), AC7 (model half), AC8 (kanji test), AC10 and AC11 (unit h
 
 ### Quality constraints (design §2.2, restated)
 
-- Phone first: 320 × 568 and 390 × 844 portrait. Tap targets ≥ 44 px; the action button (投げる / 引く！) ≥ 56 px tall, full width, at the bottom of the controls.
+- Phone first: 320 × 568 and 390 × 844 portrait. Tap targets ≥ 44 px; the action button (投げる / 引く！) ≥ 56 px tall, full width, above 川の ずかん and つり具屋 (design §4.2).
 - Nothing depends on reaction time; 引く！ waits forever. A cast from 投げる to the catch card takes about 4 s; a tap on the scene skips the wait and the reel. The bite never comes sooner than 1.5 s after 投げる.
 - Reduced motion: still frames plus text. Every sound cue has a text equivalent. The live region announces the bite and the catch. Furigana is never read aloud. Size is a kanji stamp, never colour alone.
 - Every river, board and shop button uses the 400 ms tap guard.
@@ -205,3 +205,18 @@ Source revision `3ce0c79`. No verification fixes were needed (no source change).
 **Screenshots (case 18, Chromium; WebKit not captured).** `final-chromium-390-fon-motion-{map,river-idle,river-waiting,river-bite,river-card,tackle,board,grant,garden-koinobori,v7-reset}.png`, and `final-chromium-320-river-controls.png`, `final-chromium-320-board.png`.
 
 **Pending, owned elsewhere.** The coordinator's `qa` and `simulated-user` passes (7-year-old persona), the bite and reel on the user's phone, and the WebKit rerun.
+
+### Overall review fixes (engineer)
+
+From HEAD `05695d7`; commit `River fishing 10: overall review fixes`. Runlog label `river-fishing overall engineer`.
+
+**Fix 1 (B1, user chose 準備中): 川の ずかん uses the 字の 壁's predicate.** `shujiPlayable` (`content(kanji, "order")`) is exported from `src/minigames/shuji.ts` and used by `shuji.mount` (the wall, unchanged in behaviour) and by `mountZukan` in `src/main.ts` (was `playable: () => true`). New tests in `src/zukan-view.test.ts` ("kanji row wiring"): main.ts passes `shujiPlayable`; with it 川 is locked and labelled 川、準備中 while 水 and 下 are playable; a focus on 下 opens 下 as えらんだ 字. Red #2120 (main.ts still passed `() => true`), green #2121. Browser case 9 now asserts: playable row is exactly 下 水, the other 8 are locked; tapping 川 says この 字の お手本は まだ 準備中だよ。 and keeps the sheet open; tapping 下 opens the desk on 下:order (source focus). This replaces the earlier observation.
+
+**Fix 2 (user chose a shorter scene).** `src/river.css`: the stage height is `clamp(floor, 100dvh - 456px, full scene)`. The 80 x 104 scene keeps its aspect ratio at the stage's inner width, sits on the stage's bottom, and loses only its top (the sky and the tree's crown). Signs, hut, pup, bobber and creatures stay in scene units, so they keep their places on the art. The floor keeps (104 - 31) scene px + 56 px, so the highest creature (カワセミ, y 31, 48 px sprite) is never cut. The status line and みみず count now share one row (design §4.2 wireframe). On screens no taller than 700 px, the 「川」 title is screen-reader-only and the card's spacing is tighter. Crop: 76 px at 390 x 844 (stage 384), 58 px at 320 x 568 (stage 311, the floor).
+- 390 x 844: the whole controls block is above the fold on every arrival (first arrival with no rod: 829 furigana on, 813 off; angler: 752 / 736).
+- **320 x 568 does not fit.** 投げる is on screen at the angler's arrival (bottom 563), but the 川の ずかん / つり具屋 row ends at 619, and at the first arrival (narration + two-line no-rod status) the controls end at 689. The scene's content spans scene y 17.6 to 103.3 (creatures at the top, the hut and トンボ at the bottom), so it needs ≥ 308 px at 287 px wide. With 127 px of chrome above and about 160 px of controls, that is about 600 px before any narration. The approved geometry rules out cropping or scaling further. Remaining options need a decision: trim the masthead and toolbar on short screens, move the hut and トンボ so the bottom grass can be cropped, or scroll the controls into view on arrival. The new QA `fold` assertion fails at 320 x 568 for this reason.
+- New QA (`river-browser-qa.mjs`): `fold` (controls bottom ≤ innerHeight, scrollY 0) at the first arrival, the angler arrival and the creatures arrival; `sceneGeometry` at idle, waiting and bite for each spot and with creatures. It checks the aspect ratio (no squash), that the art fills the width and sits on the bottom, that signs, hut and pup are inside the stage, that the pup is above its sign, and that labels are inside their boards. It also checks that the five creature places are inside the stage and touch no sign, hut, pup or each other, that drawn creatures are ≥ 44 px and placed correctly, that the bobber is at (11, 46), (47, 40) or (66, 45) and touches nothing, that signs and the hut's roof don't overlap, and that the hut is hit-testable. Geometry passed at both sizes in #2124 and #2125.
+
+**Fix 3 (plan text).** index.md shared constraints, 06 (three places), 07 and 10 now put the action button above 川の ずかん and つり具屋 (design §4.2), not "at the bottom of the controls". Check: `grep -rn "bottom of the controls"` in the plan folder, 5 matches before and 0 after.
+
+**Checks.** #2127 `npm test` 1671 passed; #2128 `npm run check` exit 0. A flaky bite wait in case 4 (390, motion on, #2125) passed on rerun (#2126).

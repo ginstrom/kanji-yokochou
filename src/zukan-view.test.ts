@@ -3,6 +3,8 @@ import type { Kanji10 } from "./curriculum";
 import { wallCopy } from "./kanji-wall";
 import { boardCells, creatureIds, creatures, fish, fishIds, riverKanji, spotNames } from "./river";
 import { currentSaves } from "./test-support/fixtures/saves";
+import { createOkeiko, shujiPlayable } from "./minigames/shuji";
+import mainSource from "./main.ts?raw";
 import { creatureTapLine, fishCellName, fishTapLine, zukanCopy, zukanHtml } from "./zukan-view";
 
 const plain = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<\/?(ruby|rt)[^>]*>/g, "")
@@ -130,6 +132,30 @@ describe("kanji row", () => {
   });
   it("uses the wall's locked line", () => {
     expect(zukanCopy.lockedTap).toBe(wallCopy.lockedTap);
+  });
+});
+
+describe("kanji row wiring (C10: the 字の 壁's predicate)", () => {
+  it("main.ts gives the board shujiPlayable, the predicate shuji.mount gives the wall", () => {
+    const mount = mainSource.slice(mainSource.indexOf("mountZukan("));
+    expect(/playable:\s*([^,\n]+),/.exec(mount)?.[1]).toBe("shujiPlayable");
+  });
+  it("an unserved river kanji is locked and says 準備中; a served one is playable", () => {
+    const html = zukanHtml(currentSaves.angler(), null, shujiPlayable);
+    expect(shujiPlayable("川" as Kanji10)).toBe(false);
+    expect(cell(html, "data-zukan-kanji", "川")).toContain('aria-disabled="true"');
+    expect(label(cell(html, "data-zukan-kanji", "川"))).toBe("川、準備中");
+    for (const k of ["水", "下"] as Kanji10[]) {
+      expect(shujiPlayable(k)).toBe(true);
+      expect(cell(html, "data-zukan-kanji", k)).not.toContain("aria-disabled");
+    }
+  });
+  it("a served river kanji opens that same kanji on the desk (えらんだ 字)", () => {
+    const state = { p: currentSaves.angler() };
+    const desk = createOkeiko({ current: () => state.p, persist: () => true, leave: () => {}, day: () => 300 });
+    desk.open({ focus: "下" });
+    expect(state.p.brush.character).toBe("下");
+    expect(state.p.brush.study).toMatchObject({ card: "下:order", source: "focus" });
   });
 });
 

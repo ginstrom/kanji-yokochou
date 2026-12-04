@@ -15,7 +15,7 @@ import { createToyPlayer, mountToyScene } from "./toy-view";
 import { gardenRain, openingPlot, shopAvailable, waterGrowing } from "./garden";
 import { choiceButtons } from "./choice-buttons";
 import { recordSceneExposure } from "./learning";
-import { shuji } from "./minigames/shuji";
+import { shuji, shujiPlayable } from "./minigames/shuji";
 import type { MinigameTarget } from "./minigames/types";
 import type { Kanji10 } from "./curriculum";
 import { mountNeighborhood, placeLabel } from "./neighborhood";
@@ -283,7 +283,7 @@ let zukanOpener = "#open-zukan";
 const zukan = mountZukan(document.querySelector<HTMLDialogElement>("#zukan")!, {
   current: () => progress,
   day: () => day,
-  playable: () => true, // the same predicate the 字の 壁 gets from `shuji.mount` (every kanji)
+  playable: shujiPlayable, // the 字の 壁's predicate (`shuji.mount`): an unserved kanji is locked and says 準備中
   open: (kanji) => { zukan.close(); notebook.close(); follow({ brush: { focus: kanji } }); },
   opener: () => {
     const button = document.querySelector<HTMLElement>(zukanOpener);

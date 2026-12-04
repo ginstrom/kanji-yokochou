@@ -1,9 +1,18 @@
-/* The river (river fishing step 06). The stage is the 80 x 104 scene art; props sit in percentages of it. */
+/* The river (river fishing step 06). The scene is the 80 x 104 art at the stage's inner width; props sit in percentages
+   of it. On a short screen the stage is shorter than the scene and crops its top (sky and the tree's crown), so that the
+   controls below fit the screen (overall review): the scene keeps its aspect ratio and is anchored to the stage's
+   bottom, so every prop keeps its place on the art. The crop never reaches the highest creature (the カワセミ, standing
+   at y 31 with a 48 px sprite): the stage keeps at least (104 - 31) scene px plus 52 px. `--river-rest` is the height
+   of everything else on the screen (the bar above, the controls card below). */
+#lane-view:has(> #destination-art[data-place="river"]) { container-type: inline-size; }
 #destination-art[data-place="river"] {
-  aspect-ratio: 80 / 104;
-  background: #8fc4c0 var(--river-art) 0 0 / 100% 100% no-repeat;
+  --river-w: calc(100cqw - 4px); /* the inner width: the stage's 2 px border */
+  --river-rest: 456px;
+  aspect-ratio: auto;
+  height: clamp(calc(var(--river-w) * 73 / 80 + 56px), calc(100dvh - var(--river-rest)), calc(var(--river-w) * 104 / 80 + 4px));
+  background: #8fc4c0 var(--river-art) 0 100% / 100% auto no-repeat;
 }
-.river-scene { position: absolute; inset: 0; z-index: 2; }
+.river-scene { position: absolute; inset: auto 0 0 0; height: calc(var(--river-w) * 104 / 80); z-index: 2; }
 
 /* Sign anchors (bottom centre) from step 01: (12, 80), (38, 80), (64, 80) of 80 x 104. */
 .river-sign {
@@ -94,9 +103,18 @@
   }
 }
 
-.river-controls { display: grid; gap: 8px; }
+/* The status line and the worm count share the first row (design §4.2), then the action, then 川の ずかん and つり具屋. */
+.river-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px 12px; }
+.river-controls > :not(.river-status, .river-worms) { grid-column: 1 / -1; }
 .river-status { margin: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.7; }
-.river-worms { margin: 0; font-size: 1rem; font-weight: 700; }
+.river-worms { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.7; white-space: nowrap; }
+/* A short screen (320 x 568): the place's title 「川」 stays for screen readers only, and the card's spacing is tighter. */
+@media (max-height: 700px) {
+  #lane-view:has(> #destination-art[data-place="river"]) > .paper { margin-top: 8px; padding-block: 8px; }
+  #lane-view:has(> #destination-art[data-place="river"]) #errand-title {
+    position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
 .river-action {
   width: 100%;
   min-height: 60px;
