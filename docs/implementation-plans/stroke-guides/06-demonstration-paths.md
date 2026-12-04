@@ -170,13 +170,21 @@ None in this step. Nothing visible changes (PD10): no code path reads `demo`, an
 
 ## 6. Completion criteria
 
-- [ ] C7 implemented exactly as written: header `demo`, per-guide `demo`, `encodeDemo` as the only encoder, `decodeDemo` as the only decoder, `StrokeGuide.demo: Ink`, and `makeGuide` filling `demo`.
-- [ ] Scoring data and components are byte-identical to step 05's output. Score pins are green and unchanged.
-- [ ] Fidelity ≤ 1.2 plane units for every stroke (test), with the worst value recorded.
-- [ ] `changes` text updated in the JSON header and README, identical in both.
-- [ ] Red run recorded, then `npm test`, `npm run check`, `npm run build`, `npm run content:check` and `--check` green (runlog IDs recorded). `content:release-check` exits 1 with an unchanged list.
-- [ ] Sizes measured and recorded in `log.md`. The kanjivg chunk is within PD8 (≤ 80 kB, ≤ 25 kB gzip), or the step stops and reports.
-- [ ] Commit `Stroke guides 06: Demonstration paths` on `feature/stroke-guides` (not pushed).
-- [ ] Index row 06 set to `done` with the commit hash.
+- [x] C7 implemented exactly as written: header `demo`, per-guide `demo`, `encodeDemo` as the only encoder, `decodeDemo` as the only decoder, `StrokeGuide.demo: Ink`, and `makeGuide` filling `demo`.
+- [x] Scoring data and components are byte-identical to step 05's output. Score pins are green and unchanged.
+- [x] Fidelity ≤ 1.2 plane units for every stroke (test), with the worst value recorded.
+- [x] `changes` text updated in the JSON header and README, identical in both.
+- [x] Red run recorded, then `npm test`, `npm run check`, `npm run build`, `npm run content:check` and `--check` green (runlog IDs recorded). `content:release-check` exits 1 with an unchanged list.
+- [x] Sizes measured and recorded in `log.md`. The kanjivg chunk is within PD8 (≤ 80 kB, ≤ 25 kB gzip), or the step stops and reports.
+- [x] Commit `Stroke guides 06: Demonstration paths` on `feature/stroke-guides` (not pushed).
+- [x] Index row 06 set to `done` with the commit hash.
 
 ## 7. Execution record
+
+- **Code commit:** `55ca06e` Stroke guides 06: Demonstration paths (engineer sonnet). Also fixes step 05 review N1: `componentProblems` now sits above `guideProblems`' JSDoc in `src/content-check.ts`.
+- **Red:** #1728 (10 tests failed across importer, loader, content check). **Green:** `npm test` #1743 (1388 passed, was 1378), `npm run check` #1744, `kanjivg-import.mjs --check` #1734, `npm run content:check` #1735, `npm run build` #1745, `content:release-check` #1736 (exit 1, same list: 80 guides unapproved). Importer run #1730.
+- **Scoring data unchanged:** the regenerated JSON minus `demo`, compared field by field with `HEAD:src/strokes/kanjivg-k10.json` for `strokes`, `numbers`, `types`, `turns`, `components` and `reviewStatus`: identical for all 80 guides. Score pins untouched and green.
+- **Fidelity:** worst deviation 1.000 plane units against the 128-segment curve, both directions, all strokes (limit 1.2). Loaded demo ends are within 2 units of the scoring ends (test and content check).
+- **Sizes:** demo arrays alone 21,342 bytes compact JSON, 8,008 gzip; 2,591 points over all strokes, at most 27 in one stroke (planner's 77-guide estimate: 21.0 kB, 7.9 kB, 2,494, 28). JSON file 54,699 to 77,404 bytes (gzip 20,352 now). `dist/assets/kanjivg-*.js` 43.25 kB (gzip 11.96) to 65.29 kB (gzip 20.19), within PD8 (80 kB, 25 kB gzip). Main chunk 249.08 to 249.91 kB (loader and content-check code).
+- **Deviations:** (1) README "Changes made" line not updated and still lacks the demonstration clause: the brief says not to touch README while step 04 is deferred; the JSON `changes` text is updated. The README line must be made equal to the JSON text (step 04 or 08). (2) `flattenPath`'s second parameter is named `perCurve`. (3) The planner's "one commit" became a code commit plus this record commit, as in earlier steps.
+- **For later steps:** the format lives only in `encodeDemo` (importer), `decodeDemo` (`src/strokes/kanjivg.ts`), the header `demo.format` and `StrokeGuide.demo`. No code reads `demo` yet.
