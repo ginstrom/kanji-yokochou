@@ -332,7 +332,7 @@ export function mountRiver(scene: () => HTMLElement | null, controls: HTMLElemen
   const wired = new WeakSet<HTMLElement>();
   const caster = createCaster(deps, () => draw(), clock);
   /**
-   * True from `render()`/`refresh()` until `stop()`: the page shows the river. `#actions` belongs to whichever place the
+   * True from `render()` until `stop()`: the page shows the river. `#actions` belongs to whichever place the
    * page shows, so after an adopt moved the page elsewhere (main.ts calls `stop()` first) the river never draws again
    * until main shows it (review B1: over a masked write card, the river's panel would hide or reveal that page).
    */
@@ -408,9 +408,10 @@ export function mountRiver(scene: () => HTMLElement | null, controls: HTMLElemen
     drawControls();
   }
 
+  /** Redraws the shown river from `current()` (an adopted save, a purchase). Nothing while the page shows another place. */
   function refresh(): void {
     caster.reset();
-    shown = true;
+    if (!shown) return;
     drawScene(false);
     drawControls(true);
   }

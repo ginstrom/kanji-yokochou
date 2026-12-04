@@ -247,13 +247,12 @@ const catchUpFromStorage = (): boolean => {
   adoptStored(newer);
   return true;
 };
-const atRiver = (): boolean => progress.place === "river" && !progress.mapOpen;
 const tackle = mountShop(document.querySelector<HTMLDialogElement>("#tackle")!, {
   current: () => progress,
   catchUp: catchUpFromStorage,
   persist: () => persist(),
   changed: () => {
-    if (atRiver()) riverView.refresh();
+    if (riverShown) riverView.refresh(); // only while the page shows the river (not a replay, the map or another place)
     maskChrome();
   },
   // The hut's button in the controls, or the heading the page now shows.

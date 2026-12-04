@@ -836,7 +836,7 @@ function page(storage: Storage) {
   const clock: RiverClock = { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) };
   const view = mountRiver(() => (atRiver() ? scene as unknown as HTMLElement : null), actions as unknown as HTMLElement, deps, clock);
   render();
-  return { actions, scene, deps, other, progress: () => progress };
+  return { actions, scene, deps, other, view, progress: () => progress };
 }
 
 /** Another tab's save, `casts` casts further on, standing somewhere else. */
@@ -897,6 +897,19 @@ describe("casting: an adopted save elsewhere (review B1)", () => {
     expect(pg.deps.catchUp()).toBe(true);
     expect(pg.actions.innerHTML).toBe(pg.other);
     vi.advanceTimersByTime(10_000);
+    expect(pg.actions.innerHTML).toBe(pg.other);
+  });
+});
+
+describe("refresh() while another page is showing (review round 2 nit)", () => {
+  it("a tackle change after the page left the river leaves #actions alone", () => {
+    const p = angling();
+    const storage = stored(p);
+    const pg = page(storage);
+    writeProgress(storage, key, elsewhere(p, 1));
+    expect(pg.deps.catchUp()).toBe(true); // the page is now the garden; main.ts stopped the river
+    expect(pg.actions.innerHTML).toBe(pg.other);
+    pg.view.refresh(); // the tackle sheet's `changed`, as main.ts called it on atRiver()
     expect(pg.actions.innerHTML).toBe(pg.other);
   });
 });
