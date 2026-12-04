@@ -162,3 +162,4 @@ Test-first: write the failing tests, record a red run, then implement.
 - `rb()` (Appendix A notation to `ruby()`) is a private helper in `river.ts`, as `catalog.ts` has its own; the test has a copy.
 - AC8 test keeps an `extraClueSources` array: step 03 pushes the two rod names there.
 - Deviations: none. Final checks after the commit: see the engineer report (runlog IDs).
+- Review round 1: clean at `8a47743` (reviewer runlog #1887 test 1445, #1888 check, #1889 content:check). Two non-blocking nits, deferred: the test's `rb` copy mirrors river.ts, so a literal expected-HTML case would be stronger; the rt aria-hidden test only rejects a bare `<rt>`.
