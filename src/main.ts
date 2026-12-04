@@ -367,7 +367,7 @@ function showGloss(selected?: HTMLButtonElement): void {
   gloss.hidden = word === undefined;
   if (word) {
     reading.textContent = hints[word].reading;
-    meaning.textContent = hints[word].meaning;
+    meaning.innerHTML = hints[word].meaning;   // static ruby HTML (reading.ts)
   }
 }
 

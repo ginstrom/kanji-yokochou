@@ -77,7 +77,7 @@ describe("おもちゃ in もちもの (step 23b)", () => {
   it("adds an おもちゃ section after the decorations", () => {
     const html = inventoryHtml(holding(), true);
     expect(html.indexOf("inventory-decorations")).toBeLessThan(html.indexOf("inventory-toys"));
-    expect(plain(section(html, "inventory-toys"))).toMatch(/おもちゃ.*線香花火×1あそぶ.*紙ふうせん×3あそぶ/);
+    expect(plain(section(html, "inventory-toys"))).toMatch(/おもちゃ.*線香花火×1遊ぶ.*紙ふうせん×3遊ぶ/);
     expect(html.replace(/<ruby>.*?<\/ruby>/g, "").replace(/aria-label="[^"]*"/g, "")).not.toMatch(/[一-鿿]/);
   });
 

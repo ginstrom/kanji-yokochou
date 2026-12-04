@@ -32,9 +32,10 @@ describe("おたのしみ ぶくろ in the shop", () => {
   it("is a section above the seeds with a free pick button, in ruby, and no rarity or pressure words", () => {
     const html = shopHtml(shopSave(), idle, day);
     const text = plain(html);
-    expect(text.indexOf("おたのしみ ぶくろ")).toBeGreaterThan(0);
-    expect(text.indexOf("おたのしみ ぶくろ")).toBeLessThan(text.indexOf(" 種 "));
+    expect(text.indexOf("おたのしみ 袋")).toBeGreaterThan(0);
+    expect(text.indexOf("おたのしみ 袋")).toBeLessThan(text.indexOf(" 種 "));
     expect(html).toContain("data-grab-open");
+    expect(html).toContain('aria-label="おたのしみ 袋を 開ける"');   // bare kanji, no ruby in the attribute
     expect(text).toContain(plain(toyCopy.bagNote));
     expect(text).not.toMatch(gachaWords);
     noBareKanji(html);
@@ -44,7 +45,7 @@ describe("おたのしみ ぶくろ in the shop", () => {
     const p = shopSave();
     pickGrab(p, day);
     const html = shopHtml(p, idle, day);
-    expect(plain(html)).toContain("また あした！");
+    expect(plain(html)).toContain("また 明日！");
     expect(html).not.toContain("data-grab-open");
     expect(shopHtml(p, idle, day + 1)).toContain("data-grab-open");
   });
@@ -62,7 +63,7 @@ describe("おたのしみ ぶくろ in the shop", () => {
     const html = shopHtml(shopSave(), { ...idle, grab: { toy: "sparkler" } }, day);
     const card = html.split('class="shop-confirm grab-card"')[1] ?? "";
     expect(plain(card)).toContain("線香花火が 出たよ！");
-    expect(plain(card)).toContain("持ち物で あそべるよ。");
+    expect(plain(card)).toContain("持ち物で 遊べるよ。");
     expect(card).not.toContain("data-grab-pick");
     expect(card).not.toContain("data-toy-play");
     // The buttons row keeps two cells: the left one (where 手を 入れる was) is empty.
@@ -208,7 +209,7 @@ describe("mountShop: the bag (step 23b)", () => {
     t.setOther(other);
     t.dialog.tap({ grabOpen: "" }); // catch-up adopts at the bag
     expect(t.dialog.innerHTML).not.toContain("grab-card");
-    expect(plain(t.dialog.innerHTML)).toContain("また あした！");
+    expect(plain(t.dialog.innerHTML)).toContain("また 明日！");
     expect(t.calls.persist).toBe(0);
   });
 
@@ -221,7 +222,7 @@ describe("mountShop: the bag (step 23b)", () => {
     t.dialog.tap({ grabPick: "" });
     expect(t.calls.persist).toBe(0);
     expect(plain(t.dialog.innerHTML)).not.toContain("出たよ");
-    expect(plain(t.dialog.innerHTML)).toContain("また あした！");
+    expect(plain(t.dialog.innerHTML)).toContain("また 明日！");
   });
 
   it("when the pick's save adopts another tab's save, or fails, no prize is claimed", () => {
@@ -335,17 +336,17 @@ describe("おもちゃ in 持ち物", () => {
 
   it("lists held toys in catalog order with ×n and an あそぶ button named for the toy", () => {
     const html = toyRowsHtml(holding({ balloon: 2, sparkler: 1, bubbles: 0 }), true);
-    expect(plain(html)).toMatch(/線香花火 ×1 あそぶ .*紙ふうせん ×2 あそぶ/);
+    expect(plain(html)).toMatch(/線香花火 ×1 遊ぶ .*紙ふうせん ×2 遊ぶ/);
     expect(html).not.toContain("シャボン");
     expect(html).toContain('data-toy-play="sparkler"');
-    expect(html).toContain('aria-label="線香花火で あそぶ"');
+    expect(html).toContain('aria-label="線香花火で 遊ぶ"');
     noBareKanji(html);
   });
 
   it("away from the garden says where to play instead of offering the button", () => {
     const html = toyRowsHtml(holding({ pinwheel: 1 }), false);
     expect(html).not.toContain("data-toy-play");
-    expect(plain(html)).toContain("畑で あそべるよ");
+    expect(plain(html)).toContain("畑で 遊べるよ");
   });
 
   it("says 「まだ ないよ。」 with no toys", () => {
@@ -369,7 +370,7 @@ describe("おもいで in 手帳", () => {
     const html = memoriesHtml(p);
     const lines = [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map((m) => plain(m[1]));
     expect(lines).toEqual([
-      "12月6日 紙ふうせんで あそんだ", "12月5日 かざぐるまを 回した", "12月5日 シャボン玉を とばした", "12月4日 線香花火を した",
+      "12月6日 紙ふうせんで 遊んだ", "12月5日 かざぐるまを 回した", "12月5日 シャボン玉を とばした", "12月4日 線香花火を した",
     ]);
     expect(html.match(/　/g)).toHaveLength(4); // a full-width space after each date
     noBareKanji(html);
@@ -392,7 +393,7 @@ describe("the play scene", () => {
       expect(html).toContain("data-toy-skip");
       noBareKanji(html);
     }
-    expect(plain(toyCopy.ended("sparkler"))).toBe("線香花火の おもいでが 手帳に のこったよ。");
+    expect(plain(toyCopy.ended("sparkler"))).toBe("線香花火の 思い出が 手帳に 残ったよ。");
   });
 
   function sceneSetup(reduced = false, soundOn = true) {
@@ -425,7 +426,7 @@ describe("the play scene", () => {
     expect(t.dialog.innerHTML).toContain('data-phase="play"');
     vi.advanceTimersByTime(1);
     expect(t.dialog.innerHTML).toContain('data-phase="end"');
-    expect(plain(t.dialog.innerHTML)).toContain("シャボン玉の おもいでが 手帳に のこったよ。");
+    expect(plain(t.dialog.innerHTML)).toContain("シャボン玉の 思い出が 手帳に 残ったよ。");
     expect(plain(t.dialog.innerHTML)).toContain("閉じる");
   });
 

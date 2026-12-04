@@ -51,20 +51,24 @@ export const promise = `いつか、${ruby("漢検", "かんけん")}１${ruby("
 export const classroom = ruby("習字教室", "しゅうじきょうしつ");
 
 const pins = {
-  garden: { art: gardenPin, label: `むぎの${ruby("畑", "はたけ")}` },
+  garden: { art: gardenPin, label: `むぎの ${ruby("畑", "はたけ")}` },
   brush: { art: brushPin, label: classroom },
-  paint: { art: paintPin, label: `ペンキの${ruby("屋台", "やたい")}` },
+  paint: { art: paintPin, label: `ペンキの ${ruby("屋台", "やたい")}` },
   park: { art: parkPin, label: ruby("公園", "こうえん") },
-  pond: { art: pondPin, label: `${ruby("池", "いけ")}のほとり` },
+  pond: { art: pondPin, label: `${ruby("池", "いけ")}の ほとり` },
   studio: { art: studioPin, label: `ペンキ${ruby("工房", "こうぼう")}` },
 } as const;
 type Pin = keyof typeof pins;
 const pinIds = Object.keys(pins) as Pin[];
 
+/** `name` and `line` are static ruby HTML; the discovery button's `aria-label` uses `name` as bare kanji. */
 const keepsakes: Record<Discovery, { art: string; name: string; line: string }> = {
-  daikon: { art: daikon, name: "だいこん", line: "「みつかった？ これは むぎの おひるの ぶん。」" },
-  frog: { art: frog, name: "いけの かえる", line: "「ケロッ。ここ、ぼくの おきにいり。」" },
+  daikon: { art: daikon, name: ruby("大根", "だいこん"), line: `「${ruby("見", "み")}つかった？ これは むぎの お${ruby("昼", "ひる")}の ${ruby("分", "ぶん")}。」` },
+  frog: { art: frog, name: `${ruby("池", "いけ")}の かえる`, line: `「ケロッ。ここ、ぼくの お${ruby("気", "き")}に${ruby("入", "い")}り。」` },
 };
+
+/** Ruby HTML to the words an attribute uses: bare kanji, no readings. */
+const plainText = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 
 const rain = Array.from({ length: 20 }, (_, i) =>
   `<span style="--left:${i * 37 % 100}%;--top:${(i * 29 + 6) % 100}%;--delay:-${i * 43 % 710}ms"></span>`).join("");
@@ -81,7 +85,7 @@ export function notebookTitleHtml(p: { pup: PupName | null }): string {
 }
 
 export function collarStamp(): string {
-  return `<img src="${hanamaru}" class="collar-stamp" alt="10きゅうの しるし" draggable="false">`;
+  return `<img src="${hanamaru}" class="collar-stamp" alt="10級の しるし" draggable="false">`;
 }
 
 function portrait(speaker: Speaker, resting: string, talking: string, overlay = ""): string {
@@ -130,7 +134,7 @@ export function mountNeighborhood(
     ${pinIds.map((id) => {
       const { art, label } = pins[id];
       return `<button type="button" class="map-pin" data-place="${id}">
-        <span class="pin-illustration">${image(art)}</span>${id === "studio" ? '<span class="pin-new" aria-hidden="true">あたらしい</span>' : ""}
+        <span class="pin-illustration">${image(art)}</span>${id === "studio" ? `<span class="pin-new" aria-hidden="true">${ruby("新", "あたら")}しい</span>` : ""}
         <span class="pin-label">${label}<span aria-hidden="true" class="pin-next">›</span></span>
       </button>`;
     }).join("")}`;
@@ -150,7 +154,7 @@ export function mountNeighborhood(
 
   function discovery(id: Discovery): string {
     const { art, name } = keepsakes[id];
-    return `<button type="button" class="scene-discovery" data-discover="${id}" aria-label="${name}">${image(art)}</button>`;
+    return `<button type="button" class="scene-discovery" data-discover="${id}" aria-label="${plainText(name)}">${image(art)}</button>`;
   }
 
   /**
@@ -158,7 +162,6 @@ export function mountNeighborhood(
    * in placement mode, a 44 px dashed button on every free spot. Decorations are art only (their names are on the board).
    */
   let freeSpots: readonly FrontSpot[] = [];
-  const plainText = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
   function frontHtml(): string {
     const { front } = current().placements;
     const placed = frontSpots.flatMap((spot) => {
@@ -203,14 +206,14 @@ export function mountNeighborhood(
           ${portrait("mugi", mugi, mugiTalking)}<span class="mugi-label">むぎ</span>
           ${!state.street.metMugi ? '<span class="mugi-prompt" aria-hidden="true">›</span>' : ""}
         </button>${image(windBell, "scene-chime")}${discovery("daikon")}${crop}${door}<span class="scene-front">${frontHtml()}</span>
-          <span class="scene-post">${post}</span>${hanging ? '<canvas class="scene-sheet" width="84" height="84" role="img" aria-label="かざった しゅうじの かみ"></canvas>' : ""}`;
+          <span class="scene-post">${post}</span>${hanging ? '<canvas class="scene-sheet" width="84" height="84" role="img" aria-label="かざった 習字の 紙"></canvas>' : ""}`;
         break;
       }
       case "paint":
         props = image(painter, "scene-painter") + '<span class="scene-samples" aria-hidden="true"></span>';
         break;
       case "park":
-        props = '<span class="scene-sign" aria-hidden="true">おしらせ</span>';
+        props = `<span class="scene-sign" aria-hidden="true">お${ruby("知", "し")}らせ</span>`;
         break;
       case "pond":
         props = discovery("frog") + '<span class="pond-ring" aria-hidden="true"></span>';
@@ -267,7 +270,7 @@ export function mountNeighborhood(
       current().street.discoveries.push(id);
       persist();
     }
-    say.textContent = keepsakes[id].line;
+    say.innerHTML = keepsakes[id].line;   // static ruby HTML
   });
 
   const questIcons: Record<QuestIcon, string> = {

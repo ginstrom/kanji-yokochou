@@ -133,7 +133,7 @@ describe("grantSpec", () => {
 
   it("lists items, acorns and exact lines for the direct grants", () => {
     expect(spec("story:first-packets")).toEqual({
-      items: [{ id: "flower", count: 1 }, { id: "komatsuna", count: 1 }], acorns: 0, line: "「もう 一つの 袋は ポケットに 入れたよ。」",
+      items: [{ id: "flower", count: 1 }, { id: "komatsuna", count: 1 }], acorns: 0, line: "「もう 一(ひと)つの 袋(ふくろ)は ポケットに 入(い)れたよ。」",
     });
     expect(spec("quest:sprout")).toEqual({
       items: [{ id: "flower", count: 1 }, { id: "komatsuna", count: 1 }], acorns: 0, line: "むぎ「お礼(れい)に、種(たね)を どうぞ。」",

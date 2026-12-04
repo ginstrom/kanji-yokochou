@@ -215,7 +215,7 @@ export const decorationCopy = {
   prompt: moveCopy.prompt,
   promptNew: `どこに ${ruby("飾", "かざ")}る？`,
   quit: "やめる",
-  pickerLabel: "飾る ものを えらぶ",
+  pickerLabel: "飾る ものを 選ぶ",
   frontLabel: "家の 前",
   placed: (name: string): string => `${name}を ${ruby("飾", "かざ")}ったよ。`,
   moved: (name: string): string => `${name}を ${ruby("移", "うつ")}したよ。`,

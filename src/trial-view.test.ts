@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { openingGarden } from "./test-support/fixtures/gardens";
 import { beginTrial, hintTiles, retryChoice, pipStates, resultRows, taskStamp, trialCopy, trialScreenFor, uncertainChoices, usedTiles } from "./trial-view";
-import { items } from "./curriculum-items";
+import { items, served } from "./curriculum-items";
 import { plainText } from "./minigames/mask";
 import { answerItem, currentItem, deferItem, emptyPending, finishRun, giveUpUnclear, retryWriting, startErrand, startRun } from "./trial";
 import type { TrialRun } from "./trial";
@@ -308,9 +308,17 @@ describe("trialCopy (player-onboarding step 08, design §A and appendix B)", () 
     expect(aria.model).toBe(plainText(trialCopy.model));
   });
 
-  // Errands only ever practise the trial's own kanji (or 雨・土・水), so the trial pool holds every reachable target.
+  // Every read or write item the trial or an errand can put on a card. An errand (trial.ts `errandItems`) serves the
+  // practice items of a trial kanji, else walks 雨・土・水 first; with 2 served items per task there, it stops there.
   it("never shows a read or write target kanji in the chrome of a read or write card (the trial has no mask)", () => {
-    const targets = new Set(Object.values(items).filter((item) => item.pool === "trial").flatMap((item) =>
+    const trialPool = Object.values(items).filter((item) => item.pool === "trial");
+    const errandKanji = new Set<string>(["雨", "土", "水", ...trialPool.map((item) => item.kanji)]);
+    const practice = Object.values(items).filter((item) => item.pool === "practice" && served(item));
+    for (const task of ["read", "write"] as const) {
+      expect(practice.filter((item) => item.task === task && ["雨", "土", "水"].includes(item.kanji)).length, task).toBeGreaterThanOrEqual(2);
+    }
+    const reachable = [...trialPool, ...practice.filter((item) => errandKanji.has(item.kanji))];
+    const targets = new Set(reachable.flatMap((item) =>
       item.task === "write" ? [item.answer] : item.task === "read" ? [...item.term].filter((c) => kanji.test(c)) : []));
     expect(targets.size).toBeGreaterThan(0);
     const chrome = [

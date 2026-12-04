@@ -148,7 +148,7 @@ export interface GrantSpec { items: { id: CatalogId; count: number }[]; acorns: 
 
 const one = (...ids: CatalogId[]) => ids.map((id) => ({ id, count: 1 }));
 const direct: Record<string, GrantSpec> = {
-  "story:first-packets": { items: one("flower", "komatsuna"), acorns: 0, line: "「もう 一つの 袋は ポケットに 入れたよ。」" },
+  "story:first-packets": { items: one("flower", "komatsuna"), acorns: 0, line: rb("「もう 一(ひと)つの 袋(ふくろ)は ポケットに 入(い)れたよ。」") },
   "quest:sprout": { items: one("flower", "komatsuna"), acorns: 0, line: rb("むぎ「お礼(れい)に、種(たね)を どうぞ。」") },
   "quest:paint": { items: one("red-flower"), acorns: 0, line: rb("ペンキ屋(や)さん「お礼(れい)に、赤(あか)い 花(はな)の 種(たね)を どうぞ。」") },
   "quest:first-harvest": { items: one("trowel"), acorns: 0, line: rb("むぎ「植(う)え替(か)える ときは、これを 使(つか)ってね。」") },

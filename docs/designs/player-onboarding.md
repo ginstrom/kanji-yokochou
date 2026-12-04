@@ -641,6 +641,79 @@ Kept on purpose (not rows): the `window.confirm` text 「いまの きろくを 
 | 117 | `src/main.ts` | review reply, hall | みんなに あえたよ。 | みんなに 会(あ)えたよ。 | K | provisional |
 | 118 | `src/main.ts` | review reply, home | かごを いえに はこんだよ。 | かごを 家(いえ)に 運(はこ)んだよ。 | K | provisional |
 
+### B.2b Step 09: `index.html` and the remaining §4.3 files
+
+Kept on purpose (not rows): the static N1/N2 placeholders in `index.html` (replaced at runtime by the §A.6 lines); the paint colour and count buttons and the scene action buttons in `choice-buttons.ts` (answer choices, §A.2.5); the gloss reading lines in `reading.ts`; catalog item names (こて, かかし, ちょうちん, かざぐるま, 紙ふうせん …); the trademark notice and the KanjiVG attribution in `credits.ts`; the playtest-only 「80字の ちず」 button and coverage legend; the remaining step 23b toy lines (carried in B.0) where they already follow §A; the aria-label 「むぎと話す」. `balance-view.ts`, `inventory-view.ts`, `shop-view.ts`, `play.ts`, `grant-view.ts`, `garden.ts` and `credits.ts` needed no change.
+
+| # | File | Key or context | Old | New | §A rule | Status |
+| ---: | --- | --- | --- | --- | --- | --- |
+| 119 | `index.html` | move-in heading | 引(ひ)っ越(こ)しの日(ひ) | 引(ひ)っ越(こ)しの 日(ひ) | W | provisional |
+| 120 | `index.html` | move-in button (static; `main.ts` sets the same text from `gardenTitle`) | むぎの畑(はたけ)へ | むぎの 畑(はたけ)へ | W | provisional |
+| 121 | `index.html` | map heading | 町(まち)の地図(ちず) | 町(まち)の 地図(ちず) | W | provisional |
+| 122 | `index.html` | map pins nav (aria-label, bare kanji) | まちの いく ところ | 町で 行く ところ | K, R13 ⚑ | provisional |
+| 123 | `index.html` | errand heading (static; `garden-view.ts` sets the same text) | むぎの種(たね) | むぎの 種(たね) | W | provisional |
+| 124 | `index.html` | 手帳 promise heading | 最初(さいしょ)の約束(やくそく) | 最初(さいしょ)の 約束(やくそく) | W | provisional |
+| 125 | `index.html` | 手帳 level label | いまの修行(しゅぎょう) | 今(いま)の 修行(しゅぎょう) | K, W | provisional |
+| 126 | `index.html` | 手帳 teacher's letter | せんせいの てがみ「ふでを もって おいで。まずは ごきんじょに ごあいさつ。」 | 先生(せんせい)の 手紙(てがみ)「筆(ふで)を 持(も)って おいで。まずは ご近所(きんじょ)に ごあいさつ。」 | K ⚑ | provisional |
+| 127 | `index.html` | 手帳 button, replay move-in | 引(ひ)っ越(こ)しを見(み)る | 引(ひ)っ越(こ)しを 見(み)る | W | provisional |
+| 128 | `index.html` | 手帳 button, replay Mugi | むぎとの出会(であ)いを見(み)る | むぎとの 出会(であ)いを 見(み)る | W | provisional |
+| 129 | `index.html` | 手帳 finds heading | みつけた もの | 見(み)つけた もの | K | provisional |
+| 130 | `index.html` | 手帳 toy memories heading | おもちゃの おもいで | おもちゃの 思(おも)い出(で) | K | provisional |
+| 131 | `src/reading.ts` | gloss 土 (つち) | たねは つちの なかで そだつよ。 | 種(たね)は つちの 中(なか)で 育(そだ)つよ。 | K ⚑ | provisional |
+| 132 | `src/reading.ts` | gloss 水 (みず) | じょうろに はいっているよ。 | じょうろに 入(はい)っているよ。 | K | provisional |
+| 133 | `src/reading.ts` | gloss 水やり (みずやり) | じょうろで はなや やさいに みずを あげること。 | じょうろで 花(はな)や 野菜(やさい)に 水(みず)を あげる こと。 | K, W | provisional |
+| 134 | `src/reading.ts` | gloss 雨 (あめ) | そらから みずが ふってくるよ。 | 空(そら)から 水(みず)が ふってくるよ。 | K | provisional |
+| 135 | `src/reading.ts` | gloss お休み (おやすみ) | いつも することを、その ひは しないよ。 | いつも する ことを、その 日(ひ)は しないよ。 | K, W | provisional |
+| 136 | `src/reading.ts` | gloss 集会所 (しゅうかいじょ) | みんなで あつまる へやだよ。 | みんなで 集(あつ)まる 部屋(へや)だよ。 | K | provisional |
+| 137 | `src/reading.ts` | gloss 白 (しろ) | ゆきの いろ。 | 雪(ゆき)の 色(いろ)。 | K | provisional |
+| 138 | `src/reading.ts` | gloss 赤 (あか) | いちごの いろ。 | いちごの 色(いろ)。 | K | provisional |
+| 139 | `src/reading.ts` | gloss 青 (あお) | はれた そらの いろ。 | 晴(は)れた 空(そら)の 色(いろ)。 | K | provisional |
+| 140 | `src/reading.ts` | gloss 色 (いろ) | あかや あお、しろなどの こと。 | 赤(あか)や 青(あお)、白(しろ)などの こと。 | K ⚑ | provisional |
+| 141 | `src/neighborhood.ts` | map pin, garden | むぎの畑(はたけ) | むぎの 畑(はたけ) | W | provisional |
+| 142 | `src/neighborhood.ts` | map pin, paint stall | ペンキの屋台(やたい) | ペンキの 屋台(やたい) | W | provisional |
+| 143 | `src/neighborhood.ts` | map pin, pond | 池(いけ)のほとり | 池(いけ)の ほとり | W | provisional |
+| 144 | `src/neighborhood.ts` | map pin badge (studio) | あたらしい | 新(あたら)しい | K ⚑ | provisional |
+| 145 | `src/neighborhood.ts` | keepsake name, daikon (also its aria-label, bare: 大根) | だいこん | 大根(だいこん) | K ⚑ | provisional |
+| 146 | `src/neighborhood.ts` | keepsake line, daikon | 「みつかった？ これは むぎの おひるの ぶん。」 | 「見(み)つかった？ これは むぎの お昼(ひる)の 分(ぶん)。」 | K | provisional |
+| 147 | `src/neighborhood.ts` | keepsake name, frog (also its aria-label, bare: 池の かえる) | いけの かえる | 池(いけ)の かえる | K | provisional |
+| 148 | `src/neighborhood.ts` | keepsake line, frog | 「ケロッ。ここ、ぼくの おきにいり。」 | 「ケロッ。ここ、ぼくの お気(き)に入(い)り。」 | K | provisional |
+| 149 | `src/neighborhood.ts` | collar stamp (alt, bare kanji) | 10きゅうの しるし | 10級の しるし | K, R13 | provisional |
+| 150 | `src/neighborhood.ts` | hanging sheet (aria-label, bare kanji) | かざった しゅうじの かみ | かざった 習字の 紙 | K, R13 | provisional |
+| 151 | `src/neighborhood.ts` | park scene sign (aria-hidden art) | おしらせ | お知(し)らせ | K | provisional |
+| 152 | `src/paint.ts` | mailbox picture (aria-label, bare kanji) | {しろ}い ポスト、{あか}い はな | {白}い ポスト、{赤}い 花 | K, R13 | provisional |
+| 153 | `src/paint.ts` | legend, door colour (order and studio) | 戸(と)の いろ | 戸(と)の 色(いろ) | K | provisional |
+| 154 | `src/paint.ts` | legend, flower colour (order and mailbox) | 花(はな)の いろ | 花(はな)の 色(いろ) | K | provisional |
+| 155 | `src/paint.ts` | legend, flower count | 花(はな)の かず | 花(はな)の 数(かず) | K | provisional |
+| 156 | `src/paint.ts` | legend, post colour | ポストの いろ | ポストの 色(いろ) | K | provisional |
+| 157 | `src/paint.ts` | order submit button | とどける | 届(とど)ける | K | provisional |
+| 158 | `src/paint.ts` | studio door intro | おうちの 戸(と)を、すきな いろに ぬろう。 | おうちの 戸(と)を、好(す)きな 色(いろ)に ぬろう。 | K (as row 92) | provisional |
+| 159 | `src/toy-view.ts` | bag title (aria-label bare: おたのしみ 袋を 開ける) | おたのしみ ぶくろ | おたのしみ 袋(ぶくろ) | K | provisional |
+| 160 | `src/toy-view.ts` | bag open button | あける | 開(あ)ける | K | provisional |
+| 161 | `src/toy-view.ts` | result card note | 持(も)ち物(もの)で あそべるよ。 | 持(も)ち物(もの)で 遊(あそ)べるよ。 | K | provisional |
+| 162 | `src/toy-view.ts` | bag taken | また あした！ | また 明日(あした)！ | K | provisional |
+| 163 | `src/toy-view.ts` | play button (aria-label bare: {おもちゃ}で 遊ぶ) | あそぶ | 遊(あそ)ぶ | K | provisional |
+| 164 | `src/toy-view.ts` | play elsewhere note | 畑(はたけ)で あそべるよ | 畑(はたけ)で 遊(あそ)べるよ | K | provisional |
+| 165 | `src/toy-view.ts` | scene, sparkler (end) | …さいたよ。さいごは ぽとり。 | …さいたよ。最後(さいご)は ぽとり。 | K | provisional |
+| 166 | `src/toy-view.ts` | scene end line | {おもちゃ}の おもいでが 手帳(てちょう)に のこったよ。 | {おもちゃ}の 思(おも)い出(で)が 手帳(てちょう)に 残(のこ)ったよ。 | K | provisional |
+| 167 | `src/toy-view.ts` | 手帳 memory, balloon | 紙(かみ)ふうせんで あそんだ | 紙(かみ)ふうせんで 遊(あそ)んだ | K | provisional |
+| 168 | `src/toy-view.ts` | `memoriesTitle` (not rendered; matches index.html) | おもちゃの おもいで | おもちゃの 思(おも)い出(で) | K | provisional |
+| 169 | `src/catalog.ts` | grant line `story:first-packets` (not rendered today) | 「もう 一つの 袋は ポケットに 入れたよ。」 (bare kanji) | 「もう 一(ひと)つの 袋(ふくろ)は ポケットに 入(い)れたよ。」 | K | provisional |
+| 170 | `src/plot-board.ts` | decoration picker (aria-label, bare kanji) | 飾る ものを えらぶ | 飾る ものを 選ぶ | K, R13 | provisional |
+| 171 | `src/garden-view.ts` | puddle line | あっ、みずたまり！ メモの おやすみを たしかめよう。 | あっ、水(みず)たまり！ メモの お休(やす)みを 確(たし)かめよう。 | K | provisional |
+| 172 | `src/garden-view.ts` | garden title (also the move-in button 「…へ」) | むぎの畑(はたけ) | むぎの 畑(はたけ) | W | provisional |
+| 173 | `src/garden-view.ts` | first garden title | 初(はじ)めての畑(はたけ) | 初(はじ)めての 畑(はたけ) | W | provisional |
+| 174 | `src/garden-view.ts` | opening line, planted | {花}の たねを うえたよ。むぎが にっこり。 | {花}の 種(たね)を 植(う)えたよ。むぎが にっこり。 | K | provisional |
+| 175 | `src/garden-view.ts` | opening line, sprout | {花}の めが でたよ。 | {花}の 芽(め)が 出(で)たよ。 | K | provisional |
+| 176 | `src/garden-view.ts` | meet Mugi intro | むぎをタップして話(はな)そう。 | むぎを タップして 話(はな)そう。 | W | provisional |
+| 177 | `src/garden-view.ts` | errand title | むぎの種(たね) | むぎの 種(たね) | W | provisional |
+| 178 | `src/garden-view.ts` | teacher invite line | せんせい「あら。雨(あめ)の字(じ)に、ほんとの雨(あめ)。」 | 先生(せんせい)「あら。雨(あめ)の 字(じ)に、ほんとの 雨(あめ)。」 | K, W ⚑ | provisional |
+| 179 | `src/garden-view.ts` | teacher invite button | 習字(しゅうじ)をのぞく | 習字(しゅうじ)を のぞく | W | provisional |
+| 180 | `src/garden-view.ts` | after planting | つぎの ひに、はたけを のぞいてみよう。 | 次(つぎ)の 日(ひ)に、畑(はたけ)を のぞいてみよう。 | K (as row 106) | provisional |
+| 181 | `src/dialogue.ts` | Mugi greeting, line 1 | 引(ひ)っ越(こ)してきた子(こ)？　何(なに)しに来(き)たの？ | 引(ひ)っ越(こ)して きた 子(こ)？　何(なに)しに 来(き)たの？ | W | provisional |
+| 182 | `src/dialogue.ts` | Mugi greeting, line 3 | そう。じゃ、この袋(ふくろ)、何(なん)の種(たね)かわかる？ | そう。じゃ、この 袋(ふくろ)、何(なん)の 種(たね)か わかる？ | W | provisional |
+| 183 | `src/dialogue.ts` | Mugi greeting, line 4 | 花(はな)がいい？　それとも、小松菜(こまつな)？ | 花(はな)が いい？　それとも、小松菜(こまつな)？ | W | provisional |
+| 184 | `src/dialogue.ts` | greeting last button | 種(たね)を選(えら)ぶ | 種(たね)を 選(えら)ぶ | W | provisional |
+
 ### B.3 Flagged for the reviewer
 
 1. **おためし** (quests title, trial heading and intro, trial-reset status) stays in kana as the trial's name, matching the out-of-scope lines that say it (`curriculum-items.ts`, the 手帳 coverage legend). 「お試(ため)し」 is the alternative.
@@ -655,3 +728,11 @@ Kept on purpose (not rows): the `window.confirm` text 「いまの きろくを 
 10. **Out-of-scope lines that now differ in script**: `curriculum-items.ts` 「せんせいの しゅくだい」 (result line, learning-adjacent) versus 「先生(せんせい)の 宿題(しゅくだい)」 here; `resultLines.studioFirstVisit` in `curriculum-items.ts` duplicates the painter's first line in kana but is not rendered anywhere.
 11. **Particles and endings set apart by a space**: 「おためしを はじめから に したよ。」 and 「8問(もん) だよ」 put a space before に and だよ, where lower-grade textbooks keep them attached (「はじめからに したよ」, 「8問だよ」). The trial-reset line copies the spacing of the §A.6 reset line 「前(まえ)の 記録(きろく)は 使(つか)えないので、はじめから に したよ。」. The review can join both, and §A.6 with them.
 
+12. **Glosses keep the glossed word in kana** (`reading.ts`): the 土 gloss says 「種(たね)は つちの 中(なか)で 育(そだ)つよ」, so the line does not define 土 with 土. The 色 gloss now shows 赤(あか)・青(あお)・白(しろ) in kanji; the note already shows them with ruby, so it gives nothing away, but kana is the alternative. 「ふってくる」 stays kana (降 is a 6th-grade kanji).
+13. **Map nav `aria-label` 「町で 行く ところ」**: 「町の 行く ところ」 would follow the old line word for word but reads oddly; 「町の 行き先」 is another option. Screen readers only.
+14. **Teacher's letter**: 筆(ふで) and ご近所(きんじょ) are now kanji with ruby (3rd-grade kanji); 「ふでを もって おいで。まずは ごきんじょに ごあいさつ。」 in kana is the alternative if the letter should read as a child's-level note.
+15. **「ほんとの 雨(あめ)」** keeps ほんと in kana (colloquial 本当); 先生 now carries the speaker label, as in the grant lines.
+16. **大根(だいこん)** (keepsake name) now matches the catalog's seed name; だいこん in kana is the alternative.
+17. **The studio pin badge 「新(あたら)しい」** grows by one ruby line with furigana on and covers more of the studio roof on the map; readable at 320 px. Kana 「あたらしい」 is the alternative if the art matters more.
+18. **No kanji above the elementary list is new in this step.** 袋 (bag title, packets line) was already listed in item 7.
+19. **Script left mixed on purpose**: the toy bag's 「なにが 出(で)るかな？」 (kana なに) versus the greeting's 何(なに); 「とばす」 stays in kana. These are carried step 23b lines (B.0) and were not rewritten beyond the rows above.

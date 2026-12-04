@@ -22,37 +22,37 @@ const name = (toy: ToyId): string => catalog[toy].name;
 
 /** Provisional copy (step 23b). Ruby HTML; never a word about rarity, chance or time running out. */
 export const toyCopy = {
-  bagTitle: "おたのしみ ぶくろ",
+  bagTitle: `おたのしみ ${ruby("袋", "ぶくろ")}`,
   bagNote: `${ruby("一日", "いちにち")} ${ruby("一", "ひと")}つ、ただで もらえるよ。`,
-  bagOpen: "あける",
+  bagOpen: `${ruby("開", "あ")}ける`,
   ask: `なにが ${ruby("出", "で")}るかな？`,
   pick: `${ruby("手", "て")}を ${ruby("入", "い")}れる`,
   cancel: "やめる",
   got: (toy: ToyId): string => `${name(toy)}が ${ruby("出", "で")}たよ！`,
-  gotNote: `${ruby("持", "も")}ち${ruby("物", "もの")}で あそべるよ。`,
+  gotNote: `${ruby("持", "も")}ち${ruby("物", "もの")}で ${ruby("遊", "あそ")}べるよ。`,
   done: `${ruby("閉", "と")}じる`,
-  tomorrow: "また あした！",
+  tomorrow: `また ${ruby("明日", "あした")}！`,
   toys: "おもちゃ",
-  play: "あそぶ",
-  playHere: `${ruby("畑", "はたけ")}で あそべるよ`,
+  play: `${ruby("遊", "あそ")}ぶ`,
+  playHere: `${ruby("畑", "はたけ")}で ${ruby("遊", "あそ")}べるよ`,
   noToys: "まだ ないよ。",
   skip: "とばす",
   /** The scene in words: shown under the picture and read by screen readers in place of it. */
   scene: {
-    sparkler: `ぱちぱち、ぱちぱち。${ruby("小", "ちい")}さな ${ruby("火", "ひ")}の ${ruby("玉", "たま")}から、${ruby("光", "ひかり")}の ${ruby("花", "はな")}が さいたよ。さいごは ぽとり。`,
+    sparkler: `ぱちぱち、ぱちぱち。${ruby("小", "ちい")}さな ${ruby("火", "ひ")}の ${ruby("玉", "たま")}から、${ruby("光", "ひかり")}の ${ruby("花", "はな")}が さいたよ。${ruby("最後", "さいご")}は ぽとり。`,
     bubbles: `ふーっ。シャボン${ruby("玉", "だま")}が ふわふわ、${ruby("空", "そら")}へ のぼって いったよ。`,
     pinwheel: `${ruby("風", "かぜ")}が ふいて、かざぐるまが くるくる ${ruby("回", "まわ")}ったよ。`,
     balloon: `ぽーん、ぽーん。${ruby("紙", "かみ")}ふうせんを ${ruby("高", "たか")}く ついたよ。`,
   } satisfies Record<ToyId, string>,
-  ended: (toy: ToyId): string => `${name(toy)}の おもいでが ${ruby("手帳", "てちょう")}に のこったよ。`,
+  ended: (toy: ToyId): string => `${name(toy)}の ${ruby("思", "おも")}い${ruby("出", "で")}が ${ruby("手帳", "てちょう")}に ${ruby("残", "のこ")}ったよ。`,
   /** The 手帳 line after the date: what the child did. */
   did: {
     sparkler: `${ruby("線香花火", "せんこうはなび")}を した`,
     bubbles: `シャボン${ruby("玉", "だま")}を とばした`,
     pinwheel: `かざぐるまを ${ruby("回", "まわ")}した`,
-    balloon: `${ruby("紙", "かみ")}ふうせんで あそんだ`,
+    balloon: `${ruby("紙", "かみ")}ふうせんで ${ruby("遊", "あそ")}んだ`,
   } satisfies Record<ToyId, string>,
-  memoriesTitle: "おもちゃの おもいで",
+  memoriesTitle: `おもちゃの ${ruby("思", "おも")}い${ruby("出", "で")}`,
 } as const;
 
 /** Ruby HTML to the words an `aria-label` uses: bare kanji, no readings. */
@@ -64,7 +64,7 @@ const bare = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").r
 export function bagRowHtml(taken: boolean): string {
   const end = taken
     ? `<span class="shop-note grab-tomorrow">${toyCopy.tomorrow}</span>`
-    : `<button type="button" class="shop-buy grab-open" data-grab-open aria-label="${toyCopy.bagTitle}を ${toyCopy.bagOpen}">${toyCopy.bagOpen}</button>`;
+    : `<button type="button" class="shop-buy grab-open" data-grab-open aria-label="${bare(toyCopy.bagTitle)}を ${bare(toyCopy.bagOpen)}">${toyCopy.bagOpen}</button>`;
   return `<li class="shop-row grab-row" data-grab-row><img class="shop-art" src="${grabBagArt}" width="32" height="32" alt="">`
     + `<span class="shop-name grab-note">${toyCopy.bagNote}</span>${end}</li>`;
 }
@@ -98,7 +98,7 @@ export function toyRowsHtml(p: Progress, playable: boolean): string {
   if (held.length === 0) return `<p class="inventory-empty">${toyCopy.noToys}</p>`;
   const rows = held.map((toy) => {
     const end = playable
-      ? `<button type="button" class="toy-play" data-toy-play="${toy}" aria-label="${bare(name(toy))}で ${toyCopy.play}">${toyCopy.play}</button>`
+      ? `<button type="button" class="toy-play" data-toy-play="${toy}" aria-label="${bare(name(toy))}で ${bare(toyCopy.play)}">${toyCopy.play}</button>`
       : `<span class="toy-where">${toyCopy.playHere}</span>`;
     return `<li class="inventory-item toy-item"><img src="${catalog[toy].art}" width="32" height="32" alt="">`
       + `<span class="inventory-name">${name(toy)}</span><span class="inventory-count">×${toyCount(p, toy)}</span>${end}</li>`;

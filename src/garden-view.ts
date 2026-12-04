@@ -57,9 +57,9 @@ export interface GardenView {
   pickFront(spot: FrontSpot): void;
 }
 
-export const puddleMessage = "あっ、みずたまり！ メモの おやすみを たしかめよう。";
-export const gardenTitle = `むぎの${ruby("畑", "はたけ")}`;
-const firstGardenTitle = `${ruby("初", "はじ")}めての${ruby("畑", "はたけ")}`;
+export const puddleMessage = `あっ、${ruby("水", "みず")}たまり！ メモの お${ruby("休", "やす")}みを ${ruby("確", "たし")}かめよう。`;
+export const gardenTitle = `むぎの ${ruby("畑", "はたけ")}`;
+const firstGardenTitle = `${ruby("初", "はじ")}めての ${ruby("畑", "はたけ")}`;
 const seedLabels = { flower: ruby("花", "はな"), komatsuna: ruby("小松菜", "こまつな") };
 
 // Design §A.3 (provisional).
@@ -90,8 +90,8 @@ function plantArt(plot: Plot): string {
 /** The opening's own lines, unchanged from the first route. */
 function openingLine(garden: Garden, puddle: boolean): string {
   const label = packets[openingPacket(garden)].label;
-  if (garden.opening === "planted") return `${label}の たねを うえたよ。むぎが にっこり。`;
-  if (garden.opening === "sprout") return puddle ? puddleMessage : `${label}の めが でたよ。`;
+  if (garden.opening === "planted") return `${label}の ${ruby("種", "たね")}を ${ruby("植", "う")}えたよ。むぎが にっこり。`;
+  if (garden.opening === "sprout") return puddle ? puddleMessage : `${label}の ${ruby("芽", "め")}が ${ruby("出", "で")}たよ。`;
   return "";
 }
 
@@ -241,10 +241,10 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       if (!progress.street.metMugi) {
         deps.setTitle(gardenTitle);
         return progress.street.greetingLine === null
-          ? `<p class="intro">むぎをタップして${ruby("話", "はな")}そう。</p>`
+          ? `<p class="intro">むぎを タップして ${ruby("話", "はな")}そう。</p>`
           : greetingCard(progress.street.greetingLine, false, pupName(progress));
       }
-      deps.setTitle(`むぎの${ruby("種", "たね")}`);
+      deps.setTitle(`むぎの ${ruby("種", "たね")}`);
       return `<div class="choices">
         ${(["flower", "komatsuna"] as const).map((seed) => `
           <button class="seed" data-seed="${seed}" type="button">
@@ -320,9 +320,9 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
         <img src="${catalog[front[spot]!].art}" width="24" height="32" alt=""><span class="front-item-text"><small>${frontName(spot)}</small>${catalog[front[spot]!].name}</span></button>`).join("")}</div>`;
     const bottom = `${frontRow}${actionRow(progress, day)}${inventory}
     ${garden.opening === "planted" ? `<div class="teacher-invite">
-      <p>せんせい「あら。${ruby("雨", "あめ")}の${ruby("字", "じ")}に、ほんとの${ruby("雨", "あめ")}。」</p>
-      <button type="button" class="quiet-button" data-action="visit-teacher">${ruby("習字", "しゅうじ")}をのぞく</button>
-    </div><p class="after-action">つぎの ひに、はたけを のぞいてみよう。</p>` : ""}`;
+      <p>${ruby("先生", "せんせい")}「あら。${ruby("雨", "あめ")}の ${ruby("字", "じ")}に、ほんとの ${ruby("雨", "あめ")}。」</p>
+      <button type="button" class="quiet-button" data-action="visit-teacher">${ruby("習字", "しゅうじ")}を のぞく</button>
+    </div><p class="after-action">${ruby("次", "つぎ")}の ${ruby("日", "ひ")}に、${ruby("畑", "はたけ")}を のぞいてみよう。</p>` : ""}`;
     deps.setSpots(placing === null ? null : decorationTargets(progress).front);
     return { top, status, bottom };
   }

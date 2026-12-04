@@ -1,5 +1,6 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import indexHtml from "../index.html?raw";
 
 /**
  * Child-audience copy check (player-onboarding design §5.6, plan contract C10). A guard against regressions, not
@@ -10,42 +11,90 @@ import { describe, expect, it } from "vitest";
  * counted with spaces (分かち書き included) and punctuation ignored, unless the whole run is on the allow-list.
  * Comments are not scanned.
  */
-export const copyFiles: readonly string[] = ["src/trial-view.ts", "src/main.ts", "src/quests.ts"];
+export const copyFiles: readonly string[] = [
+  "src/trial-view.ts", "src/main.ts", "src/quests.ts",
+  // Step 09: the rest of design §4.3.
+  "index.html", "src/reading.ts", "src/neighborhood.ts", "src/paint.ts",
+  "src/toy-view.ts", "src/catalog.ts", "src/plot-board.ts", "src/garden-view.ts", "src/shop-view.ts", "src/inventory-view.ts",
+  "src/balance-view.ts", "src/credits.ts", "src/play.ts", "src/grant-view.ts", "src/garden.ts", "src/choice-buttons.ts",
+  "src/dialogue.ts",
+];
 
-/** Whole runs (as `hiraganaRuns` reports them) that stay in kana on purpose, each with its §A reason. */
-export const allowList: readonly { run: string; reason: string }[] = [
-  { run: "の おためしだよ", reason: "おためし: the trial's name, kept in kana (appendix B flag); だよ ending" },
-  { run: "んで いないよ", reason: "ending of 選んで and the auxiliary いる" },
-  { run: "を したら、また", reason: "する and また are kana in children's books" },
-  { run: "いくつか できた", reason: "いくつ and できる are kana in children's books" },
-  { run: "えは これだよ", reason: "okurigana of 答え, the demonstrative これ and the ending" },
-  { run: "できた ものが ある", reason: "できる, the formal noun もの and ある (aria-label wording)" },
-  { run: "めなかったよ", reason: "verb ending (読めなかったよ)" },
-  { run: "できなかったよ", reason: "できる and its ending" },
-  { run: "おためしを はじめから に したよ", reason: "おためし is the trial's name; はじめから matches the §A.6 reset line and the restart button" },
-  { run: "えないので、はじめから に したよ", reason: "§A.6 reset line (onboarding copy, not rewritten)" },
-  { run: "を もらったよ", reason: "もらう is kana in children's books" },
-  { run: "やさんが ここに", reason: "ペンキやさん is the painter's name as signed in scenes.ts" },
-  { run: "の しるしを もらったら", reason: "しるし and もらう are kana in children's books" },
-  { run: "の しるしを もらった", reason: "しるし and もらう are kana in children's books" },
-  { run: "は おしまい。また", reason: "おしまい is a §A kana word" },
-  { run: "っぱが ゆれている", reason: "okurigana of 葉っぱ; ゆれる (揺 is not an elementary kanji)" },
-  { run: "いておいたよ", reason: "auxiliary ～ておく (§A)" },
-  { run: "んでおいたよ", reason: "auxiliary ～ておく (§A)" },
-  { run: "を のぞいてね", reason: "のぞく (覗 is not a school kanji)" },
-  { run: "を のぞいてみよう", reason: "のぞく (覗 is not a school kanji) and auxiliary ～てみる (§A)" },
-  { run: "けてくれて、ありがとう", reason: "auxiliary ～てくれる (§A) and ありがとう" },
-  { run: "けて もらったよ", reason: "auxiliary ～てもらう" },
-  { run: "い どおりに ぬれたよ", reason: "どおり suffix; ぬる (塗 is not an elementary kanji)" },
-  { run: "いまの きろくを けして、はじめから あそぶ", reason: "window.confirm text stays kana (§A exception)" },
-  { run: "しい ことが あるよ", reason: "okurigana of 新しい, the formal noun こと (§A) and ある" },
-  { run: "は ここまで。また", reason: "ここ, まで and また are kana in children's books" },
-  { run: "むぎに あいさつ", reason: "むぎ is a name; あいさつ (挨拶 is not a school kanji)" },
-  { run: "が ついてるよ", reason: "つく is kana in children's books" },
-  { run: "が はってあるよ", reason: "はる (貼 is not an elementary kanji) and auxiliary ～てある" },
-  { run: "を ぬれるように なった", reason: "ぬる (塗 is not an elementary kanji) and ように なる" },
-  { run: "の おけいこは おしまい", reason: "おけいこ and おしまい are §A kana words" },
-  { run: "を すると、すぐ", reason: "する and すぐ are kana in children's books" },
+/**
+ * Whole runs (as `hiraganaRuns` reports them) that stay in kana on purpose, each with its §A reason. An entry excuses the
+ * run only in its own `file`.
+ */
+export const allowList: readonly { file: string; run: string; reason: string }[] = [
+  { file: "src/trial-view.ts", run: "の おためしだよ", reason: "おためし: the trial's name, kept in kana (appendix B flag); だよ ending" },
+  { file: "src/trial-view.ts", run: "んで いないよ", reason: "ending of 選んで and the auxiliary いる" },
+  { file: "src/trial-view.ts", run: "を したら、また", reason: "する and また are kana in children's books" },
+  { file: "src/trial-view.ts", run: "いくつか できた", reason: "いくつ and できる are kana in children's books" },
+  { file: "src/trial-view.ts", run: "えは これだよ", reason: "okurigana of 答え, the demonstrative これ and the ending" },
+  { file: "src/trial-view.ts", run: "できた ものが ある", reason: "できる, the formal noun もの and ある (aria-label wording)" },
+  { file: "src/main.ts", run: "めなかったよ", reason: "verb ending (読めなかったよ)" },
+  { file: "src/main.ts", run: "できなかったよ", reason: "できる and its ending" },
+  { file: "src/main.ts", run: "おためしを はじめから に したよ", reason: "おためし is the trial's name; はじめから matches the §A.6 reset line and the restart button" },
+  { file: "src/main.ts", run: "えないので、はじめから に したよ", reason: "§A.6 reset line (onboarding copy, not rewritten)" },
+  { file: "src/main.ts", run: "を もらったよ", reason: "もらう is kana in children's books" },
+  { file: "src/main.ts", run: "やさんが ここに", reason: "ペンキやさん is the painter's name as signed in scenes.ts" },
+  { file: "src/main.ts", run: "の しるしを もらったら", reason: "しるし and もらう are kana in children's books" },
+  { file: "src/main.ts", run: "は おしまい。また", reason: "おしまい is a §A kana word" },
+  { file: "src/main.ts", run: "っぱが ゆれている", reason: "okurigana of 葉っぱ; ゆれる (揺 is not an elementary kanji)" },
+  { file: "src/main.ts", run: "いておいたよ", reason: "auxiliary ～ておく (§A)" },
+  { file: "src/main.ts", run: "んでおいたよ", reason: "auxiliary ～ておく (§A)" },
+  { file: "src/main.ts", run: "を のぞいてね", reason: "のぞく (覗 is not a school kanji)" },
+  { file: "src/quests.ts", run: "を のぞいてみよう", reason: "のぞく (覗 is not a school kanji) and auxiliary ～てみる (§A)" },
+  { file: "src/main.ts", run: "けてくれて、ありがとう", reason: "auxiliary ～てくれる (§A) and ありがとう" },
+  { file: "src/main.ts", run: "けて もらったよ", reason: "auxiliary ～てもらう" },
+  { file: "src/main.ts", run: "い どおりに ぬれたよ", reason: "どおり suffix; ぬる (塗 is not an elementary kanji)" },
+  { file: "src/main.ts", run: "いまの きろくを けして、はじめから あそぶ", reason: "window.confirm text stays kana (§A exception)" },
+  { file: "src/quests.ts", run: "しい ことが あるよ", reason: "okurigana of 新しい, the formal noun こと (§A) and ある" },
+  { file: "src/quests.ts", run: "は ここまで。また", reason: "ここ, まで and また are kana in children's books" },
+  { file: "src/quests.ts", run: "むぎに あいさつ", reason: "むぎ is a name; あいさつ (挨拶 is not a school kanji)" },
+  { file: "src/quests.ts", run: "が ついてるよ", reason: "つく is kana in children's books" },
+  { file: "src/quests.ts", run: "が はってあるよ", reason: "はる (貼 is not an elementary kanji) and auxiliary ～てある" },
+  { file: "src/quests.ts", run: "を ぬれるように なった", reason: "ぬる (塗 is not an elementary kanji) and ように なる" },
+  { file: "src/quests.ts", run: "の おけいこは おしまい", reason: "おけいこ and おしまい are §A kana words" },
+  { file: "src/quests.ts", run: "を すると、すぐ", reason: "する and すぐ are kana in children's books" },
+  { file: "src/quests.ts", run: "の しるしを もらった", reason: "しるし and もらう are kana in children's books" },
+  // Step 09.
+  { file: "index.html", run: "って おいで。まずは ご", reason: "teacher's letter: auxiliary ～ておいで and まずは, kana in children's books" },
+  { file: "index.html", run: "に ごあいさつ", reason: "あいさつ (挨拶 is not a school kanji)" },
+  { file: "index.html", run: "はちまきをした こいぬが にもつを はこんでくる", reason: "static placeholder of the N2 aria-label; main.ts always replaces it with the §A.6 line (moveInStageLabel)" },
+  { file: "src/reading.ts", run: "を あげる こと", reason: "あげる and the formal noun こと (§A) are kana" },
+  { file: "src/reading.ts", run: "が ふってくるよ", reason: "ふる (降 is a 6th-grade kanji; children's books write 雨が ふる) and ～てくる" },
+  { file: "src/reading.ts", run: "いつも する ことを、その", reason: "いつも, する, the formal noun こと (§A) and その are kana in children's books" },
+  { file: "src/reading.ts", run: "しゅうかいじょ", reason: "the reading line of 集会所 (the word's reading is the hint itself)" },
+  { file: "src/neighborhood.ts", run: "つかった？ これは むぎの お", reason: "okurigana of 見つかった, これ and the name むぎ; お before 昼" },
+  { file: "src/neighborhood.ts", run: "ここ、ぼくの お", reason: "the frog's voice: ここ, ぼく; お before 気に入り" },
+  { file: "src/neighborhood.ts", run: "かきじゅん す", reason: "coverage legend of the 80字 map, shown only in playtest (§A.3)" },
+  { file: "src/toy-view.ts", run: "つ、ただで もらえるよ", reason: "ただ and もらう are kana in children's books (carried step 23b line)" },
+  { file: "src/toy-view.ts", run: "ぱちぱち、ぱちぱち", reason: "onomatopoeia (§A)" },
+  { file: "src/toy-view.ts", run: "へ のぼって いったよ", reason: "のぼる and the auxiliary ～ていく are kana in children's books (carried step 23b line)" },
+  { file: "src/toy-view.ts", run: "が ふいて、かざぐるまが くるくる", reason: "ふく (吹 is not an elementary kanji), かざぐるま (a kana item name) and onomatopoeia" },
+  { file: "src/toy-view.ts", run: "かざぐるまを", reason: "かざぐるま is a kana item name (catalog.ts)" },
+  { file: "src/catalog.ts", run: "の ちょうちん", reason: "ちょうちん is a §A kana word" },
+  { file: "src/catalog.ts", run: "える ときは、これを", reason: "okurigana of 植え替える, the formal noun とき (§A) and これ" },
+  { file: "src/catalog.ts", run: "いの ちょうちんだよ", reason: "okurigana of お祝い; ちょうちん is a §A kana word" },
+  { file: "src/plot-board.ts", run: "いている ところが ないよ", reason: "okurigana of 空いている, the formal noun ところ (§A) and ない" },
+  { file: "src/plot-board.ts", run: "するか、こてで", reason: "する and こて (a §A kana word)" },
+  { file: "src/plot-board.ts", run: "を しまったよ", reason: "しまう is kana in children's books" },
+  { file: "src/garden-view.ts", run: "いてきた！ むぎが", reason: "okurigana of 浮いて, ～てくる and the name むぎ" },
+  { file: "src/garden-view.ts", run: "せてくれたよ", reason: "okurigana of 寄せて and the auxiliary ～てくれる (§A)" },
+  { file: "src/garden-view.ts", run: "えたよ。むぎが にっこり", reason: "okurigana of 植えた, the name むぎ and the onomatopoeia にっこり" },
+  { file: "src/garden-view.ts", run: "を のぞいてみよう", reason: "のぞく (覗 is not a school kanji) and auxiliary ～てみる (§A)" },
+  { file: "src/shop-view.ts", run: "か いる？ ゆっくり", reason: "いる and ゆっくり are kana in children's books" },
+  { file: "src/shop-view.ts", run: "すると もらえるよ", reason: "する and もらう are kana in children's books" },
+  { file: "src/credits.ts", run: "けたものではありません", reason: "trademark notice, not converted (§A exception)" },
+  { file: "src/credits.ts", run: "を もとに しています", reason: "KanjiVG attribution, out of scope (§A.3)" },
+  { file: "src/credits.ts", run: "して あります", reason: "KanjiVG attribution, out of scope (§A.3)" },
+  { file: "src/credits.ts", run: "えて いません", reason: "KanjiVG attribution, out of scope (§A.3)" },
+  { file: "src/grant-view.ts", run: "むぎからの お", reason: "the name むぎ; お before 手紙" },
+  { file: "src/grant-view.ts", run: "これまで がんばった", reason: "これまで and がんばる (頑 is not a school kanji)" },
+  { file: "src/grant-view.ts", run: "とって おいたよ", reason: "とっておく: ～ておく (§A) after とる, kana in children's books" },
+  { file: "src/choice-buttons.ts", run: "じょうろを おいておく", reason: "a scene action button, an answer choice the note's words decide (§A.2.5)" },
+  { file: "src/dialogue.ts", run: "そう。じゃ、この", reason: "interjections and the demonstrative この are kana" },
+  { file: "src/dialogue.ts", run: "が いい？　それとも", reason: "いい and それとも are kana in children's books" },
 ];
 
 const sources = import.meta.glob<string>(["./**/*.ts", "!./**/*.test.ts"], { query: "?raw", import: "default", eager: true });
@@ -77,7 +126,23 @@ export function copyTexts(source: string): string[] {
   return texts;
 }
 
-/** Runs of 6 or more hiragana in one copy text, after tags are removed; spaces and punctuation do not end a run. */
+/**
+ * The copy text of an HTML page: each text stretch between tags and each attribute value. Comments, scripts, styles and
+ * `<rt>` readings (the static form of `ruby()`) are removed first; a removed tag ends a run, as in TypeScript sources.
+ */
+export function htmlCopyTexts(source: string): string[] {
+  const html = source
+    .replace(/<!--[\s\S]*?-->/g, breaker)
+    .replace(/<(script|style)\b[\s\S]*?<\/\1>/g, breaker)
+    .replace(/<rt\b[^>]*>[\s\S]*?<\/rt>/g, breaker);
+  const attributes = [...html.matchAll(/<[^>]*>/g)].flatMap(([tag]) => [...tag.matchAll(/=\s*"([^"]*)"/g)].map(([, value]) => value));
+  return [html.replace(/<[^>]*>/g, breaker), ...attributes];
+}
+
+/**
+ * Runs of 6 or more hiragana in one copy text, after tags and `字(よみ)` readings (the catalog's `rb` notation) are
+ * removed; spaces and punctuation do not end a run.
+ */
 export function hiraganaRuns(text: string, min = 6): string[] {
   const runs: string[] = [];
   let run = "";
@@ -86,13 +151,21 @@ export function hiraganaRuns(text: string, min = 6): string[] {
     if ([...trimmed].filter((c) => hiragana.test(c)).length >= min) runs.push(trimmed);
     run = "";
   };
-  for (const c of text.replace(/<[^>]*>/g, breaker)) {
+  for (const c of text.replace(/<[^>]*>/g, breaker).replace(/(?<=[一-龯々])\([^)]+\)/gu, breaker)) {
     if (hiragana.test(c) || ignorable.test(c)) run += c;
     else flush();
   }
   flush();
   return runs;
 }
+
+/** The copy texts of one `copyFiles` entry. */
+function textsOf(file: string): string[] {
+  if (file === "index.html") return htmlCopyTexts(indexHtml);
+  return copyTexts(sources[file.replace(/^src\//, "./")]);
+}
+
+const runsOf = (file: string): string[] => textsOf(file).flatMap((t) => hiraganaRuns(t));
 
 describe("copy check helpers", () => {
   it("counts spaces and punctuation as part of a run", () => {
@@ -113,27 +186,49 @@ describe("copy check helpers", () => {
     ].join("\n"));
     expect(texts.flatMap((t) => hiraganaRuns(t))).toEqual(["まだ えらんで いないよ", "あいうえおか"]);
   });
+  it("drops the readings of rb notation 字(よみ)", () => {
+    expect(hiraganaRuns("線香花火(せんこうはなび)を した")).toEqual([]);
+    expect(hiraganaRuns("ふうせん(あいうえおか)")).toEqual(["ふうせん(あいうえおか"]);
+  });
+  it("reads HTML text and attribute values, never <rt> readings, comments or scripts", () => {
+    const texts = htmlCopyTexts([
+      "<!-- つづきから あそべるよ -->",
+      '<h2><ruby>町<rt aria-hidden="true">まちまちまちまち</rt></ruby>の ちず</h2>',
+      '<nav aria-label="まちの いく ところ"></nav>',
+      "<p>みつけた もの</p>",
+      "<script>const a = 'あいうえおかき';</script>",
+    ].join("\n"));
+    expect(texts.flatMap((t) => hiraganaRuns(t))).toEqual(["みつけた もの", "まちの いく ところ"]);
+  });
 });
 
 describe("child-audience copy (design §5.6, AC8)", () => {
   it("scans every listed file", () => {
-    for (const file of copyFiles) expect(sources[file.replace(/^src\//, "./")], file).toBeTypeOf("string");
-  });
-
-  it("every allow-list entry has a reason and is still used", () => {
-    const found = new Set(copyFiles.flatMap((file) => copyTexts(sources[file.replace(/^src\//, "./")])).flatMap((t) => hiraganaRuns(t)));
-    for (const entry of allowList) {
-      expect(entry.reason.length, entry.run).toBeGreaterThan(0);
-      expect(found.has(entry.run), `unused allow-list entry: ${entry.run}`).toBe(true);
+    for (const file of copyFiles) {
+      if (file !== "index.html") expect(sources[file.replace(/^src\//, "./")], file).toBeTypeOf("string");
+      expect(textsOf(file).length, file).toBeGreaterThan(0);
     }
   });
 
+  it("every allow-list entry names a listed file, has a reason and is still used in that file", () => {
+    for (const entry of allowList) {
+      expect(copyFiles, entry.run).toContain(entry.file);
+      expect(entry.reason.length, entry.run).toBeGreaterThan(0);
+      expect(runsOf(entry.file), `unused allow-list entry in ${entry.file}: ${entry.run}`).toContain(entry.run);
+    }
+  });
+
+  it("an allow-list entry excuses its run only in its own file", () => {
+    const allowedIn = (file: string): Set<string> => new Set(allowList.filter((entry) => entry.file === file).map((entry) => entry.run));
+    expect(allowedIn("src/quests.ts").has("いまの きろくを けして、はじめから あそぶ")).toBe(false);
+    expect(allowedIn("src/main.ts").has("いまの きろくを けして、はじめから あそぶ")).toBe(true);
+  });
+
   it("has no hiragana-only run of 6 or more outside the allow-list", () => {
-    const allowed = new Set(allowList.map((entry) => entry.run));
-    const offending = copyFiles.flatMap((file) => copyTexts(sources[file.replace(/^src\//, "./")])
-      .flatMap((t) => hiraganaRuns(t))
-      .filter((run) => !allowed.has(run))
-      .map((run) => `${file}: ${run}`));
+    const offending = copyFiles.flatMap((file) => {
+      const allowed = new Set(allowList.filter((entry) => entry.file === file).map((entry) => entry.run));
+      return runsOf(file).filter((run) => !allowed.has(run)).map((run) => `${file}: ${run}`);
+    });
     expect(offending).toEqual([]);
   });
 });

@@ -18,22 +18,22 @@
       <section id="onboarding" aria-labelledby="onboarding-title" hidden></section>
 
       <section id="move-in" aria-labelledby="move-in-title" hidden>
-        <h2 id="move-in-title" tabindex="-1"><ruby>引<rt aria-hidden="true">ひ</rt></ruby>っ<ruby>越<rt aria-hidden="true">こ</rt></ruby>しの<ruby>日<rt aria-hidden="true">ひ</rt></ruby></h2>
+        <h2 id="move-in-title" tabindex="-1"><ruby>引<rt aria-hidden="true">ひ</rt></ruby>っ<ruby>越<rt aria-hidden="true">こ</rt></ruby>しの <ruby>日<rt aria-hidden="true">ひ</rt></ruby></h2>
         <div id="move-in-stage" role="img" aria-label="はちまきをした こいぬが にもつを はこんでくる"></div>
         <div class="paper move-in-story">
           <p class="intro" id="move-in-line">こいぬ、<ruby>一級<rt aria-hidden="true">いっきゅう</rt></ruby>をめざす。</p>
           <blockquote class="first-promise" id="move-in-promise"></blockquote>
-          <div class="choices single"><button type="button" id="move-in-continue">むぎの<ruby>畑<rt aria-hidden="true">はたけ</rt></ruby>へ</button></div>
+          <div class="choices single"><button type="button" id="move-in-continue">むぎの <ruby>畑<rt aria-hidden="true">はたけ</rt></ruby>へ</button></div>
         </div>
       </section>
 
       <section id="map-view" aria-labelledby="map-title" hidden>
         <div class="map-heading">
-          <h2 id="map-title" tabindex="-1"><ruby>町<rt aria-hidden="true">まち</rt></ruby>の<ruby>地図<rt aria-hidden="true">ちず</rt></ruby></h2>
+          <h2 id="map-title" tabindex="-1"><ruby>町<rt aria-hidden="true">まち</rt></ruby>の <ruby>地図<rt aria-hidden="true">ちず</rt></ruby></h2>
           <span id="map-rank" class="rank"></span>
           <button type="button" class="book-button" data-open-notebook><span aria-hidden="true" class="notebook-icon"></span><ruby>手帳<rt aria-hidden="true">てちょう</rt></ruby></button>
         </div>
-        <nav id="map-pins" class="map-pins" aria-label="まちの いく ところ"></nav>
+        <nav id="map-pins" class="map-pins" aria-label="町で 行く ところ"></nav>
         <p id="map-say" class="feedback" role="status"></p>
       </section>
 
@@ -49,7 +49,7 @@
         <div id="destination-art"></div>
         <p id="street-say" class="feedback" role="status"></p>
         <section class="paper" aria-labelledby="errand-title">
-          <h2 id="errand-title" tabindex="-1">むぎの<ruby>種<rt aria-hidden="true">たね</rt></ruby></h2>
+          <h2 id="errand-title" tabindex="-1">むぎの <ruby>種<rt aria-hidden="true">たね</rt></ruby></h2>
           <div id="encounter">
             <blockquote class="note" id="note">
               <p id="note-text"></p>
@@ -73,9 +73,9 @@
           <form method="dialog"><button type="submit" class="quiet-button"><ruby>閉<rt aria-hidden="true">と</rt></ruby>じる</button></form>
         </header>
         <div class="notebook-page">
-          <h3><ruby>最初<rt aria-hidden="true">さいしょ</rt></ruby>の<ruby>約束<rt aria-hidden="true">やくそく</rt></ruby></h3>
+          <h3><ruby>最初<rt aria-hidden="true">さいしょ</rt></ruby>の <ruby>約束<rt aria-hidden="true">やくそく</rt></ruby></h3>
           <p id="notebook-promise"></p>
-          <p class="notebook-level">いまの<ruby>修行<rt aria-hidden="true">しゅぎょう</rt></ruby>　<span id="notebook-rank"></span><span id="notebook-stamp"></span></p>
+          <p class="notebook-level"><span><ruby>今<rt aria-hidden="true">いま</rt></ruby>の <ruby>修行<rt aria-hidden="true">しゅぎょう</rt></ruby></span><span id="notebook-rank"></span><span id="notebook-stamp"></span></p>
         </div>
         <section class="quest-now">
           <h3 id="quest-now-title"></h3>
@@ -86,20 +86,20 @@
         <details id="quest-done" class="notebook-fold" hidden><summary></summary><ul class="quest-list"></ul></details>
         <details id="notebook-memories" class="notebook-fold">
           <summary></summary>
-          <p class="notebook-letter">せんせいの てがみ「ふでを もって おいで。まずは ごきんじょに ごあいさつ。」</p>
+          <p class="notebook-letter"><ruby>先生<rt aria-hidden="true">せんせい</rt></ruby>の <ruby>手紙<rt aria-hidden="true">てがみ</rt></ruby>「<ruby>筆<rt aria-hidden="true">ふで</rt></ruby>を <ruby>持<rt aria-hidden="true">も</rt></ruby>って おいで。まずは ご<ruby>近所<rt aria-hidden="true">きんじょ</rt></ruby>に ごあいさつ。」</p>
           <div class="choices single">
             <button type="button" id="open-inventory"><ruby>持<rt aria-hidden="true">も</rt></ruby>ち<ruby>物<rt aria-hidden="true">もの</rt></ruby></button>
             <button type="button" id="rename-pup"><ruby>名前<rt aria-hidden="true">なまえ</rt></ruby>を <ruby>変<rt aria-hidden="true">か</rt></ruby>える</button>
-            <button type="button" id="replay-move-in"><ruby>引<rt aria-hidden="true">ひ</rt></ruby>っ<ruby>越<rt aria-hidden="true">こ</rt></ruby>しを<ruby>見<rt aria-hidden="true">み</rt></ruby>る</button>
-            <button type="button" id="replay-mugi" hidden>むぎとの<ruby>出会<rt aria-hidden="true">であ</rt></ruby>いを<ruby>見<rt aria-hidden="true">み</rt></ruby>る</button>
+            <button type="button" id="replay-move-in"><ruby>引<rt aria-hidden="true">ひ</rt></ruby>っ<ruby>越<rt aria-hidden="true">こ</rt></ruby>しを <ruby>見<rt aria-hidden="true">み</rt></ruby>る</button>
+            <button type="button" id="replay-mugi" hidden>むぎとの <ruby>出会<rt aria-hidden="true">であ</rt></ruby>いを <ruby>見<rt aria-hidden="true">み</rt></ruby>る</button>
             <button type="button" id="open-coverage" hidden>80字の ちず</button>
           </div>
           <section class="notebook-finds" hidden>
-            <h3>みつけた もの</h3>
+            <h3><ruby>見<rt aria-hidden="true">み</rt></ruby>つけた もの</h3>
             <ul id="notebook-discoveries"></ul>
           </section>
           <section class="notebook-toys" hidden>
-            <h3 id="notebook-toys-title">おもちゃの おもいで</h3>
+            <h3 id="notebook-toys-title">おもちゃの <ruby>思<rt aria-hidden="true">おも</rt></ruby>い<ruby>出<rt aria-hidden="true">で</rt></ruby></h3>
             <ul id="notebook-toy-memories" class="memory-list" tabindex="0" aria-labelledby="notebook-toys-title"></ul>
           </section>
           <div id="coverage-map" class="coverage-map" hidden></div>
