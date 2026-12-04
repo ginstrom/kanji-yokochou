@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { kanji10, ledger } from "../curriculum";
-import { handGuides } from "./hand";
 import {
-  convertAll, convertSvg, flattenPath, parsePath, readLedger, simplify, targets, toPlane, vendorFile,
+  convertAll, convertSvg, flattenPath, mergeSource, parsePath, readLedger, simplify, targets, toPlane, vendorFile,
 } from "../../scripts/kanjivg-import.mjs";
 
 import curriculum from "../curriculum.ts?raw";
@@ -24,12 +23,61 @@ describe("ledger and targets", () => {
     for (const k of kanji10) expect(read.strokes[k]).toBe(ledger[k].strokes);
   });
 
-  it("targets the 77 kanji without a hand guide, named by 5-digit hex code point", () => {
+  it("targets all 80 kanji in ledger order, named by 5-digit hex code point", () => {
     const list = targets(readLedger(curriculum).kanji);
-    expect(list.map((t) => t.kanji)).toEqual(kanji10.filter((k) => !(k in handGuides)));
-    expect(list).toHaveLength(77);
+    expect(list.map((t) => t.kanji)).toEqual([...kanji10]);
+    expect(list).toHaveLength(80);
     expect(vendorFile("水")).toBe("06c34.svg");
     expect(list[0]).toEqual({ kanji: "一", file: "04e00.svg" });
+    const file = (k: string) => list.find((t) => t.kanji === k)?.file;
+    expect([file("雨"), file("土"), file("水")]).toEqual(["096e8.svg", "0571f.svg", "06c34.svg"]);
+  });
+});
+
+describe("mergeSource (SOURCE.md update, no network)", () => {
+  const hash = (c: string) => c.repeat(64);
+  const file = (name: string, kanji: string, c: string) => ({ file: name, kanji, hash: hash(c) });
+  const a = file("04e00.svg", "一", "a");
+  const b = file("096e8.svg", "雨", "b");
+  const c = file("0571f.svg", "土", "c");
+  const copying = file("COPYING", "", "d");
+
+  it("writes the full document when there is no existing text", () => {
+    const { text, problems } = mergeSource(null, [a, b], "2026-12-03");
+    expect(problems).toEqual([]);
+    expect(text).toContain("- Retrieved: 2026-12-03, with `node scripts/kanjivg-import.mjs --fetch --date 2026-12-03`");
+    expect(text).toContain(`| \`04e00.svg\` | 一 | \`${hash("a")}\` |`);
+  });
+
+  it("appends only unlisted files, keeps listed rows byte-identical, and adds one retrieval line", () => {
+    const first = mergeSource(null, [a, c, copying], "2026-12-03").text;
+    const { text, problems } = mergeSource(first, [a, b, c, copying], "2026-12-04");
+    expect(problems).toEqual([]);
+    const rows = (t: string) => t.split("\n").filter((l) => l.startsWith("| `"));
+    expect(rows(text).map((r) => r.split("`")[1])).toEqual(["04e00.svg", "096e8.svg", "0571f.svg", "COPYING"]);
+    for (const row of rows(first)) expect(rows(text)).toContain(row);
+    const lines = text.split("\n").filter((l) => l.startsWith("- Retrieved:"));
+    expect(lines).toEqual([
+      "- Retrieved: 2026-12-03, with `node scripts/kanjivg-import.mjs --fetch --date 2026-12-03`",
+      "- Retrieved: 2026-12-04 (雨), with `node scripts/kanjivg-import.mjs --fetch --date 2026-12-04`",
+    ]);
+  });
+
+  it("names every added kanji in the new retrieval line", () => {
+    const first = mergeSource(null, [a], "2026-12-03").text;
+    const { text } = mergeSource(first, [a, b, c], "2026-12-04");
+    expect(text).toContain("- Retrieved: 2026-12-04 (雨・土), with `node scripts/kanjivg-import.mjs --fetch --date 2026-12-04`");
+  });
+
+  it("reports a listed file whose hash differs", () => {
+    const first = mergeSource(null, [a, b], "2026-12-03").text;
+    const { problems } = mergeSource(first, [a, { ...b, hash: hash("e") }], "2026-12-04");
+    expect(problems).toEqual(["096e8.svg: SHA-256 differs from SOURCE.md"]);
+  });
+
+  it("returns the text unchanged when every file is listed and matching", () => {
+    const first = mergeSource(null, [a, b, copying], "2026-12-03").text;
+    expect(mergeSource(first, [a, b, copying], "2026-12-04")).toEqual({ text: first, problems: [] });
   });
 });
 
@@ -202,7 +250,7 @@ describe("turn detection (review N1, N2)", () => {
 
 describe("the committed conversion", () => {
   it("is deterministic and equals src/strokes/kanjivg-k10.json byte for byte", () => {
-    expect(Object.keys(vendored)).toHaveLength(77);
+    expect(Object.keys(vendored)).toHaveLength(80);
     const first = convertAll(read, curriculum);
     expect(convertAll(read, curriculum)).toBe(first);
     expect(committed).toBe(first);

@@ -128,3 +128,13 @@ Expected: all pass. `content:check` still prints `guides: 80/80 registered, 12 s
 - [ ] The execution record lists every test changed from 77 to 80 and why, plus the fetch run's verified and added counts.
 
 ## 7. Execution record
+
+Engineer, 2026-12-04. Baseline 1321 tests (runlog #1651).
+
+- **Red:** #1652 (9 failed of 1326) after the tests changed. **Green:** #1658 (1326 passed; +5 `mergeSource` tests).
+- **Fetch:** #1654 `--fetch --date 2026-12-04`: 82 files fetched, 79 verified against `SOURCE.md`, 3 added. Second run #1655: 82 verified, 0 added (file bytes and `SOURCE.md` unchanged).
+- `npm run kanjivg:import` #1656 wrote 80 guides; `--check` #1657 ok; `npm run check` #1659; `npm run build` #1660 (kanjivg chunk 33.15 kB, gzip 10.53 kB, was 31.90 / 10.16); `npm run content:check` #1661 (`guides: 80/80 registered, 12 served`).
+- **Tests changed 77 to 80:** `kanjivg-import.test.ts` "targets all 80 kanji in ledger order" (hex names asserted; `handGuides` import dropped) and the committed-conversion count of vendored SVGs (77 to 80); `kanjivg.test.ts` header test and strict-load test now expect `kanji10` (80), plus 雨・土・水 stroke counts 8, 3, 4 (the `derived` constant removed). Added `mergeSource` tests (null, append, retrieval line names, hash mismatch, unchanged). `brush-pins.test.ts`, `content-check.test.ts` and the registry tests were untouched and green.
+- **Implementation:** `handKanji` removed (mjs and d.mts); exported pure `mergeSource(existing, files, date)`; `fetchAll` uses it; `hashProblems` now flags unexpected listed files instead of comparing counts.
+- **Deviation:** the added retrieval line reads `(雨・水・土)`, ledger order (the table and helper keep ledger order), not the `雨・土・水` text in C1. Cosmetic; later steps do not depend on it.
+- **For later steps:** `SOURCE.md` has 82 rows; the JSON holds 80 KanjiVG guides, shadowed in the registry by the hand guides until step 03.

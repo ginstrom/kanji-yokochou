@@ -28,7 +28,7 @@
 | Step | File | Outcome | Depends on | Intricate | Status |
 | --- | --- | --- | --- | --- | --- |
 | **Part A** | | **one KanjiVG source** | | | |
-| 01 | [01-vendor-three-guides.md](01-vendor-three-guides.md) | 雨 `096e8`, 土 `0571f`, 水 `06c34` vendored at `r20260714`; `handKanji` gone; `--fetch` appends new files to `SOURCE.md`; `kanjivg-k10.json` holds 80 guides; hand guides still win, so the game is unchanged | — | no | pending |
+| 01 | [01-vendor-three-guides.md](01-vendor-three-guides.md) | 雨 `096e8`, 土 `0571f`, 水 `06c34` vendored at `r20260714`; `handKanji` gone; `--fetch` appends new files to `SOURCE.md`; `kanjivg-k10.json` holds 80 guides; hand guides still win, so the game is unchanged | — | no | done (`30b9d0d` vendored files, code commit below) |
 | 02 | [02-coaching-overrides.md](02-coaching-overrides.md) | `src/strokes/hand.ts` holds `coachingOverrides` (土・水 lines, 雨 strokes 1–4 lines) with expected stroke types; stroke-index check against the KanjiVG data; `StrokeGuide.coaching` removed; `coachBrush` reads the override table; no visible change | 01 | no | pending |
 | 03 | [03-kanjivg-only-recalibrate.md](03-kanjivg-only-recalibrate.md) | Hand guides, `source`, the hand-wins rule, `rainGuide`, `rainModel`, `confidentRain`, `coachRain`, `handCharacters` removed; 雨・土・水 scored by the general scorer and pass step 11's gates; score pins re-baselined without per-kanji tuning | 02 | **yes** (scorer, calibration) | pending |
 | 04 | [04-credits-docs.md](04-credits-docs.md) | Credits body, README and `docs/assets.md` say all 80 guides come from KanjiVG; whole Part A browser check | 03 | no | pending |

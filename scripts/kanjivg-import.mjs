@@ -29,8 +29,6 @@ const website = "http://kanjivg.tagaini.net";
 /** The notice asks users to state their use of KanjiVG and link to its website; the rest is the SVG header's own lines. */
 const attribution = `KanjiVG (${website}). ${copyrightLine} ${licenceSentence} ${licenseUrl}`;
 const changes = "Paths flattened to polylines on a 400-unit plane; stroke numbers repositioned; no strokes added, removed or reordered.";
-/** Hand-guided in src/strokes/hand.ts: never vendored or converted. */
-export const handKanji = ["雨", "土", "水"];
 const extraFiles = ["COPYING", "README.md"];
 
 // --- Conversion constants (one place) ---------------------------------------------------------------------------------
@@ -78,7 +76,7 @@ export function readLedger(text) {
 
 export const vendorFile = (kanji) => `${kanji.codePointAt(0).toString(16).padStart(5, "0")}.svg`;
 
-export const targets = (kanji) => kanji.filter((k) => !handKanji.includes(k)).map((k) => ({ kanji: k, file: vendorFile(k) }));
+export const targets = (kanji) => kanji.map((k) => ({ kanji: k, file: vendorFile(k) }));
 
 // --- Path parsing and flattening -------------------------------------------------------------------------------------
 const tokenPattern = /[A-Za-z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g;
@@ -382,6 +380,30 @@ function sourceMarkdown(files, date) {
   ].join("\n");
 }
 
+/**
+ * The SOURCE.md text after a fetch (pure, so it needs no network). Listed files are verified against their hash and their
+ * rows are never rewritten; unlisted files are appended as rows (the table is re-emitted in `files` order) with one extra
+ * retrieval line. `existing` null means a first fetch.
+ */
+export function mergeSource(existing, files, date) {
+  if (existing === null) return { text: sourceMarkdown(files, date), problems: [] };
+  const listed = readHashes(existing);
+  const problems = files.filter(({ file, hash }) => listed.has(file) && listed.get(file) !== hash).map(({ file }) => `${file}: SHA-256 differs from SOURCE.md`);
+  const added = files.filter(({ file }) => !listed.has(file));
+  if (problems.length || !added.length) return { text: existing, problems };
+  const rows = new Map(existing.split("\n").filter((line) => /^\| `[^`]+` \|/.test(line)).map((line) => [line.split("`")[1], line]));
+  const table = files.map(({ file, kanji, hash }) => rows.get(file) ?? `| \`${file}\` | ${kanji} | \`${hash}\` |`);
+  const names = added.map(({ kanji }) => kanji).filter(Boolean).join("・");
+  const retrieved = `- Retrieved: ${date}${names ? ` (${names})` : ""}, with \`node scripts/kanjivg-import.mjs --fetch --date ${date}\``;
+  const lines = existing.split("\n");
+  const lastRetrieved = lines.map((line) => line.startsWith("- Retrieved:")).lastIndexOf(true);
+  const first = lines.findIndex((line) => line.startsWith("| `"));
+  let last = first;
+  while (lines[last + 1]?.startsWith("| `")) last++;
+  const out = [...lines.slice(0, lastRetrieved + 1), retrieved, ...lines.slice(lastRetrieved + 1, first), ...table, ...lines.slice(last + 1)];
+  return { text: out.join("\n"), problems: [] };
+}
+
 function hashProblems(dir, files) {
   const sourcePath = join(dir, "SOURCE.md");
   if (!existsSync(sourcePath)) return ["vendor/kanjivg/SOURCE.md is missing"];
@@ -393,7 +415,8 @@ function hashProblems(dir, files) {
     else if (!existsSync(path)) problems.push(`${file}: missing`);
     else if (sha256(readFileSync(path)) !== listed.get(file)) problems.push(`${file}: SHA-256 differs from SOURCE.md`);
   }
-  if (listed.size !== files.length) problems.push(`SOURCE.md lists ${listed.size} files, expected ${files.length}`);
+  const expected = new Set(files.map(({ file }) => file));
+  for (const file of listed.keys()) if (!expected.has(file)) problems.push(`${file}: listed in SOURCE.md but not expected`);
   return problems;
 }
 
@@ -418,17 +441,15 @@ async function fetchAll(date) {
       entry.hash = sha256(bytes);
     }
     const sourcePath = join(vendorDir, "SOURCE.md");
-    const verify = existsSync(sourcePath);
-    if (verify) {
-      const listed = readHashes(readFileSync(sourcePath, "utf8"));
-      const problems = files.filter(({ file, hash }) => listed.get(file) !== hash).map(({ file }) => `${file}: SHA-256 differs from SOURCE.md`);
-      if (listed.size !== files.length) problems.push(`SOURCE.md lists ${listed.size} files, expected ${files.length}`);
-      if (problems.length) throw new Error(problems.join("\n"));
-    }
+    const existing = existsSync(sourcePath) ? readFileSync(sourcePath, "utf8") : null;
+    const { text, problems } = mergeSource(existing, files, date);
+    if (problems.length) throw new Error(problems.join("\n"));
+    const listed = existing === null ? 0 : readHashes(existing).size;
     mkdirSync(vendorDir, { recursive: true });
     for (const { file } of files) copyFileSync(join(temp, file), join(vendorDir, file));
-    if (!verify) writeFileSync(sourcePath, sourceMarkdown(files, date));
-    console.log(`fetched ${files.length} files at ${release} into vendor/kanjivg/; hashes ${verify ? "verified against" : "written to"} SOURCE.md`);
+    if (text !== existing) writeFileSync(sourcePath, text);
+    const verified = files.filter(({ file }) => existing !== null && readHashes(existing).has(file)).length;
+    console.log(`fetched ${files.length} files at ${release} into vendor/kanjivg/; ${verified} verified against SOURCE.md, ${files.length - verified} added (${listed} rows were listed)`);
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }

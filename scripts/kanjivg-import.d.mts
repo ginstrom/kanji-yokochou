@@ -10,7 +10,6 @@ export interface ConvertedGuide {
 }
 export const release: string;
 export const commit: string;
-export const handKanji: string[];
 export function readLedger(text: string): { kanji: string[]; strokes: Record<string, number> };
 export function vendorFile(kanji: string): string;
 export function targets(kanji: readonly string[]): { kanji: string; file: string }[];
@@ -21,3 +20,8 @@ export function simplify(points: PathPoint[]): PathPoint[];
 export function svgProblems(svg: string, kanji: string): string[];
 export function convertSvg(svg: string, kanji: string, ledgerStrokes: number): ConvertedGuide;
 export function convertAll(read: (file: string) => string, curriculumText: string): string;
+export function mergeSource(
+  existing: string | null,
+  files: { file: string; kanji: string; hash: string }[],
+  date: string,
+): { text: string; problems: string[] };

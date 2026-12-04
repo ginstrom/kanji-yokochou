@@ -6,25 +6,25 @@ import { guideFor, guidedKanji, kanjivgHeader, mergeGuides, registerGuidesForTes
 import data from "./kanjivg-k10.json";
 import { readKanjivg } from "./kanjivg";
 
-const derived = kanji10.filter((k) => !(k in handGuides));
 const copy = () => structuredClone(data) as Record<string, unknown> & { guides: Record<string, Record<string, unknown>> };
 
 describe("the KanjiVG data file (C10)", () => {
-  it("carries the pinned header and 77 provisional guides in ledger order", () => {
+  it("carries the pinned header and 80 provisional guides in ledger order", () => {
     expect(data).toMatchObject({
       source: "KanjiVG", release: "r20260714", commit: "d95a97627fd9fe5b2c8d06ca81e38149609c0c1e", license: "CC BY-SA 3.0",
     });
     expect(data.attribution).toContain("Ulrich Apel");
     expect(data.attribution).toContain("https://creativecommons.org/licenses/by-sa/3.0/");
     expect(data.changes).toMatch(/no strokes added, removed or reordered/);
-    expect(Object.keys(data.guides)).toEqual(derived);
+    expect(Object.keys(data.guides)).toEqual([...kanji10]);
     expect(Object.values(data.guides).every((g) => g.reviewStatus === "provisional")).toBe(true);
+    expect([data.guides.雨.types.length, data.guides.土.types.length, data.guides.水.types.length]).toEqual([8, 3, 4]);
   });
 
   it("loads strictly with no problems", () => {
     const { guides, problems } = readKanjivg(data, [], { strict: true });
     expect(problems).toEqual([]);
-    expect(Object.keys(guides)).toEqual(derived);
+    expect(Object.keys(guides)).toEqual([...kanji10]);
     const one = guides.一!;
     expect(one).toMatchObject({ source: "kanjivg", coaching: null, reviewStatus: "provisional", types: ["㇐"] });
     expect(one.strokes[0][0]).toEqual({ x: data.guides.一.strokes[0][0][0], y: data.guides.一.strokes[0][0][1] });
