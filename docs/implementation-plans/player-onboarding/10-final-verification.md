@@ -205,3 +205,28 @@ git worktree add --detach "$SCRATCH" 1fcab01
 **Defects found.** None.
 
 **Not verifiable without a real phone.** Real Japanese IME composition and Enter handling on iOS and Android (only synthetic composition events were driven), the on-screen keyboard covering the reading field, real touch and scroll feel, iOS Safari dialog and back-gesture quirks, and the phone playtest and copy review (the user's).
+
+### Verification fixes (2026-12-04, `main` at `7a47291` → `8c28a0b`)
+
+Fixes for the overall review (`player-onboarding-overall-1.md`), QA (`player-onboarding-qa-1.md`) and simulated-user (`player-onboarding-simuser-1.md`) round 1. Red runs: unit #1615 (marks-only names, rename heading, hint, skip label), copy check #1617/#1618, browser #1622 (Chromium: B1 duplicate ids and unlabelled rename field, dialog styling, reset line below the fold, heading ring, furigana gaps).
+
+| Finding | Fix | Evidence |
+| --- | --- | --- |
+| Overall B1 (blocking) | `OnboardingView.render` shows the section and closes an open rename dialog first; new `hide()` hides and empties it. `renderView` calls `hide()` on every non-naming render; the two clear-on-commit lines in `onboarding-view.ts` are gone. | fixes QA cases 1 (two tabs, adoption, then rename: ids unique, one `<label>`, `textbox "名前"`, no reading in the tree) and 2 (another tab's restart while renaming: dialog closes, one sheet) |
+| Rename heading | rename mode heading 「名前(なまえ)を 変(か)える」; §A.6 row and appendix B row 185, provisional | `onboarding-view.test.ts`; case 3 |
+| QA D1 | `#rename-dialog` uses the `#notebook` frame; the inner sheet drops its card | case 3 (computed border, background, radius equal; inner border 0) |
+| QA D2 | while the sheet is shown, `.walk` is a flex column and the footer (only `#save-status` is visible then) sits above the sheet; one live region still | case 4 (status and heading inside 320×568, focus on the heading, footer back below after naming) |
+| QA D3 | `<span class="keep">8文字</span>` in the name hint | `onboarding-view.test.ts`; case 5 |
+| Furigana gaps | `.furigana-off rt { display: none; }` (was `visibility: hidden`) in `style.css`, app-wide | case 6 (no ruby wider than its base with furigana off; readings shown when on; no reading in the accessibility tree) at 320 and 390, both engines |
+| Skip 「>>」 | it already had `aria-label="会話をスキップ"` (the simulated user saw only the glyph); now 「会話を スキップ」, appendix B row 186 | `dialogue.test.ts`; case 7 |
+| Heading ring | `#onboarding-title:focus { outline: none; }` (sheet, picker, rename dialog only) | case 8 (no outline at load; Tab to a control still shows one) |
+| Marks-only names | `validateName` rejects a name of only ー ヽ ヾ ゝ ゞ 々 〻 with `chars`; design §5.2 and C4 updated | `pup-name.test.ts`; case 9 |
+| N2 | `copyFiles` adds `onboarding-view.ts`, `pup-name.ts`, `chapters.ts`; five allow-list entries for §A.6 runs | `copy-check.test.ts` |
+| N3 | `index.html` `#move-in-stage` aria-label and `#move-in-line` text removed (`main.ts` always sets both before the move-in shows); allow-list entry dropped | `copy-check.test.ts` |
+| N4, N5 | C10 shows `{ file, run, reason }`; `collarStamp` doc comment moved back | — |
+
+Decisions: ヷ (and ヸ ヹ ヺ) stay accepted as valid katakana. ゟ stays accepted: NFKC folds it to 「より」 before validation, so the stored name is より. 〻 was added to the marks set because it is `Script=Han` and would otherwise pass. A name of only 々 still shows the reading field (it counts as kanji) while the `chars` error shows; left as is. N1 and N6 (beyond B1's single owner) not changed, as instructed.
+
+Step 10's script: case 3's 「reading hidden with furigana off」 read `visibility`; it now also accepts `display: none` (a deliberate change). Its other 964 checks passed unchanged.
+
+Commands: `npm test` #1625 (59 files, 1291 tests); `npm run check` #1626; `npm run build` #1623; `npm run content:check` #1629; `.git/orchestrator/onboarding-fixes-qa.mjs` #1627 **338/338** (Pixel 7 Chromium and iPhone 13 WebKit after a passing preflight, 390 and 320, furigana on and off, reduced motion); `onboarding-browser-qa.mjs` #1628 964/968 (the 4 failures are the visibility assertion above), then `CASES=3` #1630 56/56 on both engines. Served with `vite preview --port 4180` from the fixed build; stopped. Evidence: `.git/orchestrator/reports/player-onboarding/fixes/`.
