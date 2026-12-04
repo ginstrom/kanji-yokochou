@@ -245,3 +245,15 @@ Test-first: write the failing tests below, record a red run, then implement.
 - [ ] Index row 04 updated to `done` with the commit hash; deviations recorded below; a log line added to [log.md](log.md).
 
 ## 7. Execution record
+
+Engineer (opus), 2026-12-04, against `701fa68`.
+
+**What now works.** `src/river.ts` exports C6 exactly: `riverHash` (grabPrize's mixer over `n` with the salt xor-mixed as `Math.imul(salt + 1, 0xc2b2ae35)` before the finaliser), `riverOpen`, `tackleAvailable`, `rodTier`, `chooseSpot`, `CastResult`/`cast`, `creaturesToday`, `findCreature`, the board types and `boardCells`, `RiverQuestState`/`riverQuestState`. `river.ts` now imports `shopOpen` (garden), `baitCount`/`grant`/`owns`/`takeBait` (rewards) and the `Progress`/`GrantId` types; still nothing from trial, scheduler, ranks, learning, main or the DOM (step 02's boundary test green). `currentSaves.angler()` is built from a 習字 visit (rank grants pay the どんぐり), `buy` of the bamboo rod and a worm pack at つり具屋, `chooseSpot("reeds")`, three casts and `findCreature("kame")`, all through `must`.
+
+**Tests (44 new in `src/river.test.ts`, 62 in the file).** Determinism: two copies over 50 casts per rod, a written/read-back save, another seed differs, the day does not change the catch. AC4: 200 seeds × 3 spots, bamboo from fresh, reel from fresh and after an upgrade from a bamboo sweep; each asserts all eligible caught within 3 × count and no gap between new species above 3 (mutation check: with `dry >= 99` both AC4 tests fail). AC5, shadow, wait, refusals deep-equal, one worm per cast, grants (once; reload; second tab; both on one cast), AC10 isolation on `rich()`, creatures (kame daily, 100 seeds × 60 days 3-day window, determinism, seed difference, find once), board, quest state, and the five two-tab cases (stale adopts; equal-cast race pinned without and closed with `storedAhead`, the closed race ending deep-equal to a single tab casting twice; own casts never dropped and spot/last/dry/worms not ahead; reload; seen), plus a gift won in one tab not re-granted in the other.
+
+**Runs (runlog).** Baseline `npm test` #1909 (1504 passed). Red/green pairs on `src/river.test.ts`: #1910 red (7, functions missing) → #1911 green; #1912 red (21, `cast` missing) → #1913 green; #1914 red (8, `findCreature` missing) → #1915 green; #1916 red (7, `currentSaves.angler` missing), #1917 red (fixture's back-pay step refused: the visit already pays rank grants itself; step removed) → #1918 green. Pre-commit `npm test` #1919 (1548 passed), `npm run check` #1920. Final post-commit runs are listed in the report to the coordinator.
+
+**Deviations.** None from C6. The index row was set to `done` here; the `log.md` line waits for the clean review (coordinator's instruction). Browser QA: none, nothing visible changed.
+
+**Notes for later steps.** `cast` follows the C6 text literally: a non-forced pick (`eligible[h(3) % …]`) can land an uncaught species (`fresh: true`) while still raising `dry`; that only brings the next forced pick sooner. Tests that need どんぐり use `earn(p, { harvest: true })` (uncapped) through the `fund` helper in `river.test.ts`.

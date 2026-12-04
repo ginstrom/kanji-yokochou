@@ -1,4 +1,8 @@
 import { ruby } from "./scenes";
+import type { GrantId } from "./catalog";
+import { shopOpen } from "./garden";
+import type { Progress } from "./progress";
+import { baitCount, grant, owns, takeBait } from "./rewards";
 import sawaganiArt from "./assets/sprites/fish_sawagani.png";
 import tenagaebiArt from "./assets/sprites/fish_tenagaebi.png";
 import ayuArt from "./assets/sprites/fish_ayu.png";
@@ -18,8 +22,9 @@ import tonboArt from "./assets/sprites/creature_tonbo.png";
 
 /**
  * The river: tables, clue copy and the `Fishing` save shape (river-fishing design 4.5-4.7, 5.4; plan contract C2).
- * Pure: no DOM, no main.ts, nothing from trial, scheduler, ranks or learning (R11, AC10). Behaviour (cast, creatures
- * of the day, the board) is added below the tables in later steps. Adding a fish or creature id needs a save bump.
+ * Pure: no DOM, no main.ts, nothing from trial, scheduler, ranks or learning (R11, AC10). The behaviour (cast, creatures
+ * of the day, the board; plan contract C6) follows the tables. Adding a fish or creature id needs a save bump.
+ * The only writer of `progress.fishing`; the inventory and grants change only through `rewards.takeBait` and `rewards.grant`.
  */
 
 export const spots = ["stone", "reeds", "tree"] as const;
@@ -135,5 +140,137 @@ export function sanitizeFishing(fishing: Fishing): Fishing {
     seen: keep(fishing.seen, isCreature),
     dry: keep(fishing.dry, isSpot),
     last: fishing.last && isFish(fishing.last.fish) ? fishing.last : null,
+  };
+}
+
+// ---- Behaviour (river-fishing design 5.2-5.5; plan contract C6) ----
+
+/**
+ * The river's dice: `grabPrize`'s mixer (catalog.ts) over `n` (a cast count or a day) and the save's seed, with `salt`
+ * mixed in before the finaliser. Unsigned 32-bit and pure, so a reload, a double tap or a second tab never rerolls.
+ * Salts 1-6 are a cast's draws, 10 + creature index a creature's day.
+ */
+export function riverHash(seed: number, n: number, salt: number): number {
+  let h = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ (seed >>> 0);
+  h ^= Math.imul((salt | 0) + 1, 0xc2b2ae35);
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x7feb352d);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x846ca68b);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+/** The river opens with Mugi's shed. */
+export const riverOpen = (p: Progress): boolean => shopOpen(p.garden);
+
+/** つり具屋 can be opened: standing at the open river with the map closed (PD10). */
+export const tackleAvailable = (p: Progress): boolean => p.place === "river" && !p.mapOpen && riverOpen(p);
+
+/** 2 with the reel rod, 1 with the bamboo rod, else 0. */
+export function rodTier(p: Progress): 0 | 1 | 2 {
+  if (owns(p, "rod-reel")) return 2;
+  return owns(p, "rod-bamboo") ? 1 : 0;
+}
+
+/** Sets the spot the next cast goes to. A spot is not progress; the caller persists. */
+export function chooseSpot(p: Progress, spot: Spot): void {
+  p.fishing.spot = spot;
+}
+
+export type RiverQuestState = "hidden" | "buy-rod" | "try" | "done";
+
+/** 「川で つり」: hidden until the river opens, done once anything was cast (PD12), else buy a rod or try it. */
+export function riverQuestState(p: Progress): RiverQuestState {
+  if (!riverOpen(p)) return "hidden";
+  if (p.fishing.casts > 0) return "done";
+  return rodTier(p) === 0 ? "buy-rod" : "try";
+}
+
+export interface CastResult { fish: FishId; size: Size; fresh: boolean; shadow: boolean; wait: number; grants: GrantId[] }
+
+const fishAt = (spot: Spot, maxTier: number): FishId[] => fishIds.filter((id) => fish[id].spot === spot && fish[id].tier <= maxTier);
+const allCaught = (p: Progress, ids: readonly FishId[]): boolean => ids.every((id) => p.fishing.catches[id] !== undefined);
+const tier1Fish = fishIds.filter((id) => fish[id].tier === 1);
+
+/**
+ * One cast with one worm (design 5.3): the catch is decided here, from the save's seed and its cast count only, and
+ * recorded at once; everything after 投げる is presentation. Null, with nothing changed, with no rod, no spot or no worm.
+ * At a spot with an uncaught fish the rod can land, a new species comes within 3 casts (`dry` forces it on the third);
+ * the bamboo rod lands tier 1 at 小 or 中, the reel rod adds tier 2 and 大. A spot holding a fish the rod cannot land
+ * yet sometimes shows its shadow. The completion gifts are granted here (PD3) and listed in `grants` when new.
+ */
+export function cast(p: Progress, day: number): CastResult | null {
+  const tier = rodTier(p);
+  const spot = p.fishing.spot;
+  if (tier === 0 || spot === null || baitCount(p) === 0) return null;
+  takeBait(p);
+  const f = p.fishing;
+  const h = (k: number) => riverHash(p.grabSeed, f.casts, k);
+  const eligible = fishAt(spot, tier);
+  const uncaught = eligible.filter((id) => f.catches[id] === undefined);
+  const dry = f.dry[spot] ?? 0;
+  const newSpecies = uncaught.length > 0 && (dry >= 2 || h(1) % 10 < 4);
+  const caught = newSpecies ? uncaught[h(2) % uncaught.length] : eligible[h(3) % eligible.length];
+  const roll = h(4) % 10;
+  const size: Size = tier === 1 ? (roll < 6 ? 0 : 1) : roll < 5 ? 0 : roll < 8 ? 1 : 2;
+  const shadow = fishAt(spot, 2).some((id) => fish[id].tier > tier && f.catches[id] === undefined) && h(5) % 3 === 0;
+  const wait = 1500 + (h(6) % 1500);
+
+  const was = f.catches[caught];
+  if (newSpecies) f.dry[spot] = 0;
+  else if (uncaught.length > 0) f.dry[spot] = dry + 1;
+  f.catches[caught] = was
+    ? { first: was.first, count: was.count + 1, best: Math.max(was.best, size) as Size }
+    : { first: day, count: 1, best: size };
+  f.casts += 1;
+  const fresh = was === undefined;
+  f.last = { fish: caught, size, fresh, shadow, wait };
+
+  const grants: GrantId[] = [];
+  if (allCaught(p, tier1Fish) && grant(p, "quest:river-tier1", day)) grants.push("quest:river-tier1");
+  if (allCaught(p, fishIds) && grant(p, "quest:river-all", day)) grants.push("quest:river-all");
+  return { fish: caught, size, fresh, shadow, wait, grants };
+}
+
+/** Creature `i` drew `day` before the 3-day rule: half the days, from the seed alone. */
+const drew = (p: Progress, day: number, i: number): boolean => riverHash(p.grabSeed, day, 10 + i) % 2 === 0;
+
+/**
+ * Who is at the river on `day`, in `creatureIds` order (design 5.4): カメ every day; any other creature on the days it
+ * draws, and on any day after two days without it, so each appears at least once in any 3 consecutive days. A pure
+ * function of the seed and the day: no save state, so every tab and reload sees the same river.
+ */
+export function creaturesToday(p: Progress, day: number): CreatureId[] {
+  return creatureIds.filter((id, i) =>
+    creatures[id].daily || drew(p, day, i) || (!drew(p, day - 1, i) && !drew(p, day - 2, i)));
+}
+
+/** Records a creature found on `day`: true only when it is there today and not yet seen; else false, nothing changed. */
+export function findCreature(p: Progress, id: CreatureId, day: number): boolean {
+  if (p.fishing.seen[id] !== undefined || !creaturesToday(p, day).includes(id)) return false;
+  p.fishing.seen[id] = day;
+  return true;
+}
+
+export type FishCellState = "caught" | "empty" | "needs-rod";
+export interface FishCell { id: FishId; spot: Spot; tier: 1 | 2; state: FishCellState; best: Size | null; count: number }
+export interface CreatureCell { id: CreatureId; found: boolean }
+export interface Board { fish: FishCell[]; creatures: CreatureCell[]; caught: number; fishTotal: number; found: number; creatureTotal: number }
+
+/** 川の ずかん's spaces: fish in `fishIds` order (spot, then tier), creatures in `creatureIds` order, with the counts. */
+export function boardCells(p: Progress): Board {
+  const reach = Math.max(rodTier(p), 1);
+  const fishCells = fishIds.map((id): FishCell => {
+    const { spot, tier } = fish[id];
+    const got = p.fishing.catches[id];
+    const state: FishCellState = got ? "caught" : tier > reach ? "needs-rod" : "empty";
+    return { id, spot, tier, state, best: got?.best ?? null, count: got?.count ?? 0 };
+  });
+  const creatureCells = creatureIds.map((id): CreatureCell => ({ id, found: p.fishing.seen[id] !== undefined }));
+  return {
+    fish: fishCells, creatures: creatureCells,
+    caught: fishCells.filter((c) => c.state === "caught").length, fishTotal: fishIds.length,
+    found: creatureCells.filter((c) => c.found).length, creatureTotal: creatureIds.length,
   };
 }
