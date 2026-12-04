@@ -10,6 +10,7 @@ They are data: nothing here is executed. `scripts/kanjivg-import.mjs` converts t
 - Licence: Creative Commons Attribution-Share Alike 3.0 (CC BY-SA 3.0), https://creativecommons.org/licenses/by-sa/3.0/
 - Copyright (C) 2009/2010/2011 Ulrich Apel.
 - Retrieved: 2026-12-03, with `node scripts/kanjivg-import.mjs --fetch --date 2026-12-03`
+- Retrieved: 2026-12-04 (雨・水・土), with `node scripts/kanjivg-import.mjs --fetch --date 2026-12-04`
 - Website: http://kanjivg.tagaini.net
 - Changes: none to these files. The converted JSON records its own changes in its `changes` field.
 
@@ -17,6 +18,7 @@ They are data: nothing here is executed. `scripts/kanjivg-import.mjs` converts t
 | --- | --- | --- |
 | `04e00.svg` | 一 | `3dd10544e685a2e06184ca52ac2df5d881d4b92b566b94ada976f48d9e3625e4` |
 | `053f3.svg` | 右 | `0f188c7909e6e7dfc21d92879e758c59cbfad3423442cf199006dd42f106f46f` |
+| `096e8.svg` | 雨 | `040a7401a82f5408f63dbd0cdab266b8229940768a22f628d35dbe736f0235a0` |
 | `05186.svg` | 円 | `ebb1cbfc799c651ddeca0f1c63c4de383a725b6a5f1b9546fbf62b5826926a31` |
 | `0738b.svg` | 王 | `a0852f2d97056c8dd1f762bec6f0a11e1dda101a07be8dcc0a18da84eebbde37` |
 | `097f3.svg` | 音 | `0c85bed00e828deb6531351d78d9e110ec4e2ebf30e8bf6ccfc5f433538127ce` |
@@ -55,6 +57,7 @@ They are data: nothing here is executed. `scripts/kanjivg-import.mjs` converts t
 | `04e0a.svg` | 上 | `cb85f5459cc82cbc900c3fee78a1a419b4b910cbd9816da2d1424419de3cabd2` |
 | `068ee.svg` | 森 | `a6a066aa5824d08f01a00f86c996fe22cc499abcb41ba6fc32628b3785ea8e51` |
 | `04eba.svg` | 人 | `0022556d593c1edf00e707f9c0bca1f1b6a531cf0a3a95ccade8931c31b4148d` |
+| `06c34.svg` | 水 | `17025cc265555ea3172b361fee740e58f178c7ed61fb7d1c7124175358f2d41e` |
 | `06b63.svg` | 正 | `0ec3a6e96361b0b0db81c4108d9c2d558586cd0670247530781205f1b9bbe77e` |
 | `0751f.svg` | 生 | `fc70c42a1aae5583dfd13c497b8d271b4a7c494b106f8e6b5543cbc54441bb05` |
 | `09752.svg` | 青 | `d6b31f3d99989165e7bab430da299b594835a53b254c41725b5d7fb640c1540d` |
@@ -76,6 +79,7 @@ They are data: nothing here is executed. `scripts/kanjivg-import.mjs` converts t
 | `0753a.svg` | 町 | `72b974aa29d61cfdb76abfffb22e35eb4a8d242e47c9e9954c7da7cf40cb17f3` |
 | `05929.svg` | 天 | `20f9589bc78b152cedb87c7c6cd331a467563705ee884294e0aff2aeea418458` |
 | `07530.svg` | 田 | `a8c1dcb2c170383928bb9748ecd837dbcd0636d12d2e5d5f2f035755e1762d14` |
+| `0571f.svg` | 土 | `6f0d45e15f06fe5e9a0748d852d3c5a3c88b26852e1afc04c721424cd6547ea7` |
 | `04e8c.svg` | 二 | `1c7d7dc8debe863606adc2669eac3daf0adc17b10442bd3d370a0c2697dc52a7` |
 | `065e5.svg` | 日 | `e2b461dad3b8c2a7bb1a5b9318e83d90f44d9f62d903d4a27e5992e6469773b1` |
 | `05165.svg` | 入 | `8643a6c320d581a984a9b1a4eaa7e70f6b83eb24186dbec72ad2aef581166c2b` |
