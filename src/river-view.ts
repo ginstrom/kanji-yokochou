@@ -156,7 +156,9 @@ export function createCaster(deps: RiverDeps, changed: (state: CastState) => voi
     deps.changed();
     deps.sound("cast");
     const grants = result.grants.filter((id) => grantSpec(id, p) !== null);
-    set({ cast: { phase: "waiting", result, spot, grants, grant: -1 }, live: plainText(riverCopy.waitingLive), line: null, swim: null });
+    // The shadow hint is announced once, in place of 「まって いるよ」 (review B2).
+    const live = plainText(result.shadow ? riverCopy.shadow : riverCopy.waitingLive);
+    set({ cast: { phase: "waiting", result, spot, grants, grant: -1 }, live, line: null, swim: null });
     later(result.wait, bite);
   }
 
@@ -329,13 +331,23 @@ export function riverControlsHtml(p: Progress, state: CastState = idleCast()): s
 export function mountRiver(scene: () => HTMLElement | null, controls: HTMLElement, deps: RiverDeps, clock: RiverClock = realClock): RiverView {
   const wired = new WeakSet<HTMLElement>();
   const caster = createCaster(deps, () => draw(), clock);
+  /**
+   * True from `render()`/`refresh()` until `stop()`: the page shows the river. `#actions` belongs to whichever place the
+   * page shows, so after an adopt moved the page elsewhere (main.ts calls `stop()` first) the river never draws again
+   * until main shows it (review B1: over a masked write card, the river's panel would hide or reveal that page).
+   */
+  let shown = false;
 
-  function drawControls(): void {
+  /** Draws the controls: all of them when main shows the river, else (a cast's change of state) only the panel and live text. */
+  function drawControls(full = false): void {
     const p = deps.current();
     const { state } = caster;
     const panel = controls.querySelector<HTMLElement>(".river-panel");
     const live = controls.querySelector<HTMLElement>("#river-live");
-    if (!panel || !live) { controls.innerHTML = riverControlsHtml(p, state); return; }
+    if (!panel || !live) {
+      if (full) controls.innerHTML = riverControlsHtml(p, state);
+      return;
+    }
     // The live region stays the same element, so screen readers announce each new line.
     panel.innerHTML = riverPanelHtml(p, state);
     if (live.textContent !== state.live) live.textContent = state.live;
@@ -348,6 +360,7 @@ export function mountRiver(scene: () => HTMLElement | null, controls: HTMLElemen
     if (!wired.has(el)) {
       wired.add(el);
       el.addEventListener("click", (event) => {
+        if (!shown) return;
         // During a cast the whole scene is the skip: the signs and the hut wait for the cast to end.
         if (caster.state.cast) { caster.skip(); return; }
         const target = event.target as Element;
@@ -361,6 +374,7 @@ export function mountRiver(scene: () => HTMLElement | null, controls: HTMLElemen
 
   /** Redraws after a change of cast state. A card takes focus; otherwise focus that was in the controls stays there. */
   function draw(): void {
+    if (!shown || !scene()) return;
     const hadFocus = typeof document !== "undefined" && controls.contains(document.activeElement);
     drawScene(false);
     drawControls();
@@ -387,21 +401,23 @@ export function mountRiver(scene: () => HTMLElement | null, controls: HTMLElemen
     chooseSpot(deps.current(), spot);
     const before = deps.current();
     deps.persist();
-    // An adopted save replaced the progress: its spot wins and the page is redrawn from it.
-    if (deps.current() !== before) { refresh(); return; }
+    // An adopted save replaced the progress: main.ts already redrew the page from it (the river refreshed, or stopped
+    // when that save is elsewhere), so there is nothing more to draw here.
+    if (deps.current() !== before || !shown) return;
     syncScene();
     drawControls();
   }
 
   function refresh(): void {
     caster.reset();
+    shown = true;
     drawScene(false);
-    drawControls();
+    drawControls(true);
   }
 
   controls.addEventListener("click", (event) => {
     const button = (event.target as Element).closest<HTMLButtonElement>("button");
-    if (!button || !controls.contains(button) || !controls.querySelector(".river-controls")) return;
+    if (!shown || !button || !controls.contains(button) || !controls.querySelector(".river-controls")) return;
     switch (button.id) {
       case "river-action": caster.action(button); break;
       case "river-release": caster.release(); break;
@@ -414,13 +430,14 @@ export function mountRiver(scene: () => HTMLElement | null, controls: HTMLElemen
   return {
     render() {
       caster.reset();
+      shown = true;
       const p = deps.current();
       const arriving = rodTier(p) === 0;
       drawScene(arriving && !deps.reducedMotion());
-      drawControls();
+      drawControls(true);
       if (arriving) deps.speak(riverCopy.arrival);
     },
     refresh,
-    stop() { caster.reset(); },
+    stop() { caster.reset(); shown = false; },
   };
 }

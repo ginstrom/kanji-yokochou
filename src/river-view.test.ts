@@ -6,7 +6,7 @@ import { cast, chooseSpot, fish, fishIds, sizeStamps, sizeWords, spotNames, spot
 import type { CastResult, Spot } from "./river";
 import { newProgress, readSave, saveUnlessBehind, storedAhead, writeProgress } from "./progress";
 import type { Progress } from "./progress";
-import { createCaster, reelMs, riverControlsHtml, riverCopy, riverSceneHtml } from "./river-view";
+import { createCaster, mountRiver, reelMs, riverControlsHtml, riverCopy, riverSceneHtml } from "./river-view";
 import type { Caster, RiverClock, RiverDeps } from "./river-view";
 import { memoryStorage } from "./test-support/memory-storage";
 import { currentSaves, fixtureDay } from "./test-support/fixtures/saves";
@@ -554,13 +554,19 @@ describe("casting: copy and cards (step 07)", () => {
     t.caster.action();
     expect(t.caster.state.cast!.result.shadow).toBe(true);
     expect(t.status()).toBe("大きな かげが 見えた……");
+    // Review B2: a screen reader hears the hint once, in place of 「まって いるよ」.
+    expect(t.live()).toBe("大きな かげが 見えた……");
+    expect(t.live()).toBe(plain(riverCopy.shadow));
+    expect(attr(t.controls(), /id="river-live"[^>]*>([\s\S]*?)<\/p>/)).toBe("大きな かげが 見えた……");
     vi.advanceTimersByTime(3000);
     expect(t.status()).toBe("ピクピク！");
+    expect(t.live()).toBe("ピクピク！ 何か かかったよ。");
 
     const plainSeed = seedWhere("stone", (r) => !r.shadow);
     const u = tab(stored(angling("stone", plainSeed)));
     u.caster.action();
     expect(u.status()).toBe("……");
+    expect(u.live()).toBe("まって いるよ");
     expect(u.controls()).not.toContain("かげ");
   });
 
@@ -758,5 +764,139 @@ describe("casting: the scene (step 07)", () => {
     t.caster.release();
     expect(t.scene()).toContain("river-swim");
     expect(t.scene(true)).not.toContain("river-swim");
+  });
+});
+
+// ── Review B1: an adopted save elsewhere ────────────────────────────────────────────────────────────────────────────
+
+/** A stand-in element (tests run without a DOM): enough of `#actions` or `#river-scene` for `mountRiver`. */
+function fakeElement() {
+  const listeners: ((event: unknown) => void)[] = [];
+  const el = {
+    innerHTML: "",
+    addEventListener(_type: string, fn: (event: unknown) => void) { listeners.push(fn); },
+    contains: () => true,
+    querySelector(selector: string): unknown {
+      if (selector === ".river-panel") {
+        if (!el.innerHTML.includes('class="river-panel"')) return null;
+        return { set innerHTML(html: string) { el.innerHTML = el.innerHTML.replace(/(<div class="river-panel"[^>]*>)[\s\S]*$/, `$1${html}</div>`); }, focus() {} };
+      }
+      if (selector === "#river-live") {
+        if (!el.innerHTML.includes('id="river-live"')) return null;
+        return {
+          get textContent() { return /id="river-live"[^>]*>([^<]*)</.exec(el.innerHTML)![1]; },
+          set textContent(text: string) { el.innerHTML = el.innerHTML.replace(/(id="river-live"[^>]*>)[^<]*</, `$1${text}<`); },
+        };
+      }
+      if (selector === ".river-controls") return el.innerHTML.includes('class="river-controls"') ? {} : null;
+      return null;
+    },
+    /** A click on the button with this id. */
+    tap(id: string) {
+      const button = { id, disabled: false };
+      for (const fn of listeners) fn({ target: { closest: () => button } });
+    },
+  };
+  return el;
+}
+
+/**
+ * main.ts around the river, in miniature: `render()` stops the river when the save is elsewhere and draws that place into
+ * `#actions` (the river's `#river-scene` is gone), else refreshes the river; catch-up and persist adopt and render.
+ */
+function page(storage: Storage) {
+  let progress = readSave(storage, key, day).progress;
+  const actions = fakeElement();
+  const scene = fakeElement();
+  let shown = false;
+  const other = '<p id="write-card">masked write card</p>';
+  const atRiver = () => progress.place === "river" && !progress.mapOpen;
+  const render = (): void => {
+    if (shown && !atRiver()) { view.stop(); shown = false; }
+    if (!atRiver()) { actions.innerHTML = other; return; }
+    if (shown) view.refresh(); else { shown = true; view.render(); }
+  };
+  const adopt = (next: Progress): void => { progress = next; render(); };
+  const deps: RiverDeps = {
+    current: () => progress,
+    catchUp: () => {
+      const newer = storedAhead(storage, key, progress, day);
+      if (!newer) return false;
+      adopt(newer.progress);
+      return true;
+    },
+    persist: () => {
+      const newer = saveUnlessBehind(storage, key, progress, day);
+      if (newer) adopt(newer);
+      return true;
+    },
+    changed: () => {}, day: () => day, reducedMotion: () => false, sound: () => {},
+    openShop: () => {}, openBoard: () => {}, speak: () => {},
+  };
+  const clock: RiverClock = { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) };
+  const view = mountRiver(() => (atRiver() ? scene as unknown as HTMLElement : null), actions as unknown as HTMLElement, deps, clock);
+  render();
+  return { actions, scene, deps, other, progress: () => progress };
+}
+
+/** Another tab's save, `casts` casts further on, standing somewhere else. */
+function elsewhere(p: Progress, casts: number): Progress {
+  const q = structuredClone(p);
+  for (let i = 0; i < casts; i++) expect(cast(q, day)).not.toBeNull();
+  q.place = "garden";
+  return q;
+}
+
+describe("casting: an adopted save elsewhere (review B1)", () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000); });
+  afterEach(() => vi.useRealTimers());
+
+  it("the mounted river draws its controls and casts (the fake page works)", () => {
+    const pg = page(stored(angling("reeds", seedWhere("reeds", (r) => !r.shadow))));
+    expect(pg.actions.innerHTML).toContain('class="river-panel"');
+    pg.actions.tap("river-action");
+    expect(pg.progress().fishing.casts).toBe(1);
+    expect(pg.actions.innerHTML).toContain('data-phase="waiting"');
+    expect(pg.actions.innerHTML).toMatch(/id="river-live"[^>]*>まって いるよ</);
+  });
+
+  it("catch-up before the cast adopts a save at another place: the river casts nothing and draws nothing over that page", () => {
+    const p = angling();
+    const storage = stored(p);
+    const pg = page(storage);
+    writeProgress(storage, key, elsewhere(p, 1));
+    pg.actions.tap("river-action");
+    expect(pg.progress().place).toBe("garden");
+    expect(pg.progress().fishing.casts).toBe(1);
+    expect(pg.actions.innerHTML).toBe(pg.other);
+    vi.advanceTimersByTime(10_000);
+    expect(pg.actions.innerHTML).toBe(pg.other);
+  });
+
+  it("the save adopts a save at another place instead: nothing shown won, nothing drawn over that page", () => {
+    const p = angling("reeds", 7, 1);
+    const storage = stored(p);
+    const pg = page(storage);
+    const catchUp = pg.deps.catchUp;
+    // Another tab saves two casts further on, from the garden, between this tab's catch-up and its save.
+    pg.deps.catchUp = () => { const adopted = catchUp(); writeProgress(storage, key, elsewhere(p, 2)); return adopted; };
+    pg.actions.tap("river-action");
+    expect(pg.progress().place).toBe("garden");
+    expect(pg.progress().fishing.casts).toBe(2);
+    expect(pg.actions.innerHTML).toBe(pg.other);
+    vi.advanceTimersByTime(10_000);
+    expect(pg.actions.innerHTML).toBe(pg.other);
+  });
+
+  it("a save adopted mid-wait (another tab's storage event) moves the page elsewhere: no bite is drawn over it", () => {
+    const p = angling();
+    const storage = stored(p);
+    const pg = page(storage);
+    pg.actions.tap("river-action");
+    writeProgress(storage, key, elsewhere(savedIn(storage), 1));
+    expect(pg.deps.catchUp()).toBe(true);
+    expect(pg.actions.innerHTML).toBe(pg.other);
+    vi.advanceTimersByTime(10_000);
+    expect(pg.actions.innerHTML).toBe(pg.other);
   });
 });
