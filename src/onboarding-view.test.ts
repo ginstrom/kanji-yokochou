@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chapters, gradeLabel, previewChapters } from "./chapters";
-import { moveInLine, moveInStageLabel, nameErrorText, nameSheetHtml, pickerHtml } from "./onboarding-view";
+import { moveInLine, moveInStageLabel, nameErrorText, nameSheetHtml, pickerHtml, renamedLine } from "./onboarding-view";
 import type { SheetState } from "./onboarding-view";
 import type { NameError } from "./pup-name";
 import { ruby } from "./scenes";
@@ -10,11 +10,19 @@ const sheet = (name = "", reading = "", error: NameError | null = null, mode: Sh
 
 /** The opening tag of the element with `id`. */
 const tag = (html: string, id: string) => html.match(new RegExp(`<[a-z][a-z0-9]*\\b[^>]*\\bid="${id}"[^>]*>`))?.[0] ?? "";
-const commitDisabled = (html: string) => /\sdisabled\b/.test(tag(html, "pup-commit"));
+/**
+ * Follow-up 2026-12-04: an invalid 決める is aria-disabled, never natively disabled, so a tap still reaches the sheet and
+ * shows the error (a natively disabled button swallows the tap and the child sees nothing).
+ */
+const commitDisabled = (html: string) => {
+  const button = tag(html, "pup-commit");
+  expect(button).not.toMatch(/\sdisabled\b/);
+  return button.includes('aria-disabled="true"');
+};
 /** Text inside `#pup-error` (its markup kept). */
 const errorLine = (html: string) => html.match(/<p\b[^>]*id="pup-error"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? null;
 
-// Design §A.6 (provisional), copied exactly; ruby written with ruby().
+// Design §A.6 (approved 2026-12-04; the reading prompt is new and provisional), copied exactly; ruby written with ruby().
 const copy = {
   heading: "はじめまして",
   prompt: `この ${ruby("子犬", "こいぬ")}の ${ruby("名前", "なまえ")}は？`,
@@ -23,7 +31,8 @@ const copy = {
   hint: `ひらがな・カタカナ・${ruby("漢字", "かんじ")}・ローマ${ruby("字", "じ")}で <span class="keep">8${ruby("文字", "もじ")}</span>まで`,
   suggestions: `${ruby("名前", "なまえ")}の れい`,
   readingLabel: `${ruby("読", "よ")}み${ruby("方", "かた")}（ひらがな）`,
-  readingHint: `${ruby("漢字", "かんじ")}の ${ruby("名前", "なまえ")}には ${ruby("読", "よ")}み${ruby("方", "かた")}も ${ruby("入", "い")}れてね`,
+  // Follow-up 2026-12-04 (provisional): replaces the reading hint 「漢字の 名前には 読み方も 入れてね」.
+  readingPrompt: `${ruby("漢字", "かんじ")}の ${ruby("名前", "なまえ")}だね。なんて ${ruby("読", "よ")}むの？ ひらがなで ${ruby("入", "い")}れてね。`,
   commit: `${ruby("決", "き")}める`,
 };
 const errors: Record<NameError, string> = {
@@ -86,10 +95,18 @@ describe("nameSheetHtml, new player", () => {
     }
     expect(field).toMatch(/aria-describedby="[^"]*\bpup-reading-hint\b[^"]*\bpup-error\b/);
     expect(kanji).toContain(copy.readingLabel);
-    expect(kanji).toContain(copy.readingHint);
   });
 
-  it("enables 決める only for a valid name", () => {
+  it("asks how to read a kanji name, in hiragana, above the reading field (follow-up 2026-12-04)", () => {
+    const kanji = sheet("花子");
+    const prompt = kanji.match(/<p\b[^>]*id="pup-reading-hint"[^>]*>([\s\S]*?)<\/p>/);
+    expect(prompt?.[1]).toBe(copy.readingPrompt);
+    expect(prompt?.[0]).toContain('class="reading-prompt"');
+    expect(kanji.indexOf('id="pup-reading-hint"')).toBeLessThan(kanji.indexOf('<label for="pup-reading"'));
+    expect(sheet("ハナ")).not.toContain("reading-prompt");
+  });
+
+  it("marks 決める aria-disabled, never disabled, until the name is valid", () => {
     expect(commitDisabled(sheet(""))).toBe(true);
     expect(commitDisabled(sheet("ポチ2"))).toBe(true);
     expect(commitDisabled(sheet("花子", ""))).toBe(true);
@@ -133,7 +150,8 @@ describe("nameSheetHtml, rename stub", () => {
 });
 
 describe("name slots N1 and N2 (C9)", () => {
-  const ichikyu = `${ruby("一級", "いっきゅう")}を めざす。`;
+  // Follow-up 2026-12-04: 「いつか」 (kana) before the goal.
+  const ichikyu = `いつか ${ruby("一級", "いっきゅう")}を めざす。`;
   it("N1 puts the name (ruby for a kanji name) in the move-in line", () => {
     expect(moveInLine({ pup: { name: "花子", reading: "はなこ" } })).toBe(`<ruby>花子<rt aria-hidden="true">はなこ</rt></ruby>、${ichikyu}`);
     expect(moveInLine({ pup: { name: "ハナ", reading: null } })).toBe(`ハナ、${ichikyu}`);
@@ -182,7 +200,15 @@ describe("rename commit (C7)", () => {
   });
 });
 
-describe("pickerHtml (design §A.6, provisional)", () => {
+describe("renamedLine (§A.6 renamed status)", () => {
+  it("says 「名前を {名前}に したよ。」 with the name escaped and in ruby", () => {
+    expect(renamedLine({ pup: { name: "コロ", reading: null } })).toBe(`${ruby("名前", "なまえ")}を コロに したよ。`);
+    expect(renamedLine({ pup: { name: "花子", reading: "はなこ" } })).toBe(`${ruby("名前", "なまえ")}を ${ruby("花子", "はなこ")}に したよ。`);
+    expect(renamedLine({ pup: { name: "<b>", reading: null } })).not.toContain("<b>");
+  });
+});
+
+describe("pickerHtml (design §A.6)", () => {
   const html = pickerHtml(previewChapters.filter((e) => e.status === "startable"));
   const buttons = [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].map((m) => m[0]);
 

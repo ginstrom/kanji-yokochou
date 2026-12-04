@@ -27,7 +27,7 @@ describe("greetingCard nameplate (N3)", () => {
 });
 
 describe("greetingCard skip button", () => {
-  it("names the 「>>」 button in Japanese for screen readers (bare kanji, provisional)", () => {
+  it("names the 「>>」 button in Japanese for screen readers (bare kanji, appendix B row 186)", () => {
     expect(greetingCard(0, false, named("ハナ"))).toMatch(/<button type="button" data-action="dialogue-skip" aria-label="会話を スキップ">&gt;&gt;<\/button>/);
   });
 });

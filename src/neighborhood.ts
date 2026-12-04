@@ -83,6 +83,11 @@ export function notebookTitleHtml(p: { pup: PupName | null }): string {
   return p.pup ? `${pupName(p)}の ${title}` : title;
 }
 
+/** The studio pin's 【新】 badge (follow-up 2026-12-04, provisional; was 「新しい」). Decorative: the label names the place. */
+export function studioBadgeHtml(): string {
+  return `<span class="pin-new" aria-hidden="true">【${ruby("新", "しん")}】</span>`;
+}
+
 /** The 花丸 stamp for the 手帳 rank block (step 13 places it). */
 export function collarStamp(): string {
   return `<img src="${hanamaru}" class="collar-stamp" alt="10級の しるし" draggable="false">`;
@@ -134,7 +139,7 @@ export function mountNeighborhood(
     ${pinIds.map((id) => {
       const { art, label } = pins[id];
       return `<button type="button" class="map-pin" data-place="${id}">
-        <span class="pin-illustration">${image(art)}</span>${id === "studio" ? `<span class="pin-new" aria-hidden="true">${ruby("新", "あたら")}しい</span>` : ""}
+        <span class="pin-illustration">${image(art)}</span>${id === "studio" ? studioBadgeHtml() : ""}
         <span class="pin-label">${label}<span aria-hidden="true" class="pin-next">›</span></span>
       </button>`;
     }).join("")}`;

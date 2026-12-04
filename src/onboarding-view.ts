@@ -7,8 +7,9 @@ import { escapeHtml, hasKanji, nameSuggestions, pupName, pupNamePlain, validateN
 import type { NameError, PupName } from "./pup-name";
 import { ruby } from "./scenes";
 
-// The name sheet (player-onboarding contract C8, design §4.1, §5.2). All copy is design §A.6, provisional. The name
-// stays on the device (R7): this module logs nothing and sends nothing, and every typed value is escaped.
+// The name sheet (player-onboarding contract C8, design §4.1, §5.2). All copy is design §A.6, approved 2026-12-04; the
+// follow-up's reading prompt and N1 wording are provisional. The name stays on the device (R7): this module logs nothing
+// and sends nothing, and every typed value is escaped.
 
 export interface SheetState { mode: "new" | "rename"; name: string; reading: string; error: NameError | null }
 
@@ -16,7 +17,7 @@ const name = ruby("名前", "なまえ");
 const yomikata = `${ruby("読", "よ")}み${ruby("方", "かた")}`;
 const ireru = `${ruby("入", "い")}れ`;
 const moji = ruby("文字", "もじ");
-/** The rename dialog's heading (provisional, appendix B). */
+/** The rename dialog's heading (appendix B row 185). */
 const renameHeading = `${name}を ${ruby("変", "か")}える`;
 
 const errorText: Record<NameError, string> = {
@@ -34,9 +35,14 @@ export function nameErrorText(error: NameError): string {
   return errorText[error];
 }
 
-/** N1: the move-in line. */
+/** N1: the move-in line (いつか added in the follow-up of 2026-12-04; provisional). */
 export function moveInLine(p: { pup: PupName | null }): string {
-  return `${pupName(p)}、${ruby("一級", "いっきゅう")}を めざす。`;
+  return `${pupName(p)}、いつか ${ruby("一級", "いっきゅう")}を めざす。`;
+}
+
+/** §A.6 renamed status: 「名前を {名前}に したよ。」 (ruby HTML, name escaped). */
+export function renamedLine(p: { pup: PupName | null }): string {
+  return `${name}を ${pupName(p)}に したよ。`;
 }
 
 /** N2: the move-in stage's accessible name (bare kanji; set it with setAttribute). */
@@ -47,10 +53,14 @@ export function moveInStageLabel(p: { pup: PupName | null }): string {
 /** Attributes for a text field typed with a Japanese IME on a phone. */
 const fieldAttributes = 'type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" lang="ja"';
 
+/**
+ * The reading block for a kanji name. Follow-up 2026-12-04 (provisional copy): a friendly question above the field
+ * replaces the small hint below it, so a child who typed 花子 sees what to do next.
+ */
 function readingFieldHtml(reading: string): string {
-  return `<label for="pup-reading">${yomikata}（ひらがな）</label>
-    <input id="pup-reading" ${fieldAttributes} aria-describedby="pup-reading-hint pup-error" value="${escapeHtml(reading)}">
-    <p id="pup-reading-hint" class="field-hint">${ruby("漢字", "かんじ")}の ${name}には ${yomikata}も ${ireru}てね</p>`;
+  return `<p id="pup-reading-hint" class="reading-prompt">${ruby("漢字", "かんじ")}の ${name}だね。なんて ${ruby("読", "よ")}むの？ ひらがなで ${ireru}てね。</p>
+    <label for="pup-reading">${yomikata}（ひらがな）</label>
+    <input id="pup-reading" ${fieldAttributes} aria-describedby="pup-reading-hint pup-error" value="${escapeHtml(reading)}">`;
 }
 
 export function nameSheetHtml(state: SheetState): string {
@@ -68,11 +78,11 @@ export function nameSheetHtml(state: SheetState): string {
     <div class="pup-suggestions" role="group" aria-labelledby="pup-suggest-title">${suggestions}</div>
     <div id="pup-reading-slot">${hasKanji(state.name) ? readingFieldHtml(state.reading) : ""}</div>
     <p id="pup-error" class="feedback" role="status">${state.error ? errorText[state.error] : ""}</p>
-    <div class="choices single onboarding-actions"><button type="button" id="pup-commit"${valid ? "" : " disabled"}>${ruby("決", "き")}める</button>${cancel}</div>
+    <div class="choices single onboarding-actions"><button type="button" id="pup-commit"${valid ? "" : ' aria-disabled="true"'}>${ruby("決", "き")}める</button>${cancel}</div>
   </div>`;
 }
 
-/** The 級 picker (design §2.1 R9, §A.6, provisional): one button per option, none preselected, a tap commits. */
+/** The 級 picker (design §2.1 R9, §A.6): one button per option, none preselected, a tap commits. */
 export function pickerHtml(options: readonly ChapterEntry[]): string {
   const buttons = options.map((entry) => `<button type="button" class="grade-option" data-grade="${entry.grade}">
       <span class="grade-line">${gradeLabel(entry.grade)}の ${ruby("漢字", "かんじ")}</span>
@@ -144,13 +154,20 @@ function bindSheet(section: HTMLElement, live: () => boolean, onValid: (value: P
     const commit = section.querySelector<HTMLButtonElement>("#pup-commit");
     if (!slot || !commit) return null;
     const kanji = hasKanji(nameValue());
-    if (kanji && !field("pup-reading")) slot.innerHTML = readingFieldHtml("");
+    if (kanji && !field("pup-reading")) {
+      slot.innerHTML = readingFieldHtml("");
+      // Follow-up 2026-12-04: bring the new question into view without moving focus (refresh never runs mid-composition,
+      // and focus stays in the name field, so the IME is not disturbed).
+      slot.scrollIntoView({ block: "nearest" });
+    }
     if (!kanji && field("pup-reading")) {
       slot.innerHTML = "";
       touched.delete("pup-reading");
     }
     const result = validateName(nameValue(), readingValue());
-    commit.disabled = !result.ok;
+    // aria-disabled, not disabled: a tap on an invalid 決める still reaches submit(), which says what is missing.
+    if (result.ok) commit.removeAttribute("aria-disabled");
+    else commit.setAttribute("aria-disabled", "true");
     if (result.ok) showError(null);
     else {
       const owner = readingErrors.includes(result.error) ? "pup-reading" : "pup-name";

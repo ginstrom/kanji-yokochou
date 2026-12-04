@@ -71,6 +71,7 @@
         <header>
           <h2 id="notebook-title"><ruby>漢字手帳<rt aria-hidden="true">かんじてちょう</rt></ruby></h2>
           <form method="dialog"><button type="submit" class="quiet-button"><ruby>閉<rt aria-hidden="true">と</rt></ruby>じる</button></form>
+          <button type="button" id="rename-pup-quick" class="quiet-button"><span aria-hidden="true">✎</span> <ruby>名前<rt aria-hidden="true">なまえ</rt></ruby>を <ruby>変<rt aria-hidden="true">か</rt></ruby>える</button>
         </header>
         <div class="notebook-page">
           <h3><ruby>最初<rt aria-hidden="true">さいしょ</rt></ruby>の <ruby>約束<rt aria-hidden="true">やくそく</rt></ruby></h3>
@@ -114,6 +115,8 @@
       <dialog id="inventory" aria-labelledby="inventory-title"></dialog>
       <dialog id="shop" aria-labelledby="shop-title"></dialog>
       <dialog id="toy-scene" aria-labelledby="toy-scene-title" aria-describedby="toy-scene-text"></dialog>
+
+      <p id="rename-toast" class="rename-toast" aria-hidden="true" hidden></p>
 
       <footer class="walk-footer">
         <small id="save-status" role="status" aria-atomic="true"></small>

@@ -38,7 +38,7 @@ import type { QuestTarget } from "./quests";
 import { mountTrial } from "./trial-view";
 import { onboardingStep } from "./onboarding";
 import type { OnboardingStep } from "./onboarding";
-import { mountOnboarding, moveInLine, moveInStageLabel, pickerHtml } from "./onboarding-view";
+import { mountOnboarding, moveInLine, moveInStageLabel, pickerHtml, renamedLine } from "./onboarding-view";
 
 const lane = document.querySelector<HTMLElement>("#lane-view")!;
 const map = document.querySelector<HTMLElement>("#map-view")!;
@@ -84,7 +84,7 @@ let previewRank = testEnabled && params.get("rank") === "9";
 const unreadableMessage = `${ruby("記録", "きろく")}を ${ruby("読", "よ")}めなかったよ。${ruby("前", "まえ")}の ${ruby("記録", "きろく")}は ${ruby("残", "のこ")}して あるよ。`;
 const trialResetMessage = "おためしを はじめから に したよ。";
 const saveFailedMessage = `${ruby("記録", "きろく")} できなかったよ。`;
-// Player-onboarding design §A.6 (provisional): the stored save was older or broken, so a fresh game started (PD8).
+// Player-onboarding design §A.6: the stored save was older or broken, so a fresh game started (PD8).
 const resetMessage = `${ruby("前", "まえ")}の ${ruby("記録", "きろく")}は ${ruby("使", "つか")}えないので、はじめから に したよ。`;
 const progressKey = testEnabled ? playtestSaveKey : saveKey;
 const clock = makeClock(testEnabled);
@@ -122,6 +122,7 @@ const chapter = (): GradeId => previewRank ? "9" : progress.chapter;
 const chromeMask = createChromeMask(() => [
   document.querySelector(".masthead")!, toolbar, notebook, document.querySelector("#credits")!, document.querySelector("#inventory")!,
   document.querySelector("#shop")!, document.querySelector("#toy-scene")!, document.querySelector("#rename-dialog")!,
+  document.querySelector("#rename-toast")!,
 ]);
 let chromeTarget: Kanji10 | null = null;
 /** Masks the chrome only while the desk is on screen, so leaving the desk restores it. */
@@ -826,9 +827,20 @@ continueMoveIn.addEventListener("click", () => {
   goTo("garden");
 });
 // 名前を 変える (player-onboarding step 06): 手帳 closes and the name sheet opens as a dialog; focus goes back to the
-// 手帳 button that opened it, renamed or not.
+// 手帳 button that opened it, renamed or not. Follow-up 2026-12-04: a second button beside the 手帳 heading opens the
+// same dialog, and the renamed line also shows briefly near the top of the screen, where the player is looking
+// (#rename-toast is visual only; #save-status stays the one announcement).
 const renameDialog = document.querySelector<HTMLDialogElement>("#rename-dialog")!;
-document.querySelector<HTMLElement>("#rename-pup")!.addEventListener("click", () => {
+const renameToast = document.querySelector<HTMLElement>("#rename-toast")!;
+let renameToastTimer = 0;
+function showRenameToast(html: string): void {
+  window.clearTimeout(renameToastTimer);
+  renameToast.innerHTML = html;
+  renameToast.hidden = false;
+  maskChrome();
+  renameToastTimer = window.setTimeout(() => { renameToast.hidden = true; }, 4000);
+}
+function openRename(): void {
   const opener = notebookOpener;
   const adoptedBefore = adopted;
   notebook.close();
@@ -837,11 +849,15 @@ document.querySelector<HTMLElement>("#rename-pup")!.addEventListener("click", ()
     if (renamed) {
       render();
       // Another tab's newer save replaced ours inside persist(): show that state, not a rename line.
-      if (adopted === adoptedBefore) saveStatus.innerHTML = `${ruby("名前", "なまえ")}を ${pupName(progress)}に したよ。`;
+      if (adopted === adoptedBefore) {
+        saveStatus.innerHTML = renamedLine(progress);
+        showRenameToast(renamedLine(progress));
+      }
     }
     (opener?.getClientRects().length ? opener : visibleHeading())?.focus({ preventScroll: true });
   });
-});
+}
+for (const id of ["#rename-pup", "#rename-pup-quick"]) document.querySelector<HTMLElement>(id)!.addEventListener("click", openRename);
 replayMugi.addEventListener("click", () => {
   replayScroll = window.scrollY;
   notebook.close();

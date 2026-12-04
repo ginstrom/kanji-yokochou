@@ -96,12 +96,13 @@ export const allowList: readonly { file: string; run: string; reason: string }[]
   { file: "src/choice-buttons.ts", run: "じょうろを おいておく", reason: "a scene action button, an answer choice the note's words decide (§A.2.5)" },
   { file: "src/dialogue.ts", run: "そう。じゃ、この", reason: "interjections and the demonstrative この are kana" },
   { file: "src/dialogue.ts", run: "が いい？　それとも", reason: "いい and それとも are kana in children's books" },
-  // Verification fixes: design §A.6 onboarding copy (provisional, the user's review), not rewritten by the copy pass.
+  // Verification fixes: design §A.6 onboarding copy (approved in the user's review 2026-12-04), not rewritten by the copy pass.
   { file: "src/onboarding-view.ts", run: "までに してね", reason: "§A.6 errors long and reading-long: まで, に and してね are kana" },
   { file: "src/onboarding-view.ts", run: "は ひらがなで", reason: "§A.6 error reading-chars: ひらがな is the word itself" },
   { file: "src/onboarding-view.ts", run: "はちまきを した", reason: "§A.6 N2: はちまき (鉢巻 is not a school kanji) and した" },
   { file: "src/onboarding-view.ts", run: "はじめまして", reason: "§A.6 sheet heading: a greeting, kana in children's books" },
   { file: "src/onboarding-view.ts", run: "から はじめる", reason: "§A.6 picker heading: はじめる as in the restart button" },
+  { file: "src/onboarding-view.ts", run: "むの？ ひらがなで", reason: "§A.6 reading prompt (follow-up 2026-12-04): okurigana of 読む, the question の, and ひらがな is the word itself" },
 ];
 
 const sources = import.meta.glob<string>(["./**/*.ts", "!./**/*.test.ts"], { query: "?raw", import: "default", eager: true });

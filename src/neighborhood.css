@@ -53,7 +53,15 @@
 }
 
 #notebook::backdrop { background: #353c3973; }
-#notebook header { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-bottom: 12px; }
+#notebook header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 9px;
+  margin-bottom: 12px;
+}
+/* Follow-up 2026-12-04: 名前を 変える sits right under the pup's name; 閉じる stays top right and first in tab order. */
+#rename-pup-quick { grid-column: 1; justify-self: start; flex: none; padding-inline: 10px; }
 #notebook h3 { margin: 0 0 7px; font-size: .92rem; }
 #notebook-promise { font-size: .95rem; line-height: 1.6; font-weight: 750; }
 .notebook-level { margin-top: 10px; color: var(--moss); line-height: 1.55; }
@@ -218,27 +226,29 @@
   content: "";
 }
 
+/* Follow-up 2026-12-04: 【新】 is a small tag just left of the studio art (the art is about 80 px wide and centred),
+   lifted above the pin box so it leaves the roof clear (it touches at most the eave's corner). */
 .pin-new {
   position: absolute;
-  top: 4px;
-  inset-inline: 0;
+  top: -10px;
+  right: calc(50% + 34px);
   z-index: 2;
-  width: fit-content;
-  margin: 0 auto;
-  padding: 1px 7px 2px;
+  margin: 0;
+  padding: 0 1px;
   border: 2px solid #55412e;
+  border-radius: 3px;
   background: #bc5752;
   box-shadow: 2px 2px #55412e55;
   color: #fff4da;
-  font-size: .68rem;
+  font-size: .74rem;
   font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: .04em;
+  font-feature-settings: "halt"; /* half-width 【】 where the font has them */
+  line-height: 1.15;
   white-space: nowrap;
   pointer-events: none;
   image-rendering: pixelated;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 50%, 100% 100%, 0 100%, 4px 50%);
 }
+.pin-new rt { font-size: .62rem; line-height: 1; }
 .pin-new[hidden], .map-pin:not([data-new]) .pin-new { display: none; }
 
 .map-glints { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -310,6 +320,29 @@
 .walk:has(> #onboarding:not([hidden])) > .masthead { order: -2; }
 .walk:has(> #onboarding:not([hidden])) > .walk-footer { order: -1; min-height: 0; }
 .walk:has(> #onboarding:not([hidden])) #save-status:not(:empty) { margin-top: 2px; line-height: 1.6; }
+/* Follow-up 2026-12-04: the renamed line, shown for a few seconds near the top, over the page (visual only). */
+.rename-toast {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 20;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  margin: 0;
+  padding: 9px 16px;
+  border: 2px solid #947057;
+  border-radius: 8px;
+  background: #fff8e5;
+  box-shadow: 0 4px #493c3050;
+  color: #4e4037;
+  font-size: 1rem;
+  font-weight: 750;
+  line-height: 1.7;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.rename-toast[hidden] { display: none; }
 /* 名前を 変える: framed like the 手帳 dialog (QA D1); the sheet inside drops its own card. */
 #rename-dialog {
   width: min(calc(100vw - 16px), 420px);
@@ -350,6 +383,18 @@
   font-weight: 650;
 }
 #pup-reading-slot:not(:empty) { display: grid; gap: 6px; }
+/* Follow-up 2026-12-04: the reading question reads as the pup sheet asking, not as small print. */
+.reading-prompt {
+  margin: 4px 0 0;
+  padding: 7px 10px;
+  border-left: 4px solid var(--moss);
+  border-radius: 4px;
+  background: #eef2e2;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.7;
+}
+.onboarding-actions button[aria-disabled="true"] { opacity: 0.58; cursor: default; }
 .onboarding-sheet #pup-error:not(:empty) { margin-top: 2px; background: #f6e2d6; color: #7a3a22; }
 .onboarding-actions { margin-top: 4px; }
 .grade-options { display: grid; gap: 8px; margin-top: 6px; }
@@ -626,6 +671,7 @@
   .move-in-pup { animation: move-in-steps 230ms steps(2, end) 5; }
   #move-in-promise { animation: arrive 320ms 580ms ease-out both; }
   .onboarding-sheet { animation: arrive 320ms ease-out both; }
+  .rename-toast:not([hidden]) { animation: toast-in 320ms ease-out both; }
 }
 
 @keyframes move-in {
@@ -635,6 +681,10 @@
 @keyframes move-in-steps {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-4px); }
+}
+@keyframes toast-in {
+  from { opacity: .7; transform: translate(-50%, -6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
 }
 @keyframes arrive {
   from { opacity: .7; transform: translateY(5px); }

@@ -27,7 +27,7 @@ export interface QuestEntry {
 export const questPriority: readonly QuestId[] =
   ["mugi", "plant", "sprout", "homework", "trial", "studio", "park", "paint", "memo", "brush", "garden", "shop"];
 
-// Copy from the content appendix (手帳 quest log copy, provisional). Titles and statuses are HTML with ruby.
+// Copy from the content appendix (手帳 quest log copy), as rewritten in player-onboarding appendix B (approved 2026-12-04). Titles and statuses are HTML with ruby.
 const r = {
   hatake: ruby("畑", "はたけ"), shirase: `お${ruby("知", "し")}らせ`, mi: ruby("見", "み"),
   to: ruby("戸", "と"), kyou: ruby("今日", "きょう"), ashita: ruby("明日", "あした"),
