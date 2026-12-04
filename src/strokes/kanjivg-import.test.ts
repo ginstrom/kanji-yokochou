@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { kanji10, ledger } from "../curriculum";
 import {
-  convertAll, convertSvg, flattenPath, mergeSource, parsePath, readLedger, simplify, targets, toPlane, vendorFile,
+  convertAll, convertSvg, encodeDemo, flattenPath, mergeSource, parsePath, readLedger, simplify, targets, toPlane, vendorFile,
 } from "../../scripts/kanjivg-import.mjs";
 
 import curriculum from "../curriculum.ts?raw";
@@ -323,5 +323,64 @@ describe("component groups (stroke guides step 05, C6)", () => {
     it("rejects an unbalanced closing tag", () => {
       expect(mori(svg.replace('<g id="kvg:068ee-g2"', "</g>\n<g id=\"kvg:068ee-g2\""))).toThrow(/森/);
     });
+  });
+});
+
+describe("demonstration paths (stroke guides step 06, C7)", () => {
+  const first = "M52.77,15.08c1.08,1.08,1.67,2.49,1.76,5.52c0.4,14.55-0.26,62.16-0.26,67.12c0,9.78-7.52,0.03-9.02-1.22";
+  const pairs = (flatArray: number[]) => Array.from({ length: flatArray.length / 2 }, (_, k) => ({ x: flatArray[2 * k], y: flatArray[2 * k + 1] }));
+
+  it("encodes a curve as integers with more points than the scoring stroke, ends on the rounded path ends", () => {
+    const demo = encodeDemo(first);
+    const points = pairs(demo);
+    expect(demo.length % 2).toBe(0);
+    expect(demo.every((n) => Number.isInteger(n) && n >= 0 && n <= 400)).toBe(true);
+    expect(points.length).toBeGreaterThan(simplify(flattenPath(first).points.map(toPlane)).length);
+    const start = toPlane({ x: 52.77, y: 15.08 });
+    const end = toPlane(flattenPath(first).points.at(-1)!);
+    expect(points[0]).toEqual({ x: Math.round(start.x), y: Math.round(start.y) });
+    expect(points.at(-1)).toEqual({ x: Math.round(end.x), y: Math.round(end.y) });
+    expect(points.every((p, k) => k === 0 || p.x !== points[k - 1].x || p.y !== points[k - 1].y)).toBe(true);
+  });
+
+  it("encodes a straight line as exactly 2 points", () => {
+    expect(encodeDemo("M10,10L60,10")).toHaveLength(4);
+    expect(encodeDemo("M10,10L30,10L60,10")).toHaveLength(4);
+  });
+
+  it("keeps every vendored stroke within 1.2 plane units of the 128-segment curve, both ways (worst value reported)", () => {
+    const toSegment = (p: { x: number; y: number }, line: { x: number; y: number }[]) =>
+      Math.min(...line.slice(1).map((b, k) => {
+        const a = line[k];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+      }));
+    let worst = 0;
+    for (const kanji of kanji10) {
+      const svg = read(vendorFile(kanji));
+      const ds = [...svg.slice(0, svg.indexOf("kvg:StrokeNumbers")).matchAll(/<path\b[^>]*?\sd="([^"]+)"/g)].map((m) => m[1]);
+      expect(ds).toHaveLength(ledger[kanji].strokes);
+      ds.forEach((d) => {
+        const demo = pairs(encodeDemo(d));
+        const fine = flattenPath(d, 128).points.map(toPlane);
+        const gap = Math.max(...fine.map((p) => toSegment(p, demo)), ...demo.map((p) => toSegment(p, fine)));
+        worst = Math.max(worst, gap);
+        expect(gap, `${kanji}`).toBeLessThanOrEqual(1.2);
+      });
+    }
+    expect(worst).toBeGreaterThan(0);
+  });
+
+  it("leaves the scoring flattening at 16 segments per cubic", () => {
+    expect(flattenPath(first).points).toHaveLength(1 + 3 * 16);
+    expect(flattenPath(first, 32).points).toHaveLength(1 + 3 * 32);
+  });
+
+  it("puts a demo array per stroke in every converted guide, between components and reviewStatus", () => {
+    const guide = convertSvg(read("06c34.svg"), "水", ledger["水"].strokes);
+    expect(guide.demo).toHaveLength(4);
+    expect(Object.keys(guide)).toEqual(["strokes", "numbers", "types", "turns", "components", "demo", "reviewStatus"]);
+    expect(JSON.parse(committed).demo).toEqual({ format: "polyline", tolerance: 0.5 });
   });
 });

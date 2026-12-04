@@ -28,7 +28,7 @@ const licenceSentence = "This work is distributed under the conditions of the Cr
 const website = "http://kanjivg.tagaini.net";
 /** The notice asks users to state their use of KanjiVG and link to its website; the rest is the SVG header's own lines. */
 const attribution = `KanjiVG (${website}). ${copyrightLine} ${licenceSentence} ${licenseUrl}`;
-const changes = "Paths flattened to polylines on a 400-unit plane; stroke numbers repositioned; component groups kept as stroke-index ranges; no strokes added, removed or reordered.";
+const changes = "Paths flattened to polylines on a 400-unit plane (a scoring polyline of at most 8 points and a demonstration polyline within 0.5 units of the curve); stroke numbers repositioned; component groups kept as stroke-index ranges; no strokes added, removed or reordered.";
 const extraFiles = ["COPYING", "README.md"];
 
 // --- Conversion constants (one place) ---------------------------------------------------------------------------------
@@ -39,6 +39,9 @@ const planeMin = 60;
 const planeSpan = 280;
 const plane = 400;
 const curveSegments = 16;
+/** The demonstration polyline (contract C7): cubics flattened finely, then Ramer–Douglas–Peucker with no point cap. */
+const demoSegments = 32;
+const demoTolerance = 0.5;
 /** A point is a corner when the path turns by more than this many degrees across `cornerWindow` plane units each way. */
 const cornerAngle = 45;
 const cornerWindow = 6;
@@ -154,7 +157,7 @@ function bezier([p0, p1, p2, p3], t) {
 }
 
 /** One polyline: cubics by fixed subdivision, lines by their end points; consecutive duplicates dropped. */
-export function flattenPath(d) {
+export function flattenPath(d, perCurve = curveSegments) {
   const segments = parsePath(d);
   if (segments.length === 0) throw new Error(`path: no segments in ${d}`);
   const points = [segments[0].points[0]];
@@ -162,7 +165,7 @@ export function flattenPath(d) {
     const end = points.at(-1);
     if (end.x !== p[0].x || end.y !== p[0].y) throw new Error(`path: more than one subpath in ${d}`);
     if (type === "L") points.push(p[1]);
-    else for (let s = 1; s <= curveSegments; s++) points.push(s === curveSegments ? p[3] : bezier(p, s / curveSegments));
+    else for (let s = 1; s <= perCurve; s++) points.push(s === perCurve ? p[3] : bezier(p, s / perCurve));
   }
   return { points: points.filter((q, k) => k === 0 || q.x !== points[k - 1].x || q.y !== points[k - 1].y) };
 }
@@ -244,6 +247,36 @@ export function simplify(points) {
   if (out.length > 1 && near(end, out.at(-1))) out[out.length - 1] = end;
   else out.push(end);
   return out;
+}
+
+/** Ramer–Douglas–Peucker, no point cap: the indices kept, in order, so that no dropped point is farther than `limit` from the result. */
+function douglasPeucker(points, limit) {
+  const keep = new Set([0, points.length - 1]);
+  const pending = [[0, points.length - 1]];
+  while (pending.length) {
+    const [a, b] = pending.pop();
+    let worst = { gap: limit, k: -1 };
+    for (let k = a + 1; k < b; k++) {
+      const gap = distanceToSegment(points[k], points[a], points[b]);
+      if (gap > worst.gap) worst = { gap, k };
+    }
+    if (worst.k < 0) continue;
+    keep.add(worst.k);
+    pending.push([a, worst.k], [worst.k, b]);
+  }
+  return [...keep].sort((a, b) => a - b).map((k) => points[k]);
+}
+
+/**
+ * The demonstration path of one stroke (contract C7, the only encoder): a flat integer array `[x0, y0, x1, y1, …]` on the
+ * 400-unit plane, within `demoTolerance` of the curve (plus at most 0.71 from rounding), consecutive duplicates dropped.
+ */
+export function encodeDemo(d) {
+  const kept = douglasPeucker(flattenPath(d, demoSegments).points.map(toPlane), demoTolerance)
+    .map(({ x, y }) => [Math.round(x), Math.round(y)]);
+  const out = kept.filter(([x, y], k) => k === 0 || x !== kept[k - 1][0] || y !== kept[k - 1][1]);
+  if (out.length < 2) out.push(out[0]);
+  return out.flat();
 }
 
 /**
@@ -348,6 +381,7 @@ export function convertSvg(svg, kanji, ledgerStrokes) {
   const paths = [...svg.slice(pathsAt, numbersAt).matchAll(/<path\b([^>]*?)\/?>/g)].map((m) => attributes(m[1]));
   if (paths.length !== ledgerStrokes) throw new Error(`${kanji}: KanjiVG has ${paths.length} strokes, the ledger says ${ledgerStrokes}`);
   const strokes = [];
+  const demo = [];
   const types = [];
   const turns = {};
   paths.forEach((path, i) => {
@@ -356,6 +390,7 @@ export function convertSvg(svg, kanji, ledgerStrokes) {
     const type = path["kvg:type"] ?? "";
     const stroke = simplify(flattenPath(path.d).points.map(toPlane));
     strokes.push(stroke.map(({ x, y }) => [x, y]));
+    demo.push(encodeDemo(path.d));
     types.push(type);
     const first = [...type][0];
     if (turnTypes.has(first) || hookTypes.has(first)) {
@@ -374,7 +409,7 @@ export function convertSvg(svg, kanji, ledgerStrokes) {
   if (labels.length !== strokes.length) throw new Error(`${kanji}: ${labels.length} stroke number labels for ${strokes.length} strokes`);
 
   const components = readComponents(svg.slice(pathsAt, numbersAt), kanji, hex, strokes.length);
-  return { strokes, numbers, types, turns, components, reviewStatus: "provisional" };
+  return { strokes, numbers, types, turns, components, demo, reviewStatus: "provisional" };
 }
 
 // --- Output -------------------------------------------------------------------------------------------------------------
@@ -407,7 +442,7 @@ export function convertAll(read, curriculumText) {
   for (const target of targets(kanji)) {
     guides[target.kanji] = convertSvg(read(target.file), target.kanji, strokes[target.kanji]);
   }
-  const data = { source: "KanjiVG", release, commit, license: "CC BY-SA 3.0", attribution, changes, guides };
+  const data = { source: "KanjiVG", release, commit, license: "CC BY-SA 3.0", attribution, changes, demo: { format: "polyline", tolerance: demoTolerance }, guides };
   return `${format(data)}\n`;
 }
 

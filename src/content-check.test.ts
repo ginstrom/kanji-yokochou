@@ -192,6 +192,19 @@ describe("guideProblems and unapprovedGuides", () => {
     expect(run([comp(0, 1), comp(1, 2)])).toMatch(/三: components 0 and 1 overlap/);
   });
 
+  it("reports a demo path that is missing or whose ends are more than 2 units from the scoring stroke (step 06, C7)", () => {
+    const run = (demo: StrokeGuide["demo"]) => {
+      let problems = "";
+      withGuides({ 三: guide(good.strokes, { demo }) }, () => { problems = guideProblems().join("\n"); });
+      return problems;
+    };
+    expect(run(good.strokes.map((stroke) => [...stroke.slice(0, -1), { x: 340, y: stroke[0].y }, { x: 341, y: stroke[0].y + 1 }]))).toBe("");
+    expect(run(good.strokes.slice(0, 2))).toMatch(/三: demo has 2 strokes, the guide has 3/);
+    expect(run([line(65, 100, 340, 100), line(60, 200, 340, 200), line(60, 300, 340, 300)])).toMatch(/三: demo stroke 1 starts 5.0 units/);
+    expect(run([line(60, 100, 340, 100), line(60, 200, 340, 210), line(60, 300, 340, 300)])).toMatch(/三: demo stroke 2 ends 10.0 units/);
+    expect(run([line(60, 100, 340, 100), [{ x: 60, y: 200 }], line(60, 300, 340, 300)])).toMatch(/三: demo stroke 2 has fewer than 2 points/);
+  });
+
   it("flags a missing guide, so all 80 stay covered", () => {
     withGuides({ 森: null }, () => expect(guideProblems().join("\n")).toMatch(/森.*no stroke guide/));
   });

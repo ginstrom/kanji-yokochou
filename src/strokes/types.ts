@@ -26,5 +26,6 @@ export interface StrokeGuide {
   types: string[];                               // KanjiVG kvg:type per stroke, verbatim
   turns: Partial<Record<number, number>>;        // stroke index → index of its bend point in `strokes[i]`
   components: readonly GuideComponent[];         // KanjiVG component groups in document order, outermost first (C6)
+  demo: Ink;                                     // demonstration path per stroke: a dense polyline on the plane (C7); nothing reads it before Part C
   reviewStatus: ReviewStatus;
 }

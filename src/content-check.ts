@@ -198,11 +198,6 @@ export function jittered(ink: Ink, seed: number): Ink {
   return ink.map((stroke) => stroke.map(({ x, y }) => ({ x: move(x), y: move(y) })));
 }
 
-/**
- * All 80 kanji have a guide (R10). Every registered guide, served or not: stroke count, plane, self score, jitter,
- * reverse order (design §5.5). The KanjiVG provenance header is present and the data loaded cleanly. The coaching
- * overrides (strokes/hand.ts) match the registered guides' stroke counts and types.
- */
 /** Component ranges outside the strokes, a child that escapes its parent, and overlaps that are not nesting (C6). */
 function componentProblems({ strokes, components }: StrokeGuide): string[] {
   const problems: string[] = [];
@@ -225,6 +220,26 @@ function componentProblems({ strokes, components }: StrokeGuide): string[] {
   return problems;
 }
 
+/** A demo path per stroke, each starting and ending within `demoEndGap` plane units of the scoring stroke's ends (C7). */
+const demoEndGap = 2;
+function demoProblems({ strokes, demo }: StrokeGuide): string[] {
+  if (demo.length !== strokes.length) return [`demo has ${demo.length} strokes, the guide has ${strokes.length}`];
+  const problems: string[] = [];
+  demo.forEach((path, i) => {
+    if (path.length < 2) { problems.push(`demo stroke ${i + 1} has fewer than 2 points`); return; }
+    const start = Math.hypot(path[0].x - strokes[i][0].x, path[0].y - strokes[i][0].y);
+    const end = Math.hypot(path.at(-1)!.x - strokes[i].at(-1)!.x, path.at(-1)!.y - strokes[i].at(-1)!.y);
+    if (start > demoEndGap) problems.push(`demo stroke ${i + 1} starts ${start.toFixed(1)} units from the scoring stroke (at most ${demoEndGap})`);
+    if (end > demoEndGap) problems.push(`demo stroke ${i + 1} ends ${end.toFixed(1)} units from the scoring stroke (at most ${demoEndGap})`);
+  });
+  return problems;
+}
+
+/**
+ * All 80 kanji have a guide (R10). Every registered guide, served or not: stroke count, plane, self score, jitter,
+ * reverse order (design §5.5). The KanjiVG provenance header is present and the data loaded cleanly. The coaching
+ * overrides (strokes/hand.ts) match the registered guides' stroke counts and types.
+ */
 export function guideProblems(): string[] {
   const problems: string[] = [...kanjivgLoadProblems];
   for (const kanji of kanji10) if (!guideFor(kanji)) problems.push(`guide ${kanji}: no stroke guide`);
@@ -243,6 +258,7 @@ export function guideProblems(): string[] {
     if (!onPlane) { fail(`has a point that is not an integer on the 0-${plane} plane`); continue; }
     if (!statuses.includes(guide.reviewStatus)) fail(`invalid reviewStatus ${String(guide.reviewStatus)}`);
     for (const message of componentProblems(guide)) fail(message);
+    for (const message of demoProblems(guide)) fail(message);
 
     const self = brushScore(kanji, strokes);
     if (self === null || self < selfScore) fail(`scores ${self ?? "null"} against itself (needs ${selfScore})`);

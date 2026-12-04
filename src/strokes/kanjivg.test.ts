@@ -3,7 +3,7 @@ import { kanji10 } from "../curriculum";
 import { unapprovedGuides } from "../content-check";
 import { guideFor, guidedKanji, kanjivgHeader, mergeGuides, registerGuidesForTest } from "./index";
 import data from "./kanjivg-k10.json";
-import { readKanjivg } from "./kanjivg";
+import { decodeDemo, headerProblems, readKanjivg } from "./kanjivg";
 
 const copy = () => structuredClone(data) as Record<string, unknown> & { guides: Record<string, Record<string, unknown>> };
 
@@ -159,5 +159,65 @@ describe("component groups in the data file (stroke guides step 05, C6)", () => 
     const bad = copy();
     delete bad.guides.森.components;
     expect(() => readKanjivg(bad, [], { strict: true })).toThrow(/森.*component/);
+  });
+});
+
+describe("demonstration paths in the data file (stroke guides step 06, C7)", () => {
+  it("decodes a valid array to an Ink and returns a message for each defect", () => {
+    expect(decodeDemo([[10, 20, 30, 40, 50, 60], [0, 0, 400, 400]], 2)).toEqual([
+      [{ x: 10, y: 20 }, { x: 30, y: 40 }, { x: 50, y: 60 }],
+      [{ x: 0, y: 0 }, { x: 400, y: 400 }],
+    ]);
+    const bad = (raw: unknown, count = 1) => expect(typeof decodeDemo(raw, count)).toBe("string");
+    bad("nope");
+    bad([[1, 2, 3, 4]], 2);
+    bad([[1, 2, 3, 4, 5]]);
+    bad([[1, 2]]);
+    bad([[1, 2, 3.5, 4]]);
+    bad([[1, 2, -1, 4]]);
+    bad([[1, 2, 3, 401]]);
+    bad([[1, 2, "3", 4]]);
+    bad(["abcd"]);
+  });
+
+  it("strict mode throws on each defect; lenient mode skips the guide and lists it", () => {
+    const defects: [string, (guide: Record<string, unknown>) => void][] = [
+      ["missing", (g) => { delete g.demo; }],
+      ["wrong count", (g) => { (g.demo as unknown[]).pop(); }],
+      ["odd length", (g) => { (g.demo as number[][])[0].push(5); }],
+      ["one point", (g) => { (g.demo as number[][])[0] = [5, 5]; }],
+      ["non-integer", (g) => { (g.demo as number[][])[0][0] = 1.5; }],
+      ["out of plane", (g) => { (g.demo as number[][])[0][1] = 401; }],
+    ];
+    for (const [name, change] of defects) {
+      const bad = copy();
+      change(bad.guides.川);
+      expect(() => readKanjivg(bad, [], { strict: true }), name).toThrow(/川.*demo/);
+      const lenient = readKanjivg(bad, []);
+      expect(lenient.guides.川, name).toBeUndefined();
+      expect(lenient.problems.join("\n"), name).toMatch(/川.*demo/);
+    }
+  });
+
+  it("requires the polyline format and a positive tolerance in the header", () => {
+    for (const demo of [{ format: "cubics", tolerance: 0.5 }, { format: "polyline", tolerance: 0 }, { format: "polyline" }, undefined]) {
+      const header = { ...copy(), demo };
+      expect(headerProblems(header).join("\n")).toMatch(/demo/);
+    }
+    expect(headerProblems(copy())).toEqual([]);
+    expect(kanjivgHeader()?.demo).toEqual({ format: "polyline", tolerance: 0.5 });
+  });
+
+  it("gives every loaded guide one demo path per stroke, ending within 2 units of the scoring stroke's ends", () => {
+    for (const kanji of kanji10) {
+      const { strokes, demo } = guideFor(kanji)!;
+      expect(demo, kanji).toHaveLength(strokes.length);
+      demo.forEach((path, i) => {
+        expect(path.length, `${kanji} ${i}`).toBeGreaterThanOrEqual(2);
+        const gap = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+        expect(gap(path[0], strokes[i][0]), `${kanji} ${i} start`).toBeLessThanOrEqual(2);
+        expect(gap(path.at(-1)!, strokes[i].at(-1)!), `${kanji} ${i} end`).toBeLessThanOrEqual(2);
+      });
+    }
   });
 });

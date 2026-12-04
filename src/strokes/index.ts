@@ -33,8 +33,8 @@ export const kanjivgLoadProblems: readonly string[] = kanjivg.problems;
 /** The KanjiVG data file's provenance header, or null when it is invalid. */
 export function kanjivgHeader(): KanjivgHeader | null {
   if (headerProblems(kanjivgData).length) return null;
-  const { source, release, commit, license, attribution, changes } = kanjivgData as KanjivgHeader;
-  return { source, release, commit, license, attribution, changes };
+  const { source, release, commit, license, attribution, changes, demo } = kanjivgData as KanjivgHeader;
+  return { source, release, commit, license, attribution, changes, demo };
 }
 
 /** Any registered guide, served or not. Minigames ask `hasGuide` (brush.ts) instead. */

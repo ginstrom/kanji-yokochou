@@ -11,6 +11,7 @@ export interface ConvertedGuide {
   types: string[];
   turns: Record<string, number>;
   components: ConvertedComponent[];
+  demo: number[][];
   reviewStatus: "provisional";
 }
 export const release: string;
@@ -19,7 +20,8 @@ export function readLedger(text: string): { kanji: string[]; strokes: Record<str
 export function vendorFile(kanji: string): string;
 export function targets(kanji: readonly string[]): { kanji: string; file: string }[];
 export function parsePath(d: string): PathSegment[];
-export function flattenPath(d: string): { points: PathPoint[] };
+export function flattenPath(d: string, perCurve?: number): { points: PathPoint[] };
+export function encodeDemo(d: string): number[];
 export function toPlane(point: PathPoint): PathPoint;
 export function simplify(points: PathPoint[]): PathPoint[];
 export function svgProblems(svg: string, kanji: string): string[];
