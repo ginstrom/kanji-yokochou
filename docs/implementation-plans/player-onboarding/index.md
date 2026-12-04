@@ -39,7 +39,7 @@
 | 08 | [08-copy-pass-a.md](08-copy-pass-a.md) | `src/copy-check.test.ts` (hiragana-run check with allow-list); appendix B header (carried review items) and rows for `trial-view.ts`, `main.ts`, `quests.ts`; those files rewritten | 07 | no | done (`dfea779`) |
 | 09 | [09-copy-pass-b.md](09-copy-pass-b.md) | Appendix B rows and rewrites for `index.html`, `reading.ts`, `neighborhood.ts`, `paint.ts` and the ≈70-line sweep of the remaining modules; all §4.3 files under the copy check | 08 | no | done (`4c9fce0`) |
 | **Verification** | | | | | |
-| 10 | [10-final-verification.md](10-final-verification.md) | Whole-feature browser QA (design §7) on Chromium and WebKit, the v6-page-refuses-v7 check, full command pass, README note | 09 | no | done (`5d19b4a`) |
+| 10 | [10-final-verification.md](10-final-verification.md) | Whole-feature browser QA (design §7) on Chromium and WebKit, the v6-page-refuses-v7 check, full command pass, README note | 09 | no | done (`5d19b4a`; verification fixes `8c28a0b`) |
 
 **Execution order.** 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10.
 
