@@ -91,3 +91,23 @@ No red run applies (no logic changes); say so in the record.
 - [ ] Index row 01 updated to `done` with the commit hash; a log line added to [log.md](log.md).
 
 ## 7. Execution record
+
+**Outcome.** 27 sprites drawn in `art/` and built to `src/assets/sprites/` (plus frame files `river_bobber__float/__dip`, `pup_fish__wait/__cast/__reel`). No `.ts`, `.css` or `index.html` changed; no existing sprite changed.
+
+**Commands (runlog, label `river-fishing 01 engineer`).** `npm run sprites` #1862 (exit 0, 93 sprites, 100 frames); `npm run sprites:check` #1863 (up to date); `npm run check` #1860 (exit 0); `npm test` #1861 (1427 passed). No red run: no logic changed. (check/test ran before the sign canvas was resized; only art and `sprites.json` changed afterwards.)
+
+**Canvases added to `art/sprite-tool.toml`.**
+- `fish`: 32 x 16, anchor (16, 8), scale 2, outline k, as C1.
+- `sign`: **32 x 24**, anchor (16, 22), scale 2 (a 32 x 16 sign would be only 32 css px tall; 64 x 48 css px satisfies the 44 px target).
+- `river`: **80 x 104**, anchor (0, 0), display_scale 4 (portrait, 20:26). Use as a background at the stage width, `background-size: 100% 100%` (height = width x 1.3: 416 px at 320 wide, 507 px at 390).
+
+**Positions in `river_scene` (scene pixels, 80 x 104; css px = scene px x stage width / 80).** Anchors are bottom centre unless noted; checked at 320 and 390 with 44 px boxes, no overlaps.
+- Spots (bank edge, pup anchor): stone (12, 68), reeds (38, 68), tree (63, 68). Sign anchors (64 x 48 css): (12, 82), (38, 82), (64, 82).
+- Bobber water in front of each spot: stone (12, 52), reeds (38, 50), tree (62, 52) (centres of a 24 px bobber).
+- Hut anchor (60, 103), 120 x 88 css, on a sandy patch bottom right.
+- Creatures: kame (30, 41) on the midstream rock; kawasemi (52, 31) on the branch; shirasagi (14, 33) in the far-shore shallows; amenbo (53, 57) on ripple water by the reeds; tonbo (28, 92) over the left grass.
+- The scene also has sandy patches at y 70 under the spots; harmless.
+
+**Art notes.** Resident canvas has no auto outline, so creatures and pup are outlined by hand-drawn A pixels. `pup_fish` is the trainee pup shifted 2 px left, with a rod; `wait` is the first (still) frame; `river_bobber` `float` is first. カメ is olive-brown with a tan head, no red patch. No creature is drawn hooked. Rods carry a short line and bobber inside the icon only. Contact sheets: `$(git rev-parse --git-common-dir)/orchestrator/reports/river-fishing/step01-{chromium,webkit}-{sheet,scene-390,scene-320,scene-bare}.png`; script `river-step01-qa.mjs` (WebKit preflight passed).
+
+**For later steps.** Sprite sizes at display scale: fish 64 x 32, creature 48 x 48, sign 64 x 48, hut 120 x 88, bobber 24 x 24, icons 32 x 32, deco 48 x 64. The tenagaebi (arched shrimp) and dojo (wavy) silhouettes are the closest pair on the board; they remain distinct.
