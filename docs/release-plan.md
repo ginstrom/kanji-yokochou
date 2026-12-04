@@ -16,7 +16,7 @@
 
 | Area | At launch | Today (`87e58b5`) | Gap |
 | --- | --- | --- | --- |
-| 10級 | Full chapter: 80 kanji, all four tasks, town trial, collar | 80 stroke guides, 80 write prompts, trial bank of 8 slots; reading items for 7 kanji; all items `provisional` | Reading, stroke-order and stroke-count items for every kanji; Japanese review of all items, prompts and the 77 derived guides (`content:release-check` green) |
+| 10級 | Full chapter: 80 kanji, all four tasks, town trial, collar | 80 stroke guides, 80 write prompts, trial bank of 8 slots; reading items for 7 kanji; all items `provisional` | Reading, stroke-order and stroke-count items for every kanji; Japanese review of all items and prompts; `stroke-guides` moves 雨・土・水 to KanjiVG, then the stroke-order review covers all 80 guides (`content:release-check` green) |
 | 9級 | Full chapter: 160 new kanji, the painter's errands, trial, collar | Paint studio and front door only; no 9級 ledger, items, trial or stroke data | `grade-9-chapter` feature (needs an architecture brief: the curriculum types are 10級-only) plus content authoring and review |
 | Saves | One format, reset on mismatch until launch; lossless migrations from launch | v1–v6 migration chain | `player-onboarding` slice 1 (removes the chain); migrations return at M5 (§4.2) |
 | Onboarding | Name, starting 級 picker (10級 or 9級) | Not built | `player-onboarding` slices 2–3 |
@@ -32,7 +32,7 @@
 | --- | --- | --- |
 | M0 | `player-onboarding` | Save reset, naming, the registry and the copy pass are merged. Copy rows are listed for review. |
 | M1 | Native shell spike | Capacitor builds run the current game on a real iPhone and a real Android phone: brush input, audio, saves surviving app restarts and OS updates, the furigana toggle, and a VoiceOver/TalkBack check that furigana is not read. Storage adapter decided (§4.2). |
-| M2 | 10級 content complete | Every 10級 kanji has items for each task. `content:release-check` passes for 10級, and the stroke-order and copy reviews are approved. |
+| M2 | 10級 content complete | Every 10級 kanji has items for each task. `content:release-check` passes for 10級, and the stroke-order and copy reviews are approved. The stroke-order review runs after [`stroke-guides`](features/stroke-guides.md) Part A, so it is done once on the final data. |
 | M3 | **Free 10級-only beta** | TestFlight and the Play testing track, with families. This is the playtest from vision.md "First playable build" plus two-visit return rates and the authoring cost per quest. The picker is skipped because only 10級 is startable. Testers are told that saves may reset between beta builds. |
 | M4 | `grade-9-chapter` | 9級 ledger, items, stroke data, trial and the painter's errands are in place. The registry marks 9級 `startable`, and the picker appears. Reviews are approved. A beta build with 9級 goes to the same testers. |
 | M5 | **Store launch (free 10級 + 9級)** | The §8 checklist is complete. The save format is frozen and migrations are back (§4.2). |
