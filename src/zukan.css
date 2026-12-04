@@ -1,0 +1,42 @@
+/* 川の ずかん (river fishing step 09): a full-screen sheet; the kanji row reuses the 字の 壁 cell classes. */
+#zukan {
+  width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0;
+  padding: 0; border: 0; background: #fff8e5; color: #4e4037; overflow: hidden;
+}
+#zukan[open] { display: flex; flex-direction: column; }
+#zukan::backdrop { background: #353c3973; }
+.zukan-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px 12px; }
+.zukan-header { display: flex; align-items: center; gap: 6px 10px; }
+.zukan-header h2 { flex: 1 1 auto; margin: 0; font-size: 1.1rem; text-align: center; }
+.zukan-back { min-height: 44px; min-width: 44px; }
+.zukan-counts { margin: 6px 0 0; color: #455844; font-size: .86rem; font-weight: 750; line-height: 1.9; }
+#zukan h3 { margin: 12px 0 6px; font-size: .95rem; }
+.zukan-grid, .zukan-row { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.zukan-grid { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); }
+.zukan-row { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
+.zukan-row .wall-cell { width: 100%; }
+.zukan-cell {
+  position: relative; display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: center;
+  width: 100%; min-height: 80px; padding: 4px 2px; border: 2px solid #4a3b2c; border-radius: 6px;
+  background: #fffaf0; color: #1f1b16; font-family: inherit; font-size: .8rem; font-weight: 700; line-height: 1.3;
+}
+.zukan-cell[data-state="empty"], .zukan-cell[data-state="needs-rod"] { border-color: #cdbfa5; background: #f1eadb; color: #6a5e50; }
+.zukan-art { width: 48px; height: 48px; object-fit: contain; image-rendering: pixelated; }
+/* Silhouette: the same sprite, dark and faint (no extra art). */
+.zukan-cell[data-state="empty"] .zukan-art, .zukan-cell[data-state="needs-rod"] .zukan-art { filter: brightness(0); opacity: .22; }
+.zukan-rod { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; image-rendering: pixelated; opacity: .55; }
+.zukan-stamp {
+  position: absolute; top: 2px; right: 3px; padding: 0 3px; border: 1px solid #4a3b2c; border-radius: 4px;
+  background: #fff3cf; color: #4a3b2c; font-size: .72rem; font-weight: 800; line-height: 1.3;
+}
+.zukan-name { max-width: 100%; word-break: keep-all; overflow-wrap: anywhere; text-align: center; }
+.zukan-unknown { grid-row: 1 / -1; font-size: 1.6rem; color: #8a8173; }
+.zukan-status {
+  flex: 0 0 auto; min-height: 3.4em; margin: 0; padding: 6px 12px 10px; border-top: 2px solid #e1d3b2; background: #fff3cf;
+  color: #6a4c32; font-size: .9rem; font-weight: 700; line-height: 1.8;
+}
+@media (max-width: 345px) {
+  .zukan-body { padding-inline: 8px; }
+  .zukan-grid { gap: 4px; }
+  .zukan-row { gap: 3px; }
+}

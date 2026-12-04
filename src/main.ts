@@ -10,6 +10,7 @@ import { mountInventory } from "./inventory-view";
 import { mountShop, tackleShop } from "./shop-view";
 import { mountRiver } from "./river-view";
 import { tackleAvailable } from "./river";
+import { mountZukan } from "./zukan-view";
 import { createToyPlayer, mountToyScene } from "./toy-view";
 import { gardenRain, openingPlot, shopAvailable, waterGrowing } from "./garden";
 import { choiceButtons } from "./choice-buttons";
@@ -124,7 +125,7 @@ const chapter = (): GradeId => previewRank ? "9" : progress.chapter;
 // Step 06 (PD25): while a write answer is hidden, the masthead and toolbar show its kanji as kana (e.g. 「おと あり」).
 const chromeMask = createChromeMask(() => [
   document.querySelector(".masthead")!, toolbar, notebook, document.querySelector("#credits")!, document.querySelector("#inventory")!,
-  document.querySelector("#shop")!, document.querySelector("#tackle")!, document.querySelector("#toy-scene")!, document.querySelector("#rename-dialog")!,
+  document.querySelector("#shop")!, document.querySelector("#tackle")!, document.querySelector("#zukan")!, document.querySelector("#toy-scene")!, document.querySelector("#rename-dialog")!,
   document.querySelector("#rename-toast")!,
 ]);
 let chromeTarget: Kanji10 | null = null;
@@ -272,8 +273,27 @@ const riverView = mountRiver(() => document.querySelector<HTMLElement>("#river-s
   reducedMotion: () => matchMedia("(prefers-reduced-motion: reduce)").matches,
   sound: (cue) => { if (soundEnabled) void speechSound.play(cue); }, // the status and live lines are each cue's text
   openShop: () => { tackle.open(); maskChrome(); },
-  openBoard: () => {}, // step 09
+  openBoard: () => { zukanOpener = "#river-board"; zukan.open(); maskChrome(); },
   speak: neighborhood.speak,
+});
+// 川の ずかん (river fishing step 09): opened from the river's button or from 手帳 思い出. It only reads `progress`.
+// A tap on a playable river kanji closes the sheet (and the 手帳 beneath it) and opens that kanji on the 習字 desk.
+// The opener is kept as a selector: the river controls redraw, so the button itself may be a new element by then.
+let zukanOpener = "#open-zukan";
+const zukan = mountZukan(document.querySelector<HTMLDialogElement>("#zukan")!, {
+  current: () => progress,
+  day: () => day,
+  playable: () => true, // the same predicate the 字の 壁 gets from `shuji.mount` (every kanji)
+  open: (kanji) => { zukan.close(); notebook.close(); follow({ brush: { focus: kanji } }); },
+  opener: () => {
+    const button = document.querySelector<HTMLElement>(zukanOpener);
+    return button?.getClientRects().length ? button : visibleHeading();
+  },
+});
+document.querySelector("#open-zukan")!.addEventListener("click", (event) => {
+  zukanOpener = "#open-zukan";
+  zukan.open();
+  maskChrome();
 });
 /** The heading the page now shows (never <body>), for focus after another tab's save replaced the page. */
 function visibleHeading(): HTMLElement | null {
@@ -376,6 +396,7 @@ function adopt(next: Progress): void {
   if (!shopAvailable(progress)) toyScene.close();
   inventory.refresh();
   if (!tackleAvailable(progress)) tackle.close();
+  zukan.refresh(); // redraws from the adopted save; closes if it no longer has the river
 }
 
 function activeScene(): SceneId | null {

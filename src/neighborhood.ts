@@ -43,6 +43,7 @@ import { plantSprite } from "./plant-art";
 import type { Place, Progress } from "./progress";
 import { kanjivgHeader } from "./strokes";
 import { ruby } from "./scenes";
+import { riverOpen } from "./river";
 import { canVisit, studioIsNew } from "./street";
 import { memoriesHtml } from "./toy-view";
 import { assertNever } from "./assert-never";
@@ -132,6 +133,7 @@ export function mountNeighborhood(
   const doneFold = notebook.querySelector<HTMLDetailsElement>("#quest-done")!;
   const memories = notebook.querySelector<HTMLDetailsElement>("#notebook-memories")!;
   const coverageButton = notebook.querySelector<HTMLButtonElement>("#open-coverage")!;
+  const zukanButton = notebook.querySelector<HTMLButtonElement>("#open-zukan")!;
   const coverageMap = notebook.querySelector<HTMLElement>("#coverage-map")!;
   const greetingReplay = notebook.querySelector<HTMLButtonElement>("#replay-mugi")!;
   const found = notebook.querySelector<HTMLElement>("#notebook-discoveries")!;
@@ -371,6 +373,7 @@ export function mountNeighborhood(
     toyMemories.innerHTML = memoriesHtml(state);
     toyMemories.parentElement!.hidden = state.memories.length === 0;
     coverageButton.hidden = !playtest;
+    zukanButton.hidden = !riverOpen(state);
     if (!coverageMap.hidden) coverageMap.innerHTML = coverageGrid();
     restore?.()?.focus({ preventScroll: true });
   }

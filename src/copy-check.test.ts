@@ -22,6 +22,8 @@ export const copyFiles: readonly string[] = [
   "src/river.ts",
   // River fishing step 06.
   "src/river-view.ts",
+  // River fishing step 09.
+  "src/zukan-view.ts",
   // Verification fixes (overall review N2): the onboarding modules that hold §A.6 copy.
   "src/onboarding-view.ts", "src/pup-name.ts", "src/chapters.ts",
 ];
@@ -32,6 +34,7 @@ export const copyFiles: readonly string[] = [
  */
 export const allowList: readonly { file: string; run: string; reason: string }[] = [
   { file: "src/shop-view.ts", run: "さん「いらっしゃい。ゆっくり", reason: "approved Appendix A copy (river fishing); いらっしゃい and ゆっくり are kana in children's books" },
+  { file: "src/zukan-view.ts", run: "ひき つったよ", reason: "approved Appendix A copy: 3ひき counter and つる are kana in children's books" },
   { file: "src/shop-view.ts", run: "ひき おまけつき", reason: "approved Appendix A copy: 3ひき counter and おまけ are kana in children's books" },
   { file: "src/shop-view.ts", run: "で ためして ごらん", reason: "approved Appendix A copy: ためす and ごらん are kana in children's books" },
   { file: "src/shop-view.ts", run: "さん「たくさん つれると いいね", reason: "approved Appendix A copy: たくさん, つれる and いい are kana in children's books" },

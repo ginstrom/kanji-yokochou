@@ -271,3 +271,19 @@ Test-first: write the failing tests below, record a red run, then implement.
 - [ ] Index row 09 updated to `done` with the commit hash; deviations recorded below; a line added to [log.md](log.md).
 
 ## 7. Execution record
+
+Engineer: sonnet. Source revision `1cc2986`.
+
+**Test-first.** Red: runlog #2073 (`src/zukan-view.test.ts`, module missing). Green: #2074 (16 tests). Second red: #2075 (`npm test`, copy-check flagged the run 「ひき つったよ」 once `zukan-view.ts` joined `copyFiles`); green #2076 after adding an allow-list entry (approved Appendix A copy, same reason as 「ひき おまけつき」). `npm run check` #2077, `npm run build` #2078 and #2079 (after the opener fix below).
+
+**Built.** `src/zukan-view.ts` (`zukanCopy`, `zukanHtml`, `mountZukan`, pure helpers `fishTapLine`, `creatureTapLine`, `fishCellName`), `src/zukan.css`, `<dialog id="zukan">` and `#open-zukan` in `index.html`, wiring in `main.ts` (`openBoard`, `#open-zukan`, `adopt()` calls `zukan.refresh()`, `#zukan` in the chrome mask list), `neighborhood.ts` (`#open-zukan` hidden unless `riverOpen`), `copyFiles` and the allow-list entry in `copy-check.test.ts`.
+
+**Browser QA** (`.git/orchestrator/river-step09-qa.mjs`, port 4174, evidence in `.git/orchestrator/reports/river-fishing/step09-*`): Chromium (Pixel 7), 390 and 320, furigana on/off, reduced motion on/off: 352/352 checks passed (`step09-qa.json`). Covers AC6, AC5 (board), AC8 row opening 習字 from both entry points, empty / partly filled / full boards, 手帳 hidden-then-shown and focus return, double taps, no writes by the sheet, stale tab refresh, 4 columns at 390 and 3 at 320, no horizontal scroll, every button >= 44 px. **WebKit was aborted three times by the blank-page click preflight (display asleep or locked, `awake.sh` did not help); no WebKit app results exist.** Screenshots viewed: 320 furigana-on board, board end and the 390 full board looked right.
+
+**Deviations / notes.**
+- All ten river kanji are playable (`playable` is `() => true`, as the wall's default), so the locked 準備中 tap was unit-tested only, not in the browser.
+- The kanji row wraps (7+3 at 390, 6+4 at 320) because ten 44 px cells do not fit one line; same as the wall.
+- The opener is kept as a selector (`#river-board` or `#open-zukan`) because the river controls redraw; focus returns to whichever opened the sheet. A kanji tap closes the sheet and the 手帳 and skips focus return so the desk keeps focus.
+- The second tap of a double tap on the back button lands on the page beneath (same as every sheet); it did nothing.
+- The status line is pinned below the scrolling body so a tap's line stays on screen.
+- Provisional strings: none; every string is Appendix A or from `river.ts` / `wallCopy`.
