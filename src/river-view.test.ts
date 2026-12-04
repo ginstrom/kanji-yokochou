@@ -1,10 +1,15 @@
-import { describe, expect, it } from "vitest";
-import { buy, takeBait } from "./rewards";
-import { chooseSpot, spotNames, spots } from "./river";
-import { newProgress } from "./progress";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { grantSpec } from "./catalog";
+import { grantCardHtml } from "./grant-view";
+import { baitCount, buy, takeBait } from "./rewards";
+import { cast, chooseSpot, fish, fishIds, sizeStamps, sizeWords, spotNames, spots } from "./river";
+import type { CastResult, Spot } from "./river";
+import { newProgress, readSave, saveUnlessBehind, storedAhead, writeProgress } from "./progress";
 import type { Progress } from "./progress";
-import { riverControlsHtml, riverCopy, riverSceneHtml } from "./river-view";
-import { currentSaves } from "./test-support/fixtures/saves";
+import { createCaster, reelMs, riverControlsHtml, riverCopy, riverSceneHtml } from "./river-view";
+import type { Caster, RiverClock, RiverDeps } from "./river-view";
+import { memoryStorage } from "./test-support/memory-storage";
+import { currentSaves, fixtureDay } from "./test-support/fixtures/saves";
 
 /** Visible text: readings and tags removed. */
 const plain = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
@@ -145,5 +150,613 @@ describe("river controls: worms, action and buttons", () => {
 
   it("has no rt without aria-hidden", () => {
     expect(riverControlsHtml(newProgress(1)).match(/<rt(?![^>]*aria-hidden="true")/g)).toBeNull();
+  });
+});
+
+// ── Casting (river fishing step 07) ─────────────────────────────────────────────────────────────────────────────────
+
+const key = "kanji-no-sanpo:save";
+const day = fixtureDay;
+
+/** A save at the river with the bamboo rod, its 3 worms (plus `packs` of 5), the spot chosen and an explicit seed. */
+function angling(spot: Spot = "reeds", seed = 7, packs = 0): Progress {
+  const p = withRod(river());
+  p.grabSeed = seed;
+  p.wallet.earned += packs * 5;
+  for (let i = 0; i < packs; i++) expect(buy(p, "worms", "tackle")).toBe(true);
+  chooseSpot(p, spot);
+  return p;
+}
+
+/** The first seed from 1 whose next cast at `spot` satisfies `want` (a deterministic search over explicit seeds). */
+function seedWhere(spot: Spot, want: (r: CastResult) => boolean): number {
+  for (let seed = 1; seed < 500; seed++) {
+    const r = cast(angling(spot, seed), day);
+    if (r && want(r)) return seed;
+  }
+  throw new Error("no seed found");
+}
+
+/** One tab on `storage`, wired as main.ts wires the river: catchUp and persist adopt, and an adopt redraws (refresh). */
+function tab(storage: Storage, options: { reduced?: boolean } = {}) {
+  let progress = readSave(storage, key, day).progress;
+  const calls: string[] = [];
+  const sounds: string[] = [];
+  let caster!: Caster;
+  const adopt = (next: Progress): void => { progress = next; calls.push("adopt"); caster.reset(); };
+  const deps: RiverDeps = {
+    current: () => progress,
+    catchUp: () => {
+      calls.push("catchUp");
+      const newer = storedAhead(storage, key, progress, day);
+      if (!newer) return false;
+      adopt(newer.progress);
+      return true;
+    },
+    persist: () => {
+      calls.push("persist");
+      try {
+        const newer = saveUnlessBehind(storage, key, progress, day);
+        if (newer) adopt(newer);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    changed: () => calls.push("changed"),
+    day: () => day,
+    reducedMotion: () => options.reduced ?? false,
+    sound: (cue) => sounds.push(cue),
+    openShop: () => {}, openBoard: () => {}, speak: () => {},
+  };
+  const clock: RiverClock = { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) };
+  caster = createCaster(deps, () => calls.push("draw"), clock);
+  return {
+    caster, calls, sounds, deps,
+    progress: () => progress,
+    controls: () => riverControlsHtml(progress, caster.state),
+    scene: (still = false) => riverSceneHtml(progress, false, caster.state, still),
+    phase: () => caster.state.cast?.phase ?? "idle",
+    status: () => plain(attr(riverControlsHtml(progress, caster.state), /id="river-status"[^>]*>([\s\S]*?)<\/p>/)!),
+    live: () => caster.state.live,
+    action: () => /<button[^>]*id="river-action"[^>]*>[\s\S]*?<\/button>/.exec(riverControlsHtml(progress, caster.state))![0],
+  };
+}
+
+const stored = (p: Progress): Storage => { const s = memoryStorage(); writeProgress(s, key, p); return s; };
+const savedIn = (s: Storage): Progress => readSave(s, key, day).progress;
+
+describe("casting: the state machine (step 07)", () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000); });
+  afterEach(() => vi.useRealTimers());
+
+  it("投げる catches up, casts, saves once and then waits: one worm used, the catch already in the save", () => {
+    const t = tab(stored(angling()));
+    t.caster.action();
+    expect(t.calls.slice(0, 2)).toEqual(["catchUp", "persist"]);
+    expect(t.phase()).toBe("waiting");
+    expect(t.progress().fishing.casts).toBe(1);
+    expect(baitCount(t.progress())).toBe(2);
+    expect(plain(attr(t.controls(), /id="river-worms"[^>]*>([\s\S]*?)<\/p>/)!)).toBe("みみず 2");
+    expect(t.sounds).toEqual(["cast"]);
+    expect(t.action()).toContain('data-phase="waiting"');
+    expect(t.action()).toMatch(/\sdisabled/);
+    expect(plain(t.action())).toBe("投げる");
+  });
+
+  it("the save is written at 投げる, before any presentation", () => {
+    const storage = stored(angling());
+    const t = tab(storage);
+    t.caster.action();
+    const saved = savedIn(storage);
+    expect(saved.fishing.casts).toBe(1);
+    expect(baitCount(saved)).toBe(2);
+    expect(Object.keys(saved.fishing.catches)).toHaveLength(1);
+  });
+
+  it("bites after exactly result.wait ms (never sooner than 1.5 s), then 引く！ is enabled in the same slot", () => {
+    const t = tab(stored(angling()));
+    t.caster.action();
+    const { wait } = t.caster.state.cast!.result;
+    expect(wait).toBeGreaterThanOrEqual(1500);
+    expect(wait).toBeLessThan(3000);
+    vi.advanceTimersByTime(wait - 1);
+    expect(t.phase()).toBe("waiting");
+    vi.advanceTimersByTime(1);
+    expect(t.phase()).toBe("bite");
+    expect(t.sounds).toEqual(["cast", "bite"]);
+    expect(t.action()).toContain('data-phase="bite"');
+    expect(t.action()).not.toMatch(/\sdisabled/);
+    expect(plain(t.action())).toBe("引く！");
+  });
+
+  it("引く！ waits forever: no timer moves the bite on", () => {
+    const t = tab(stored(angling()));
+    t.caster.action();
+    vi.advanceTimersByTime(3000);
+    expect(t.phase()).toBe("bite");
+    vi.advanceTimersByTime(10 * 60 * 1000);
+    expect(t.phase()).toBe("bite");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("引く！ reels for about a second, then shows the catch card", () => {
+    const t = tab(stored(angling()));
+    t.caster.action();
+    vi.advanceTimersByTime(3000);
+    t.caster.action();
+    expect(t.phase()).toBe("reeling");
+    expect(reelMs).toBe(1000);
+    vi.advanceTimersByTime(reelMs - 1);
+    expect(t.phase()).toBe("reeling");
+    vi.advanceTimersByTime(1);
+    expect(t.phase()).toBe("card");
+    expect(t.controls()).toContain('id="river-card"');
+  });
+
+  it("with reduced motion there is no reel: 引く！ shows the card at once", () => {
+    const t = tab(stored(angling()), { reduced: true });
+    t.caster.action();
+    vi.advanceTimersByTime(3000);
+    t.caster.action();
+    expect(t.phase()).toBe("card");
+  });
+
+  it("a tap on the scene skips the wait to the bite and the reel to the card; 引く！ stays guarded after the skip", () => {
+    const t = tab(stored(angling()));
+    t.caster.action();
+    vi.advanceTimersByTime(100);
+    t.caster.skip(); // within 400 ms of 投げる: the second half of a double tap does nothing
+    expect(t.phase()).toBe("waiting");
+    vi.advanceTimersByTime(300);
+    t.caster.skip();
+    expect(t.phase()).toBe("bite");
+    expect(t.sounds).toEqual(["cast", "bite"]);
+    t.caster.action(); // the same instant as the skip: guarded
+    expect(t.phase()).toBe("bite");
+    vi.advanceTimersByTime(400);
+    t.caster.action();
+    expect(t.phase()).toBe("reeling");
+    vi.advanceTimersByTime(400);
+    t.caster.skip();
+    expect(t.phase()).toBe("card");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("scene taps do nothing while idle, at the bite or on the card", () => {
+    const t = tab(stored(angling()));
+    t.caster.skip();
+    expect(t.phase()).toBe("idle");
+    t.caster.action();
+    vi.advanceTimersByTime(3000);
+    t.caster.skip();
+    expect(t.phase()).toBe("bite");
+    vi.advanceTimersByTime(400);
+    t.caster.action();
+    vi.advanceTimersByTime(reelMs);
+    vi.advanceTimersByTime(400);
+    t.caster.skip();
+    expect(t.phase()).toBe("card");
+  });
+
+  it("川に かえす: splash, the pup says 「またね。」, and the slot is 投げる again at the same spot", () => {
+    const t = tab(stored(angling("tree")));
+    t.caster.action();
+    vi.advanceTimersByTime(3000);
+    t.caster.action();
+    vi.advanceTimersByTime(reelMs + 400);
+    t.caster.release();
+    expect(t.phase()).toBe("idle");
+    expect(t.sounds).toEqual(["cast", "bite", "splash"]);
+    expect(t.status()).toBe("またね。");
+    expect(t.live()).toBe("またね。");
+    expect(t.progress().fishing.spot).toBe("tree");
+    expect(t.action()).toContain('data-phase="idle"');
+    expect(t.action()).not.toMatch(/\sdisabled/);
+    expect(plain(t.action())).toBe("投げる");
+    expect(t.controls()).not.toContain('id="river-card"');
+  });
+
+  it("after the last worm 投げる is disabled and the line says where to buy more", () => {
+    const p = angling();
+    while (baitCount(p) > 1) takeBait(p);
+    const t = tab(stored(p));
+    t.caster.action();
+    vi.advanceTimersByTime(3000);
+    t.caster.action();
+    vi.advanceTimersByTime(reelMs + 400);
+    t.caster.release();
+    expect(t.phase()).toBe("idle");
+    expect(t.status()).toBe("みみずが ないよ。つり具屋で 買えるよ。");
+    expect(t.action()).toMatch(/\sdisabled/);
+    t.caster.action();
+    expect(t.progress().fishing.casts).toBe(1);
+  });
+
+  it("a cast that cannot happen (no spot) casts nothing and stays idle", () => {
+    const p = withRod(river());
+    const t = tab(stored(p));
+    t.caster.action();
+    expect(t.phase()).toBe("idle");
+    expect(t.progress().fishing.casts).toBe(0);
+    expect(t.sounds).toEqual([]);
+  });
+
+  it("reset() (refresh and stop) clears every timer and drops the presentation", () => {
+    const t = tab(stored(angling()));
+    t.caster.action();
+    t.caster.reset();
+    expect(t.phase()).toBe("idle");
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(10_000);
+    expect(t.phase()).toBe("idle");
+    expect(t.sounds).toEqual(["cast"]);
+    t.caster.action();
+    vi.advanceTimersByTime(3000);
+    t.caster.action();
+    t.caster.reset();
+    vi.advanceTimersByTime(10_000);
+    expect(t.phase()).toBe("idle");
+    expect(t.progress().fishing.casts).toBe(2);
+  });
+});
+
+describe("casting: taps (step 07)", () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000); });
+  afterEach(() => vi.useRealTimers());
+
+  it("two taps on 投げる within 400 ms cast once", () => {
+    const t = tab(stored(angling()));
+    const button = { disabled: false };
+    t.caster.action(button);
+    expect(button.disabled).toBe(true); // disabled synchronously, before anything else runs
+    vi.advanceTimersByTime(100);
+    t.caster.action({ disabled: false });
+    expect(t.progress().fishing.casts).toBe(1);
+    expect(baitCount(t.progress())).toBe(2);
+    expect(t.sounds).toEqual(["cast"]);
+  });
+
+  it("a tap on 投げる then another in the same slot within 1.5 s does not reel", () => {
+    const t = tab(stored(angling()));
+    t.caster.action();
+    let at = 0;
+    for (const ms of [100, 400, 999, 1499]) {
+      vi.advanceTimersByTime(ms - at);
+      at = ms;
+      t.caster.action();
+      expect(t.phase()).toBe("waiting");
+    }
+    expect(t.progress().fishing.casts).toBe(1);
+  });
+
+  it("the guard is armed when 引く！ appears: a tap right at the bite does not reel", () => {
+    const t = tab(stored(angling()));
+    t.caster.action();
+    vi.advanceTimersByTime(t.caster.state.cast!.result.wait);
+    expect(t.phase()).toBe("bite");
+    t.caster.action();
+    expect(t.phase()).toBe("bite");
+    vi.advanceTimersByTime(399);
+    t.caster.action();
+    expect(t.phase()).toBe("bite");
+    vi.advanceTimersByTime(1);
+    t.caster.action();
+    expect(t.phase()).toBe("reeling");
+  });
+
+  it("two taps on 引く！ reel once", () => {
+    const t = tab(stored(angling()), { reduced: true });
+    t.caster.action();
+    vi.advanceTimersByTime(3000 + 400);
+    t.caster.action();
+    expect(t.phase()).toBe("card");
+    t.caster.action();
+    vi.advanceTimersByTime(100);
+    t.caster.action();
+    expect(t.phase()).toBe("card");
+    expect(t.progress().fishing.casts).toBe(1);
+  });
+
+  it("two taps on 川に かえす release once and do not skip a grant card", () => {
+    const t = tab(stored(oneTier1Short()));
+    t.caster.action();
+    vi.advanceTimersByTime(3000 + 400);
+    t.caster.action();
+    vi.advanceTimersByTime(reelMs + 400);
+    expect(t.caster.state.cast!.result.grants).toEqual(["quest:river-tier1"]);
+    t.caster.release();
+    t.caster.release();
+    t.caster.closeGrant();
+    vi.advanceTimersByTime(100);
+    t.caster.closeGrant();
+    expect(t.sounds.filter((s) => s === "splash")).toHaveLength(1);
+    expect(t.controls()).toContain('id="river-grant"');
+    vi.advanceTimersByTime(300);
+    t.caster.closeGrant();
+    expect(t.phase()).toBe("idle");
+  });
+});
+
+/** A save whose next cast at the tree catches the last tier-1 fish (built from `angler()` and casts at every spot). */
+function oneTier1Short(): Progress {
+  const p = currentSaves.angler();
+  p.wallet.earned += 100;
+  const castOnce = (): void => {
+    if (baitCount(p) === 0) expect(buy(p, "worms", "tackle")).toBe(true);
+    expect(cast(p, day)).not.toBeNull();
+  };
+  const tier1 = fishIds.filter((id) => fish[id].tier === 1);
+  const left = () => tier1.filter((id) => !p.fishing.catches[id]);
+  for (const spot of spots) {
+    chooseSpot(p, spot);
+    while (left().some((id) => fish[id].spot === spot) && left().length > 1) castOnce();
+  }
+  expect(left()).toHaveLength(1);
+  chooseSpot(p, fish[left()[0]].spot);
+  // Cast until the next cast is the one that completes tier 1 (the guarantee brings it within 3 casts).
+  for (;;) {
+    if (baitCount(p) === 0) expect(buy(p, "worms", "tackle")).toBe(true);
+    const probe = structuredClone(p);
+    if (cast(probe, day)!.grants.length > 0) break;
+    castOnce();
+  }
+  if (baitCount(p) < 2) expect(buy(p, "worms", "tackle")).toBe(true);
+  return p;
+}
+
+describe("casting: copy and cards (step 07)", () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000); });
+  afterEach(() => vi.useRealTimers());
+
+  it("riverCopy holds the Appendix A cast lines", () => {
+    expect(plain(riverCopy.cast)).toBe("投げる");
+    expect(plain(riverCopy.waiting)).toBe("……");
+    expect(plain(riverCopy.waitingLive)).toBe("まって いるよ");
+    expect(plain(riverCopy.shadow)).toBe("大きな かげが 見えた……");
+    expect(plain(riverCopy.bite)).toBe("ピクピク！");
+    expect(plain(riverCopy.biteLive)).toBe("ピクピク！ 何か かかったよ。");
+    expect(plain(riverCopy.reel)).toBe("引く！");
+    expect(plain(riverCopy.caught("ayu"))).toBe("アユが つれた！");
+    expect(plain(riverCopy.fresh)).toBe("はじめて つれた！ 川の ずかんに のったよ。");
+    expect(plain(riverCopy.release)).toBe("川に かえす");
+    expect(plain(riverCopy.bye)).toBe("またね。");
+    expect(riverCopy.grantDone).toBe("とじる");
+    for (const html of [riverCopy.shadow, riverCopy.biteLive, riverCopy.reel, riverCopy.fresh, riverCopy.release]) {
+      expect(html).toMatch(/<ruby>/);
+      expect(html.match(/<rt(?![^>]*aria-hidden="true")/g)).toBeNull();
+    }
+  });
+
+  it("status and live text per phase; the live region is polite and bare", () => {
+    const seed = seedWhere("reeds", (r) => !r.shadow);
+    const t = tab(stored(angling("reeds", seed)));
+    expect(t.controls()).toMatch(/id="river-live"[^>]*aria-live="polite"/);
+    t.caster.action();
+    expect(t.status()).toBe("……");
+    expect(t.live()).toBe("まって いるよ");
+    vi.advanceTimersByTime(3000);
+    expect(t.status()).toBe("ピクピク！");
+    expect(t.live()).toBe("ピクピク！ 何か かかったよ。");
+    vi.advanceTimersByTime(400);
+    t.caster.action();
+    vi.advanceTimersByTime(reelMs);
+    const name = fish[t.caster.state.cast!.result.fish].name;
+    expect(t.live()).toBe(`${name}が つれた！`);
+    const live = attr(t.controls(), /id="river-live"[^>]*>([\s\S]*?)<\/p>/)!;
+    expect(live).toBe(`${name}が つれた！`);
+    expect(t.controls().match(/<rt(?![^>]*aria-hidden="true")/g)).toBeNull();
+  });
+
+  it("the shadow line shows during the wait only when the cast saw a shadow", () => {
+    const shadowSeed = seedWhere("stone", (r) => r.shadow);
+    const t = tab(stored(angling("stone", shadowSeed)));
+    t.caster.action();
+    expect(t.caster.state.cast!.result.shadow).toBe(true);
+    expect(t.status()).toBe("大きな かげが 見えた……");
+    vi.advanceTimersByTime(3000);
+    expect(t.status()).toBe("ピクピク！");
+
+    const plainSeed = seedWhere("stone", (r) => !r.shadow);
+    const u = tab(stored(angling("stone", plainSeed)));
+    u.caster.action();
+    expect(u.status()).toBe("……");
+    expect(u.controls()).not.toContain("かげ");
+  });
+
+  it("the catch card: picture, catch line, size word with its stamp, spot, first-catch line when new; one button; controls inert", () => {
+    const t = tab(stored(angling("stone")), { reduced: true });
+    t.caster.action();
+    vi.advanceTimersByTime(3400);
+    t.caster.action();
+    const { result } = t.caster.state.cast!;
+    expect(result.fresh).toBe(true);
+    const html = t.controls();
+    const card = /<div[^>]*id="river-card"[\s\S]*$/.exec(html)![0];
+    expect(card).toContain(`src="${fish[result.fish].art}"`);
+    expect(plain(card)).toContain(`${fish[result.fish].name}が つれた！`);
+    expect(card).toContain(sizeWords[result.size]);
+    expect(card).toMatch(new RegExp(`class="river-stamp"[^>]*>${sizeStamps[result.size].replace(/[()]/g, "\\$&")}<`));
+    expect(card).toContain(spotNames.stone);
+    expect(plain(card)).toContain("はじめて つれた！ 川の ずかんに のったよ。");
+    expect(card.match(/<button/g)).toHaveLength(1);
+    expect(card).toMatch(/<button[^>]*id="river-release"[^>]*>[\s\S]*川[\s\S]*に かえす<\/button>/);
+    expect(html).toMatch(/class="river-controls"[^>]*\sinert/);
+    expect(card.match(/<rt(?![^>]*aria-hidden="true")/g)).toBeNull();
+  });
+
+  it("no first-catch line for a species already caught", () => {
+    const p = angling("stone");
+    let r: CastResult | null;
+    // Cast until the next cast at the stone repeats a species.
+    for (;;) {
+      const probe = structuredClone(p);
+      r = cast(probe, day);
+      if (r && !r.fresh) break;
+      expect(cast(p, day)).not.toBeNull();
+      if (baitCount(p) === 0) { p.wallet.earned += 5; expect(buy(p, "worms", "tackle")).toBe(true); }
+    }
+    const t = tab(stored(p), { reduced: true });
+    t.caster.action();
+    vi.advanceTimersByTime(3400);
+    t.caster.action();
+    expect(t.caster.state.cast!.result.fresh).toBe(false);
+    expect(t.controls()).toContain('id="river-card"');
+    expect(t.controls()).not.toContain("はじめて");
+  });
+
+  it("no rarity, countdown or near-miss words anywhere in the cast copy", () => {
+    const all = Object.values(riverCopy).map((v) => (typeof v === "function" ? v("ayu" as never) : v)).join(" ");
+    expect(plain(all)).not.toMatch(/レア|あと\s*\d|おしい|もうすこし|びょう|秒|ざんねん/);
+  });
+});
+
+describe("casting: grant cards (step 07, AC9 view half)", () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000); });
+  afterEach(() => vi.useRealTimers());
+
+  it("the cast completing tier 1 shows the こいのぼり grant card after the catch card; the next cast shows none", () => {
+    const t = tab(stored(oneTier1Short()), { reduced: true });
+    t.caster.action();
+    vi.advanceTimersByTime(3400);
+    t.caster.action();
+    expect(t.controls()).toContain('id="river-card"');
+    expect(t.controls()).not.toContain('id="river-grant"');
+    vi.advanceTimersByTime(400);
+    t.caster.release();
+    expect(t.phase()).toBe("card");
+    const html = t.controls();
+    expect(html).not.toContain('id="river-card"');
+    expect(html).toContain('id="river-grant"');
+    expect(html).toContain(grantCardHtml(grantSpec("quest:river-tier1", t.progress())!));
+    expect(plain(/<button[^>]*id="river-grant-done"[^>]*>[\s\S]*?<\/button>/.exec(html)![0])).toBe("とじる");
+    expect(html).toMatch(/class="river-controls"[^>]*\sinert/);
+    expect(t.live()).toContain("こいのぼり");
+    vi.advanceTimersByTime(400);
+    t.caster.closeGrant();
+    expect(t.phase()).toBe("idle");
+    expect(t.controls()).not.toContain('id="river-grant"');
+
+    vi.advanceTimersByTime(400);
+    t.caster.action();
+    vi.advanceTimersByTime(3400);
+    t.caster.action();
+    expect(t.caster.state.cast!.result.grants).toEqual([]);
+    vi.advanceTimersByTime(400);
+    t.caster.release();
+    expect(t.phase()).toBe("idle");
+    expect(t.controls()).not.toContain('id="river-grant"');
+  });
+});
+
+describe("casting: two tabs and reloads (step 07, AC3, AC11)", () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000); });
+  afterEach(() => vi.useRealTimers());
+
+  it("a stale tab adopts the stored save at 投げる and casts nothing: the worm is spent once", () => {
+    const p = angling();
+    while (baitCount(p) > 1) takeBait(p);
+    const storage = stored(p);
+    const a = tab(storage);
+    const b = tab(storage);
+    a.caster.action();
+    expect(a.phase()).toBe("waiting");
+    b.caster.action();
+    expect(b.calls).toContain("adopt");
+    expect(b.calls).not.toContain("persist");
+    expect(b.phase()).toBe("idle");
+    expect(b.sounds).toEqual([]);
+    expect(b.progress().fishing.casts).toBe(1);
+    expect(baitCount(b.progress())).toBe(0);
+    expect(b.status()).toBe("みみずが ないよ。つり具屋で 買えるよ。");
+    expect(b.action()).toMatch(/\sdisabled/);
+    expect(savedIn(storage).fishing.casts).toBe(1);
+    expect(baitCount(savedIn(storage))).toBe(0);
+  });
+
+  it("when the save adopts another tab's save instead, nothing is shown won and the view redraws from it", () => {
+    const storage = stored(angling("reeds", 7, 1));
+    const b = tab(storage);
+    // Tab A casts twice between B's catch-up and B's save.
+    const catchUp = b.deps.catchUp;
+    b.deps.catchUp = () => {
+      const adopted = catchUp();
+      const a = tab(storage);
+      a.caster.action();
+      vi.advanceTimersByTime(400);
+      a.caster.reset();
+      a.caster.action();
+      a.caster.reset();
+      return adopted;
+    };
+    const caster = createCaster(b.deps, () => {}, { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) });
+    vi.advanceTimersByTime(400);
+    caster.action();
+    expect(b.calls).toContain("adopt");
+    expect(caster.state.cast).toBeNull();
+    expect(caster.state.live).toBe("");
+    expect(b.sounds).toEqual([]);
+    expect(b.progress().fishing.casts).toBe(2);
+    expect(baitCount(b.progress())).toBe(6);
+    expect(plain(attr(riverControlsHtml(b.progress(), caster.state), /id="river-worms"[^>]*>([\s\S]*?)<\/p>/)!)).toBe("みみず 6");
+    expect(riverControlsHtml(b.progress(), caster.state)).not.toContain('id="river-card"');
+  });
+
+  it("when the save fails, nothing is shown won", () => {
+    const p = angling();
+    const storage = memoryStorage({ [key]: JSON.stringify(p) }, { failWrites: true });
+    const t = tab(storage);
+    t.caster.action();
+    expect(t.calls).toContain("persist");
+    expect(t.phase()).toBe("idle");
+    expect(t.sounds).toEqual([]);
+  });
+
+  it("reloading mid-wait opens the river idle: the catch is saved and the worm is not returned (AC3, PD7)", () => {
+    const storage = stored(angling());
+    const t = tab(storage);
+    t.caster.action();
+    const { result } = t.caster.state.cast!;
+    vi.advanceTimersByTime(result.wait - 500);
+    expect(t.phase()).toBe("waiting");
+    const reloaded = tab(storage);
+    expect(reloaded.phase()).toBe("idle");
+    expect(reloaded.progress().fishing.catches[result.fish]?.count).toBe(1);
+    expect(reloaded.progress().fishing.casts).toBe(1);
+    expect(baitCount(reloaded.progress())).toBe(2);
+    expect(reloaded.action()).toContain('data-phase="idle"');
+    expect(reloaded.controls()).not.toContain('id="river-card"');
+    expect(reloaded.status()).toBe("草の 中で つるよ。");
+  });
+});
+
+describe("casting: the scene (step 07)", () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000); });
+  afterEach(() => vi.useRealTimers());
+
+  it("draws the bobber at the cast's spot while waiting (float) and at the bite (dip), the line and fish while reeling", () => {
+    const t = tab(stored(angling("stone")));
+    expect(t.scene()).not.toContain("river-bobber");
+    t.caster.action();
+    expect(t.scene()).toMatch(/class="river-bobber"[^>]*data-spot="stone"[^>]*data-phase="waiting"/);
+    expect(t.scene()).toMatch(/river_bobber__float/);
+    vi.advanceTimersByTime(3000);
+    expect(t.scene()).toMatch(/river_bobber__dip/);
+    vi.advanceTimersByTime(400);
+    t.caster.action();
+    expect(t.scene()).toContain("river-line");
+    expect(t.scene()).toContain(`src="${fish[t.caster.state.cast!.result.fish].art}"`);
+    expect(t.scene()).toMatch(/pup_fish__reel/);
+  });
+
+  it("after release the fish swims off (not drawn as a still frame under reduced motion)", () => {
+    const t = tab(stored(angling("stone")));
+    t.caster.action();
+    vi.advanceTimersByTime(3400);
+    t.caster.action();
+    vi.advanceTimersByTime(reelMs + 400);
+    t.caster.release();
+    expect(t.scene()).toContain("river-swim");
+    expect(t.scene(true)).not.toContain("river-swim");
   });
 });

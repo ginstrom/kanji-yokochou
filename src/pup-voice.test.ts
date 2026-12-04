@@ -49,6 +49,9 @@ function pupLines(): { source: string; line: string }[] {
     ...spots.map((spot) => ({ source: `riverCopy.chosen(${spot})`, line: riverCopy.chosen(spot) })),
     { source: "riverCopy.noRod", line: riverCopy.noRod },
     { source: "riverCopy.noWorms", line: riverCopy.noWorms },
+    // Step 07: the catch line (for a sample name) and the goodbye after 川に かえす.
+    { source: "riverCopy.caught(ayu)", line: riverCopy.caught("ayu") },
+    { source: "riverCopy.bye", line: riverCopy.bye },
   ];
   return [...greeting, ...moveIn, ...river];
 }

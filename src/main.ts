@@ -271,7 +271,7 @@ const riverView = mountRiver(() => document.querySelector<HTMLElement>("#river-s
   changed: () => { neighborhood.refreshNotebook(); maskChrome(); },
   day: () => day,
   reducedMotion: () => matchMedia("(prefers-reduced-motion: reduce)").matches,
-  sound: () => {}, // step 07 plays the cues
+  sound: (cue) => { if (soundEnabled) void speechSound.play(cue); }, // the status and live lines are each cue's text
   openShop: () => { tackle.open(); maskChrome(); },
   openBoard: () => {}, // step 09
   speak: neighborhood.speak,

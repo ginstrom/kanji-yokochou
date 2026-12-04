@@ -118,3 +118,110 @@
   font-size: 0.9rem;
   font-weight: 650;
 }
+
+/* The cast (step 07). The bobber lands on open water in front of each spot: `bobberAt` in river-view.ts, scene px of
+   80 x 104 (stone (11, 46), reeds (47, 40), tree (66, 45)), clear of the rock, the pup and the step 01 creature places. */
+.river-bobber, .river-swim {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.river-bobber[data-spot="stone"], .river-swim[data-spot="stone"] { left: calc(11 / 80 * 100%); top: calc(46 / 104 * 100%); }
+.river-bobber[data-spot="reeds"], .river-swim[data-spot="reeds"] { left: calc(47 / 80 * 100%); top: calc(40 / 104 * 100%); }
+.river-bobber[data-spot="tree"], .river-swim[data-spot="tree"] { left: calc(66 / 80 * 100%); top: calc(45 / 104 * 100%); }
+.river-bobber > img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.river-swim { width: 48px; height: 24px; image-rendering: pixelated; opacity: 0; }
+/* The line from the rod tip to the bobber (an SVG in scene px over the whole scene), and the fish coming up. */
+.river-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.river-line path { fill: none; stroke: #2f2a24; stroke-width: 0.35; stroke-linecap: round; } /* scene px: about 1.5 css px at 390 */
+.river-hooked {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: 48px;
+  height: 24px;
+  transform: translate(-50%, -12px);
+  image-rendering: pixelated;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .river-bobber[data-phase="waiting"] > img { animation: river-float 1400ms ease-in-out infinite; }
+  .river-bobber[data-phase="waiting"]::after {
+    content: "";
+    position: absolute;
+    inset: 55% -6px -6px;
+    border: 2px solid #f2fbff;
+    border-radius: 50%;
+    opacity: 0;
+    animation: river-ripple 1400ms ease-out infinite;
+  }
+  .river-bobber[data-phase="bite"] > img { animation: river-dip 900ms ease-in-out 1; }
+  .river-line path { stroke-dasharray: 1; animation: river-arc 1000ms ease-in-out 1 both; }
+  .river-hooked { animation: river-rise 1000ms ease-out 1 both; }
+  .river-swim { animation: river-swim 1100ms ease-in 1 both; }
+  @keyframes river-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+  @keyframes river-ripple { 0% { transform: scale(0.4); opacity: 0.8; } 100% { transform: scale(1.4); opacity: 0; } }
+  @keyframes river-dip { 0%, 40%, 80% { transform: translateY(0); } 20%, 60% { transform: translateY(5px); } 100% { transform: translateY(3px); } }
+  @keyframes river-arc { 0% { stroke-dashoffset: 1; } 35%, 100% { stroke-dashoffset: 0; } }
+  @keyframes river-rise { 0% { transform: translate(-50%, 14px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(-50%, -12px); opacity: 1; } }
+  @keyframes river-swim {
+    0% { transform: translate(-50%, -50%); opacity: 1; }
+    100% { transform: translate(10%, -30%) scaleX(-1); opacity: 0; }
+  }
+}
+
+/* The controls carry the catch and grant cards over them (not a new screen). */
+.river-panel { position: relative; }
+.river-panel:focus { outline: none; }
+.river-card {
+  position: absolute;
+  inset: auto 0 0 0;
+  min-height: 100%;
+  z-index: 3;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  border: 2px solid #8a6a43;
+  border-radius: 10px;
+  background: #fffaf0;
+  box-shadow: 0 4px 14px #4a2f1a40;
+  text-align: center;
+  word-break: keep-all; /* lines break at the 分かち書き spaces, never inside a word */
+  overflow-wrap: anywhere;
+}
+.river-card p { margin: 0; }
+.river-card-art { width: 96px; height: 48px; image-rendering: pixelated; }
+.river-card-title { font-size: 1.2rem; font-weight: 800; line-height: 1.6; }
+.river-card-size { font-size: 1.05rem; font-weight: 700; line-height: 1.7; }
+.river-stamp {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: 4px;
+  padding: 0 4px;
+  border: 2px solid #a8322a;
+  border-radius: 6px;
+  color: #a8322a;
+  font-weight: 900;
+}
+.river-card-spot { font-size: 0.95rem; line-height: 1.7; }
+.river-card-new { font-size: 0.95rem; font-weight: 700; line-height: 1.7; color: #3f5a25; }
+.river-grant-text { font-size: 0.95rem; line-height: 1.8; }
+.river-grant-text .grant-card { justify-content: center; }
+.river-card-button {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 4px;
+  border: 2px solid #5f7a43;
+  border-radius: 8px;
+  background: #cfe3a8;
+  box-shadow: 0 3px #5f7a4359;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.river-buttons button:disabled { opacity: 0.58; cursor: default; }
