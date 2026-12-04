@@ -230,3 +230,23 @@ Decisions: ヷ (and ヸ ヹ ヺ) stay accepted as valid katakana. ゟ stays acce
 Step 10's script: case 3's 「reading hidden with furigana off」 read `visibility`; it now also accepts `display: none` (a deliberate change). Its other 964 checks passed unchanged.
 
 Commands: `npm test` #1625 (59 files, 1291 tests); `npm run check` #1626; `npm run build` #1623; `npm run content:check` #1629; `.git/orchestrator/onboarding-fixes-qa.mjs` #1627 **338/338** (Pixel 7 Chromium and iPhone 13 WebKit after a passing preflight, 390 and 320, furigana on and off, reduced motion); `onboarding-browser-qa.mjs` #1628 964/968 (the 4 failures are the visibility assertion above), then `CASES=3` #1630 56/56 on both engines. Served with `vite preview --port 4180` from the fixed build; stopped. Evidence: `.git/orchestrator/reports/player-onboarding/fixes/`.
+
+### Follow-up round 2026-12-04 (`main` at `1d23cb3` → `8f5b482`)
+
+Task: the coordinator's brief (no task file), implementing the user's decisions of 2026-12-04 on the simulated-user report `player-onboarding-simuser-1.md`. Baseline: `npm test` #1645 (1321 pass). Red: #1647 (6 failures: `studioBadgeHtml`, `renamedLine` missing; reading prompt, `aria-disabled`, いつか line, header button absent), then copy check #1648 (the new prompt's run 「むの？ ひらがなで」, allow-listed with its reason).
+
+| Decision | Change | Evidence |
+| --- | --- | --- |
+| 1. 【新】 badge | `studioBadgeHtml()` = 【新(しん)】, `aria-hidden`; CSS: a small tag left of the studio art, lifted 10 px above the pin, `font-feature-settings: "halt"` | `notebook-title.test.ts`; follow-up QA case 1: ≤ 48 × 30 px, ≤ 3% of the art, no overlap, reading shown/hidden with furigana, both engines and sizes |
+| 2. Reading prompt | the reading hint is replaced by 「漢字(かんじ)の 名前(なまえ)だね。なんて 読(よ)むの？ ひらがなで 入(い)れてね。」 above the field (`#pup-reading-hint`, still in `aria-describedby`); the block scrolls into view (`block: "nearest"`) without moving focus, only outside composition; 決める is `aria-disabled` (not `disabled`), so a tap reaches `submit()`, which shows 「読み方も 入れてね」 and focuses the reading field. `validateName` and the IME guards are unchanged | `onboarding-view.test.ts`; case 2 (nothing during composition, focus stays in the name field, tap and Enter show the error, commit after the reading) |
+| 3. Rename | 「✎ 名前を 変える」 (`#rename-pup-quick`) under the 手帳 heading, after 閉じる in DOM and tab order; same handler as `#rename-pup` (kept); focus returns to the 手帳 opener as before; a saved rename also shows `#rename-toast` (visual, `aria-hidden`, about 4 s, masked like the chrome) while `#save-status` stays the announcement; `renamedLine()` moved into `onboarding-view.ts` | `notebook-title.test.ts` (header markup), `onboarding-view.test.ts`; case 3 (44 px, accessible name, 閉じる first focus, toast in view and gone after 4 s, やめる shows none) |
+| 4. Move-in | N1 = 「{名前}、いつか 一級(いっきゅう)を めざす。」 | `onboarding-view.test.ts`, `pup-voice.test.ts` green; case 4 |
+| 5. Provisional marks | design §A.6 gains a Status column (approved, 3 provisional rows); appendix B rows approved except row 144 (provisional); B.3 item 17 resolved; §4.1 describes the new behaviour; feature-copy comments in `onboarding-view.ts`, `main.ts`, `quests.ts`, `copy-check.test.ts`, `dialogue.test.ts`, `onboarding-view.test.ts` updated. Curriculum items and other designs' copy comments untouched | `grep` of the design: 4 `provisional` rows |
+
+New provisional strings: the reading prompt, 「✎ 名前を 変える」 (heading button), N1 with いつか, the 【新(しん)】 badge.
+
+Regression scripts: pinned strings updated where the copy changed on purpose (N1 with いつか; 決める checked through `aria-disabled` in `onboarding-browser-qa.mjs` cases 3–4 and `onboarding-fixes-qa.mjs` case 9).
+
+Commands: `npm test` #1750 (59 files, 1325 tests); `npm run check` #1753; `npm run build` #1754 (once, last; updates `dist/` for the phone preview on 4173, which was left running). Browser, against a scratch build of `8f5b482` served by `vite preview --port 4180 --bypass-lock` (stopped): `onboarding-followup-qa.mjs` #1733 **296/296**; `onboarding-browser-qa.mjs` #1706 **968/968**; `onboarding-fixes-qa.mjs` #1727 **338/338**; Pixel 7 Chromium and iPhone 13 WebKit (preflight passed), 390 × 844 and 320 × 568, furigana on and off, reduced motion. Evidence: `.git/orchestrator/reports/player-onboarding/followup/`.
+
+Assumptions: the toast is visual only to avoid a double announcement; a tap on an invalid 決める for any error (not only the reading) now shows that error. Not verifiable here: real IME and on-screen keyboard over the prompt (phone check).
