@@ -2,7 +2,9 @@
 
 ## State
 
-- **Status.** Queued on 2026-12-04, from user notes in `docs/feedback.md`. Not started. It is a feature after `minigame-progression`. Its order against `player-onboarding` is not decided; the default is after `player-onboarding` and after `stroke-guides` (queued 2026-12-04). To start it, run `/orchestrator river-fishing`.
+- **Status.** Phase 2 Design, started 2026-12-04 by the coordinator after `stroke-guides` finished (the default order). Size: large (new shop, new scene, collection, save fields). Work on `main`.
+- **Next action.** Designer (opus), wait id `river-fishing-designer-1`, writes `docs/designs/river-fishing.md` with recommended answers to the open questions; then the user's design gate.
+- **Status thread.** `C0CMCLX2G8G`, ts `"1796358567.872009"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796358567872009
 - **Scope, from the notes.**
   - A fishing shop is a second way to spend どんぐり. It sells a rod and bait (worms), and どんぐり also pay for rod upgrades that unlock rarer and bigger fish.
   - A trip to the nearby river (`docs/vision.md` already names it as a walk) is where the player fishes and sees turtles, crawfish and other creatures.
