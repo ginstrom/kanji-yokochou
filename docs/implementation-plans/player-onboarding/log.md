@@ -24,3 +24,4 @@ Run histories, measurements and review summaries for the [plan](index.md). Newes
 | 2026-12-04 | 08 | Engineer: `dfea779`. Tests 1274 → 1284 (#1552); check #1553, build #1554, content:check #1555; browser QA 376/376 on Chromium and WebKit (#1559). Red copy check #1551 (92 runs). Appendix B: 118 provisional rows, 10 flagged. |
 | 2026-12-04 | 08 | Outcome: done. Engineer opus, reviewer opus; verdict clean in review round 1 (reruns #1560–1564). Doc follow-ups N1–N3 applied; N4 and N5 passed to step 09. |
 | 2026-12-04 | 09 | Engineer: `4c9fce0`. Tests 1284 → 1287 (#1571); check #1572, build #1573, content:check #1574; browser QA 468/468 on Chromium and WebKit (#1575). Red copy check #1566 (61 runs). Appendix B: rows 119–184 (66 provisional), B.3 items 12–19. |
+| 2026-12-04 | 09 | Outcome: done. Engineer opus, reviewer opus; verdict clean in review round 1 (reruns #1576–1581). Doc follow-ups N1–N3 and the 確 flag applied in appendix B (B.3 items 12, 13, 17, 20). |

@@ -111,3 +111,9 @@ Examples of strings outside the rules seen at design time: `index.html` 「み�
 - **Markup**: `index.html` 「今の 修行」 is wrapped in a `<span>` and its trailing full-width space dropped, because `.notebook-level` is a flex row and spread the spaced words apart; the flex gap keeps the spacing to the rank. No CSS changed.
 - **手帳 "3 px icon overflow"** (step 08 note): measured; the icon sits inside the content box. The 3 px is the new-quest dot (`.book-button.has-new::after`, `right: -3px`), which overhangs the corner by design. Not changed; the QA checks that the dot is the only overflow.
 - For step 10: B.3 items 12–19 are for the user's review; the N2 placeholder in `index.html` is still the old kana line (allow-listed, always replaced at runtime).
+
+**Review round 1 (opus): clean** (`.git/orchestrator/reports/09-reviewer-1.md`, reruns #1576–1581). Doc-only follow-ups applied in appendix B; no code changed, so the reruns stand:
+- N1: B.3 item 17 gives the badge measurement (30–33 px, 50–57% of the studio roof at 320/390 px, readable, no overlap) and the two options (kana on one line, or move the badge above the roof); recommendation kana.
+- N2: row 140 and B.3 item 12 mark the 色 gloss as not rendered today, and note that its ruby would give away the paint answers' readings if it is ever shown.
+- N3: B.3 item 13 names 「町の 行き先」 as the reviewer's recommended alternative.
+- Added B.3 item 20: row 171 uses 確 (5th grade); first-grade books write たしかめよう.

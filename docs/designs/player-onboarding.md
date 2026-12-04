@@ -668,7 +668,7 @@ Kept on purpose (not rows): the static N1/N2 placeholders in `index.html` (repla
 | 137 | `src/reading.ts` | gloss 白 (しろ) | ゆきの いろ。 | 雪(ゆき)の 色(いろ)。 | K | provisional |
 | 138 | `src/reading.ts` | gloss 赤 (あか) | いちごの いろ。 | いちごの 色(いろ)。 | K | provisional |
 | 139 | `src/reading.ts` | gloss 青 (あお) | はれた そらの いろ。 | 晴(は)れた 空(そら)の 色(いろ)。 | K | provisional |
-| 140 | `src/reading.ts` | gloss 色 (いろ) | あかや あお、しろなどの こと。 | 赤(あか)や 青(あお)、白(しろ)などの こと。 | K ⚑ | provisional |
+| 140 | `src/reading.ts` | gloss 色 (いろ) (not rendered today) | あかや あお、しろなどの こと。 | 赤(あか)や 青(あお)、白(しろ)などの こと。 | K ⚑ | provisional |
 | 141 | `src/neighborhood.ts` | map pin, garden | むぎの畑(はたけ) | むぎの 畑(はたけ) | W | provisional |
 | 142 | `src/neighborhood.ts` | map pin, paint stall | ペンキの屋台(やたい) | ペンキの 屋台(やたい) | W | provisional |
 | 143 | `src/neighborhood.ts` | map pin, pond | 池(いけ)のほとり | 池(いけ)の ほとり | W | provisional |
@@ -699,7 +699,7 @@ Kept on purpose (not rows): the static N1/N2 placeholders in `index.html` (repla
 | 168 | `src/toy-view.ts` | `memoriesTitle` (not rendered; matches index.html) | おもちゃの おもいで | おもちゃの 思(おも)い出(で) | K | provisional |
 | 169 | `src/catalog.ts` | grant line `story:first-packets` (not rendered today) | 「もう 一つの 袋は ポケットに 入れたよ。」 (bare kanji) | 「もう 一(ひと)つの 袋(ふくろ)は ポケットに 入(い)れたよ。」 | K | provisional |
 | 170 | `src/plot-board.ts` | decoration picker (aria-label, bare kanji) | 飾る ものを えらぶ | 飾る ものを 選ぶ | K, R13 | provisional |
-| 171 | `src/garden-view.ts` | puddle line | あっ、みずたまり！ メモの おやすみを たしかめよう。 | あっ、水(みず)たまり！ メモの お休(やす)みを 確(たし)かめよう。 | K | provisional |
+| 171 | `src/garden-view.ts` | puddle line | あっ、みずたまり！ メモの おやすみを たしかめよう。 | あっ、水(みず)たまり！ メモの お休(やす)みを 確(たし)かめよう。 | K ⚑ | provisional |
 | 172 | `src/garden-view.ts` | garden title (also the move-in button 「…へ」) | むぎの畑(はたけ) | むぎの 畑(はたけ) | W | provisional |
 | 173 | `src/garden-view.ts` | first garden title | 初(はじ)めての畑(はたけ) | 初(はじ)めての 畑(はたけ) | W | provisional |
 | 174 | `src/garden-view.ts` | opening line, planted | {花}の たねを うえたよ。むぎが にっこり。 | {花}の 種(たね)を 植(う)えたよ。むぎが にっこり。 | K | provisional |
@@ -728,11 +728,12 @@ Kept on purpose (not rows): the static N1/N2 placeholders in `index.html` (repla
 10. **Out-of-scope lines that now differ in script**: `curriculum-items.ts` 「せんせいの しゅくだい」 (result line, learning-adjacent) versus 「先生(せんせい)の 宿題(しゅくだい)」 here; `resultLines.studioFirstVisit` in `curriculum-items.ts` duplicates the painter's first line in kana but is not rendered anywhere.
 11. **Particles and endings set apart by a space**: 「おためしを はじめから に したよ。」 and 「8問(もん) だよ」 put a space before に and だよ, where lower-grade textbooks keep them attached (「はじめからに したよ」, 「8問だよ」). The trial-reset line copies the spacing of the §A.6 reset line 「前(まえ)の 記録(きろく)は 使(つか)えないので、はじめから に したよ。」. The review can join both, and §A.6 with them.
 
-12. **Glosses keep the glossed word in kana** (`reading.ts`): the 土 gloss says 「種(たね)は つちの 中(なか)で 育(そだ)つよ」, so the line does not define 土 with 土. The 色 gloss now shows 赤(あか)・青(あお)・白(しろ) in kanji; the note already shows them with ruby, so it gives nothing away, but kana is the alternative. 「ふってくる」 stays kana (降 is a 6th-grade kanji).
-13. **Map nav `aria-label` 「町で 行く ところ」**: 「町の 行く ところ」 would follow the old line word for word but reads oddly; 「町の 行き先」 is another option. Screen readers only.
+12. **Glosses keep the glossed word in kana** (`reading.ts`): the 土 gloss says 「種(たね)は つちの 中(なか)で 育(そだ)つよ」, so the line does not define 土 with 土. The 色 gloss (row 140) now shows 赤(あか)・青(あお)・白(しろ) in kanji. It is **not rendered today** (no note has a 色 hint word), but if it is ever shown, its ruby would give away the readings of the paint order's colour answers; kana 「あかや あお、しろなどの こと。」 is then the safer form. 「ふってくる」 stays kana (降 is a 6th-grade kanji).
+13. **Map nav `aria-label` 「町で 行く ところ」**: 「町の 行く ところ」 would follow the old line word for word but reads oddly; 「町の 行き先」 is another option and the reviewer's recommended alternative. Screen readers only.
 14. **Teacher's letter**: 筆(ふで) and ご近所(きんじょ) are now kanji with ruby (3rd-grade kanji); 「ふでを もって おいで。まずは ごきんじょに ごあいさつ。」 in kana is the alternative if the letter should read as a child's-level note.
 15. **「ほんとの 雨(あめ)」** keeps ほんと in kana (colloquial 本当); 先生 now carries the speaker label, as in the grant lines.
 16. **大根(だいこん)** (keepsake name) now matches the catalog's seed name; だいこん in kana is the alternative.
-17. **The studio pin badge 「新(あたら)しい」** grows by one ruby line with furigana on and covers more of the studio roof on the map; readable at 320 px. Kana 「あたらしい」 is the alternative if the art matters more.
+17. **The studio pin badge 「新(あたら)しい」** grows by one ruby line with furigana on: measured at 30–33 px tall, it covers 50–57% of the studio roof at 320 and 390 px. It stays readable and overlaps no other pin or label. Options: (a) kana 「あたらしい」 on one line, as before; (b) keep 新(あたら)しい and move the badge above the roof. Recommendation: (a) kana.
 18. **No kanji above the elementary list is new in this step.** 袋 (bag title, packets line) was already listed in item 7.
 19. **Script left mixed on purpose**: the toy bag's 「なにが 出(で)るかな？」 (kana なに) versus the greeting's 何(なに); 「とばす」 stays in kana. These are carried step 23b lines (B.0) and were not rewritten beyond the rows above.
+20. **Row 171 「確(たし)かめよう」** uses 確, a 5th-grade kanji (with ruby, as in rows 28 and 109). First-grade books write 「たしかめよう」 in kana, which is the alternative.
