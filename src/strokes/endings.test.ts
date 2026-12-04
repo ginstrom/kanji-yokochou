@@ -1,12 +1,13 @@
 import source from "./endings.ts?raw";
+import log from "../../docs/implementation-plans/stroke-guides/log.md?raw";
 import { describe, expect, it } from "vitest";
 import { kanji10 } from "../curriculum";
 import { endingReviewList, strokeEnding } from "./endings";
 import { guideFor, guidedKanji } from "./index";
 
 const tome = [..."㇐㇑㇔㇕㇄㇗㇛㇜㇅"];
-const hane = [..."㇚㇟㇁㇆㇈㇖㇙㇀㇉"];
-const harai = [..."㇒㇓㇏㇇㇋㇌"];
+const hane = [..."㇚㇟㇁㇆㇈㇖㇙㇀㇉㇌"];
+const harai = [..."㇒㇓㇏㇇㇋"];
 
 const types = () =>
   guidedKanji().flatMap((kanji) => guideFor(kanji)!.types.map((type, stroke) => ({ kanji, stroke, type })));
@@ -69,6 +70,27 @@ describe("endingReviewList", () => {
 
   it("lists 七's bend (KanjiVG ㇄) with the proposed tome", () => {
     expect(listed("七", 1)).toEqual({ kanji: "七", stroke: 1, type: "㇄", ending: "tome" });
+  });
+});
+
+describe("the review table in the plan's log.md", () => {
+  const section = log.split(/^## /m).find((part) => part.startsWith("Step 07")) ?? "";
+  const rows = section
+    .split("\n")
+    .map((line) => line.split("|").map((cell) => cell.trim()))
+    .filter((cells) => /^\d+画目$/.test(cells[2] ?? ""));
+  const key = (kanji: string, stroke: number, type: string, ending: string | null) => `${kanji}${stroke} ${type} ${ending}`;
+  const jp = { tome: "とめ", hane: "はね", harai: "はらい" } as const;
+
+  it("has one row for every entry of endingReviewList, no more and no fewer", () => {
+    const expected = endingReviewList().map((e) => key(e.kanji, e.stroke + 1, e.type, e.ending && jp[e.ending]));
+    const actual = rows.map((c) => key(c[1], Number.parseInt(c[2], 10), c[4], c[5]));
+    expect(rows).toHaveLength(endingReviewList().length);
+    expect([...actual].sort()).toEqual([...expected].sort());
+  });
+
+  it("explains each row: which stroke, what school teaches, why it is doubtful", () => {
+    for (const c of rows) for (const i of [3, 6, 7]) expect(c[i], `${c[1]} ${c[2]} col ${i}`).toBeTruthy();
   });
 });
 

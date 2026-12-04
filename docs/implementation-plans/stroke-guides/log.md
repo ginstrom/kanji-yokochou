@@ -119,36 +119,81 @@ Mapping by the first character of `kvg:type` (Unicode CJK Strokes names checked;
 | Ending | Characters |
 | --- | --- |
 | とめ | ㇐ ㇑ ㇔ ㇕ ㇄ ㇗ ㇛ ㇜ ㇅ |
-| はね | ㇚ ㇟ ㇁ ㇆ ㇈ ㇖ ㇙ ㇀ ㇉ |
-| はらい | ㇒ ㇓ ㇏ ㇇ ㇋ ㇌ |
+| はね | ㇚ ㇟ ㇁ ㇆ ㇈ ㇖ ㇙ ㇀ ㇉ ㇌ |
+| はらい | ㇒ ㇓ ㇏ ㇇ ㇋ |
 
-KanjiVG types follow general CJK stroke shapes, and Japanese school convention may end some of these strokes differently. The user decides each stroke below before Part C checks endings. `七`'s bend is KanjiVG type ㇄ (not ㇟ as the plan's example said); it is proposed as とめ, but school writing gives it a はね, so ㇄ was added to the review set. Strokes are 1-based.
+KanjiVG types follow general CJK stroke shapes, and Japanese school convention may end some of these strokes differently. The user decides each stroke below before Part C checks endings. Strokes are 1-based. `七`'s bend is KanjiVG type ㇄ (not ㇟ as the plan's example said); it was added to the review set because school writing gives it a はね. ㇌ (HPWG) was first listed as はらい; its Unicode name ends in a hook (gou), so it is はね (no guide uses it).
 
-| kanji | stroke | type | proposed ending |
-| --- | --- | --- | --- |
-| 学 | 7画目 | ㇁ | はね |
-| 気 | 6画目 | ㇔/㇒ | とめ |
-| 空 | 5画目 | ㇟a/㇏ | はね |
-| 見 | 7画目 | ㇟ | はね |
-| 校 | 4画目 | ㇔/㇏ | とめ |
-| 山 | 2画目 | ㇄a | とめ |
-| 子 | 2画目 | ㇁ | はね |
-| 四 | 4画目 | ㇟a | はね |
-| 糸 | 1画目 | ㇜ | とめ |
-| 糸 | 2画目 | ㇜ | とめ |
-| 字 | 5画目 | ㇁ | はね |
-| 耳 | 5画目 | ㇀ | はね |
-| 七 | 2画目 | ㇄ | とめ |
-| 手 | 4画目 | ㇁ | はね |
-| 出 | 2画目 | ㇄a | とめ |
-| 出 | 4画目 | ㇄a | とめ |
-| 女 | 1画目 | ㇛ | とめ |
-| 森 | 8画目 | ㇔/㇏ | とめ |
-| 先 | 6画目 | ㇟ | はね |
-| 村 | 4画目 | ㇔/㇏ | とめ |
-| 虫 | 5画目 | ㇀ | はね |
-| 林 | 4画目 | ㇔/㇏ | とめ |
-| 六 | 4画目 | ㇔/㇏ | とめ |
+
+### Review table: decide each row
+
+Read each group, then accept the proposal or name the ending you want. Rows marked High are the ones that need a real decision. The table is checked by a test against `endingReviewList()`, so it cannot drift.
+
+#### A. Vertical hooks (㇁): 子 学 字 手
+
+School writes a はね at the bottom of these, and the proposal agrees. You are mostly confirming.
+
+| Kanji | Stroke | Which stroke | KanjiVG type | Proposed | What school (書写) usually teaches | Why it is doubtful |
+| --- | --- | --- | --- | --- | --- | --- |
+| 子 | 2画目 | the tall middle stroke; the bottom hooks left | ㇁ | はね | はね | Low. Only because KanjiVG's hook shape is a general convention. |
+| 学 | 7画目 | the 子 at the bottom: its tall stroke that hooks left | ㇁ | はね | はね | Low. Same as 子. |
+| 字 | 5画目 | the 子 at the bottom: its tall stroke that hooks left | ㇁ | はね | はね | Low. Same as 子. |
+| 手 | 4画目 | the long vertical stroke at the bottom (hooks left) | ㇁ | はね | はね | Low. Same as 子. |
+
+#### B. Bottom hooks of 乚 and 儿 (㇟): 花 見 先 四
+
+The last stroke of the 乚 or 儿 part curves up and ends in a はね in school writing. The proposal agrees.
+
+| Kanji | Stroke | Which stroke | KanjiVG type | Proposed | What school (書写) usually teaches | Why it is doubtful |
+| --- | --- | --- | --- | --- | --- | --- |
+| 花 | 7画目 | the last stroke: the bottom hook of the 匕 on the right of 化 | ㇟ | はね | はね | Low. Confirm. |
+| 見 | 7画目 | the last stroke: the bottom hook of 儿 (the legs) under 目 | ㇟ | はね | はね | Low. Confirm. |
+| 先 | 6画目 | the last stroke: the bottom hook of 儿 (the legs) | ㇟ | はね | はね | Low. Confirm. |
+| 四 | 4画目 | inside the box: the right-hand leg of 儿 that hooks up | ㇟a | はね | はね | Low. The "a" is only a KanjiVG variant mark. |
+
+#### C. Rising strokes (㇀): 耳 虫
+
+These end with an upward flick (はね上げ, written to the right and up). The proposal はね agrees.
+
+| Kanji | Stroke | Which stroke | KanjiVG type | Proposed | What school (書写) usually teaches | Why it is doubtful |
+| --- | --- | --- | --- | --- | --- | --- |
+| 耳 | 5画目 | the long stroke at the bottom left that flicks up to the right | ㇀ | はね | はね (はね上げ) | Low. It is a flick, not a stop. Confirm. |
+| 虫 | 5画目 | the bottom stroke that curves right and flicks up | ㇀ | はね | はね (はね上げ) | Low. Same as 耳. |
+
+#### D. Bends that stop (㇄ and ㇄a): 七 is the one to change
+
+In 山 and 出 the corner is a real stop and the proposal とめ is right. 七 is different: KanjiVG draws no hook, but school writes a はね at the end.
+
+| Kanji | Stroke | Which stroke | KanjiVG type | Proposed | What school (書写) usually teaches | Why it is doubtful |
+| --- | --- | --- | --- | --- | --- | --- |
+| 七 | 2画目 | the second stroke: it goes down, bends right and ends | ㇄ | とめ | probably はね | High. KanjiVG has no hook here, but in school 七 this stroke ends with a はね. Proposed とめ is probably wrong; consider はね. |
+| 山 | 2画目 | the bottom stroke: down, then right along the base | ㇄a | とめ | とめ | Low. A real stop; accept. |
+| 出 | 2画目 | the upper 山's bottom stroke: down, then right | ㇄a | とめ | とめ | Low. A real stop; accept. |
+| 出 | 4画目 | the lower 山's bottom stroke: down, then right | ㇄a | とめ | とめ | Low. A real stop; accept. |
+
+#### E. Bends that finish short (㇛ and ㇜): 女 糸
+
+The bend ends as a stop or a short sweep; books differ. The proposal とめ is a reasonable default.
+
+| Kanji | Stroke | Which stroke | KanjiVG type | Proposed | What school (書写) usually teaches | Why it is doubtful |
+| --- | --- | --- | --- | --- | --- | --- |
+| 女 | 1画目 | the first stroke: the slanted bend at the top left | ㇛ | とめ | とめ or a short はらい | Medium. Books differ on how the end is finished. |
+| 糸 | 1画目 | the upper bend of the 幺 at the top (the first one) | ㇜ | とめ | とめ or a short はらい | Medium. The bend ends in a point that can look like a short sweep. |
+| 糸 | 2画目 | the second bend of the 幺 | ㇜ | とめ | とめ or a short はらい | Medium. Same as the first. |
+
+#### F. Short dots and sweeps where KanjiVG is unsure (㇔/㇏, ㇔/㇒, ㇟a/㇏)
+
+KanjiVG gives two possible shapes for these strokes. 校 村 林 森 are easy: the 4th stroke of the 木 on the left is a 点 (とめ), so the proposal is right. 六 is usually taught as a 点 too. 気 and 空 are real questions.
+
+| Kanji | Stroke | Which stroke | KanjiVG type | Proposed | What school (書写) usually teaches | Why it is doubtful |
+| --- | --- | --- | --- | --- | --- | --- |
+| 校 | 4画目 | the 4th stroke of the 木 on the left: its right-hand 点 | ㇔/㇏ | とめ | とめ (it is a 点) | Low. A 点 on the left side, so とめ is right. |
+| 村 | 4画目 | the 4th stroke of the 木 on the left: its right-hand 点 | ㇔/㇏ | とめ | とめ (it is a 点) | Low. Same as 校. |
+| 林 | 4画目 | the 4th stroke of the left 木: its right-hand 点 | ㇔/㇏ | とめ | とめ (it is a 点) | Low. Same as 校. |
+| 森 | 8画目 | the 4th stroke of the bottom-left 木: its right-hand 点 | ㇔/㇏ | とめ | とめ (it is a 点) | Low. Same as 校. |
+| 六 | 4画目 | the right-hand stroke of the 八 under the top lid | ㇔/㇏ | とめ | とめ (usually taught as a 点) | Medium. Could be written as a short sweep. |
+| 気 | 6画目 | the short second stroke of the メ inside, lower right | ㇔/㇒ | とめ | a short はらい in many textbooks | High. A short dot or a short sweep; decide which you teach. |
+| 空 | 5画目 | the right-hand stroke of the 八 inside 穴, under the lid | ㇟a/㇏ | はね | unsure: a short はね, or a sweep | High. KanjiVG cannot decide between a hook and a sweep. Check the textbook. |
 
 Counts: 400 strokes in the 80 guides; 376 decided by type alone; 24 on the review list (by type: ㇟ 3, ㇟a 1, ㇟a/㇏ 1, ㇁ 4, ㇀ 2, ㇛ 1, ㇜ 2, ㇄ 1, ㇄a 3, ㇔/㇏ 5, ㇔/㇒ 1). No stroke has an unknown type (none is `—`).
 - Step 07: done (code `afc08da`); engineer sonnet.

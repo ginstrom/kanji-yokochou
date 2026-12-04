@@ -2,7 +2,7 @@ import { kanji10, type Kanji10 } from "../curriculum";
 import { guideFor } from "./index";
 
 // とめ・はね・はらい by the first character of a KanjiVG kvg:type (a CJK stroke shape, U+31C0–U+31EF). Gou (G) = はね,
-// a final pie (P) or na (N) = はらい, otherwise とめ. The shape names follow general CJK convention; Japanese school
+// a final pie (P) or na (N) = はらい (㇌ HPWG ends in a hook, so it is はね), otherwise とめ. The shape names follow general CJK convention; Japanese school
 // handwriting sometimes ends a stroke differently (七's bend is written with a はね, 糸's bends are stops or short
 // sweeps). The types where that can happen are on `reviewTypes`, and `endingReviewList()` hands them to the user to decide
 // (plan PD9). Per-stroke corrections wait for the Part C design.
@@ -10,8 +10,8 @@ export type StrokeEnding = "tome" | "hane" | "harai";
 
 const endings: Record<StrokeEnding, Set<string>> = {
   tome: new Set([..."㇐㇑㇔㇕㇄㇗㇛㇜㇅"]),
-  hane: new Set([..."㇚㇟㇁㇆㇈㇖㇙㇀㇉"]),
-  harai: new Set([..."㇒㇓㇏㇇㇋㇌"]),
+  hane: new Set([..."㇚㇟㇁㇆㇈㇖㇙㇀㇉㇌"]),
+  harai: new Set([..."㇒㇓㇏㇇㇋"]),
 };
 // ㇟ ㇀ ㇛ ㇜ ㇁ are the planned set; ㇄ is added because 七's ㇄ is a stop here but a はね in school writing.
 const reviewTypes = new Set([..."㇟㇀㇛㇜㇁㇄"]);
