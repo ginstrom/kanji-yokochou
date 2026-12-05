@@ -221,14 +221,16 @@ const gardenView = mountGarden(actions, {
 });
 // むぎの 納屋 (step 21). Before a purchase the shop catches up with storage: two tabs that each bought one item of equal
 // price have equal `spent`, which `saveUnlessBehind` cannot order, so a stale tab adopts the stored save first.
+// The tackle shop (below) and the river catch up the same way.
+const catchUpFromStorage = (): boolean => {
+  const newer = storedAhead(localStorage, progressKey, progress, day);
+  if (!newer) return false;
+  adoptStored(newer);
+  return true;
+};
 const shop = mountShop(document.querySelector<HTMLDialogElement>("#shop")!, {
   current: () => progress,
-  catchUp: () => {
-    const newer = storedAhead(localStorage, progressKey, progress, day);
-    if (!newer) return false;
-    adoptStored(newer);
-    return true;
-  },
+  catchUp: catchUpFromStorage,
   persist: () => persist(),
   changed: () => {
     if (progress.place === "garden" && !progress.mapOpen) gardenView.refresh();
@@ -236,18 +238,12 @@ const shop = mountShop(document.querySelector<HTMLDialogElement>("#shop")!, {
   },
   // The shop button, or, once an adopted save left the garden, the heading that page shows (never <body>).
   // The garden's button stays in #actions while the desk covers it, so only a visible candidate counts.
-  opener: () => document.querySelector<HTMLElement>("#actions [data-shop]")?.getClientRects().length ? document.querySelector<HTMLElement>("#actions [data-shop]") : visibleHeading(),
+  opener: () => visibleOr("#actions [data-shop]"),
   available: () => shopAvailable(progress),
   day: () => day,
 });
 // つり具屋 (river fishing step 06): the same sheet as the shed, opened from the river's hut. It catches up with storage
 // before a purchase, as the shed does, and closes when an adopted save leaves the river (`tackleAvailable`).
-const catchUpFromStorage = (): boolean => {
-  const newer = storedAhead(localStorage, progressKey, progress, day);
-  if (!newer) return false;
-  adoptStored(newer);
-  return true;
-};
 const tackle = mountShop(document.querySelector<HTMLDialogElement>("#tackle")!, {
   current: () => progress,
   catchUp: catchUpFromStorage,
@@ -257,7 +253,7 @@ const tackle = mountShop(document.querySelector<HTMLDialogElement>("#tackle")!, 
     maskChrome();
   },
   // The hut's button in the controls, or the heading the page now shows.
-  opener: () => document.querySelector<HTMLElement>("#river-shop")?.getClientRects().length ? document.querySelector<HTMLElement>("#river-shop") : visibleHeading(),
+  opener: () => visibleOr("#river-shop"),
   available: () => tackleAvailable(progress),
   day: () => day,
 }, tackleShop);
@@ -285,16 +281,18 @@ const zukan = mountZukan(document.querySelector<HTMLDialogElement>("#zukan")!, {
   day: () => day,
   playable: shujiPlayable, // the 字の 壁's predicate (`shuji.mount`): an unserved kanji is locked and says 準備中
   open: (kanji) => { zukan.close(); notebook.close(); follow({ brush: { focus: kanji } }); },
-  opener: () => {
-    const button = document.querySelector<HTMLElement>(zukanOpener);
-    return button?.getClientRects().length ? button : visibleHeading();
-  },
+  opener: () => visibleOr(zukanOpener),
 });
 document.querySelector("#open-zukan")!.addEventListener("click", () => {
   zukanOpener = "#open-zukan";
   zukan.open();
   maskChrome();
 });
+/** The element for `selector` if it is shown, else the heading the page now shows. */
+function visibleOr(selector: string): HTMLElement | null {
+  const element = document.querySelector<HTMLElement>(selector);
+  return element?.getClientRects().length ? element : visibleHeading();
+}
 /** The heading the page now shows (never <body>), for focus after another tab's save replaced the page. */
 function visibleHeading(): HTMLElement | null {
   return ["#card-heading", "#brush-title", "#trial-title", "#errand-title", "#map-title", "#onboarding-title", "#title"]
