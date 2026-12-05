@@ -797,12 +797,6 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     toolButton("seed")?.focus({ preventScroll: true });
   }
 
-  /**
-   * A cell tap (natural-play §5.3). In move or placement mode it puts the plant or decoration down. With no tool on a
-   * cell with nothing to pick it selects (unguarded: nothing is saved) and, where a tool would act, points at that tool,
-   * or gives H20b on the undelivered opening plant (D9).
-   * Anything else can act, so it waits out the tap guard.
-   */
   /** D12: after a tap wrote the status line, an off-screen line scrolls into view. */
   function revealStatus(): void {
     const status = actions.querySelector<HTMLElement>("#board-status");
@@ -811,11 +805,18 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     if (options) status.scrollIntoView(options);
   }
 
+  /**
+   * A cell tap (natural-play §5.3). In move or placement mode it puts the plant or decoration down. With no tool on a
+   * cell with nothing to pick it selects (unguarded: nothing is saved) and, where a tool would act, points at that tool,
+   * or gives H20b on the undelivered opening plant (D9).
+   * Anything else can act, so it waits out the tap guard.
+   */
   function tapCell(index: number): void {
     tapCellOnly(index);
     revealStatus();
   }
 
+  /** The tap itself, without scrolling the status line into view. */
   function tapCellOnly(index: number): void {
     if (moving !== null || placing !== null) {
       select(index);
