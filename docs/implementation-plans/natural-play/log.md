@@ -25,3 +25,4 @@ Run histories, measurements and review summaries for the [plan](index.md). Newes
 | 2026-12-05 | 08 | Engineer (`6bc5e99`): first rank-up note. Red #2315 (11 failed). Browser QA 176/176 (Chromium and WebKit, 390x844 and 320x568, furigana on/off, reduced motion on/off). Final runs in the step report. |
 | 2026-12-05 | 08 | Outcome: done. Engineer sonnet, reviewer sonnet; verdict clean; 1 review round (nit: R1 wrapped leaving 「プ！」 alone at 320 px; fixed with `word-break: keep-all`). |
 | 2026-12-05 | 09 | Engineer: attention keys and 手帳 intro copy. Red #2327 (11 failed); pre-commit `npm test` #2329 1838 passed, `check` #2330, `content:check` #2331. No browser check. |
+| 2026-12-05 | 09 | Outcome: done. Engineer sonnet, reviewer sonnet; verdict clean; 1 review round (nit: homework key guards a missing errand). Commits `96e0ed1` and the review commit. |

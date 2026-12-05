@@ -296,7 +296,7 @@ function attentionKey(p: Progress, day: number, id: QuestId): string {
     case "memo": return `memo@${day}`;
     case "garden": return `garden@${day}:${thirstyPlots(p, day) > 0 ? "water" : "ripe"}`;
     case "trial": return `trial:${p.trials[trialId]?.runs ?? 0}`;
-    case "homework": return `homework@${p.errand?.createdOn}`;
+    case "homework": return p.errand ? `homework@${p.errand.createdOn}` : id; // `new` only with an open errand
     case "river": return `river:${riverQuestState(p)}`;
     default: return id;
   }
