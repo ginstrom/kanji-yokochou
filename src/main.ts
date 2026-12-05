@@ -401,7 +401,7 @@ function activeScene(): SceneId | null {
     case "garden": {
       const { garden } = progress;
       const plot = openingPlot(garden)?.stage;
-      if (garden.opening === "planting" && (plot === "seeded" || plot === "covered")) return "plant";
+      if (garden.opening === "planting" && plot === "covered") return "plant";
       return garden.opening === "sprout" ? "sprout" : null;
     }
     case "park":

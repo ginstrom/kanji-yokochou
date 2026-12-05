@@ -340,7 +340,6 @@ h2 {
 .cell[aria-disabled="true"] .cell-tile { filter: grayscale(0.55) brightness(1.12); opacity: 0.7; }
 .cell[data-watered] .cell-tile { filter: brightness(0.72) saturate(1.15); }
 /* The soil swipe needs horizontal drags; vertical drags still scroll the page. */
-.cell[aria-pressed="true"][data-stage="seeded"] { touch-action: pan-y; }
 
 .cell[data-wet]::after {
   position: absolute;

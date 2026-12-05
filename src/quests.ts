@@ -142,7 +142,7 @@ function plant(p: Progress): Rule {
   if (opening === "choose") return { state: "new" };
   if (opening !== "planting") return { state: "done" };
   const stage = openingPlot(p.garden)?.stage;
-  return { state: "doing", status: stage === "seeded" || stage === "covered" ? undefined : plantDig };
+  return { state: "doing", status: stage === "covered" ? undefined : plantDig };
 }
 
 function sprout(p: Progress, day: number): Rule {

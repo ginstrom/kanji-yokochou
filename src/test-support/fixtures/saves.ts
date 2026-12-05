@@ -69,7 +69,6 @@ function garden(opening: Opening): Progress {
   must(act(p, openingCell, "dig", startDay) === "dug", "dig");
   must(act(p, openingCell, "sow", startDay) === "sown", "sow");
   if (opening === "planting") return p;
-  must(act(p, openingCell, "cover", startDay) === "covered", "cover");
   must(act(p, openingCell, "water", startDay) === "plantedOpening", "water");
   finishScene(p, "plant", startDay);
   if (opening === "planted") return p;
@@ -125,8 +124,8 @@ function openErrand(): Progress {
 }
 
 /**
- * A delivered garden with grants, どんぐり earned and spent, a memory, srs cards, a harvest and a second (covered) sowing, the trowel
- * and a placed lantern.
+ * A delivered garden with grants, どんぐり earned and spent, a memory, srs cards, a harvest and a second (covered) sowing, a placed lantern
+ * (no tool: the first harvest gives a 大根 packet since natural-play D3).
  */
 function rich(): Progress {
   const p = garden("delivered");
@@ -145,9 +144,7 @@ function rich(): Progress {
   must(act(p, openingCell, "harvest", day) === "harvested", "harvest");
   must(grant(p, "quest:first-harvest", day) !== null, "quest:first-harvest");
   must(act(p, 0, "dig", day) === "dug" && act(p, 0, "sow", day, "komatsuna") === "sown", "the second sowing");
-  // Covered, as sowing leaves it once the cover step is gone (natural-play step 02): `readSave` repairs a stored `seeded`
-  // plot (D5), so a `seeded` plot here would not read back unchanged.
-  must(act(p, 0, "cover", day) === "covered", "covering the second sowing");
+  // Sowing covers the seed (natural-play R3), so this plot is `covered`.
   must(buy(p, "lantern"), "buying the lantern");
   must(place(p, "lantern", { front: "door" }), "placing the lantern");
   const toy = pickGrab(p, day);
@@ -186,7 +183,6 @@ function storedSeeded(): Progress {
   const day = startDay + 2;
   must(act(p, 0, "dig", day) === "dug", "digging cell 0");
   must(act(p, 1, "dig", day) === "dug" && act(p, 1, "sow", day, "flower") === "sown", "sowing cell 1");
-  act(p, 1, "cover", day); // Covers it while the cover step exists; a no-op once sowing covers (step 02).
   must(p.garden.plots.find((plot) => plot.cell === 1)?.stage === "covered", "covering cell 1");
   must(act(p, 2, "dig", day) === "dug" && act(p, 2, "sow", day, "komatsuna") === "sown", "sowing cell 2");
   p.garden = {

@@ -281,11 +281,12 @@ describe("backPay (step 20)", () => {
     expect(a.inventory).toEqual({ seeds: {}, tools: [], decorations: [], toys: {}, bait: {} });
   });
 
-  it("gives the first-harvest trowel to a save that harvested before grants existed", () => {
+  it("gives the first-harvest 大根 packet to a save that harvested before grants existed", () => {
     const a = p();
     a.garden = { ...a.garden, harvested: 2 };
     expect(backPay(a, 20)).toEqual(["quest:first-harvest"]);
-    expect(a.inventory.tools).toEqual(["trowel"]);
+    expect(a.inventory.seeds).toEqual({ daikon: 1 });
+    expect(a.inventory.tools).toEqual([]);
     expect(backPay(a, 21)).toEqual([]);
   });
 
@@ -364,7 +365,7 @@ describe("takeBackPayNote (step 20)", () => {
     expect(a.notes).toEqual({ backPay: null });
   });
 
-  it("never lists an item twice: a trowel from the harvest card is not back-paid again", () => {
+  it("never lists an item twice: the 大根 packet from the harvest card is not back-paid again", () => {
     const a = p();
     a.garden = { ...a.garden, harvested: 1 };
     grant(a, "quest:first-harvest", 300);
@@ -486,7 +487,8 @@ describe("a played save with no grants recorded (step 20)", () => {
     expect(paid).toContain("quest:sprout");
     expect(paid).toContain("quest:first-harvest");
     expect(paid).toContain("rank:shuji:雨:S");
-    expect(a.inventory.tools).toEqual(["trowel"]);
+    expect(a.inventory.seeds.daikon).toBe(1);
+    expect(a.inventory.tools).toEqual([]);
     expect(backPay(a, 301)).toEqual([]);
   });
 });
@@ -698,7 +700,7 @@ describe("place and unplace (step 23)", () => {
     a.inventory.decorations = [...ids];
     return a;
   };
-  const plot = (cell: number, stage: "hole" | "seeded" | "covered" | "growing" = "hole") => ({
+  const plot = (cell: number, stage: "hole" | "covered" | "growing" = "hole") => ({
     cell, stage, seed: stage === "hole" ? null : "flower" as const, plantedOn: null, wateredOn: null, grewOn: null, growth: 0 as const,
   });
 
@@ -716,11 +718,11 @@ describe("place and unplace (step 23)", () => {
 
   it("refuses an unowned decoration, a bad cell, a plot cell of any stage and a spot held by another", () => {
     const a = home("scarecrow", "lantern", "tanuki");
-    a.garden = { ...a.garden, plots: [plot(1, "hole"), plot(2, "seeded"), plot(4, "covered"), plot(5, "growing")] };
+    a.garden = { ...a.garden, plots: [plot(1, "hole"), plot(4, "covered"), plot(5, "growing")] };
     place(a, "lantern", { cell: 6 });
     place(a, "tanuki", { front: "fence" });
     const before = structuredClone(a);
-    for (const spot of [{ cell: 1 }, { cell: 2 }, { cell: 4 }, { cell: 5 }, { cell: 12 }, { cell: -1 }, { cell: 1.5 }, { cell: 6 }]) {
+    for (const spot of [{ cell: 1 }, { cell: 4 }, { cell: 5 }, { cell: 12 }, { cell: -1 }, { cell: 1.5 }, { cell: 6 }]) {
       expect(place(a, "scarecrow", spot), JSON.stringify(spot)).toBe(false);
     }
     expect(place(a, "scarecrow", { front: "fence" })).toBe(false);
@@ -812,13 +814,15 @@ describe("one item of each kind, through grant and buy (characterization)", () =
     expect(a.inventory.decorations).toEqual([]);
   });
 
-  it("grant: a tool and a decoration are added once, into their own list", () => {
+  it("grant: the first harvest gives one 大根 packet and no trowel; a decoration is added once", () => {
     const a = p();
-    grant(a, "quest:first-harvest", 1);
+    const card = grant(a, "quest:first-harvest", 1);
     grant(a, "badge:collar-10", 1);
-    expect(a.inventory.tools).toEqual(["trowel"]);
+    expect(card?.line).toContain("<ruby>大根<rt aria-hidden=\"true\">だいこん</rt></ruby>の");
+    expect(card?.acorns).toBe(0);
+    expect(a.inventory.tools).toEqual([]);
     expect(a.inventory.decorations).toEqual(["lantern-hanamaru"]);
-    expect(a.inventory.seeds).toEqual({});
+    expect(a.inventory.seeds).toEqual({ daikon: 1 });
   });
 
   it("grant: a held tool or decoration is skipped while the grant is still recorded", () => {

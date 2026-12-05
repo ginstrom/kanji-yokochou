@@ -1,20 +1,20 @@
 import { catalog, frontSpots, seedIds } from "./catalog";
 import type { DecorationId, FrontSpot, SeedId } from "./catalog";
-import { cover, dig, fill, harvest, moveTargets, needsWater, plotAt, shopOpen, sow, water } from "./garden";
+import { dig, fill, harvest, moveTargets, needsWater, plotAt, shopOpen, sow, water } from "./garden";
 import type { Garden, Plot, Seed } from "./garden";
 import { markAttempt } from "./progress";
 import type { Progress } from "./progress";
-import { grant, owns, seedCount, unplacedDecorations } from "./rewards";
+import { grant, seedCount, unplacedDecorations } from "./rewards";
 import { ruby } from "./scenes";
 
 // The plot board's rules (step 17, design §4.4), DOM-free: what each cell shows and offers, and the board actions.
 // Every action goes through a C14 function in garden.ts; the view persists once per action that changed something.
 
-export type BoardAction = "dig" | "fill" | "sow" | "cover" | "water" | "harvest";
+export type BoardAction = "dig" | "fill" | "sow" | "water" | "harvest";
 export type ButtonAction = BoardAction | "move" | "decorate" | "shift" | "stow";
 export interface ActionButton { action: ButtonAction; label: string; disabled: boolean }
 /** "plantedOpening": the opening plant went in; the caller completes the `plant` scene. "puddle": the sprout scene's water. */
-export type Outcome = "dug" | "filled" | "sown" | "covered" | "float" | "planted" | "plantedOpening" | "watered" | "puddle" | "harvested" | "none";
+export type Outcome = "dug" | "filled" | "sown" | "planted" | "plantedOpening" | "watered" | "puddle" | "harvested" | "none";
 export type OpeningPacket = "flower" | "komatsuna";
 
 const plainText = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
@@ -23,7 +23,6 @@ const labels = {
   dig: `${ruby("穴", "あな")}を ${ruby("掘", "ほ")}る`,
   fill: `${ruby("埋", "う")}める`,
   sow: `${ruby("種", "たね")}を まく`,
-  cover: `${ruby("土", "つち")}を かぶせる`,
   water: `${ruby("水", "みず")}を やる`,
   watered: `${ruby("今日", "きょう")}は もう ${ruby("水", "みず")}を あげたよ`,
 };
@@ -37,7 +36,6 @@ export function stageLabel(plot: Plot | undefined): string {
   switch (plot?.stage) {
     case undefined: return "";
     case "hole": return ruby("穴", "あな");
-    case "seeded": return ruby("種", "たね");
     case "covered": return ruby("土", "つち");
     case "growing": return growthLabels[plot.growth];
   }
@@ -70,8 +68,7 @@ export function cellActions(g: Garden, cell: number, day: number): ActionButton[
   switch (plot?.stage) {
     case undefined: return [button("dig")];
     case "hole": return [button("sow"), button("fill")];
-    case "seeded": return [button("cover"), button("water")];
-    case "covered": return [button("cover", true), button("water")];
+    case "covered": return [button("water")];
     case "growing":
       if (plot.growth === 4) return [{ action: "harvest", label: harvestLabels[flowerLike(plot.seed) ? "flower" : "vegetable"], disabled: false }];
       return plot.wateredOn === day && !(g.opening === "sprout" && cell === g.openingCell)
@@ -125,12 +122,6 @@ export function act(p: Progress, cell: number, action: BoardAction, day: number,
       const chosen = planting && isOpeningCell(g, cell) ? g.openingSeed : seed;
       return chosen && sow(p, cell, chosen) ? "sown" : "none";
     }
-    case "cover": {
-      const covered = cover(g, cell);
-      if (covered === g) return "none";
-      p.garden = covered;
-      return "covered";
-    }
     case "harvest":
       return harvest(p, cell, day) === null ? "none" : "harvested";
     case "water": {
@@ -139,8 +130,7 @@ export function act(p: Progress, cell: number, action: BoardAction, day: number,
         return "puddle";
       }
       const { garden, result } = water(g, cell, day);
-      if (result === "float" && planting && isOpeningCell(g, cell)) markAttempt(p, "plant", "retried");
-      if (result === "none" || result === "float") return result;
+      if (result === "none") return result;
       if (result === "planted" && planting && isOpeningCell(g, cell)) {
         p.garden = { ...garden, opening: "planted", plantedOn: day };
         return "plantedOpening";
@@ -180,12 +170,12 @@ export const moveCopy = {
   moved: (cell: number): string => `${cell + 1}${ruby("番", "ばん")}に ${ruby("移", "うつ")}したよ。`,
 };
 
-/** none: no trowel or no plant here; locked: the opening plot before it was delivered; full: no empty cell; ok. */
+/** none: no plant here; locked: the opening plot before it was delivered; full: no empty cell; ok. */
 export type MoveState = "none" | "locked" | "full" | "ok";
 
 export function moveState(p: Progress, cell: number): MoveState {
   const { garden } = p;
-  if (!owns(p, "trowel") || plotAt(garden, cell)?.stage !== "growing" || cellLocked(garden, cell)) return "none";
+  if (plotAt(garden, cell)?.stage !== "growing" || cellLocked(garden, cell)) return "none";
   if (cell === garden.openingCell && garden.opening !== "delivered") return "locked";
   return moveTargets(p).length === 0 ? "full" : "ok";
 }

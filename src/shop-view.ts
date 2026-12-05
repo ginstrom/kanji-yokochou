@@ -27,7 +27,6 @@ export const shopCopy = {
   short: (n: number): string => `あと ${n}`,
   boughtDecoration: `まいど！ ${ruby("畑", "はたけ")}に ${ruby("飾", "かざ")}ってみてね。`,
   boughtOther: `${ruby("大事", "だいじ")}に ${ruby("使", "つか")}ってね。`,
-  trowelHint: `${ruby("初", "はじ")}めて ${ruby("収穫", "しゅうかく")} すると もらえるよ`,
   /** The seed picker's empty state adds this line once the shop is open (design §4.4). */
   pickerLine: `むぎの ${ruby("納屋", "なや")}でも ${ruby("買", "か")}えるよ。`,
 } as const;
@@ -70,7 +69,6 @@ export interface ShopConfig {
   boughtLine: (id: CatalogId) => string;
   /** The おたのしみ ぶくろ section and card (Mugi only). */
   grabBag: boolean;
-  /** Rows added to a section after its offers (Mugi: the trowel's information row). */
   extraRows?: (p: Progress, sectionId: string) => string[];
 }
 
@@ -92,7 +90,6 @@ export const mugiShop: ShopConfig = {
   ],
   boughtLine: mugiBoughtLine,
   grabBag: true,
-  extraRows: (p, sectionId) => (sectionId === "shop-tools" ? [trowelRow(p)] : []),
 };
 
 export const tackleShop: ShopConfig = {
@@ -145,14 +142,6 @@ function offerRow(p: Progress, id: CatalogId, shop: ShopId): string {
   return `<li class="${cls}" data-item="${id}"><img class="shop-art" src="${art}" width="32" height="32" alt="">`
     + `<span class="shop-name">${name}${bonusNote(id)}</span>`
     + `<span class="shop-price"><img src="${acorn}" width="16" height="16" alt="どんぐり">${n}</span>${button}</li>`;
-}
-
-/** The こて: never sold (D5), shown so the player knows how to get it. */
-function trowelRow(p: Progress): string {
-  const { art, name } = catalog.trowel;
-  return `<li class="shop-row shop-info" data-item="trowel"><img class="shop-art" src="${art}" width="32" height="32" alt="">`
-    + `<span class="shop-name">${name}</span>`
-    + `<span class="shop-note">${owns(p, "trowel") ? shopCopy.owned : shopCopy.trowelHint}</span></li>`;
 }
 
 function section(id: string, heading: string, rows: string[]): string {

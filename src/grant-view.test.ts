@@ -15,7 +15,7 @@ describe("grant card (step 20)", () => {
   });
 
   it("names a unique item without a count, with its line", () => {
-    expect(plain(grantCardHtml(grantSpec("quest:first-harvest", p)!))).toBe("こて むぎ「植え替える ときは、これを 使ってね。」");
+    expect(plain(grantCardHtml(grantSpec("quest:first-harvest", p)!))).toBe("大根 ×1 むぎ「初めての 収穫、おめでとう！ 大根の 種を どうぞ。」");
     expect(plain(grantCardHtml(grantSpec("badge:collar-10", p)!))).toBe("花丸の ちょうちん 先生「お祝いの ちょうちんだよ。」");
   });
 
@@ -36,7 +36,7 @@ describe("Mugi's letter (step 20)", () => {
       ["rank:shuji:雨:D", "rank:shuji:雨:C", "rank:shuji:雨:B", "quest:sprout", "quest:paint", "quest:first-harvest", "badge:collar-10"], p);
     expect(html).toContain('role="status"');
     expect(plain(html)).toBe(
-      "むぎからの お手紙：これまで がんばった 分、とって おいたよ。 花 ×1 小松菜 ×1 赤い 花 ×1 こて 花丸の ちょうちん どんぐり 16 先生「お祝いの ちょうちんだよ。」");
+      "むぎからの お手紙：これまで がんばった 分、とって おいたよ。 花 ×1 小松菜 ×1 赤い 花 ×1 大根 ×1 花丸の ちょうちん どんぐり 16 先生「お祝いの ちょうちんだよ。」");
   });
 
   it("sums seeds across grants and leaves out どんぐり when none arrived", () => {

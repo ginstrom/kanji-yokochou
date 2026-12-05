@@ -1,6 +1,5 @@
 import soilTile from "./assets/sprites/plot_soil.png";
 import holeTile from "./assets/sprites/plot_hole.png";
-import seededTile from "./assets/sprites/plot_seeded.png";
 import coveredTile from "./assets/sprites/plot_covered.png";
 import waterBadge from "./assets/sprites/badge_water.png";
 import digFrameA from "./assets/sprites/pup_dig__a.png";
@@ -68,7 +67,6 @@ export const boardCopy = {
   pickSpot: `どこに ${ruby("植", "う")}える？`,
   lock: `まずは ${ruby("一", "ひと")}つ ${ruby("植", "う")}えてみよう`,
   sown: `${ruby("種", "たね")}を まいたよ。`,
-  float: `${ruby("種", "たね")}が ${ruby("浮", "う")}いてきた！ むぎが ${ruby("土", "つち")}を ${ruby("寄", "よ")}せてくれたよ。`,
   noSeeds: inventoryCopy.noSeeds,
   delivered: `むぎに ${ruby("苗", "なえ")}を ${ruby("一", "ひと")}つ ${ruby("届", "とど")}けたよ。${ruby("残", "のこ")}りは きみの ${ruby("畑", "はたけ")}で ${ruby("育", "そだ")}てようね。`,
   quit: "やめる",
@@ -79,7 +77,7 @@ export const boardCopy = {
 
 type OpeningPacket = keyof typeof packets;
 const openingPacket = (garden: Garden): OpeningPacket => (garden.openingSeed === "flower" ? "flower" : "komatsuna");
-const tiles = { hole: holeTile, seeded: seededTile, covered: coveredTile, growing: coveredTile };
+const tiles = { hole: holeTile, covered: coveredTile, growing: coveredTile };
 
 /** The plant drawn on a growing cell (plant-art.ts); nothing while the seed is still under the soil. */
 function plantArt(plot: Plot): string {
@@ -99,7 +97,6 @@ const plainText = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, 
 const reducedMotion = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenView {
-  let soilSwipe: { pointer: number; x: number; y: number } | undefined;
   /** In memory only (design §4.4): the selected cell, the day it was chosen, the latest action line and the open picker. */
   let selected: number | null = null;
   let selectedDay: number | null = null;
@@ -142,7 +139,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     switch (garden.opening) {
       case "planting": {
         const stage = openingPlot(garden)?.stage;
-        return stage === "seeded" || stage === "covered" ? scenes.plant.title : boardCopy.pickSpot;
+        return stage === "covered" ? scenes.plant.title : boardCopy.pickSpot;
       }
       case "sprout": return scenes.sprout.title;
       default: return firstGardenTitle;
@@ -275,7 +272,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     // While planting, the opening cell is the only one that can act: keep it selected (also after a reload).
     if (garden.opening === "planting" && garden.openingCell !== null) selected = garden.openingCell;
     if (selected !== null && cellLocked(garden, selected)) selected = null;
-    // Move mode ends when its plant can no longer move (another tab's save was adopted, the trowel or the plant is gone).
+    // Move mode ends when its plant can no longer move (another tab's save was adopted or the plant is gone).
     if (moving !== null && moveState(progress, moving) !== "ok") moving = null;
     if (moving !== null) selected = moving;
     selectedDay = day;
@@ -613,7 +610,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     animate(cell, "bounce");
   }
 
-  const lines: Partial<Record<Outcome, string>> = { sown: boardCopy.sown, float: boardCopy.float };
+  const lines: Partial<Record<Outcome, string>> = { sown: boardCopy.sown };
 
   function boardAction(action: BoardAction, seed?: Seed): void {
     const progress = deps.current();
@@ -650,7 +647,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       return;
     }
     const gained = balance(progress) - before;
-    // The first harvest gives the trowel (once, by its grant ID); a later harvest finds the grant already recorded.
+    // The first harvest gives a 大根 packet (once, by its grant ID); a later harvest finds the grant already recorded.
     const first = outcome === "harvested" ? grant(progress, "quest:first-harvest", day) : null;
     const done = outcome === "harvested" && picked !== null
       ? harvestLine(picked) + (gained > 0 ? ` ${gainHtml(gained)}` : "") + (first ? ` ${grantCardHtml(first)}` : "")
@@ -788,25 +785,6 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       closePicker();
     }
   });
-  // The soil swipe: a drag of 24 px or more across the selected seeded cell covers it. The cell keeps vertical page
-  // scrolling (touch-action: pan-y); 「土を かぶせる」 is its button.
-  actions.addEventListener("pointerdown", (event) => {
-    if (!(event.target as Element).closest('.cell[aria-pressed="true"][data-stage="seeded"]') || event.button !== 0) return;
-    soilSwipe = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
-    actions.setPointerCapture(event.pointerId);
-  });
-  actions.addEventListener("pointerup", (event) => {
-    if (soilSwipe?.pointer !== event.pointerId) return;
-    const distance = Math.hypot(event.clientX - soilSwipe.x, event.clientY - soilSwipe.y);
-    soilSwipe = undefined;
-    if (distance < 24 || selected === null) return;
-    if (plotAt(deps.current().garden, selected)?.stage !== "seeded") return;
-    guard.arm();
-    boardAction("cover");
-  });
-  actions.addEventListener("pointercancel", () => { soilSwipe = undefined; });
-  actions.addEventListener("lostpointercapture", () => { soilSwipe = undefined; });
-
   return {
     render, handle, refresh, leave() { letter = null; moving = null; endDecorating(); deps.setSpots(null); },
     pickFront(spot) { if (placing !== null && !deps.current().placements.front[spot]) putDecoration({ front: spot }); },

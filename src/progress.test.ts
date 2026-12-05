@@ -145,7 +145,7 @@ describe("save fixtures (contract C2)", () => {
     expect(Object.keys(rich.srs.cards).length).toBeGreaterThan(0);
     expect(rich.garden.sown).toBeGreaterThan(1);
     expect(rich.garden.harvested).toBe(1);
-    expect(rich.inventory.tools.length).toBeGreaterThan(0);
+    expect(rich.inventory.seeds.daikon).toBe(1); // the first-harvest packet
     expect(rich.inventory.decorations.length).toBeGreaterThan(0);
     expect(Object.keys(rich.placements.front).length).toBe(1);
   });
@@ -240,10 +240,8 @@ describe("readSave (design §5.0)", () => {
         const storage = memoryStorage();
         const written = make();
         writeProgress(storage, key, written);
-        // Until natural-play step 02 the old sow still leaves a `seeded` plot (the "planting" opening); reading repairs it
-        // to `covered` (D5). Every other field, and every other fixture, reads back exactly as written.
-        const progress = { ...written, garden: normalizePlots(written.garden) };
-        if (name !== "garden planting") expect(progress.garden, name).toBe(written.garden);
+        // Sowing covers (natural-play R3), so every game-built fixture reads back exactly as written.
+        const progress = written;
         expect(readSave(storage, key, fixtureDay + 3), name).toEqual({ progress, trialReset: false, reset: false });
         expect(readProgress(storage, key, fixtureDay), name).toEqual(progress);
       }
@@ -812,8 +810,8 @@ describe("isBehind field rules", () => {
 
   it("is true when the stored save holds a tool, a decoration or more memories this tab lacks", () => {
     const stored = rich();
+    stored.inventory.tools = ["sprinkler"]; // the first harvest no longer gives a tool, so the fixture has none
     const tool = rich();
-    tool.inventory.tools = [];
     expect(isBehind(tool, stored)).toBe(true);
     const decoration = rich();
     decoration.inventory.decorations = [];
