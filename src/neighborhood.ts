@@ -155,10 +155,12 @@ export function mountNeighborhood(
     dialog: notebook,
     afterOk: () => nowList.querySelector<HTMLElement>("button.quest-row") ?? focusableTitle(),
   }, current, persist);
-  /** The 手帳 heading, made focusable only when わかった has no quest row to go to (showModal still focuses 閉じる). */
+  /** The 手帳 heading, focusable only while わかった's focus sits on it (no quest row to go to); showModal still focuses 閉じる. */
   function focusableTitle(): HTMLElement {
     const title = notebook.querySelector<HTMLElement>("#notebook-title")!;
     title.tabIndex = -1;
+    // Only for this focus: a later plain open must still focus 閉じる.
+    title.addEventListener("blur", () => title.removeAttribute("tabindex"), { once: true });
     return title;
   }
   // A key that arrived while another dialog (shop, 持ち物) was open can wiggle once it closes. `close` does not bubble.
