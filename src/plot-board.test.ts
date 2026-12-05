@@ -768,33 +768,40 @@ describe("tools: toolTargets and toolSuffix agree with useTool (property)", () =
     return { p, fresh: holes.length > 0 && rand() < 0.5 ? pick(holes) : null };
   }
 
+  // Plain comparisons per case, `expect` only on a mismatch: 250 gardens × 7 helds × 12 cells of `expect` calls ran
+  // close to the 5 s default under load (natural-play step 04 review).
   it("on 250 random gardens, for every tool and cell", () => {
     let targets = 0;
     let hints = 0;
+    const helds: Held[] = [{ tool: "trowel" }, { tool: "can" }, ...seedIds.map((id) => ({ tool: "seed", seed: id }) as Held)];
     for (let seed = 1; seed <= 250; seed++) {
       const rand = mulberry32(seed);
       const { p, fresh } = randomYard(rand);
-      const helds: Held[] = [{ tool: "trowel" }, { tool: "can" }, ...seedIds.map((id) => ({ tool: "seed", seed: id }) as Held)];
+      const before = JSON.stringify(p);
       for (const held of helds) {
         const list = toolTargets(p, held as Exclude<Held, null>, D, fresh);
-        expect(list).toEqual([...list].sort((a, b) => a - b));
+        if (list.some((cell, i) => i > 0 && cell <= list[i - 1])) expect(list, `seed ${seed}, ${JSON.stringify(held)}`).toEqual([...list].sort((a, b) => a - b));
         for (let cell = 0; cell < 12; cell++) {
           const clone = structuredClone(p);
           const outcome = useTool(clone, held, cell, D, fresh);
-          const where = `seed ${seed}, ${JSON.stringify(held)}, cell ${cell}, ${JSON.stringify(outcome)}`;
           const isTarget = typeof outcome === "string";
-          expect(list.includes(cell), where).toBe(isTarget);
-          expect(toolSuffix(p, held, cell, D, fresh), where).toBe(isTarget ? suffixOf[outcome] : "");
-          if (!isTarget || outcome === "lifted") expect(clone, where).toEqual(p);
+          const suffix = toolSuffix(p, held, cell, D, fresh);
+          const unchanged = isTarget && outcome !== "lifted" ? true : JSON.stringify(clone) === before;
+          if (list.includes(cell) !== isTarget || suffix !== (isTarget ? suffixOf[outcome] : "") || !unchanged) {
+            const where = `seed ${seed}, ${JSON.stringify(held)}, cell ${cell}, ${JSON.stringify(outcome)}`;
+            expect(list.includes(cell), where).toBe(isTarget);
+            expect(suffix, where).toBe(isTarget ? suffixOf[outcome] : "");
+            expect(clone, where).toEqual(p);
+          }
           if (isTarget) targets++;
           else hints++;
         }
-        for (let cell = 0; cell < 12; cell++) expect(toolSuffix(p, null, cell, D, fresh)).toBe("");
+        for (let cell = 0; cell < 12; cell++) if (toolSuffix(p, null, cell, D, fresh) !== "") expect(toolSuffix(p, null, cell, D, fresh)).toBe("");
       }
     }
     expect(targets).toBeGreaterThan(1000);
     expect(hints).toBeGreaterThan(1000);
-  });
+  }, 30_000);
 
   it("defaults fresh to null", () => {
     const p = met();

@@ -705,15 +705,16 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
 
   /**
    * A cell tap (natural-play §5.3). In move or placement mode it puts the plant or decoration down. With no tool on a
-   * plant that is not ripe it selects (unguarded, as before). Anything else can act, so it waits out the tap guard.
+   * cell with nothing to pick (the undelivered opening plant included) it selects (unguarded, as before).
+   * Anything else can act, so it waits out the tap guard.
    */
   function tapCell(index: number): void {
     if (moving !== null || placing !== null) {
       select(index);
       return;
     }
-    const plot = plotAt(deps.current().garden, index);
-    if (held === null && !(plot?.stage === "growing" && plot.growth === 4)) {
+    const { garden } = deps.current();
+    if (held === null && !pickable(garden, plotAt(garden, index))) {
       select(index);
       return;
     }

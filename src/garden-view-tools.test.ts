@@ -434,6 +434,20 @@ describe("what next (AC5, R6)", () => {
   });
 });
 
+describe("the undelivered opening plant (R4, step 04 review)", () => {
+  it("a tap with no tool selects it (unguarded) rather than trying to pick it", () => {
+    const p = currentSaves.garden("sprout");
+    // The one hand edit: the opening plant ripe before delivery, which play reaches only by waiting past the sprout day.
+    p.garden = { ...p.garden, plots: p.garden.plots.map((plot) => (plot.cell === 8 ? { ...plot, growth: 4 as const } : plot)) };
+    const t = setup(p, { day: 191 });
+    step = 10;
+    t.tapCell(8);
+    expect(t.cell(8)).toContain('aria-pressed="true"');
+    expect(t.status()).toContain("9番：");
+    expect(t.persists()).toBe(0);
+  });
+});
+
 describe("lift with こて (§4.6)", () => {
   it("lifts a growing plant into move mode without saving; putting it down saves once", () => {
     const t = setup(currentSaves.garden("delivered"));
