@@ -2,6 +2,7 @@ import { ruby } from "./scenes";
 import type { ChoiceAction } from "./scenes";
 
 const actionLabels: Record<ChoiceAction, string> = {
+  // `cover` is data of the plant note (scenes.plant.actions); the board never draws it as a button (natural-play R3).
   cover: `${ruby("土", "つち")}を かぶせる`,
   water: `${ruby("水", "みず")}を やる`,
   deliver: `むぎに <span class="note-phrase">${ruby("苗", "なえ")}を${ruby("届", "とど")}ける</span>`,

@@ -57,6 +57,8 @@ export interface GardenView {
   leave(): void;
   /** A tap on a house-front spot in the scene (placement mode). */
   pickFront(spot: FrontSpot): void;
+  /** Another tab's save was adopted (natural-play §4.1): the held tool is put down. The caller re-renders. */
+  adopted(): void;
 }
 
 export const puddleMessage = `あっ、${ruby("水", "みず")}たまり！ メモの お${ruby("休", "やす")}みを ${ruby("確", "たし")}かめよう。`;
@@ -1011,6 +1013,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
   });
   return {
     render, handle, refresh, leave() { letter = null; moving = null; picking = false; putToolDown(); endDecorating(); deps.setSpots(null); },
+    adopted: putToolDown,
     pickFront(spot) { if (placing !== null && !deps.current().placements.front[spot]) putDecoration({ front: spot }); },
     noteGrowth(day, cells) { if (cells.length > 0) grown = { day, cells }; },
   };

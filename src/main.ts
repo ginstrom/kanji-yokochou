@@ -387,6 +387,7 @@ function persist(force = false): boolean {
  */
 function adoptStored(loaded: Pick<LoadedSave, "progress" | "trialReset">): void {
   adopt(loaded.progress);
+  gardenView.adopted(); // natural-play §4.1: an adopted save puts the held tool down
   const resumed = resumeVisit();
   if (loaded.trialReset) persistTrialReset();
   else if (resumed) persist();
