@@ -315,6 +315,8 @@ describe("tools on cells (AC1, AC2, R2)", () => {
     expect(t.cell(0)).toContain('aria-pressed="false"');
     expect(t.status()).toBe("こてを タップしてね。");
     expect(t.toolButton("trowel")).toContain("data-hinted");
+    // Only the tool the line names is lit: the board's own suggestion (種, for the delivered garden's holes or seeds) waits.
+    expect(["trowel", "seed", "can"].filter((tool) => /data-suggested|data-hinted/.test(t.toolButton(tool)))).toEqual(["trowel"]);
     expect(pressed(t)).toEqual([]);
     expect(t.lastFocus()).toBe('.cell[data-cell="0"]');
     expect(t.html()).not.toContain("data-board=");

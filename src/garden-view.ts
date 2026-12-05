@@ -363,7 +363,8 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
         + (full === null ? "" : ` ${full}`) : idleLine);
     const hint = garden.opening === "planting" && garden.openingCell === null ? " hint-doorstep" : "";
     const marks: Marks = { targets: held === null || modal ? [] : toolTargets(progress, held, day, fresh), ripe: !modal && next.glow === "ripe" };
-    const glow = idle && next.glow !== "ripe" && next.glow !== "shop" ? next.glow : null;
+    // While a tool is pointed at (D9, a hint's 2 s), it is the only one lit: the suggestion's glow waits for the next draw.
+    const glow = idle && hinted === null && next.glow !== "ripe" && next.glow !== "shop" ? next.glow : null;
     // The pulse plays on the render where a glow first shows for this suggestion; later renders keep the static ring.
     const signature = `${next.glow}|${next.line}`;
     const lit = glow !== null || (idle && next.glow === "shop");
