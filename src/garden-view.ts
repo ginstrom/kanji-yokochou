@@ -20,7 +20,7 @@ import { plantSprite } from "./plant-art";
 import type { Garden, Plot, Seed } from "./garden";
 import {
   act, canDecorate, cellButtons, cellDecoration, cellLocked, cellName, cellStatus, choosePacket, decorationCopy, decorationName, decorationTargets, deliver,
-  frontName, fullBoardLine, growthLine, harvestLine, moveButton, moveCopy, moveName, moveState, needsWater, pickerSeeds, stageLabel,
+  frontName, fullBoardLine, growthLine, harvestLine, moveButton, moveCopy, moveName, moveState, needsWater, pickerSeeds, stageLabel, toolCopy,
 } from "./plot-board";
 import type { BoardAction, Outcome } from "./plot-board";
 import type { Progress } from "./progress";
@@ -65,8 +65,8 @@ const seedLabels = { flower: ruby("花", "はな"), komatsuna: ruby("小松菜",
 export const boardCopy = {
   pocket: `もう ${ruby("一", "ひと")}つの ${ruby("袋", "ふくろ")}は ポケットに ${ruby("入", "い")}れたよ。`,
   pickSpot: `どこに ${ruby("植", "う")}える？`,
-  lock: `まずは ${ruby("一", "ひと")}つ ${ruby("植", "う")}えてみよう`,
-  sown: `${ruby("種", "たね")}を まいたよ。`,
+  lock: toolCopy.locked,
+  sown: toolCopy.sown,
   noSeeds: inventoryCopy.noSeeds,
   delivered: `むぎに ${ruby("苗", "なえ")}を ${ruby("一", "ひと")}つ ${ruby("届", "とど")}けたよ。${ruby("残", "のこ")}りは きみの ${ruby("畑", "はたけ")}で ${ruby("育", "そだ")}てようね。`,
   quit: "やめる",

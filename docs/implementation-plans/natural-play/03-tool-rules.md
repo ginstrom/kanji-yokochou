@@ -205,12 +205,24 @@ No browser check: nothing visible changes in this step.
 
 ## 6. Completion criteria
 
-- [ ] C3 exports (`Tool`, `Held`, `Hint`, `ToolOutcome`, `IdleKey`, `useTool`, `toolTargets`, `toolSuffix`, `suggestion`, `toolCopy`, `hintLine`) exist in `src/plot-board.ts` exactly as in the index.
-- [ ] Tests 1–8 pass; a red run was recorded before the green one.
-- [ ] Fixtures use `useTool`; `act` and `cellActions` remain exported and the game still plays on the old buttons.
-- [ ] `npm test`, `npm run check`, `npm run content:check` green (runlog IDs recorded below).
-- [ ] Commit `Natural play 03: Tool rules` on `natural-play`, no trailers; index status row updated with the hash; a log.md line added.
-- [ ] The PD1 provisional suffixes are noted as awaiting approval (already listed in log.md; confirm the text matches).
+- [x] C3 exports (`Tool`, `Held`, `Hint`, `ToolOutcome`, `IdleKey`, `useTool`, `toolTargets`, `toolSuffix`, `suggestion`, `toolCopy`, `hintLine`) exist in `src/plot-board.ts` exactly as in the index.
+- [x] Tests 1–8 pass; a red run was recorded before the green one.
+- [x] Fixtures use `useTool`; `act` and `cellActions` remain exported and the game still plays on the old buttons.
+- [x] `npm test`, `npm run check`, `npm run content:check` green (runlog IDs recorded below).
+- [x] Commit `Natural play 03: Tool rules` on `natural-play`, no trailers; index status row updated with the hash; a log.md line added.
+- [x] The PD1 provisional suffixes are noted as awaiting approval (already listed in log.md; confirm the text matches).
 
 ## 7. Execution record
 
+
+**Outcome.** C3 as written, in `src/plot-board.ts`: `Tool`, `Held`, `Hint`, `ToolOutcome`, `IdleKey`, `useTool`, `toolTargets`, `toolSuffix`, `suggestion`, `toolCopy`, `hintLine`. One private `judge` holds the §4.2 rules without changing anything; `toolTargets` and `toolSuffix` read it directly (no cloning), and `useTool` applies its outcome through `dig`, `fill`, `sow`, `water`, `harvest` and `markAttempt` (`moveState` inside `judge`). `act`, `cellActions`, `cellButtons`, `moveButton`, `harvestLabels`, `labels` are unchanged and the view still plays on them. `toolCopy.alreadyWatered` is `labels.watered`; `garden-view.ts`'s `boardCopy.lock` and `boardCopy.sown` now refer to `toolCopy.locked` and `toolCopy.sown` (one definition each). PD1 suffixes `、埋められる` and `、植え替えられる` match log.md's awaiting-approval entry.
+
+**Tests (`src/plot-board.test.ts`, 33 new).** The §4.2 matrix (8 cell states × null, こて, 種, じょうろ, plus the locked cell for every held), with hints leaving `p` deep-equal and each change checked (plot, `sown`, `harvested`, seed counts, どんぐり +3 via `balance`); `needSeed` when the held kind is gone; watering on a rain day; the fresh hole (dug, freshHole, filled); the opening (dig sets / fill clears `openingCell`, 種 of another kind sows `openingSeed`, `plantedOpening`, sprout `puddle` with `retried`, openingLocked before delivery for こて and a forced ripe plant under every held, lift and harvest after); lift (`lifted` with `p` unchanged, `full`, no trowel needed); a property test over 250 mulberry32 gardens × 7 helds (こて, じょうろ, each of the 5 seed kinds) × 12 cells (targets ⇔ non-hint, suffix ⇔ outcome, hints and `lifted` change nothing, null held gives ""); all ten suggestion rows (row 5 skipped for the undelivered opening plant, row 6 skipped on a rain day); copy plain text against Appendix A.1, ruby on every kanji, bare aria strings, `hintLine` for every hint. Mutation checks: dropping the seed-count check or the opening-plant harvest guard from `judge` fails the property test (and row 5).
+
+**Fixtures.** `saves.ts` uses `useTool` for every former `act` call (`fresh` passed as the view would). Every `currentSaves` builder (and `garden` at each opening) was serialised before and after the change: byte-identical JSON.
+
+**Commands (runlog, label `natural-play-03-engineer`).** Baseline `npm test` #2222 (1697 passed). Red #2223 (`plot-board.test.ts` fails to load: `toolCopy` undefined; the other failure was a temporary fixture-snapshot test run without its env var, since removed). Green `npm test` #2224 (1730 passed), `npm run check` #2225, `npm run content:check` #2226. Final runs at the committed head are in the engineer's report. Copy check passes with no new allow-list entry. No browser check (nothing visible changes).
+
+**Deviations.** None. An out-of-range `cell` is the caller's error (the view passes 0–11) and is not guarded.
+
+**For step 04.** `useTool` returns `{ hint: "needSeed" }` if `sow` ever refuses after `judge` said "sown" and `{ hint: "openingLocked" }` if `harvest` refuses; both are unreachable for valid saves (property test). `toolCopy.locked` replaces `boardCopy.lock`'s text (the key stays, referring to it). When `act` goes, `harvestLabels`, `labels.dig/fill/sow/water` and `button` go with it, but `labels.watered` is `toolCopy.alreadyWatered`'s source: move the string into `toolCopy` then.

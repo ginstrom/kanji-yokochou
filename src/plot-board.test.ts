@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { dig, gardenRain, growGarden, growPlots, openingPlot, plotAt, sow, water } from "./garden";
 import type { Garden, Growth, Plot } from "./garden";
-import { act, cellActions, cellButtons, decorationCopy, decorationName, decorationTargets, frontName, canDecorate, cellDecoration, growthLine, harvestLine, cellLocked, cellName, cellStatus, choosePacket, deliver, fullBoardLine, moveButton, moveCopy, moveName, moveState, needsWater, pickerSeeds, stageLabel } from "./plot-board";
+import { act, cellActions, cellButtons, decorationCopy, decorationName, decorationTargets, frontName, canDecorate, cellDecoration, growthLine, harvestLine, cellLocked, cellName, cellStatus, choosePacket, deliver, fullBoardLine, moveButton, moveCopy, moveName, moveState, needsWater, pickerSeeds, stageLabel, hintLine, suggestion, toolCopy, toolSuffix, toolTargets, useTool } from "./plot-board";
+import type { Held, Hint, ToolOutcome } from "./plot-board";
+import { seedIds } from "./catalog";
+import type { SeedId } from "./catalog";
+import { ruby } from "./scenes";
 import { finishScene, newProgress, promoteGarden } from "./progress";
 import type { Progress } from "./progress";
-import { addSeeds, place, seedCount } from "./rewards";
+import { addSeeds, balance, place, seedCount } from "./rewards";
 import { isStreetOpen } from "./street";
 import { currentSaves } from "./test-support/fixtures/saves";
 
@@ -529,5 +533,422 @@ describe("decorations on the board (step 23)", () => {
       decorationCopy.putAwayLine("<ruby>置物<rt aria-hidden=\"true\">おきもの</rt></ruby>"), frontName("door"), frontName("fence")]) {
       expect(html.replace(/<ruby>.*?<\/ruby>/g, "").replace(/<[^>]+>/g, "")).not.toMatch(/[一-鿿]/);
     }
+  });
+});
+
+// Natural play step 03 (contract C3, design §4.2, §4.4, Appendix A.1): the tool rules.
+describe("tools: useTool over the §4.2 matrix", () => {
+  const trowel: Held = { tool: "trowel" };
+  const can: Held = { tool: "can" };
+  const seedOf = (seed: SeedId): Held => ({ tool: "seed", seed });
+  const hint = (h: Hint): ToolOutcome => ({ hint: h });
+  const hole = (cell: number): Plot => ({ cell, stage: "hole", seed: null, plantedOn: null, wateredOn: null, grewOn: null, growth: 0 });
+  const covered = (cell: number, seed: SeedId = "komatsuna"): Plot => ({ ...hole(cell), stage: "covered", seed });
+
+  /** Every cell state but "locked": 0 empty, 1 decorated, 2 the fresh hole, 3 an older hole, 4 covered, 5 growing dry, 6 watered today, 7 ripe. */
+  function yard(): Progress {
+    const p = met();
+    p.garden = { ...board(hole(2), hole(3), covered(4), growing(5, 2, D - 1), growing(6, 2, D), growing(7, 4, D - 1)), sown: 4 };
+    p.placements.garden = { 1: "scarecrow" };
+    addSeeds(p, "komatsuna", 2);
+    return p;
+  }
+  const fresh = 2;
+  const helds: readonly Held[] = [null, trowel, seedOf("komatsuna"), can];
+  const matrix: readonly [string, number, readonly ToolOutcome[]][] = [
+    ["empty soil", 0, [hint("noTool"), "dug", hint("needHole"), hint("needHole")]],
+    ["a decoration", 1, [hint("noTool"), hint("decorated"), hint("decorated"), hint("decorated")]],
+    ["the fresh hole", 2, [hint("noTool"), hint("freshHole"), "sown", hint("needSeed")]],
+    ["an older hole", 3, [hint("noTool"), "filled", "sown", hint("needSeed")]],
+    ["a covered plot", 4, [hint("noTool"), hint("planted"), hint("planted"), "planted"]],
+    ["growing, not watered today", 5, [hint("noTool"), "lifted", hint("planted"), "watered"]],
+    ["growing, watered today", 6, [hint("noTool"), "lifted", hint("planted"), hint("alreadyWatered")]],
+    ["ripe", 7, ["harvested", "harvested", "harvested", "harvested"]],
+  ];
+
+  /** What each change does to the plot and the counters (AC1, AC3). */
+  const effects: Partial<Record<Exclude<ToolOutcome, { hint: Hint }>, (before: Progress, after: Progress, cell: number) => void>> = {
+    dug: (b, a, cell) => {
+      expect(plotAt(a.garden, cell)).toEqual(hole(cell));
+      expect(a.garden.plots.length).toBe(b.garden.plots.length + 1);
+    },
+    filled: (b, a, cell) => {
+      expect(plotAt(a.garden, cell)).toBeUndefined();
+      expect(a.garden.plots.length).toBe(b.garden.plots.length - 1);
+    },
+    sown: (b, a, cell) => {
+      expect(plotAt(a.garden, cell)).toEqual(covered(cell));
+      expect([a.garden.sown, seedCount(a, "komatsuna")]).toEqual([b.garden.sown + 1, seedCount(b, "komatsuna") - 1]);
+    },
+    planted: (_, a, cell) => {
+      expect(plotAt(a.garden, cell)).toEqual({ cell, stage: "growing", seed: "komatsuna", plantedOn: D, wateredOn: D, grewOn: D, growth: 0 });
+    },
+    watered: (b, a, cell) => expect(plotAt(a.garden, cell)).toEqual({ ...plotAt(b.garden, cell), wateredOn: D }),
+    harvested: (b, a, cell) => {
+      expect(plotAt(a.garden, cell)).toBeUndefined();
+      expect(a.garden.harvested).toBe(b.garden.harvested + 1);
+      expect(seedCount(a, "komatsuna")).toBe(seedCount(b, "komatsuna") + 1);
+      expect(balance(a)).toBe(balance(b) + 3);
+    },
+    lifted: (b, a) => expect(a).toEqual(b),
+  };
+
+  for (const [name, cell, outcomes] of matrix) {
+    it(`on ${name}`, () => {
+      helds.forEach((held, i) => {
+        const p = yard();
+        const before = structuredClone(p);
+        const outcome = useTool(p, held, cell, D, fresh);
+        expect(outcome, `${name} with ${held?.tool ?? "no tool"}`).toEqual(outcomes[i]);
+        if (typeof outcome === "object") expect(p).toEqual(before);
+        else effects[outcome]!(before, p, cell);
+        if (typeof outcome === "string") expect(p.garden.plots.filter((plot) => plot.cell !== cell)).toEqual(before.garden.plots.filter((plot) => plot.cell !== cell));
+      });
+    });
+  }
+
+  it("on a locked cell (the opening, another cell): every held, none included, gets the hint", () => {
+    const p = met();
+    choosePacket(p, "flower", D);
+    expect(useTool(p, trowel, 2, D, null)).toBe("dug");
+    for (const cell of [0, 5]) {
+      for (const held of [...helds, seedOf("flower")]) {
+        const before = structuredClone(p);
+        expect(useTool(p, held, cell, D, null)).toEqual(hint("locked"));
+        expect(p).toEqual(before);
+      }
+    }
+  });
+
+  it("sows the held kind and refuses (needSeed, nothing changed) when that kind is gone", () => {
+    const p = yard();
+    addSeeds(p, "daikon", 1);
+    expect(useTool(p, seedOf("daikon"), 3, D, null)).toBe("sown");
+    expect(plotAt(p.garden, 3)).toMatchObject({ stage: "covered", seed: "daikon" });
+    const before = structuredClone(p);
+    expect(useTool(p, seedOf("daikon"), 2, D, null)).toEqual(hint("needSeed"));
+    expect(p).toEqual(before);
+  });
+
+  it("waters a growing plot on a rain day, as today", () => {
+    const p = yard();
+    finishScene(p, "sprout", D); // the sprout scene's day is a rain day
+    expect(gardenRain(p, D)).toBe(true);
+    expect(useTool(p, can, 5, D, null)).toBe("watered");
+  });
+});
+
+describe("tools: the fresh hole (D4)", () => {
+  it("digs, then a tap on the fresh hole only hints, and the next tap fills", () => {
+    const p = met();
+    p.garden = board();
+    expect(useTool(p, { tool: "trowel" }, 0, D, null)).toBe("dug");
+    const before = structuredClone(p);
+    expect(useTool(p, { tool: "trowel" }, 0, D, 0)).toEqual({ hint: "freshHole" });
+    expect(p).toEqual(before);
+    expect(useTool(p, { tool: "trowel" }, 0, D, null)).toBe("filled");
+    expect(plotAt(p.garden, 0)).toBeUndefined();
+  });
+
+  it("only the fresh cell is protected", () => {
+    const p = met();
+    p.garden = board();
+    useTool(p, { tool: "trowel" }, 0, D, null);
+    useTool(p, { tool: "trowel" }, 1, D, 0);
+    expect(useTool(p, { tool: "trowel" }, 0, D, 1)).toBe("filled");
+  });
+});
+
+describe("tools: the opening (R7, AC6)", () => {
+  const trowel: Held = { tool: "trowel" };
+  const can: Held = { tool: "can" };
+  const chosen = (): Progress => {
+    const p = met();
+    choosePacket(p, "flower", D);
+    return p;
+  };
+
+  it("the first dig sets the opening cell; filling it frees it", () => {
+    const p = chosen();
+    expect(useTool(p, trowel, 2, D, null)).toBe("dug");
+    expect(p.garden.openingCell).toBe(2);
+    expect(useTool(p, trowel, 2, D, null)).toBe("filled");
+    expect(p.garden).toMatchObject({ openingCell: null, plots: [] });
+    expect(useTool(p, trowel, 10, D, null)).toBe("dug");
+    expect(p.garden.openingCell).toBe(10);
+  });
+
+  it("sows the opening packet whatever kind is held, then the can plants it (plantedOpening)", () => {
+    const p = chosen();
+    useTool(p, trowel, 2, D, null);
+    expect(useTool(p, { tool: "seed", seed: "komatsuna" }, 2, D, 2)).toBe("sown");
+    expect(plotAt(p.garden, 2)).toMatchObject({ stage: "covered", seed: "flower" });
+    expect([seedCount(p, "flower"), seedCount(p, "komatsuna"), p.garden.sown]).toEqual([0, 1, 1]);
+    expect(useTool(p, can, 2, D, null)).toBe("plantedOpening");
+    expect(p.garden).toMatchObject({ opening: "planted", plantedOn: D, openingCell: 2 });
+    expect(p.attempts.plant).toBeUndefined();
+    // The rest of the board opens: a second plot is planted, not plantedOpening.
+    expect(useTool(p, trowel, 9, D, null)).toBe("dug");
+    expect(useTool(p, { tool: "seed", seed: "komatsuna" }, 9, D, null)).toBe("sown");
+    expect(useTool(p, can, 9, D, null)).toBe("planted");
+    expect(p.garden.openingCell).toBe(2);
+  });
+
+  it("in sprout, the can on the opening plant is the puddle retry and changes the plot not at all", () => {
+    const p = chosen();
+    useTool(p, trowel, 8, D, null);
+    useTool(p, { tool: "seed", seed: "flower" }, 8, D, null);
+    useTool(p, can, 8, D, null);
+    finishScene(p, "plant", D);
+    expect(promoteGarden(p, D + 1)).toBe(true);
+    const plot = structuredClone(openingPlot(p.garden));
+    expect(useTool(p, can, 8, D + 1, null)).toBe("puddle");
+    expect(openingPlot(p.garden)).toEqual(plot);
+    expect(p.attempts.sprout).toEqual({ hinted: false, retried: true });
+  });
+
+  it("before delivery the opening plant cannot be lifted or picked, even when ripe", () => {
+    for (const opening of ["planted", "sprout"] as const) {
+      for (const growth of [1, 4] as const) {
+        const p = met();
+        p.garden = { ...board(growing(8, growth, D - 1, "flower")), opening, openingCell: 8, plantedOn: D - 5 };
+        for (const held of [null, trowel, { tool: "seed", seed: "flower" } as Held, can]) {
+          const before = structuredClone(p);
+          if (growth < 4 && held?.tool !== "trowel") continue; // the can's watering and puddle are tested above
+          expect(useTool(p, held, 8, D, null), `${opening} ${growth} ${held?.tool}`).toEqual({ hint: "openingLocked" });
+          expect(p).toEqual(before);
+        }
+      }
+    }
+  });
+
+  it("after delivery it can be lifted and harvested", () => {
+    const p = met();
+    p.garden = { ...board(growing(8, 2, D - 1, "flower")), openingCell: 8, plantedOn: D - 5 };
+    expect(useTool(p, trowel, 8, D, null)).toBe("lifted");
+    p.garden = { ...board(growing(8, 4, D - 1, "flower")), openingCell: 8, plantedOn: D - 5 };
+    expect(useTool(p, null, 8, D, null)).toBe("harvested");
+  });
+});
+
+describe("tools: こて lifts a plant (D3)", () => {
+  const full = (): Garden => board(...Array.from({ length: 12 }, (_, cell) => growing(cell, 1, D - 1)));
+
+  it("lifts with a free cell and changes nothing; says full on a full board; needs no trowel in もちもの", () => {
+    const p = met();
+    p.garden = board(growing(0, 1, D - 1));
+    expect(p.inventory.tools).not.toContain("trowel");
+    const before = structuredClone(p);
+    expect(useTool(p, { tool: "trowel" }, 0, D, null)).toBe("lifted");
+    expect(p).toEqual(before);
+    p.garden = full();
+    expect(useTool(p, { tool: "trowel" }, 0, D, null)).toEqual({ hint: "full" });
+  });
+});
+
+/** mulberry32: a small seeded generator, so the property test is the same on every run. */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe("tools: toolTargets and toolSuffix agree with useTool (property)", () => {
+  const suffixOf: Record<Exclude<ToolOutcome, { hint: Hint }>, string> = {
+    dug: "、穴を 掘れる", sown: "、種を まける", planted: "、水を やれる", plantedOpening: "、水を やれる", watered: "、水を やれる",
+    puddle: "、水を やれる", harvested: "、収穫 できる", filled: "、埋められる", lifted: "、植え替えられる",
+  };
+
+  function randomYard(rand: () => number): { p: Progress; fresh: number | null } {
+    const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
+    const p = met();
+    const opening = pick(["planting", "sprout", "delivered"] as const);
+    const openingSeed = pick(["flower", "komatsuna"] as const);
+    const plots: Plot[] = [];
+    const decorations: Record<number, "scarecrow"> = {};
+    const openingCell = opening === "planting" && rand() < 0.3 ? null : Math.floor(rand() * 12);
+    for (let cell = 0; cell < 12; cell++) {
+      const kind = cell === openingCell
+        ? (opening === "planting" ? pick(["hole", "covered"] as const) : "growing")
+        : pick(["empty", "empty", "decoration", "hole", "covered", "growing", "growing"] as const);
+      const seed = cell === openingCell ? openingSeed : pick(seedIds);
+      const blank = { cell, seed: null, plantedOn: null, wateredOn: null, grewOn: null, growth: 0 as Growth };
+      if (kind === "decoration") decorations[cell] = "scarecrow";
+      else if (kind === "hole") plots.push({ ...blank, stage: "hole" });
+      else if (kind === "covered") plots.push({ ...blank, stage: "covered", seed });
+      else if (kind === "growing") {
+        plots.push({ cell, stage: "growing", seed, plantedOn: D - 6, grewOn: D - 6, growth: Math.floor(rand() * 5) as Growth,
+          wateredOn: pick([D, D - 1, null]) });
+      }
+    }
+    p.garden = { opening, openingSeed, openingCell, plantedOn: opening === "planting" ? null : D - 6, plots, sown: plots.length, harvested: 0 };
+    p.placements.garden = decorations;
+    for (const id of seedIds) addSeeds(p, id, pick([0, 0, 1, 2]));
+    const holes = plots.filter((plot) => plot.stage === "hole").map((plot) => plot.cell);
+    return { p, fresh: holes.length > 0 && rand() < 0.5 ? pick(holes) : null };
+  }
+
+  it("on 250 random gardens, for every tool and cell", () => {
+    let targets = 0;
+    let hints = 0;
+    for (let seed = 1; seed <= 250; seed++) {
+      const rand = mulberry32(seed);
+      const { p, fresh } = randomYard(rand);
+      const helds: Held[] = [{ tool: "trowel" }, { tool: "can" }, ...seedIds.map((id) => ({ tool: "seed", seed: id }) as Held)];
+      for (const held of helds) {
+        const list = toolTargets(p, held as Exclude<Held, null>, D, fresh);
+        expect(list).toEqual([...list].sort((a, b) => a - b));
+        for (let cell = 0; cell < 12; cell++) {
+          const clone = structuredClone(p);
+          const outcome = useTool(clone, held, cell, D, fresh);
+          const where = `seed ${seed}, ${JSON.stringify(held)}, cell ${cell}, ${JSON.stringify(outcome)}`;
+          const isTarget = typeof outcome === "string";
+          expect(list.includes(cell), where).toBe(isTarget);
+          expect(toolSuffix(p, held, cell, D, fresh), where).toBe(isTarget ? suffixOf[outcome] : "");
+          if (!isTarget || outcome === "lifted") expect(clone, where).toEqual(p);
+          if (isTarget) targets++;
+          else hints++;
+        }
+        for (let cell = 0; cell < 12; cell++) expect(toolSuffix(p, null, cell, D, fresh)).toBe("");
+      }
+    }
+    expect(targets).toBeGreaterThan(1000);
+    expect(hints).toBeGreaterThan(1000);
+  });
+
+  it("defaults fresh to null", () => {
+    const p = met();
+    p.garden = dig(board(), 3, false);
+    expect(toolTargets(p, { tool: "trowel" }, D)).toContain(3);
+    expect(toolTargets(p, { tool: "trowel" }, D, 3)).not.toContain(3);
+    expect(toolSuffix(p, { tool: "trowel" }, 3, D)).toBe("、埋められる");
+    expect(toolSuffix(p, { tool: "trowel" }, 3, D, 3)).toBe("");
+  });
+});
+
+describe("tools: suggestion (design §4.4), first match wins", () => {
+  const chosen = (): Progress => {
+    const p = met();
+    choosePacket(p, "flower", D);
+    return p;
+  };
+  const delivered = (...plots: Plot[]): Progress => {
+    const p = met();
+    p.garden = { ...board(...plots), plantedOn: D - 10 };
+    return p;
+  };
+  const holeAt = (cell: number): Plot => ({ cell, stage: "hole", seed: null, plantedOn: null, wateredOn: null, grewOn: null, growth: 0 });
+
+  it("1–3: the opening coach (dig, sow, then Mugi's note)", () => {
+    const p = chosen();
+    expect(suggestion(p, D)).toEqual({ glow: "trowel", line: "openingDig" });
+    useTool(p, { tool: "trowel" }, 4, D, null);
+    expect(suggestion(p, D)).toEqual({ glow: "seed", line: "openingSow" });
+    useTool(p, { tool: "seed", seed: "flower" }, 4, D, null);
+    expect(suggestion(p, D)).toEqual({ glow: "can", line: "openingNote" });
+  });
+
+  it("4: sprout leaves the line to the opening", () => {
+    const p = chosen();
+    useTool(p, { tool: "trowel" }, 4, D, null);
+    useTool(p, { tool: "seed", seed: "flower" }, 4, D, null);
+    useTool(p, { tool: "can" }, 4, D, null);
+    finishScene(p, "plant", D);
+    promoteGarden(p, D + 1);
+    expect(suggestion(p, D + 1)).toEqual({ glow: null, line: "opening" });
+  });
+
+  it("5: a ripe plant glows before a dry one", () => {
+    expect(suggestion(delivered(growing(0, 4, D - 1), growing(1, 2, D - 1)), D)).toEqual({ glow: "ripe", line: "ripe" });
+  });
+
+  it("5 is skipped for the undelivered opening plant", () => {
+    const p = met();
+    p.garden = { ...board(growing(8, 4, D - 1, "flower")), opening: "planted", openingCell: 8, plantedOn: D - 5 };
+    addSeeds(p, "komatsuna", 1);
+    expect(suggestion(p, D)).toEqual({ glow: "trowel", line: "dig" });
+  });
+
+  it("6: a plot that needs water glows the can, but not on a rain day", () => {
+    const p = delivered(growing(0, 2, D - 1));
+    expect(suggestion(p, D)).toEqual({ glow: "can", line: "water" });
+    finishScene(p, "sprout", D);
+    expect(suggestion(p, D)).toEqual({ glow: "shop", line: "shop" });
+  });
+
+  it("7: a hole and a seed owned glow the seed", () => {
+    const p = delivered(holeAt(0));
+    addSeeds(p, "daikon", 1);
+    expect(suggestion(p, D)).toEqual({ glow: "seed", line: "sow" });
+  });
+
+  it("8: an empty undecorated cell and a seed owned glow the trowel; decorated cells do not count", () => {
+    const p = delivered(growing(0, 1, D));
+    addSeeds(p, "daikon", 1);
+    expect(suggestion(p, D)).toEqual({ glow: "trowel", line: "dig" });
+    p.garden = board(...Array.from({ length: 11 }, (_, cell) => growing(cell, 1, D)));
+    p.placements.garden = { 11: "scarecrow" };
+    expect(suggestion(p, D)).toEqual({ glow: null, line: "rest" });
+  });
+
+  it("9: no seed and the shop open point at the shop", () => {
+    expect(suggestion(delivered(growing(0, 1, D)), D)).toEqual({ glow: "shop", line: "shop" });
+    expect(suggestion(delivered(holeAt(0)), D)).toEqual({ glow: "shop", line: "shop" });
+  });
+
+  it("10: otherwise rest", () => {
+    const p = met();
+    p.garden = { ...board(growing(8, 0, D, "flower")), opening: "planted", openingCell: 8, plantedOn: D };
+    expect(suggestion(p, D)).toEqual({ glow: null, line: "rest" });
+  });
+});
+
+describe("tools: copy (Appendix A.1)", () => {
+  const rubyOnly = (html: string): string => html.replace(/<ruby>.*?<\/ruby>/g, "").replace(/<[^>]+>/g, "");
+  const name = ruby("小松菜", "こまつな");
+  const texts: [string, string][] = [
+    [toolCopy.names.trowel, "こて"], [toolCopy.names.seed, "種"], [toolCopy.names.can, "じょうろ"],
+    [toolCopy.seedHeld(name, 3), "小松菜×3"],
+    [toolCopy.pick.trowel, "こてで、畑に 穴を 掘ろう。"], [toolCopy.pick.seed(name), "小松菜の 種。穴に まこう。"],
+    [toolCopy.pick.can, "じょうろで、畑に 水を やろう。"], [toolCopy.sheet, "どの 種を まく？"],
+    [toolCopy.dug, "穴を 掘ったよ。"], [toolCopy.freshHole, "穴が できたよ。種を まこう！"], [toolCopy.filled, "穴を 埋めたよ。"],
+    [toolCopy.sown, "種を まいたよ。"], [toolCopy.watered, "水を やったよ。"],
+    [toolCopy.wateredAll, "今日の 水やりは 終わり。明日が 楽しみ！"], [toolCopy.alreadyWatered, "今日は もう 水を あげたよ"],
+    [toolCopy.needHole, "まず こてで 穴を 掘ろう。"], [toolCopy.needSeed, "先に 種を まこう。"], [toolCopy.planted, "もう 植えて あるよ。"],
+    [toolCopy.openingLocked, "むぎに 届ける 苗だよ。"], [toolCopy.decorated, "ここは 飾りの 場所だよ。"],
+    [toolCopy.ranOut(name), "小松菜の 種を 全部 まいたよ。"], [toolCopy.locked, "まずは 一つ 植えてみよう"],
+    [toolCopy.idle.ripe, "とれごろの 畑を タップして、収穫しよう！"], [toolCopy.idle.water, "じょうろで 水を やろう。"],
+    [toolCopy.idle.sow, "種を 持って、穴に まこう。"], [toolCopy.idle.openingSow, "種を 持って、穴に まこう。"],
+    [toolCopy.idle.dig, "こてで 穴を 掘って、種を まこう。"], [toolCopy.idle.shop, "種は むぎの 納屋で 買えるよ。"],
+    [toolCopy.idle.rest, "明日 また 見に 来よう。"], [toolCopy.idle.openingDig, "こてで、植える 場所に 穴を 掘ろう。"],
+    [toolCopy.idle.openingNote, "むぎの メモを 読んでみよう。"], [toolCopy.idle.opening, ""],
+  ];
+
+  it("each line is the design's text, with furigana on every kanji", () => {
+    for (const [html, text] of texts) {
+      expect(plain(html)).toBe(text);
+      expect(rubyOnly(html), text).not.toMatch(/[一-鿿]/);
+    }
+  });
+
+  it("aria strings are bare kanji", () => {
+    expect(toolCopy.group).toBe("どうぐ");
+    expect(toolCopy.suffix).toEqual({
+      dig: "、穴を 掘れる", sow: "、種を まける", water: "、水を やれる", harvest: "、収穫 できる", fill: "、埋められる", lift: "、植え替えられる",
+    });
+  });
+
+  it("hintLine maps every hint to its line, and noTool to none", () => {
+    const lines: Record<Hint, string | null> = {
+      needHole: toolCopy.needHole, needSeed: toolCopy.needSeed, freshHole: toolCopy.freshHole, alreadyWatered: toolCopy.alreadyWatered,
+      planted: toolCopy.planted, decorated: toolCopy.decorated, locked: toolCopy.locked, openingLocked: toolCopy.openingLocked,
+      full: moveCopy.full, noTool: null,
+    };
+    for (const [h, line] of Object.entries(lines)) expect(hintLine(h as Hint)).toBe(line);
   });
 });

@@ -1,6 +1,6 @@
 import { catalog, frontSpots, seedIds } from "./catalog";
 import type { DecorationId, FrontSpot, SeedId } from "./catalog";
-import { dig, fill, harvest, moveTargets, needsWater, plotAt, shopOpen, sow, water } from "./garden";
+import { dig, fill, gardenRain, gridCells, harvest, moveTargets, needsWater, openingPlot, plotAt, shopOpen, sow, water } from "./garden";
 import type { Garden, Plot, Seed } from "./garden";
 import { markAttempt } from "./progress";
 import type { Progress } from "./progress";
@@ -247,4 +247,186 @@ export function cellButtons(p: Progress, cell: number, day: number): ActionButto
 /** Where a decoration can go: the free garden cells (no plant, no decoration) and the free house-front spots. */
 export function decorationTargets(p: Progress): { cells: number[]; front: FrontSpot[] } {
   return { cells: moveTargets(p), front: frontSpots.filter((spot) => p.placements.front[spot] === undefined) };
+}
+
+// The 畑 tools (natural-play step 03, contract C3, design §4.2, §4.4, Appendix A.1). Which tool is held is view state;
+// these are the rules: what a held tool (or none) does to a cell, which cells it can act on, and the board's next step.
+
+export type Tool = "trowel" | "seed" | "can";
+export type Held = { tool: "trowel" } | { tool: "seed"; seed: SeedId } | { tool: "can" } | null;
+export type Hint = "needHole" | "needSeed" | "freshHole" | "alreadyWatered" | "planted" | "decorated" | "locked"
+  | "openingLocked" | "full" | "noTool";
+export type ToolOutcome =
+  | "dug" | "filled" | "sown" | "planted" | "plantedOpening" | "watered" | "puddle" | "harvested" | "lifted"
+  | { hint: Hint };   // nothing changed
+export type IdleKey = "openingDig" | "openingSow" | "openingNote" | "opening" | "ripe" | "water" | "sow" | "dig" | "shop" | "rest";
+type Change = Exclude<ToolOutcome, { hint: Hint }>;
+
+const seedWord = ruby("種", "たね");
+const holeWord = ruby("穴", "あな");
+const digWord = ruby("掘", "ほ");
+const fieldWord = ruby("畑", "はたけ");
+const waterWord = ruby("水", "みず");
+const tomorrow = ruby("明日", "あした");
+
+/** Appendix A.1 (H1–H28) plus the PD1 suffixes (provisional). Ruby HTML, except the bare-kanji aria strings `group` and `suffix`. */
+export const toolCopy = {
+  group: "どうぐ",
+  names: { trowel: "こて", seed: seedWord, can: "じょうろ" },
+  seedHeld: (name: string, n: number): string => `${name}×${n}`,
+  pick: {
+    trowel: `こてで、${fieldWord}に ${holeWord}を ${digWord}ろう。`,
+    seed: (name: string): string => `${name}の ${seedWord}。${holeWord}に まこう。`,
+    can: `じょうろで、${fieldWord}に ${waterWord}を やろう。`,
+  },
+  sheet: `どの ${seedWord}を まく？`,
+  dug: `${holeWord}を ${digWord}ったよ。`,
+  freshHole: `${holeWord}が できたよ。${seedWord}を まこう！`,
+  filled: `${holeWord}を ${ruby("埋", "う")}めたよ。`,
+  sown: `${seedWord}を まいたよ。`,
+  watered: `${waterWord}を やったよ。`,
+  wateredAll: `${ruby("今日", "きょう")}の ${waterWord}やりは ${ruby("終", "お")}わり。${tomorrow}が ${ruby("楽", "たの")}しみ！`,
+  alreadyWatered: labels.watered,
+  needHole: `まず こてで ${holeWord}を ${digWord}ろう。`,
+  needSeed: `${ruby("先", "さき")}に ${seedWord}を まこう。`,
+  planted: `もう ${ruby("植", "う")}えて あるよ。`,
+  openingLocked: `むぎに ${ruby("届", "とど")}ける ${ruby("苗", "なえ")}だよ。`,
+  decorated: `ここは ${ruby("飾", "かざ")}りの ${ruby("場所", "ばしょ")}だよ。`,
+  ranOut: (name: string): string => `${name}の ${seedWord}を ${ruby("全部", "ぜんぶ")} まいたよ。`,
+  locked: `まずは ${ruby("一", "ひと")}つ ${ruby("植", "う")}えてみよう`,
+  idle: {
+    openingDig: `こてで、${ruby("植", "う")}える ${ruby("場所", "ばしょ")}に ${holeWord}を ${digWord}ろう。`,
+    openingSow: `${seedWord}を ${ruby("持", "も")}って、${holeWord}に まこう。`,
+    openingNote: `むぎの メモを ${ruby("読", "よ")}んでみよう。`,
+    opening: "",
+    ripe: `とれごろの ${fieldWord}を タップして、${ruby("収穫", "しゅうかく")}しよう！`,
+    water: `じょうろで ${waterWord}を やろう。`,
+    sow: `${seedWord}を ${ruby("持", "も")}って、${holeWord}に まこう。`,
+    dig: `こてで ${holeWord}を ${digWord}って、${seedWord}を まこう。`,
+    shop: `${seedWord}は むぎの ${ruby("納屋", "なや")}で ${ruby("買", "か")}えるよ。`,
+    rest: `${tomorrow} また ${ruby("見", "み")}に ${ruby("来", "こ")}よう。`,
+  } satisfies Record<IdleKey, string>,
+  suffix: { dig: "、穴を 掘れる", sow: "、種を まける", water: "、水を やれる", harvest: "、収穫 できる", fill: "、埋められる", lift: "、植え替えられる" },
+};
+
+const suffixes: Record<Change, string> = {
+  dug: toolCopy.suffix.dig, sown: toolCopy.suffix.sow, planted: toolCopy.suffix.water, plantedOpening: toolCopy.suffix.water,
+  watered: toolCopy.suffix.water, puddle: toolCopy.suffix.water, harvested: toolCopy.suffix.harvest, filled: toolCopy.suffix.fill,
+  lifted: toolCopy.suffix.lift,
+};
+
+/** The status line for a hint; null for `noTool`, which the view turns into a selection. */
+export function hintLine(h: Hint): string | null {
+  switch (h) {
+    case "full": return moveCopy.full;
+    case "noTool": return null;
+    default: return toolCopy[h];
+  }
+}
+
+/** A ripe plant `harvest` would pick: not the opening plant before it was delivered (R4). */
+const pickable = (g: Garden, plot: Plot): boolean =>
+  plot.stage === "growing" && plot.growth === 4 && plot.seed !== null && !(plot.cell === g.openingCell && g.opening !== "delivered");
+
+/** The kind a 種 tap sows: the opening hole always takes the opening packet (R7). */
+const sowKind = (g: Garden, cell: number, held: SeedId): SeedId =>
+  g.opening === "planting" && cell === g.openingCell && g.openingSeed !== null ? g.openingSeed : held;
+
+/** The §4.2 rules, first match wins, without changing anything: what `held` would do to `cell`. */
+function judge(p: Progress, held: Held, cell: number, day: number, fresh: number | null): ToolOutcome {
+  const g = p.garden;
+  if (cellLocked(g, cell)) return { hint: "locked" };
+  const plot = plotAt(g, cell);
+  if (plot?.stage === "growing" && plot.growth === 4) return pickable(g, plot) ? "harvested" : { hint: "openingLocked" };
+  if (held === null) return { hint: "noTool" };
+  if (cellDecoration(p, cell) !== undefined) return { hint: "decorated" };
+  switch (held.tool) {
+    case "trowel": {
+      if (!plot) return "dug";
+      if (plot.stage === "hole") return cell === fresh ? { hint: "freshHole" } : "filled";
+      if (plot.stage === "covered") return { hint: "planted" };
+      const state = moveState(p, cell);
+      return state === "ok" ? "lifted" : { hint: state === "full" ? "full" : "openingLocked" };
+    }
+    case "seed":
+      if (!plot) return { hint: "needHole" };
+      if (plot.stage !== "hole") return { hint: "planted" };
+      return seedCount(p, sowKind(g, cell, held.seed)) > 0 ? "sown" : { hint: "needSeed" };
+    case "can":
+      if (!plot) return { hint: "needHole" };
+      if (plot.stage === "hole") return { hint: "needSeed" };
+      if (g.opening === "sprout" && cell === g.openingCell) return "puddle";
+      if (plot.stage === "covered") return g.opening === "planting" && cell === g.openingCell ? "plantedOpening" : "planted";
+      return plot.wateredOn === day ? { hint: "alreadyWatered" } : "watered";
+  }
+}
+
+/** Applies `held` to `cell`. Mutates `p` only for non-hint outcomes other than "lifted". `fresh` is the cell dug by the view's last action. */
+export function useTool(p: Progress, held: Held, cell: number, day: number, fresh: number | null): ToolOutcome {
+  const outcome = judge(p, held, cell, day, fresh);
+  if (typeof outcome === "object" || outcome === "lifted") return outcome;
+  const g = p.garden;
+  const planting = g.opening === "planting";
+  switch (outcome) {
+    case "dug": {
+      const dug = dig(g, cell, false);
+      p.garden = planting && g.openingCell === null ? { ...dug, openingCell: cell } : dug;
+      break;
+    }
+    case "filled": {
+      const filled = fill(g, cell);
+      p.garden = planting && cell === g.openingCell ? { ...filled, openingCell: null } : filled;
+      break;
+    }
+    case "sown":
+      if (!sow(p, cell, sowKind(g, cell, (held as { seed: SeedId }).seed))) return { hint: "needSeed" };
+      break;
+    case "puddle":
+      markAttempt(p, "sprout", "retried");
+      break;
+    case "planted":
+    case "watered":
+      p.garden = water(g, cell, day).garden;
+      break;
+    case "plantedOpening":
+      p.garden = { ...water(g, cell, day).garden, opening: "planted", plantedOn: day };
+      break;
+    case "harvested":
+      if (harvest(p, cell, day) === null) return { hint: "openingLocked" };
+      break;
+  }
+  return outcome;
+}
+
+const allCells = Array.from({ length: gridCells }, (_, cell) => cell);
+
+/** The cells `held` would change (non-hint outcomes, "lifted" included), ascending. `fresh` as in useTool (PD2). */
+export function toolTargets(p: Progress, held: Exclude<Held, null>, day: number, fresh: number | null = null): number[] {
+  return allCells.filter((cell) => typeof judge(p, held, cell, day, fresh) === "string");
+}
+
+/** The accessible-name suffix (bare kanji) for `cell` under `held`, or "" (null held, or not a target). */
+export function toolSuffix(p: Progress, held: Held, cell: number, day: number, fresh: number | null = null): string {
+  if (held === null) return "";
+  const outcome = judge(p, held, cell, day, fresh);
+  return typeof outcome === "string" ? suffixes[outcome] : "";
+}
+
+/** The board's next step (design §4.4 table, first match wins). */
+export function suggestion(p: Progress, day: number): { glow: Tool | "shop" | "ripe" | null; line: IdleKey } {
+  const g = p.garden;
+  if (g.opening === "planting") {
+    const plot = openingPlot(g);
+    if (!plot) return { glow: "trowel", line: "openingDig" };
+    return plot.stage === "hole" ? { glow: "seed", line: "openingSow" } : { glow: "can", line: "openingNote" };
+  }
+  if (g.opening === "sprout") return { glow: null, line: "opening" };
+  if (g.plots.some((plot) => pickable(g, plot))) return { glow: "ripe", line: "ripe" };
+  const rain = gardenRain(p, day);
+  if (g.plots.some((plot) => needsWater(g, plot, day, rain))) return { glow: "can", line: "water" };
+  const seeds = pickerSeeds(p).length > 0;
+  if (seeds && g.plots.some((plot) => plot.stage === "hole")) return { glow: "seed", line: "sow" };
+  if (seeds && moveTargets(p).length > 0) return { glow: "trowel", line: "dig" };
+  if (!seeds && shopOpen(g)) return { glow: "shop", line: "shop" };
+  return { glow: null, line: "rest" };
 }
