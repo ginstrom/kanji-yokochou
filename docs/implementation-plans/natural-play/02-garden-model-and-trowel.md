@@ -101,3 +101,5 @@ Inspected paths (at `8a90822`) and the change for each:
 **Fixtures.** `rich()` and `storedSeeded()` no longer cover (carried from step 01). `openingGarden` lost the `seeds` stage. `rich()` no longer holds a tool (the first harvest used to give the trowel): `progress.test.ts` now checks the 大根 packet instead, and the `isBehind` tool case sets `stored.inventory.tools = ["sprinkler"]` by hand.
 
 **Deviations.** None to contracts. Later steps: `currentSaves.rich()` has no tool; a step that needs a tool-holding fixture must buy one (the sprinkler costs 120, more than `rich()` has after the lantern).
+
+**Review.** Reviewer (opus): clean after 1 round at `d6399c7` (runlog #2217 `npm test` 1697, #2218 `check`, #2219 `content:check`). Three nits fixed: the orphan soil-swipe comment in `style.css`, the duplicate covered plot in the `move` refusal test, and the unused `extraRows?` option (removed).

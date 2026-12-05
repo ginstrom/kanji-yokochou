@@ -571,12 +571,11 @@ describe("move (trowel, step 22)", () => {
 
   it("is refused onto an occupied cell, a decoration, the same cell, out of range, or from a non-plant", () => {
     const hole = { ...growing(3), stage: "hole", seed: null, plantedOn: null, wateredOn: null, grewOn: null } as Plot;
-    const seeded = { ...hole, cell: 4, stage: "covered", seed: "flower" } as Plot;
-    const cov = { ...seeded, cell: 5, stage: "covered" } as Plot;
-    const p = owned(growing(1), growing(2), hole, seeded, cov);
+    const cov = { ...hole, cell: 5, stage: "covered", seed: "flower" } as Plot;
+    const p = owned(growing(1), growing(2), hole, cov);
     p.placements.garden = { 6: "scarecrow" };
     const before = structuredClone(p);
-    for (const [from, to] of [[1, 2], [1, 3], [1, 6], [1, 1], [1, 12], [1, -1], [1, 1.5], [0, 7], [3, 7], [4, 7], [5, 7], [9, 7]]) {
+    for (const [from, to] of [[1, 2], [1, 3], [1, 6], [1, 1], [1, 12], [1, -1], [1, 1.5], [0, 7], [3, 7], [5, 7], [9, 7]]) {
       expect(move(p, from, to)).toBe(false);
     }
     expect(p).toEqual(before);

@@ -12,3 +12,4 @@ Run histories, measurements and review summaries for the [plan](index.md). Newes
 | 2026-12-05 | 01 | Engineer: guide flags and plot repair. Red #2194 (20 failed), green `npm test` #2197 1698 passed (67 files), `check` #2198, `content:check` #2199. |
 | 2026-12-05 | 01 | Outcome: done. Engineer opus, reviewer opus; verdict clean; 1 review round (one optional nit, the duplicated `guide?` doc comment, fixed). Commit `d84127b`. |
 | 2026-12-05 | 02 | Engineer (`84005ef`): garden model without the cover step. Red #2204 (34 failed), green `npm test` #2210 1697 passed, `check` #2211, `content:check` #2212. Browser QA 56/56 (Chromium and WebKit, 390x844 and 320x568). |
+| 2026-12-05 | 02 | Outcome: done. Engineer sonnet, reviewer opus; verdict clean; 1 review round (three nits fixed). Commits `84005ef`, `d6399c7`. |

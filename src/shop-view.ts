@@ -69,7 +69,6 @@ export interface ShopConfig {
   boughtLine: (id: CatalogId) => string;
   /** The おたのしみ ぶくろ section and card (Mugi only). */
   grabBag: boolean;
-  extraRows?: (p: Progress, sectionId: string) => string[];
 }
 
 const mugiOffers = (kind: "seed" | "tool" | "decoration"): CatalogId[] => shops.mugi.filter((id) => catalog[id].kind === kind);
@@ -153,7 +152,7 @@ function section(id: string, heading: string, rows: string[]): string {
  * once today's pick is taken. The bag comes first (step 23b): it is free, once a day.
  */
 export function shopHtml(p: Progress, state: ShopState, day: number, config: ShopConfig = mugiShop): string {
-  const sections = config.sections.map((s) => section(s.id, s.heading, [...s.offers.map((id) => offerRow(p, id, config.id)), ...(config.extraRows?.(p, s.id) ?? [])]));
+  const sections = config.sections.map((s) => section(s.id, s.heading, s.offers.map((id) => offerRow(p, id, config.id))));
   const confirm = state.confirm !== null && canBuy(p, state.confirm, config.id) ? state.confirm : null;
   const grab = config.grabBag && !(state.grab === "ask" && grabTaken(p, day)) ? state.grab : null;
   const card = grab !== null ? bagCardHtml(grab) : confirm === null ? "" : `<div class="shop-confirm" role="alertdialog" aria-modal="true" aria-labelledby="shop-ask">
