@@ -375,7 +375,7 @@ export function createOkeiko(deps: MinigameDeps,
 
 /** The scene is due: no flag, no 習字 work (srs.done === 0 and no ranks.shuji entry). Natural play C7. */
 export function shujiIntroDue(p: Progress): boolean {
-  return !p.guide?.shujiIntro && p.srs.done === 0 && Object.keys(p.ranks.shuji ?? {}).length === 0;
+  return !p.guide?.shujiIntro && p.srs.done === 0 && Object.keys(p.ranks.shuji).length === 0;
 }
 
 /** What a page tap or >> did: showed the next page, ended the first visit on an open card, or ended a replay. */
