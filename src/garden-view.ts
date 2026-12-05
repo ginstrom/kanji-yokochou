@@ -800,7 +800,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
   /** D12: after a tap wrote the status line, an off-screen line scrolls into view. */
   function revealStatus(): void {
     const status = actions.querySelector<HTMLElement>("#board-status");
-    if (!status || typeof status.getBoundingClientRect !== "function") return;
+    if (!status) return;
     const options = statusReveal(status.getBoundingClientRect(), window.innerHeight, reducedMotion());
     if (options) status.scrollIntoView(options);
   }
