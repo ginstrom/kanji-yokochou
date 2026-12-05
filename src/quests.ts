@@ -45,6 +45,15 @@ export const questCopy = {
   chips: { new: `${ruby("新", "あたら")}しい`, doing: `${ruby("途中", "とちゅう")}`, tomorrow: `${ruby("明日", "あした")}ね`, done: "できた" } satisfies Record<QuestState, string>,
   dotLabel: `${ruby("手帳", "てちょう")}（${ruby("新", "あたら")}しい ことが あるよ）`,
   empty: `${ruby("今日", "きょう")}は ここまで。また ${ruby("遊", "あそ")}びに ${ruby("来", "き")}てね。`,
+  // First-open explanation (natural play appendix A.3): narration, no speaker; the 手帳 is the pup's own.
+  intro: {
+    lines: [
+      `この ${ruby("手帳", "てちょう")}には、${ruby("今", "いま")} やる ことが ${ruby("書", "か")}いて あるよ。`,
+      `タップすると、その ${ruby("場所", "ばしょ")}へ ${ruby("行", "い")}けるよ。`,
+      `${ruby("新", "あたら")}しい お${ruby("知", "し")}らせが ${ruby("来", "く")}ると、${ruby("手帳", "てちょう")}が ${ruby("動", "うご")}くよ。`,
+    ],
+    ok: "わかった",
+  } as const,
 };
 
 const titles: Record<QuestId, string> = {
@@ -204,12 +213,16 @@ function trial(p: Progress, day: number): Rule {
  */
 function gardenCare(p: Progress, day: number): Rule {
   if (!isStreetOpen(p.garden)) return null;
-  const rain = gardenRain(p, day);
-  const thirsty = p.garden.plots.filter((plot) => needsWater(p.garden, plot, day, rain)).length;
+  const thirsty = thirstyPlots(p, day);
   if (thirsty > 0) return { state: "new", status: gardenWater(thirsty) };
-  const ripe = p.garden.plots.some((plot) => plot.stage === "growing" && plot.growth === 4);
-  return ripe ? { state: "new", status: gardenRipe } : null;
+  return anyRipe(p) ? { state: "new", status: gardenRipe } : null;
 }
+
+const thirstyPlots = (p: Progress, day: number): number => {
+  const rain = gardenRain(p, day);
+  return p.garden.plots.filter((plot) => needsWater(p.garden, plot, day, rain)).length;
+};
+const anyRipe = (p: Progress): boolean => p.garden.plots.some((plot) => plot.stage === "growing" && plot.growth === 4);
 
 /**
  * 「むぎの 納屋」 (step 21): done once anything was bought; new while nothing was and the balance reaches the cheapest
@@ -273,4 +286,29 @@ export function quests(p: Progress, day: number): QuestEntry[] {
 /** The 手帳 dot: only `new` entries count, never `tomorrow`. */
 export function hasNewQuest(p: Progress, day: number): boolean {
   return quests(p, day).some((e) => e.state === "new");
+}
+
+/** The attention key of one `new` entry (design §4.9): it changes only when the entry is news again. */
+function attentionKey(p: Progress, day: number, id: QuestId): string {
+  switch (id) {
+    case "park": return p.evidence.parkClosed ? "park:2" : "park:1";
+    case "brush": return `brush@${day}`;
+    case "memo": return `memo@${day}`;
+    case "garden": return `garden@${day}:${thirstyPlots(p, day) > 0 ? "water" : "ripe"}`;
+    case "trial": return `trial:${p.trials[trialId]?.runs ?? 0}`;
+    case "homework": return `homework@${p.errand?.createdOn}`;
+    case "river": return `river:${riverQuestState(p)}`;
+    default: return id;
+  }
+}
+
+/** One stable key per open `new` entry of quests(p, day), in list order. */
+export function attentionKeys(p: Progress, day: number): string[] {
+  return quests(p, day).filter((e) => e.state === "new").map((e) => attentionKey(p, day, e.id));
+}
+
+/** attentionKeys minus the keys the player has already seen in the 手帳. */
+export function unseenKeys(p: Progress, day: number): string[] {
+  const seen = new Set(p.guide?.notebookSeen ?? []);
+  return attentionKeys(p, day).filter((k) => !seen.has(k));
 }

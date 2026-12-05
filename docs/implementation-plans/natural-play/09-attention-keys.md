@@ -115,3 +115,5 @@ No browser check: nothing visible changes in this step.
 
 ## 7. Execution record
 
+
+Engineer (sonnet). Tests first in `src/quests.test.ts` ("attention keys"): red run #2327 (11 failed, exports missing). Green: `attentionKeys`, `unseenKeys`, `questCopy.intro` in `src/quests.ts`; the garden water-versus-ripe precedence is shared with `gardenCare` through `thirstyPlots` and `anyRipe`, so the key and the status cannot drift. Targeted run #2328 72 passed. Pre-commit `npm test` #2329 (1838 passed), `check` #2330, `content:check` #2331; final runs at the committed head are in the step report. No browser check (nothing visible). No deviations. Step 10: `questCopy.intro.lines` are three ruby-HTML strings and `ok` is plain "わかった"; `plant` yields a key while `new` (step 10's quiet gate must keep it from wiggling before the street opens).
