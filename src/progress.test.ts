@@ -8,7 +8,8 @@ import progressSource from "./progress.ts?raw";
 import { openingGarden } from "./test-support/fixtures/gardens";
 import { act } from "./plot-board";
 import { attempt, commit, openVisit } from "./play";
-import { buy, earn, grant, pickGrab, useToy } from "./rewards";
+import { buy, earn, grant, pickGrab, takeBait, useToy } from "./rewards";
+import { emptyFishing } from "./river";
 import { emptySession, emptySrs } from "./scheduler";
 import { emptyLearning } from "./learning";
 import { playtestClockKey } from "./clock";
@@ -60,16 +61,22 @@ describe("newProgress", () => {
     });
   });
 
-  it("is a v7 save with no pup, no start and 10級 (contract C6)", () => {
-    expect(saveVersion).toBe(7);
-    expect(newProgress()).toMatchObject({ version: 7, pup: null, start: null, chapter: "10", studyGrade: "10" });
+  it("is a v8 save with no pup, no start and 10級 (contract C6; river-fishing C5)", () => {
+    expect(saveVersion).toBe(8);
+    expect(newProgress()).toMatchObject({ version: 8, pup: null, start: null, chapter: "10", studyGrade: "10" });
+  });
+
+  it("has the river place, empty fishing and no bait (river-fishing C5)", () => {
+    expect(places).toEqual(["garden", "park", "paint", "brush", "pond", "studio", "review", "trial", "river"]);
+    expect(newProgress().fishing).toEqual(emptyFishing());
+    expect(newProgress().inventory.bait).toEqual({});
   });
 
   it("starts with the srs, wallet and inventory defaults on the given day", () => {
     expect(newProgress(12)).toMatchObject({
       srs: emptySrs(12), ranks: { shuji: {} }, grants: {},
       wallet: { earned: 0, spent: 0, today: { day: 12, cards: [], bonus: false } },
-      inventory: { seeds: {}, tools: [], decorations: [], toys: {} },
+      inventory: { seeds: {}, tools: [], decorations: [], toys: {}, bait: {} },
     });
     expect(newProgress(12).brush.study).toBeNull();
     expect(newProgress().srs.intro.day).toBe(0);
@@ -80,7 +87,7 @@ describe("newProgress", () => {
   it("is the value the old upgrade chain built, for a fixed day and seed", () => {
     const blank = { door: null, flower: null, count: null };
     expect(newProgress(fixtureDay, 7)).toEqual({
-      version: 7,
+      version: 8,
       garden: { opening: "choose", openingSeed: null, openingCell: null, plantedOn: null, plots: [], sown: 0, harvested: 0 },
       place: "garden", mapOpen: true, introSeen: false, chapter: "10", attempts: {}, evidence: {}, reviews: {},
       raincoat: { earned: false, wearing: false }, paint: blank, reviewPaint: blank, mailbox: { body: "white", flower: null },
@@ -90,8 +97,9 @@ describe("newProgress", () => {
       studyGrade: "10", learning: { skills: {}, items: {} }, trial: null, trials: {}, badges: {}, errand: null,
       srs: { cards: {}, intro: { day: 200, kanji: [] }, done: 0 }, ranks: { shuji: {} }, grants: {},
       wallet: { earned: 0, spent: 0, today: { day: 200, cards: [], bonus: false } },
-      inventory: { seeds: {}, tools: [], decorations: [], toys: {} }, placements: { garden: {}, front: {} },
+      inventory: { seeds: {}, tools: [], decorations: [], toys: {}, bait: {} }, placements: { garden: {}, front: {} },
       notes: { backPay: null }, memories: [], grabSeed: 7, pup: null, start: null,
+      fishing: { casts: 0, catches: {}, seen: {}, dry: {}, spot: null, last: null },
     });
   });
 
@@ -101,6 +109,9 @@ describe("newProgress", () => {
     a.brush.drafts.雨 = { draft: [], checked: false, passedRank: null };
     a.inventory.seeds.flower = 1;
     a.street.discoveries.push("frog");
+    a.inventory.bait.worms = 3;
+    a.fishing.casts = 1;
+    a.fishing.seen.kame = 3;
     expect(b).toEqual(newProgress(3));
   });
 });
@@ -144,6 +155,15 @@ const v6Save = (p: Progress): Record<string, unknown> => {
   return { ...rest, version: 6, chapter: Number(p.chapter), studyGrade: 10 };
 };
 
+/**
+ * A v7 save of the same state (river-fishing 03): what a v7 build wrote, i.e. the current save without `fishing` and
+ * `inventory.bait`, marked version 7 (built from a current fixture).
+ */
+const v7Save = (p: Progress): Record<string, unknown> => {
+  const { fishing: _fishing, inventory: { bait: _bait, ...inventory }, ...rest } = p;
+  return { ...rest, inventory, version: 7 };
+};
+
 /** Stored values that are not a usable current save: each resets to a fresh game. */
 const resetRows = (): [string, string][] => {
   const json = (value: unknown) => JSON.stringify(value);
@@ -163,6 +183,11 @@ const resetRows = (): [string, string][] => {
     ["version 6, rich", json(v6Save(rich))],
     ["version 6, collared", json(v6Save(currentSaves.collared()))],
     ["version 6, fresh", json(v6Save(currentSaves.fresh()))],
+    ["version 7, rich", json(v7Save(rich))],
+    ["version 7, collared", json(v7Save(currentSaves.collared()))],
+    ["version 7, shed open", json(v7Save(currentSaves.garden("sprout")))],
+    ["version 7, fresh", json(v7Save(currentSaves.fresh()))],
+    ["version 7 with fishing and bait (a v8 shape marked 7)", json({ ...rich, version: 7 })],
     ["a full save with no version", json(without("version"))],
     ["current version without introSeen", json(without("introSeen"))],
     ["current version without street", json(without("street"))],
@@ -193,10 +218,10 @@ describe("readSave (design §5.0)", () => {
 
   describe("refuses a save from newer code", () => {
     for (const [name, raw] of [
-      ["version 8", '{"version":8}'],
-      ["version 8 with one key", '{"version":8,"x":1}'],
+      ["version 9", '{"version":9}'],
+      ["version 9 with one key", '{"version":9,"x":1}'],
       ["version 99", '{"version":99,"x":1}'],
-      ["a full save marked version 8", JSON.stringify({ ...currentSaves.rich(), version: 8 })],
+      ["a full save marked version 9", JSON.stringify({ ...currentSaves.rich(), version: 9 })],
     ]) {
       it(name, () => {
         const storage = memoryStorage({ [saveKey]: raw });
@@ -263,7 +288,28 @@ describe("readSave (design §5.0)", () => {
     expect(reset).toBe(true);
     expect(progress).toEqual(newProgress(fixtureDay));
     expect(saveUnlessBehind(storage, saveKey, progress, fixtureDay)).toBeNull();
-    expect(JSON.parse(storage.getItem(saveKey)!)).toMatchObject({ version: 7, chapter: "10", studyGrade: "10", pup: null, start: null });
+    expect(JSON.parse(storage.getItem(saveKey)!)).toMatchObject({ version: 8, chapter: "10", studyGrade: "10", pup: null, start: null });
+  });
+
+  it("AC11: a v7 save starts a fresh game (reset) and the first write replaces it with a v8 save", () => {
+    for (const key of [saveKey, playtestSaveKey]) {
+      const raw = JSON.stringify(v7Save(currentSaves.garden("sprout")));
+      const storage = memoryStorage({ [key]: raw });
+      const { progress, reset } = readSave(storage, key, fixtureDay);
+      expect(reset).toBe(true);
+      expect(progress).toEqual(newProgress(fixtureDay));
+      expect(storage.getItem(key)).toBe(raw);
+      expect(storedAhead(storage, key, progress, fixtureDay)).toBeNull();
+      expect(saveUnlessBehind(storage, key, progress, fixtureDay)).toBeNull();
+      const written = JSON.parse(storage.getItem(key)!);
+      expect(written).toMatchObject({ version: 8, fishing: emptyFishing(), inventory: { bait: {} } });
+      expect(readSave(storage, key, fixtureDay)).toEqual({ progress, trialReset: false, reset: false });
+    }
+  });
+
+  it("round-trips a save standing at the river", () => {
+    const save = { ...currentSaves.garden("delivered"), place: "river" as const };
+    expect(load(save)).toEqual({ progress: save, trialReset: false, reset: false });
   });
 
   it("keeps unknown top-level keys (PD6)", () => {
@@ -363,6 +409,17 @@ describe("readSave (design §5.0)", () => {
       ["memory with a fractional day", { ...rich, memories: [{ toy: "sparkler", day: 1.5 }] }],
       ["grabSeed above 32 bits", { ...rich, grabSeed: 2 ** 32 }],
       ["negative grabSeed", { ...rich, grabSeed: -1 }],
+      // River-fishing 03 (save v8): the fishing record and the bait counts.
+      ["missing fishing", without("fishing")],
+      ["fishing.casts -1", { ...rich, fishing: { ...emptyFishing(), casts: -1 } }],
+      ["fishing.casts 1.5", { ...rich, fishing: { ...emptyFishing(), casts: 1.5 } }],
+      ["a catch with best 3", { ...rich, fishing: { ...emptyFishing(), casts: 1, catches: { funa: { first: 200, count: 1, best: 3 } } } }],
+      ["fishing.spot bridge", { ...rich, fishing: { ...emptyFishing(), spot: "bridge" } }],
+      ["fishing.last with size 5", { ...rich, fishing: { ...emptyFishing(), casts: 1, last: { fish: "funa", size: 5, fresh: true, shadow: false, wait: 2000 } } }],
+      ["fishing as an array", { ...rich, fishing: [] }],
+      ["missing inventory.bait", { ...rich, inventory: (({ bait: _b, ...inventory }) => inventory)(rich.inventory) }],
+      ["inventory.bait.worms -2", { ...rich, inventory: { ...rich.inventory, bait: { worms: -2 } } }],
+      ["inventory.bait.worms 1.5", { ...rich, inventory: { ...rich.inventory, bait: { worms: 1.5 } } }],
     ];
     for (const [name, value] of cases) {
       it(name, () => {
@@ -440,6 +497,22 @@ describe("readSave (design §5.0)", () => {
       });
       expect(progress.inventory.toys).toEqual(save.inventory.toys);
       expect(progress.memories).toEqual(save.memories);
+    });
+  });
+
+  it("drops unknown bait, fish, creature and dry-spot keys and a last catch of an unknown fish (river-fishing 03)", () => {
+    const save = currentSaves.rich();
+    const fishing = {
+      ...emptyFishing(), casts: 4, spot: "reeds",
+      catches: { funa: { first: 199, count: 2, best: 1 }, iwana: { first: 199, count: 1, best: 2 } },
+      seen: { kame: 199, hotaru: 199 }, dry: { reeds: 1, bridge: 2 },
+      last: { fish: "iwana", size: 2, fresh: true, shadow: false, wait: 1800 },
+    };
+    const { progress, trialReset, reset } = load({ ...save, inventory: { ...save.inventory, bait: { worms: 4, dango: 9 } }, fishing });
+    expect([trialReset, reset]).toEqual([false, false]);
+    expect(progress.inventory).toEqual({ ...save.inventory, bait: { worms: 4 } });
+    expect(progress.fishing).toEqual({
+      casts: 4, spot: "reeds", catches: { funa: { first: 199, count: 2, best: 1 } }, seen: { kame: 199 }, dry: { reeds: 1 }, last: null,
     });
   });
 
@@ -527,7 +600,7 @@ describe("validCurrent", () => {
   it("accepts only the current version", () => {
     const save = currentSaves.rich();
     expect(validCurrent(save)).toBe(true);
-    for (const version of [6, 8, "7", undefined]) expect(validCurrent({ ...save, version }), String(version)).toBe(false);
+    for (const version of [6, 7, 9, "8", undefined]) expect(validCurrent({ ...save, version }), String(version)).toBe(false);
     for (const value of [null, [], "x", 6]) expect(validCurrent(value)).toBe(false);
   });
 });
@@ -582,9 +655,9 @@ describe("saveUnlessBehind", () => {
   // Step 16 review N1: a save written by newer code is never overwritten by this tab.
   describe("a stored save from a newer version", () => {
     for (const [name, raw] of [
-      ["version 8", JSON.stringify({ ...currentSaves.rich(), version: 8, garden: { future: true } })],
-      ["version 8 with nothing else", '{"version":8}'],
-      ["version 8 with one key", '{"version":8,"x":1}'],
+      ["version 9", JSON.stringify({ ...currentSaves.rich(), version: 9, garden: { future: true } })],
+      ["version 9 with nothing else", '{"version":9}'],
+      ["version 9 with one key", '{"version":9,"x":1}'],
       ["version 99", '{"version":99,"x":1}'],
     ] as const) {
       it(`refuses to write over ${name} and leaves it in place`, () => {
@@ -596,17 +669,17 @@ describe("saveUnlessBehind", () => {
     }
 
     it("refuses under the playtest key too", () => {
-      const storage = memoryStorage({ [playtestSaveKey]: '{"version":8}' });
+      const storage = memoryStorage({ [playtestSaveKey]: '{"version":9}' });
       expect(() => saveUnlessBehind(storage, playtestSaveKey, currentSaves.rich(), fixtureDay)).toThrow(NewerSaveError);
-      expect(storage.getItem(playtestSaveKey)).toBe('{"version":8}');
+      expect(storage.getItem(playtestSaveKey)).toBe('{"version":9}');
     });
 
     it("refuseNewerSave lets this version, older versions, unreadable strings and an empty key through", () => {
-      for (const raw of [null, '{"version":7}', '{"version":6}', '{"version":5}', "{broken", '"just a string"', '{"version":"8"}']) {
+      for (const raw of [null, '{"version":8}', '{"version":7}', '{"version":6}', '{"version":5}', "{broken", '"just a string"', '{"version":"9"}']) {
         const storage = memoryStorage(raw === null ? {} : { [saveKey]: raw });
         expect(() => refuseNewerSave(storage, saveKey), String(raw)).not.toThrow();
       }
-      expect(saveVersion).toBe(7);
+      expect(saveVersion).toBe(8);
     });
   });
 
@@ -628,7 +701,7 @@ describe("storedAhead", () => {
   });
 
   it("is null for a save from newer code, and never throws", () => {
-    for (const raw of ['{"version":8}', '{"version":8,"x":1}', JSON.stringify({ ...currentSaves.rich(), version: 99 })]) {
+    for (const raw of ['{"version":9}', '{"version":9,"x":1}', JSON.stringify({ ...currentSaves.rich(), version: 99 })]) {
       expect(storedAhead(memoryStorage({ [saveKey]: raw }), saveKey, currentSaves.fresh(), fixtureDay)).toBeNull();
     }
   });
@@ -654,6 +727,8 @@ describe("isBehind between two tabs of one current save", () => {
     }],
     ["more どんぐり earned", currentSaves.rich, (p) => { expect(earn(p, { bonus: true }, fixtureDay)).toBeGreaterThan(0); }],
     ["more どんぐり spent", currentSaves.rich, (p) => { expect(buy(p, "flower")).toBe(true); }],
+    ["worms bought at the tackle shop", currentSaves.rich, (p) => { expect(buy(p, "worms", "tackle")).toBe(true); }],
+    ["a river gift, with its grant", currentSaves.rich, (p) => { expect(grant(p, "quest:river-tier1", fixtureDay)).not.toBeNull(); }],
     ["a graded card", currentSaves.rich, (p) => {
       openVisit(p, "土:order", "new", fixtureDay);
       attempt(p, { score: 10, mode: "model", peeked: false }, fixtureDay);
@@ -804,6 +879,91 @@ describe("isBehind field rules", () => {
     stale.grants = {};
     expect(saveUnlessBehind(storage, saveKey, stale, fixtureDay)).toEqual(stored);
     expect(storage.getItem(saveKey)).toBe(before);
+  });
+});
+
+// River-fishing 03 (C5): fishing.casts is the record of worms used and fishing.seen only grows; rods and the gift
+// decorations are rule 5a. Cast does not exist until step 04, so the casts and seen fields are set as the other field rules do.
+describe("isBehind fishing rules (river-fishing 03)", () => {
+  /** A delivered garden with a bamboo rod and 8 worms, bought at the tackle shop (the どんぐり come from rank grants). */
+  const angler = (): Progress => {
+    const p = currentSaves.garden("delivered");
+    for (const kanji of ["雨", "土"] as const) {
+      for (const tier of ["D", "C", "B", "A", "S"] as const) expect(grant(p, `rank:shuji:${kanji}:${tier}`, fixtureDay)).not.toBeNull();
+    }
+    expect(buy(p, "rod-bamboo", "tackle")).toBe(true);
+    expect(buy(p, "worms", "tackle")).toBe(true);
+    return p;
+  };
+  const withCasts = (n: number): Progress => {
+    const p = angler();
+    p.fishing.casts = n;
+    return p;
+  };
+
+  it("a stored save with more casts is ahead; equal casts or fewer are not", () => {
+    expect(isBehind(withCasts(2), withCasts(3))).toBe(true);
+    expect(isBehind(withCasts(3), withCasts(3))).toBe(false);
+    expect(isBehind(withCasts(3), withCasts(2))).toBe(false);
+  });
+
+  it("a stored creature this tab has not seen is ahead; an extra one in this tab is not", () => {
+    const stored = angler();
+    stored.fishing.seen.kame = fixtureDay;
+    expect(isBehind(angler(), stored)).toBe(true);
+    const next = copy(stored);
+    next.fishing.seen.tonbo = fixtureDay;
+    expect(isBehind(next, stored)).toBe(false);
+    const sameDayLater = copy(stored);
+    sameDayLater.fishing.seen.kame = fixtureDay + 1;
+    expect(isBehind(sameDayLater, stored)).toBe(false);
+  });
+
+  it("worm counts, spot, last and dry are not progress, in either direction", () => {
+    const next = angler();
+    const stored = copy(next);
+    expect(takeBait(stored)).toBe(true);
+    stored.fishing.spot = "tree";
+    stored.fishing.last = { fish: "funa", size: 1, fresh: false, shadow: true, wait: 2100 };
+    stored.fishing.dry = { tree: 2, stone: 1 };
+    expect(isBehind(next, stored)).toBe(false);
+    expect(isBehind(stored, next)).toBe(false);
+    expect(storedAhead(memoryStorage({ [saveKey]: JSON.stringify(stored) }), saveKey, next, fixtureDay)).toBeNull();
+  });
+
+  it("rule 5a covers the rods and the gift decorations", () => {
+    const stored = angler();
+    const noRod = copy(stored);
+    noRod.inventory.tools = noRod.inventory.tools.filter((id) => id !== "rod-bamboo");
+    expect(isBehind(noRod, stored)).toBe(true);
+    const gifted = copy(stored);
+    expect(grant(gifted, "quest:river-tier1", fixtureDay)).not.toBeNull();
+    const noGift = copy(gifted);
+    noGift.inventory.decorations = noGift.inventory.decorations.filter((id) => id !== "koinobori");
+    expect(isBehind(noGift, gifted)).toBe(true);
+  });
+
+  it("buying worms in the stored tab raises spent, so the other tab is behind", () => {
+    const stale = angler();
+    const stored = copy(stale);
+    expect(buy(stored, "worms", "tackle")).toBe(true);
+    expect(isBehind(stale, stored)).toBe(true);
+  });
+
+  it("a stale tab that missed another tab's cast adopts the stored save instead of writing (AC11)", () => {
+    const stored = withCasts(3);
+    const storage = memoryStorage({ [saveKey]: JSON.stringify(stored) });
+    const before = storage.getItem(saveKey);
+    expect(saveUnlessBehind(storage, saveKey, withCasts(2), fixtureDay)).toEqual(stored);
+    expect(storage.getItem(saveKey)).toBe(before);
+    expect(storedAhead(storage, saveKey, withCasts(2), fixtureDay)?.progress).toEqual(stored);
+  });
+
+  it("no adoption drops this tab's own casts: with more casts, saveUnlessBehind writes", () => {
+    const storage = memoryStorage({ [saveKey]: JSON.stringify(withCasts(2)) });
+    const next = withCasts(3);
+    expect(saveUnlessBehind(storage, saveKey, next, fixtureDay)).toBeNull();
+    expect(JSON.parse(storage.getItem(saveKey)!).fishing.casts).toBe(3);
   });
 });
 

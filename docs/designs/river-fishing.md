@@ -8,7 +8,7 @@
 
 **Outcome.** Studying earns どんぐり. どんぐり buy worms and rods. Fishing fills a board with empty spaces to aim at. The river's signs and the board's hints are written in 10級 kanji, so finding a missing fish means reading 石, 草, 木, 上, 下 and 中. A row on the board links those kanji to 習字 practice.
 
-**Status: ready for the user's design gate.** Section 8 lists the decisions D1–D7, each with a recommendation. None blocks planning if the recommendations are accepted. Grounded in `main` at `90798b5`.
+**Status: approved by the user on 2026-12-04,** with the recommendations for D1–D7 (§8) accepted and the Appendix A copy approved. Grounded in `main` at `90798b5`.
 
 **Inputs.** The feature record's scope, open questions and the user's verbatim notes. [vision.md](../vision.md) (a walk on a phone; rewards and authorship). [release-plan.md](../release-plan.md) (M3 beta; no save compatibility before launch). [minigame-progression design](minigame-progression.md) §4.2 (wall), §4.5 and §5.7–5.9 (shop, rewards, catalog, rates) and §A. [player-onboarding design](player-onboarding.md) Appendix A (copy rules). The plan's step files 07, 15, 17, 19, 20, 21 and 23b, and their contracts C13 and C14 in [the plan index](../implementation-plans/minigame-progression/index.md). Code: `catalog.ts`, `rewards.ts`, `progress.ts`, `tap-guard.ts`, `shop-view.ts`, `toy-view.ts`, `kanji-wall.ts`, `street.ts`, `neighborhood.ts`, `garden.ts` and `quests.ts`.
 
@@ -31,7 +31,7 @@
 | R11 | **Single writers and isolation.** `rewards.ts` stays the only writer of `inventory`, `wallet` and `grants`. A new `river.ts` is the only writer of `fishing`. Fishing never feeds evidence, SRS, ranks or the trial, and never earns どんぐり. |
 | R12 | **Saves and tabs.** Save v8, with no migration from v7 (release-plan §4.2). Every cast saves. Two-tab safety follows the rules for the toys, with casts as the monotonic record (§5.4). |
 | R13 | **手帳 quest.** 「川で つり」 is `new` once the river is open, and stays so until the first catch, then `done`. |
-| R14 | **Copy.** All new player-facing copy is in Appendix A, marked `provisional`, following player-onboarding Appendix A. |
+| R14 | **Copy.** All new player-facing copy is in Appendix A, following player-onboarding Appendix A. The user approved it on 2026-12-04; strings added or changed later are `provisional` until reviewed. |
 
 ### 2.2 Quality constraints
 
@@ -345,7 +345,7 @@ export interface Fishing {
   casts: number;                                  // monotonic: one per worm used (two-tab record)
   catches: Partial<Record<FishId, Catch>>;
   seen: Partial<Record<CreatureId, number>>;      // creature → day first found; only grows
-  dry: Partial<Record<Spot, number>>;             // casts at a spot since its last new species (R5 guarantee)
+  dry: Partial<Record<Spot, number>>;             // casts at a spot since its last forced or rolled new species; a lucky unforced new species may still raise it, so the forced one only comes sooner (R5 guarantee)
   spot: Spot | null;                              // the last chosen spot (UI; not progress)
   last: { fish: FishId; size: Size; fresh: boolean; shadow: boolean; wait: number } | null; // the last cast's result, for the view after a reload
 }
@@ -444,7 +444,7 @@ The alternative is to defer to M4, keeping the beta focused on learning. That co
 | 川の ずかん with hints, rod needs and the kanji row | Seasons and time of day (ホタル on summer evenings, 夕方 fish), weather (rain raises the river) |
 | Two completion decorations | A river errand from a neighbour (a written request, for example 「大きい フナを 見せて」) as evidence-worthy reading |
 | v8 save, `isBehind` rules | Native haptics on the bite (M1 plugins). The A.4 "ruby only above my 級" mode. |
-| Copy in Appendix A (provisional) | 9級+ river copy at that chapter's level (A.4) |
+| Copy in Appendix A (approved 2026-12-04) | 9級+ river copy at that chapter's level (A.4) |
 
 ### 6.3 Other effects
 
@@ -494,7 +494,7 @@ The alternative is to defer to M4, keeping the beta focused on learning. That co
 
 **Real device.** The bite and reel on a phone, part of the user's pending device check.
 
-## 8. Open questions and decisions for the user
+## 8. Decisions (recommendations accepted by the user, 2026-12-04)
 
 | D | Question | Recommendation | Alternatives |
 | --- | --- | --- | --- |
@@ -535,9 +535,9 @@ The alternative is to defer to M4, keeping the beta focused on learning. That co
 
 Steps 2–3 and the cast interaction want opus (save rules, two tabs and the state machine). The rest can go to sonnet.
 
-## A. Copy (all `provisional`)
+## A. Copy (approved 2026-12-04)
 
-Follows [player-onboarding Appendix A](player-onboarding.md#a-copy-rules-for-the-child-audience-copy-approved-2026-12-04-later-additions-provisional) and [minigame-progression §A](minigame-progression.md#a-copy-all-provisional):
+Follows [player-onboarding Appendix A](player-onboarding.md#a-copy-rules-for-the-child-audience-copy-approved-2026-12-04-follow-up-rows-included) and [minigame-progression §A](minigame-progression.md#a-copy-all-provisional):
 
 - kanji with ruby through `ruby()` on every kanji, with 分かち書き at 10級;
 - kana where children's books use kana (つりざお, みみず, ひなたぼっこ, すいすい, こいのぼり);

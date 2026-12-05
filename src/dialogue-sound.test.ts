@@ -91,3 +91,23 @@ describe("cueIfSound (the sound setting)", () => {
     expect(play.mock.calls.map(([n]) => n)).toEqual(["clear", "progress", "start"]);
   });
 });
+
+describe("river cues (river fishing step 07)", () => {
+  it("cast, bite and splash each have notes between 200 and 2000 Hz", () => {
+    for (const cue of ["cast", "bite", "splash"] as const) {
+      expect(cueNotes[cue].length).toBeGreaterThanOrEqual(2);
+      for (const hz of cueNotes[cue]) {
+        expect(hz).toBeGreaterThanOrEqual(200);
+        expect(hz).toBeLessThanOrEqual(2000);
+      }
+    }
+  });
+  it("each plays one sine note per entry", async () => {
+    for (const cue of ["cast", "bite", "splash"] as const) {
+      const oscillators = fakeAudio();
+      await makeDialogueSound().play(cue);
+      expect(oscillators.map((o) => o.sets[0][0])).toEqual([...cueNotes[cue]]);
+      expect(oscillators.every((o) => o.type === "sine")).toBe(true);
+    }
+  });
+});

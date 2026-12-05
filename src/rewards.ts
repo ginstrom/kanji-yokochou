@@ -1,14 +1,15 @@
-import { catalog, decorationIds, frontSpots, grantSpec, rates, validGrantId } from "./catalog";
-import type { CatalogId, DecorationId, FrontSpot, GrantId, GrantSpec, SeedId, ToolId, ToyId } from "./catalog";
+import { catalog, decorationIds, frontSpots, grantSpec, rates, shops, validGrantId } from "./catalog";
+import type { BaitId, CatalogId, DecorationId, FrontSpot, GrantId, GrantSpec, SeedId, ShopId, ToolId, ToyId } from "./catalog";
 import type { Kanji10, KanjiSkill } from "./curriculum";
 import type { Progress } from "./progress";
 import { practiceRanks } from "./ranks";
+import { assertNever } from "./assert-never";
 
 export type { FrontSpot } from "./catalog";
 export { grabPrize } from "./catalog";
 
-// The only writer of wallet.earned, wallet.spent, inventory, grants and memories (design 5.7, step 23b). Mutates in
-// place; the caller persists once.
+// The only writer of wallet.earned, wallet.spent, inventory (bait included: worms leave only through takeBait), grants
+// and memories (design 5.7, step 23b, river-fishing R11). Mutates in place; the caller persists once.
 // Nothing here imports the trial: rewards never feed evidence.
 
 export const seedCount = (p: Progress, seed: SeedId): number => p.inventory.seeds[seed] ?? 0;
@@ -29,17 +30,38 @@ export function owns(p: Progress, id: ToolId | DecorationId): boolean {
   return (p.inventory.tools as string[]).includes(id) || (p.inventory.decorations as string[]).includes(id);
 }
 
-/** Adds a spec's items and どんぐり. Seeds stack; a tool or decoration already held is never added twice. */
-function give(p: Progress, spec: GrantSpec): void {
-  for (const { id: item, count } of spec.items) {
-    const entry = catalog[item];
-    if (entry.kind === "seed") addSeeds(p, item as SeedId, count);
-    else if (entry.kind === "toy") p.inventory.toys[item as ToyId] = toyCount(p, item as ToyId) + count;
-    else if (!owns(p, item as ToolId | DecorationId)) {
-      if (entry.kind === "tool") p.inventory.tools.push(item as ToolId);
-      else p.inventory.decorations.push(item as DecorationId);
-    }
+/**
+ * The one place an item enters the inventory, by its catalog kind. Seeds and toys stack; bait stacks up to
+ * `rates.baitCap` (any excess is dropped); a tool or decoration already held is never added twice. A new `ItemKind`
+ * fails to compile here until it says where it is stored.
+ */
+export function addItem(p: Progress, id: CatalogId, count: number): void {
+  const entry = catalog[id];
+  switch (entry.kind) {
+    case "seed":
+      addSeeds(p, id as SeedId, count);
+      return;
+    case "toy":
+      p.inventory.toys[id as ToyId] = toyCount(p, id as ToyId) + count;
+      return;
+    case "tool":
+      if (!owns(p, id as ToolId)) p.inventory.tools.push(id as ToolId);
+      return;
+    case "decoration":
+      if (!owns(p, id as DecorationId)) p.inventory.decorations.push(id as DecorationId);
+      return;
+    case "bait":
+      if (!Number.isSafeInteger(count) || count <= 0) return;
+      p.inventory.bait[id as BaitId] = Math.min(rates.baitCap, baitCount(p, id as BaitId) + count);
+      return;
+    default:
+      return assertNever(entry.kind);
   }
+}
+
+/** Adds a spec's items and どんぐり through `addItem` (bait clamped to the cap; a held tool or decoration is not added twice). */
+function give(p: Progress, spec: GrantSpec): void {
+  for (const { id, count } of spec.items) addItem(p, id, count);
   if (spec.acorns > 0) p.wallet.earned += spec.acorns;
 }
 
@@ -127,24 +149,50 @@ export function earn(p: Progress, reason: EarnReason, day: number): number {
   return paid;
 }
 
-/** Mugi's shed (design 4.5): seeds, then the sprinkler, then decorations. The trowel and the hanamaru lantern are never sold. */
-export const shopOffers: readonly CatalogId[] =
-  ["flower", "komatsuna", "red-flower", "blue-flower", "daikon", "sprinkler", "scarecrow", "lantern", "tanuki"];
+/** How many of `bait` (default worms) the player holds. */
+export const baitCount = (p: Progress, bait: BaitId = "worms"): number => p.inventory.bait[bait] ?? 0;
+
+/** Uses one of `bait` (default worms), as a cast does: −1, or false with nothing changed when none is held. */
+export function takeBait(p: Progress, bait: BaitId = "worms"): boolean {
+  const n = baitCount(p, bait);
+  if (n <= 0) return false;
+  p.inventory.bait[bait] = n - 1;
+  return true;
+}
+
+/** Why `buy` would refuse an item, or "ok" (river-fishing PD5: the shop rows read the same answer). */
+export type BuyCheck = "ok" | "unavailable" | "held" | "requires" | "full" | "short";
+
+const held = (p: Progress, id: CatalogId): boolean => owns(p, id as ToolId | DecorationId);
 
 /**
- * Buys one of `id` for its price (design 5.7): the only writer of `wallet.spent`. False, with nothing changed, for an
- * id not on offer, a unique item already held, or a price above the balance. A purchase is not a grant: `grants` and
- * `earned` are never touched. Items are only ever added, so `isBehind`'s inventory rule (step 20) still holds.
+ * Checked in this order: "unavailable" (not sold at `shop`, or never sold), "held" (unique and owned), "requires" (its
+ * prerequisite is not owned), "full" (bait whose pack would cross `rates.baitCap`, PD4), "short" (price above the
+ * balance), else "ok".
  */
-export function buy(p: Progress, id: CatalogId): boolean {
-  if (!shopOffers.includes(id)) return false;
+export function buyCheck(p: Progress, id: CatalogId, shop: ShopId = "mugi"): BuyCheck {
+  if (!shops[shop].includes(id)) return "unavailable";
   const entry = catalog[id];
-  if (entry.price === null || balance(p) < entry.price) return false;
-  if (entry.kind !== "seed" && owns(p, id as ToolId | DecorationId)) return false;
-  p.wallet.spent += entry.price;
-  if (entry.kind === "seed") addSeeds(p, id as SeedId, 1);
-  else if (entry.kind === "tool") p.inventory.tools.push(id as ToolId);
-  else p.inventory.decorations.push(id as DecorationId);
+  if (entry.price === null) return "unavailable";
+  if (entry.unique && held(p, id)) return "held";
+  if (entry.requires !== undefined && !held(p, entry.requires)) return "requires";
+  if (entry.kind === "bait" && baitCount(p, id as BaitId) + (entry.pack ?? 1) > rates.baitCap) return "full";
+  if (balance(p) < entry.price) return "short";
+  return "ok";
+}
+
+/**
+ * Buys one of `id` at `shop` (default Mugi's shed) for its price (design 5.7): the only writer of `wallet.spent`. False,
+ * with nothing changed, unless `buyCheck` says "ok". Adds `pack` units (default 1), then each bonus item, all through
+ * `addItem` (bait clamped to the cap). A purchase is not a grant: `grants` and `earned` are never touched. Tools and
+ * decorations are only ever added, so `isBehind`'s rule 5a still holds.
+ */
+export function buy(p: Progress, id: CatalogId, shop: ShopId = "mugi"): boolean {
+  if (buyCheck(p, id, shop) !== "ok") return false;
+  const entry = catalog[id];
+  p.wallet.spent += entry.price!;
+  addItem(p, id, entry.pack ?? 1);
+  for (const bonus of entry.bonus ?? []) addItem(p, bonus.id, bonus.count);
   return true;
 }
 

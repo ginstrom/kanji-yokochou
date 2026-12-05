@@ -13,6 +13,9 @@ import { parkScene } from "./street";
 import { gardenRain } from "./garden";
 import type { Growth, Plot } from "./garden";
 import { needsWater } from "./plot-board";
+import { buy } from "./rewards";
+import { currentSaves } from "./test-support/fixtures/saves";
+import { ruby } from "./scenes";
 import { hasNewQuest, practiceQuest, questCopy, questPriority, quests } from "./quests";
 import type { QuestEntry, QuestId, QuestState } from "./quests";
 
@@ -98,7 +101,7 @@ const fixtures: Record<string, { p: () => Progress; day: number; open: string[];
       p.homeDoor = "red";
       return p;
     },
-    day: D + 5, open: ["brush"], done: ["paint", "park", "studio", "trial", "sprout", "plant", "mugi"], dot: true,
+    day: D + 5, open: ["brush", "river"], done: ["paint", "park", "studio", "trial", "sprout", "plant", "mugi"], dot: true,
   },
 };
 
@@ -365,7 +368,7 @@ describe("targets and invariants", () => {
   const expected: Record<QuestId, unknown> = {
     mugi: { place: "garden" }, plant: { place: "garden" }, sprout: { place: "garden" }, park: { place: "park" },
     paint: { place: "paint" }, brush: { brush: "study" }, memo: { place: "review" }, trial: { trial: "run" },
-    homework: { trial: "errand" }, studio: { place: "studio" }, garden: { place: "garden" }, shop: { place: "garden" },
+    homework: { trial: "errand" }, studio: { place: "studio" }, garden: { place: "garden" }, shop: { place: "garden" }, river: { place: "river" },
   };
 
   it("every new or doing entry has the table's target; others have none", () => {
@@ -421,7 +424,7 @@ describe("targets and invariants", () => {
 
   it("questPriority is the specified order", () => {
     expect(questPriority).toEqual(
-      ["mugi", "plant", "sprout", "homework", "trial", "studio", "park", "paint", "memo", "brush", "garden", "shop"],
+      ["mugi", "plant", "sprout", "homework", "trial", "studio", "park", "paint", "memo", "brush", "garden", "shop", "river"],
     );
   });
 });
@@ -453,7 +456,7 @@ describe("copy", () => {
     mugi: "むぎに あいさつ", plant: "種を 植えよう", sprout: "畑の 様子", park: "公園の お知らせ",
     paint: "ペンキやさんの お願い", brush: "習字の おけいこ", memo: "言葉の メモ",
     trial: "町の おためし（10級）", homework: "先生の 宿題", studio: "ペンキ工房で 戸を ぬろう",
-    garden: "畑の 世話", shop: "むぎの 納屋",
+    garden: "畑の 世話", shop: "むぎの 納屋", river: "川で つり",
   };
   const states: [QuestId, QuestState, () => Progress, number, string][] = [
     ["mugi", "new", () => newProgress(), D, "畑で むぎが 待ってるよ"],
@@ -585,7 +588,7 @@ describe("garden quest (step 18)", () => {
   });
 
   it("is ordered after brush and lights the 手帳 dot", () => {
-    expect(questPriority.slice(-3)).toEqual(["brush", "garden", "shop"]); // step 21 appends shop
+    expect(questPriority.slice(-4)).toEqual(["brush", "garden", "shop", "river"]); // step 21 appends shop, river fishing 06 river
     const p = withPlots(plot(2, 1, T - 1));
     expect(hasNewQuest(p, T)).toBe(true);
     const list = summary(open(quests(p, T)));
@@ -644,5 +647,45 @@ describe("shop quest (step 21)", () => {
     expect(entry.status.replace(/<ruby>.*?<\/ruby>/g, "")).not.toMatch(/[一-鿿]/);
     expect(entry.title.replace(/<ruby>.*?<\/ruby>/g, "")).not.toMatch(/[一-鿿]/);
     expect(plain(shop(delivered(20, 10))!.status.replace(/<ruby>.*?<\/ruby>/g, ""))).not.toMatch(/[一-鿿]/);
+  });
+});
+
+describe("river quest (river fishing step 06)", () => {
+  const river = (p: Progress): QuestEntry | undefined => find(quests(p, 50), "river");
+  const sprout = (): Progress => { const p = currentSaves.garden("sprout"); p.wallet.earned = 40; return p; };
+
+  it("is hidden on a fresh save and before the shed opens", () => {
+    expect(river(newProgress())).toBeUndefined();
+    expect(river(currentSaves.garden("planted"))).toBeUndefined();
+  });
+
+  it("is new with the buy-a-rod status while no rod is owned", () => {
+    const entry = river(sprout())!;
+    expect(entry.state).toBe("new");
+    expect(entry.title).toBe(`${ruby("川", "かわ")}で つり`);
+    expect(entry.status).toBe(`つり${ruby("具屋", "ぐや")}で つりざおを ${ruby("買", "か")}おう`);
+    expect(entry.icon).toBe("river");
+    expect(entry.target).toEqual({ place: "river" });
+    expect(hasNewQuest(sprout(), 50)).toBe(true);
+  });
+
+  it("is new with the try status once a rod is owned", () => {
+    const p = sprout();
+    expect(buy(p, "rod-bamboo", "tackle")).toBe(true);
+    const entry = river(p)!;
+    expect(entry.state).toBe("new");
+    expect(entry.status).toBe(`${ruby("川", "かわ")}で つってみよう`);
+    expect(entry.target).toEqual({ place: "river" });
+  });
+
+  it("is done after the first cast, with no target", () => {
+    const entry = river(currentSaves.angler())!;
+    expect(entry.state).toBe("done");
+    expect(entry.status).toBe(`はじめての ${ruby("一", "いっ")}ぴき`);
+    expect(entry.target).toBeNull();
+  });
+
+  it("sorts right after the shop entry in the priority list", () => {
+    expect(questPriority.indexOf("river")).toBe(questPriority.indexOf("shop") + 1);
   });
 });

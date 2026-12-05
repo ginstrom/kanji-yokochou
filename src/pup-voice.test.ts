@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { mugiGreeting } from "./dialogue";
 import { moveInLine } from "./onboarding-view";
+import { riverCopy } from "./river-view";
+import { spots } from "./river";
 
 /**
  * The pup's voice is gender-neutral (user decision 2026-12-04; design appendix A.2.7): the game never asks the player's
@@ -41,7 +43,20 @@ function pupLines(): { source: string; line: string }[] {
   const moveIn = ["ハナ", "雨子", ""].flatMap((name) => [
     { source: `moveInLine(${name || "no name"})`, line: moveInLine({ pup: name ? { name, reading: "はな" } : null }) },
   ]);
-  return [...greeting, ...moveIn];
+  // River fishing step 06: the pup's lines at the river (the spot line for each spot).
+  const river = [
+    { source: "riverCopy.choose", line: riverCopy.choose },
+    ...spots.map((spot) => ({ source: `riverCopy.chosen(${spot})`, line: riverCopy.chosen(spot) })),
+    { source: "riverCopy.noRod", line: riverCopy.noRod },
+    { source: "riverCopy.noWorms", line: riverCopy.noWorms },
+    // Step 07: the catch line (for a sample name) and the goodbye after 川に かえす.
+    { source: "riverCopy.caught(ayu)", line: riverCopy.caught("ayu") },
+    { source: "riverCopy.bye", line: riverCopy.bye },
+    // Step 08: finding a creature, and greeting one already found.
+    { source: "riverCopy.found(カメ)", line: riverCopy.found("カメ") },
+    { source: "riverCopy.again(カメ)", line: riverCopy.again("カメ") },
+  ];
+  return [...greeting, ...moveIn, ...river];
 }
 
 describe("pup voice (gender-neutral)", () => {

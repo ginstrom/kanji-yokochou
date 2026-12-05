@@ -18,6 +18,12 @@ export const copyFiles: readonly string[] = [
   "src/toy-view.ts", "src/catalog.ts", "src/plot-board.ts", "src/garden-view.ts", "src/shop-view.ts", "src/inventory-view.ts",
   "src/balance-view.ts", "src/credits.ts", "src/play.ts", "src/grant-view.ts", "src/garden.ts", "src/choice-buttons.ts",
   "src/dialogue.ts",
+  // River fishing step 02.
+  "src/river.ts",
+  // River fishing step 06.
+  "src/river-view.ts",
+  // River fishing step 09.
+  "src/zukan-view.ts",
   // Verification fixes (overall review N2): the onboarding modules that hold §A.6 copy.
   "src/onboarding-view.ts", "src/pup-name.ts", "src/chapters.ts",
 ];
@@ -27,6 +33,20 @@ export const copyFiles: readonly string[] = [
  * run only in its own `file`.
  */
 export const allowList: readonly { file: string; run: string; reason: string }[] = [
+  { file: "src/shop-view.ts", run: "さん「いらっしゃい。ゆっくり", reason: "approved Appendix A copy (river fishing); いらっしゃい and ゆっくり are kana in children's books" },
+  { file: "src/zukan-view.ts", run: "ひき つったよ", reason: "approved Appendix A copy: 3ひき counter and つる are kana in children's books" },
+  { file: "src/shop-view.ts", run: "ひき おまけつき", reason: "approved Appendix A copy: 3ひき counter and おまけ are kana in children's books" },
+  { file: "src/shop-view.ts", run: "で ためして ごらん", reason: "approved Appendix A copy: ためす and ごらん are kana in children's books" },
+  { file: "src/shop-view.ts", run: "さん「たくさん つれると いいね", reason: "approved Appendix A copy: たくさん, つれる and いい are kana in children's books" },
+  { file: "src/quests.ts", run: "で つりざおを", reason: "approved Appendix A copy (river fishing): つりざお is kana in children's books" },
+  { file: "src/quests.ts", run: "で つってみよう", reason: "approved Appendix A copy: つる and auxiliary ～てみる are kana in children's books" },
+  { file: "src/river-view.ts", run: "が きらきら して いる", reason: "approved Appendix A copy: きらきら and the auxiliary いる are kana in children's books" },
+  { file: "src/river-view.ts", run: "つりざおが ないよ。つり", reason: "approved Appendix A copy: つりざお and ない are kana in children's books" },
+  { file: "src/river-view.ts", run: "みみずが ないよ。つり", reason: "approved Appendix A copy: みみず and ない are kana in children's books" },
+  { file: "src/river-view.ts", run: "まって いるよ", reason: "approved Appendix A copy (waiting, live region): まつ and the auxiliary いる are kana in children's books" },
+  { file: "src/river-view.ts", run: "か かかったよ", reason: "approved Appendix A copy (bite, live region): the particle after 何 and かかる are kana in children's books" },
+  { file: "src/river-view.ts", run: "はじめて つれた", reason: "approved Appendix A copy (first catch): はじめて and つれる are kana in children's books" },
+  { file: "src/river-view.ts", run: "の ずかんに のったよ", reason: "approved Appendix A copy (first catch): ずかん is the board's kana name (D5); のる is kana in children's books" },
   { file: "src/trial-view.ts", run: "の おためしだよ", reason: "おためし: the trial's name, kept in kana (appendix B flag); だよ ending" },
   { file: "src/trial-view.ts", run: "んで いないよ", reason: "ending of 選んで and the auxiliary いる" },
   { file: "src/trial-view.ts", run: "を したら、また", reason: "する and また are kana in children's books" },
@@ -77,6 +97,11 @@ export const allowList: readonly { file: string; run: string; reason: string }[]
   { file: "src/catalog.ts", run: "の ちょうちん", reason: "ちょうちん is a §A kana word" },
   { file: "src/catalog.ts", run: "える ときは、これを", reason: "okurigana of 植え替える, the formal noun とき (§A) and これ" },
   { file: "src/catalog.ts", run: "いの ちょうちんだよ", reason: "okurigana of お祝い; ちょうちん is a §A kana word" },
+  { file: "src/catalog.ts", run: "さん「すごいね！ お", reason: "river-fishing Appendix A grant line (approved): the さん of つり具屋さん, すごい and お祝い" },
+  { file: "src/catalog.ts", run: "いに こいのぼりを どうぞ", reason: "river-fishing Appendix A grant line (approved): okurigana of お祝い; こいのぼり is a kana word (design §A)" },
+  { file: "src/catalog.ts", run: "さん「ずかんの", reason: "river-fishing Appendix A grant line (approved): ずかん is the board's kana name (D5)" },
+  { file: "src/catalog.ts", run: "ぜんぶ そろったね", reason: "river-fishing Appendix A grant line (approved): ぜんぶ and そろう are kana in children's books" },
+  { file: "src/catalog.ts", run: "そうを どうぞ", reason: "river-fishing Appendix A grant line (approved): 水そう keeps そう in kana" },
   { file: "src/plot-board.ts", run: "いている ところが ないよ", reason: "okurigana of 空いている, the formal noun ところ (§A) and ない" },
   { file: "src/plot-board.ts", run: "するか、こてで", reason: "する and こて (a §A kana word)" },
   { file: "src/plot-board.ts", run: "を しまったよ", reason: "しまう is kana in children's books" },
@@ -103,6 +128,10 @@ export const allowList: readonly { file: string; run: string; reason: string }[]
   { file: "src/onboarding-view.ts", run: "はじめまして", reason: "§A.6 sheet heading: a greeting, kana in children's books" },
   { file: "src/onboarding-view.ts", run: "から はじめる", reason: "§A.6 picker heading: はじめる as in the restart button" },
   { file: "src/onboarding-view.ts", run: "むの？ ひらがなで", reason: "§A.6 reading prompt (follow-up 2026-12-04): okurigana of 読む, the question の, and ひらがな is the word itself" },
+  // River fishing step 02 (Appendix A, approved 2026-12-04).
+  { file: "src/river.ts", run: "で ひなたぼっこ して いるよ", reason: "Appendix A, approved 2026-12-04" },
+  { file: "src/river.ts", run: "を とんで いるよ", reason: "Appendix A, approved 2026-12-04" },
+  { file: "src/river.ts", run: "の つりざおが いるよ", reason: "Appendix A, approved 2026-12-04" },
 ];
 
 const sources = import.meta.glob<string>(["./**/*.ts", "!./**/*.test.ts"], { query: "?raw", import: "default", eager: true });

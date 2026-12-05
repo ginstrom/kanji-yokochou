@@ -2,7 +2,9 @@ import type { Speaker } from "./dialogue";
 import type { MinigameCue } from "./minigames/types";
 import type { ToyId } from "./catalog";
 
-type Cue = Speaker | "seed" | MinigameCue | ToyId;
+/** The river's cues (river fishing step 07): the cast's plop, the bite and the release splash. */
+export type RiverCue = "cast" | "bite" | "splash";
+type Cue = Speaker | "seed" | MinigameCue | ToyId | RiverCue;
 type NoteCue = Exclude<Cue, "progress" | "start">;
 
 const notes: Record<NoteCue, readonly number[]> = {
@@ -15,6 +17,10 @@ const notes: Record<NoteCue, readonly number[]> = {
   bubbles: [698, 880, 1047, 880],             // floating up and back
   pinwheel: [587, 659, 740, 784, 880, 988],   // a turning run
   balloon: [392, 523, 392, 523],              // ぽーん、ぽーん
+  // River fishing step 07 (sound on only; the status and live lines are their text).
+  cast: [523, 330],                           // ぽちゃん: the bobber lands
+  bite: [880, 740, 880, 740],                 // ピクピク: two quick dips
+  splash: [1175, 988, 784, 587],              // the fish swims off
 };
 /** The note cues, for tests. */
 export const cueNotes = notes;

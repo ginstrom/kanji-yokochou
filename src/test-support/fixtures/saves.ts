@@ -9,6 +9,7 @@ import { attempt, commit, openVisit } from "../../play";
 import { finishScene, growOnVisit, newProgress, promoteGarden } from "../../progress";
 import type { Progress } from "../../progress";
 import { backPay, buy, earn, grant, pickGrab, place, useToy } from "../../rewards";
+import { cast, chooseSpot, findCreature } from "../../river";
 import { emptySession } from "../../scheduler";
 import { guideFor } from "../../strokes";
 import { answerItem, currentItem, startErrand, startRun } from "../../trial";
@@ -152,6 +153,25 @@ function rich(): Progress {
   return p;
 }
 
+/**
+ * River fishing (river-fishing step 04): the shed is open, so the river is; どんぐり from a 習字 visit that cleared D to S
+ * on 雨 (each tier pays its rank grant as it clears); the bamboo rod (3 worms with it) and a pack of worms from つり具屋;
+ * three casts at 草の 中 (the first is always a new species) and カメ found.
+ */
+function angler(): Progress {
+  const p = garden("sprout");
+  const day = startDay + 2;
+  openVisit(p, "雨:order", "new", day);
+  for (let i = 0; i < 5; i++) attempt(p, { score: 100, mode: "model", peeked: false }, day);
+  must(commit(p, day, emptySession()) !== null, "commit");
+  must(buy(p, "rod-bamboo", "tackle"), "buying the bamboo rod");
+  must(buy(p, "worms", "tackle"), "buying worms");
+  chooseSpot(p, "reeds");
+  for (let i = 0; i < 3; i++) must(cast(p, day) !== null, "casting");
+  must(findCreature(p, "kame", day), "finding the turtle");
+  return p;
+}
+
 export const currentSaves = {
   fresh: (): Progress => newProgress(fixtureDay),
   garden,
@@ -159,6 +179,7 @@ export const currentSaves = {
   activeTrial,
   openErrand,
   rich,
+  angler,
 };
 
 /** Every opening stage, in story order. */

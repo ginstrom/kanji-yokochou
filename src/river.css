@@ -1,0 +1,301 @@
+/* The river (river fishing step 06). The scene is the 80 x 104 art at the stage's inner width; props sit in percentages
+   of it. On a short screen the stage is shorter than the scene and crops its top (sky and the tree's crown), so that the
+   controls below fit the screen (overall review): the scene keeps its aspect ratio and is anchored to the stage's
+   bottom, so every prop keeps its place on the art. The crop never reaches the highest creature (the カワセミ, standing
+   at y 31): the stage keeps at least (104 - 31) scene px plus 44 px, its whole 44 px button
+   (48 px with the stage's 2 px borders: the height is the border box). Its 48 px sprite's top 8 px are
+   transparent (4 empty rows), so its art, bobbing 2 px, stays inside too. `--river-rest` is the height
+   of everything else on the screen (the bar above, the controls card below).
+   Browsers without container query units or dynamic viewport units (Safari < 16, Chrome < 108) keep the whole
+   scene (the base rules); only the cropping stage sits behind @supports. */
+#destination-art[data-place="river"] {
+  aspect-ratio: 80 / 104;
+  background: #8fc4c0 var(--river-art) 0 100% / 100% auto no-repeat;
+}
+.river-scene { position: absolute; inset: 0; z-index: 2; }
+@supports (width: 1cqw) and (height: 1dvh) {
+  #lane-view:has(> #destination-art[data-place="river"]) { container-type: inline-size; }
+  #destination-art[data-place="river"] {
+    --river-w: calc(100cqw - 4px); /* the inner width: the stage's 2 px border */
+    --river-rest: 470px;
+    aspect-ratio: auto;
+    height: clamp(calc(var(--river-w) * 73 / 80 + 48px), calc(100dvh - var(--river-rest)), calc(var(--river-w) * 104 / 80 + 4px));
+  }
+  .river-scene { inset: auto 0 0 0; height: calc(var(--river-w) * 104 / 80); }
+}
+
+/* Sign anchors (bottom centre) from step 01: (12, 80), (38, 80), (64, 80) of 80 x 104. */
+.river-sign {
+  position: absolute;
+  display: block;
+  width: clamp(72px, 24%, 80px);
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translate(-50%, -100%);
+  top: calc(80.8 / 104 * 100%);
+  z-index: 1; /* above the hut's transparent top rows, which the tree sign's posts reach */
+}
+.river-sign[data-river-spot="stone"] { left: 15%; }
+.river-sign[data-river-spot="reeds"] { left: 47.5%; }
+.river-sign[data-river-spot="tree"] { left: 80%; }
+.river-sign img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+/* The label is centred over the board face: the 32 x 24 sprite's board inside its dark outline is x 1..31, y 1..18. */
+.river-sign-text {
+  position: absolute;
+  inset: calc(1 / 24 * 100%) calc(1.5 / 32 * 100%) calc(6 / 24 * 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #4a2f1a;
+  font-size: 0.7rem;
+  font-weight: 750;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+.river-sign-text rt { font-size: 0.5rem; line-height: 0.9; }
+/* The two-line sign (大きな / 木の 下): WebKit's ruby lines need about 43 px, the 4:3 face at 72 px wide is 38 px. So this
+   sign's board is 4:3.5, grown downward with its top where the others' are (the pup stands just above the sign tops; the
+   extra height lands on the hut's transparent top rows), and its text a touch smaller with readings 1 px nearer the kanji. */
+.river-sign[data-river-spot="tree"] { aspect-ratio: 32 / 28; transform: translate(-50%, calc(-100% * 24 / 28)); }
+.river-sign[data-river-spot="tree"] .river-sign-text { font-size: 0.64rem; }
+.river-sign[data-river-spot="tree"] .river-sign-text rt { font-size: 0.44rem; margin-bottom: -1px; }
+.river-sign[aria-pressed="true"] img { filter: drop-shadow(0 0 0 #fff) brightness(1.08) saturate(1.2); }
+.river-sign[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 25% 0;
+  border: 3px solid #fff8e5;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px #7a4a2a;
+  pointer-events: none;
+}
+.river-sign:focus-visible { outline: 3px solid #fff8e5; outline-offset: 2px; }
+
+.river-hut {
+  position: absolute;
+  left: 75%;
+  top: calc(103.3 / 104 * 100%);
+  width: 37.5%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translate(-50%, -100%);
+}
+.river-hut img { display: block; width: 100%; image-rendering: pixelated; }
+.river-hut:focus-visible { outline: 3px solid #fff8e5; outline-offset: 2px; }
+
+/* The pup stands on the bank at the chosen spot; anchor bottom centre at y 67 (step 01). */
+.river-pup {
+  position: absolute;
+  top: calc(66 / 104 * 100%);
+  left: 47.5%;
+  width: clamp(48px, 16%, 64px);
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+.river-pup img { display: block; width: 100%; image-rendering: pixelated; }
+.river-pup[data-spot="stone"] { left: 15%; }
+.river-pup[data-spot="reeds"] { left: 47.5%; }
+.river-pup[data-spot="tree"] { left: 78.75%; }
+.river-pup[data-spot="none"] { left: 47.5%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .river-pup { transition: left 280ms ease-out; }
+  .hut-glow { animation: hut-glow 1400ms ease-out 1; }
+  @keyframes hut-glow {
+    0% { filter: drop-shadow(0 0 0 #fff4b0); }
+    40% { filter: drop-shadow(0 0 10px #fff4b0) drop-shadow(0 0 4px #fff4b0); }
+    100% { filter: drop-shadow(0 0 0 #fff4b0); }
+  }
+}
+
+/* The status line and the worm count share the first row (design §4.2), then the action, then 川の ずかん and つり具屋. */
+.river-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px 12px; }
+.river-controls > :not(.river-status, .river-worms) { grid-column: 1 / -1; }
+.river-status { margin: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.7; }
+.river-worms { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.7; white-space: nowrap; }
+.river-action {
+  width: 100%;
+  min-height: 60px;
+  border: 2px solid #5f7a43;
+  border-radius: 8px;
+  background: #cfe3a8;
+  box-shadow: 0 3px #5f7a4359;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+.river-action:disabled { opacity: 0.58; cursor: default; }
+.river-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.river-buttons button {
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 1px solid #c7b9a2;
+  border-radius: 6px;
+  background: #f6ecda;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+/* Creatures (step 08): 44 px buttons anchored bottom centre at step 01's places (scene px of 80 x 104). The 24 x 24 sprite
+   is drawn at 48 and may overhang the button by 2 px a side; found and unfound look the same. */
+.river-creature {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translate(-50%, -100%);
+}
+.river-creature img {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 48px;
+  height: 48px;
+  transform: translateX(-50%);
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.river-creature:focus-visible { outline: 3px solid #fff8e5; outline-offset: 2px; border-radius: 6px; }
+.river-creature[data-creature="kame"] { left: calc(30 / 80 * 100%); top: calc(41 / 104 * 100%); }
+.river-creature[data-creature="kawasemi"] { left: calc(52 / 80 * 100%); top: calc(31 / 104 * 100%); }
+.river-creature[data-creature="shirasagi"] { left: calc(14 / 80 * 100%); top: calc(33 / 104 * 100%); }
+.river-creature[data-creature="amenbo"] { left: calc(25 / 80 * 100%); top: calc(55 / 104 * 100%); } /* step 01 had (53, 56), where at 320 its 44 px box met the 48 px tree-spot pup and the reeds bobber, and no spot between the two bobbers and two pups fits 44 px; here, on the water left of the reeds, between the kame and the pups */
+.river-creature[data-creature="tonbo"] { left: calc(36 / 80 * 100%); top: calc(95 / 104 * 100%); }
+@media (prefers-reduced-motion: no-preference) {
+  .river-creature img { animation: river-bob 2600ms ease-in-out infinite; }
+  .river-creature[data-creature="kawasemi"] img { animation-delay: -700ms; }
+  .river-creature[data-creature="shirasagi"] img { animation-delay: -1300ms; }
+  .river-creature[data-creature="amenbo"] img { animation-duration: 1900ms; animation-delay: -400ms; }
+  .river-creature[data-creature="tonbo"] img { animation-duration: 2200ms; animation-delay: -1000ms; }
+  @keyframes river-bob { 0%, 100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-2px); } }
+}
+
+/* The cast (step 07). The bobber lands on open water in front of each spot: `bobberAt` in river-view.ts, scene px of
+   80 x 104 (stone (11, 46), reeds (47, 40), tree (66, 45)), clear of the rock, the pup and the step 01 creature places. */
+.river-bobber, .river-swim {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.river-bobber[data-spot="stone"], .river-swim[data-spot="stone"] { left: calc(11 / 80 * 100%); top: calc(46 / 104 * 100%); }
+.river-bobber[data-spot="reeds"], .river-swim[data-spot="reeds"] { left: calc(47 / 80 * 100%); top: calc(40 / 104 * 100%); }
+.river-bobber[data-spot="tree"], .river-swim[data-spot="tree"] { left: calc(66 / 80 * 100%); top: calc(45 / 104 * 100%); }
+.river-bobber > img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.river-swim { width: 48px; height: 24px; image-rendering: pixelated; opacity: 0; }
+/* The line from the rod tip to the bobber (an SVG in scene px over the whole scene), and the fish coming up. */
+.river-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.river-line path { fill: none; stroke: #2f2a24; stroke-width: 0.35; stroke-linecap: round; } /* scene px: about 1.5 css px at 390 */
+.river-hooked {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: 48px;
+  height: 24px;
+  transform: translate(-50%, -12px);
+  image-rendering: pixelated;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .river-bobber[data-phase="waiting"] > img { animation: river-float 1400ms ease-in-out infinite; }
+  .river-bobber[data-phase="waiting"]::after {
+    content: "";
+    position: absolute;
+    inset: 55% -6px -6px;
+    border: 2px solid #f2fbff;
+    border-radius: 50%;
+    opacity: 0;
+    animation: river-ripple 1400ms ease-out infinite;
+  }
+  .river-bobber[data-phase="bite"] > img { animation: river-dip 900ms ease-in-out 1; }
+  .river-line path { stroke-dasharray: 1; animation: river-arc 1000ms ease-in-out 1 both; }
+  .river-hooked { animation: river-rise 1000ms ease-out 1 both; }
+  .river-swim { animation: river-swim 1100ms ease-in 1 both; }
+  @keyframes river-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+  @keyframes river-ripple { 0% { transform: scale(0.4); opacity: 0.8; } 100% { transform: scale(1.4); opacity: 0; } }
+  @keyframes river-dip { 0%, 40%, 80% { transform: translateY(0); } 20%, 60% { transform: translateY(5px); } 100% { transform: translateY(3px); } }
+  @keyframes river-arc { 0% { stroke-dashoffset: 1; } 35%, 100% { stroke-dashoffset: 0; } }
+  @keyframes river-rise { 0% { transform: translate(-50%, 14px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(-50%, -12px); opacity: 1; } }
+  @keyframes river-swim {
+    0% { transform: translate(-50%, -50%); opacity: 1; }
+    100% { transform: translate(10%, -30%) scaleX(-1); opacity: 0; }
+  }
+}
+
+/* The controls carry the catch and grant cards over them (not a new screen). */
+.river-panel { position: relative; }
+.river-panel:focus { outline: none; }
+.river-card {
+  position: absolute;
+  inset: auto 0 0 0;
+  min-height: 100%;
+  z-index: 3;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  border: 2px solid #8a6a43;
+  border-radius: 10px;
+  background: #fffaf0;
+  box-shadow: 0 4px 14px #4a2f1a40;
+  text-align: center;
+  word-break: keep-all; /* lines break at the 分かち書き spaces, never inside a word */
+  overflow-wrap: anywhere;
+}
+.river-card p { margin: 0; }
+.river-card-art { width: 96px; height: 48px; image-rendering: pixelated; }
+.river-card-title { font-size: 1.2rem; font-weight: 800; line-height: 1.6; }
+.river-card-size { font-size: 1.05rem; font-weight: 700; line-height: 1.7; }
+.river-stamp {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: 4px;
+  padding: 0 4px;
+  border: 2px solid #a8322a;
+  border-radius: 6px;
+  color: #a8322a;
+  font-weight: 900;
+}
+.river-card-spot { font-size: 0.95rem; line-height: 1.7; }
+.river-card-new { font-size: 0.95rem; font-weight: 700; line-height: 1.7; color: #3f5a25; }
+.river-grant-text { font-size: 0.95rem; line-height: 1.8; }
+.river-grant-text .grant-card { justify-content: center; }
+.river-card-button {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 4px;
+  border: 2px solid #5f7a43;
+  border-radius: 8px;
+  background: #cfe3a8;
+  box-shadow: 0 3px #5f7a4359;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.river-buttons button:disabled { opacity: 0.58; cursor: default; }
+
+/* Short screens (320 x 568, overall review): the place's title 「川」 stays for screen readers only; the narration,
+   the card and the controls are at their tightest (投げる keeps 56 px, the buttons 44 px), so that the controls fit
+   on arrival with room to spare. Last in the file, so these win over the rules above. */
+@media (max-height: 700px) {
+  #lane-view:has(> #destination-art[data-place="river"]) > .paper { margin-top: 2px; padding-block: 2px 6px; }
+  #lane-view:has(> #destination-art[data-place="river"]) > #street-say:not(:empty) { margin-top: 1px; padding-block: 1px; font-size: 0.85rem; line-height: 1.2; }
+  #lane-view:has(> #destination-art[data-place="river"]) #errand-title {
+    position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .river-controls { row-gap: 4px; }
+  .river-status { font-size: 1rem; }
+  .river-status, .river-worms { line-height: 1.2; }
+  .river-status rt, #lane-view:has(> #destination-art[data-place="river"]) > #street-say rt { line-height: 1; }
+  .river-action { min-height: 56px; }
+  .river-buttons button { min-height: 44px; padding-block: 2px; }
+}

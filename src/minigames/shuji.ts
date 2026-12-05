@@ -26,6 +26,9 @@ const game: MinigameId = "shuji";
 /** The おけいこ queue filter (defined DOM-free in `shuji-content.ts`, which the 手帳 quest also reads). */
 export const queueFilter: QueueFilter = shujiFilter;
 
+/** Whether 習字 can open `kanji` on the desk: the 字の 壁's predicate, shared with 川の ずかん's kanji row (C10). */
+export const shujiPlayable = (kanji: Kanji10): boolean => content(kanji, "order");
+
 /** A rest card after every this many cards closed by つぎへ in one session (design §4.1). */
 export const restEvery = 10;
 
@@ -372,6 +375,6 @@ export const shuji: Minigame = {
   content,
   mount(host: HTMLElement, deps: MinigameDeps): MinigameView {
     const okeiko = createOkeiko(deps);
-    return mountDesk(host, okeiko, deps, (kanji) => content(kanji, "order"));
+    return mountDesk(host, okeiko, deps, shujiPlayable);
   },
 };

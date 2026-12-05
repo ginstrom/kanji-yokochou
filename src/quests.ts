@@ -1,31 +1,32 @@
 import type { BrushMode } from "./brush";
 import type { Kanji10 } from "./curriculum";
-import { catalog } from "./catalog";
+import { catalog, shops } from "./catalog";
 import { atLeast } from "./chapters";
 import type { DecorationId, ToolId } from "./catalog";
 import { gardenRain, openingPlot, shopOpen } from "./garden";
 import { shujiFilter } from "./minigames/shuji-content";
 import { needsWater } from "./plot-board";
 import { nextReview } from "./progress";
-import { balance, owns, shopOffers } from "./rewards";
+import { balance, owns } from "./rewards";
 import type { Place, Progress } from "./progress";
+import { riverQuestState } from "./river";
 import { remainingToday } from "./scheduler";
 import { reviewGroups, ruby } from "./scenes";
 import { isStreetOpen, parkScene } from "./street";
 import { answeredCount, collarBadge, retryUnlocked, trialId, trialReady } from "./trial";
 
-export type QuestId = "mugi" | "plant" | "sprout" | "park" | "paint" | "brush" | "memo" | "trial" | "homework" | "studio" | "garden" | "shop";
+export type QuestId = "mugi" | "plant" | "sprout" | "park" | "paint" | "brush" | "memo" | "trial" | "homework" | "studio" | "garden" | "shop" | "river";
 export type QuestState = "new" | "doing" | "tomorrow" | "done";
 export type QuestTarget = { place: Place } | { brush: "study" } | { brush: { focus: Kanji10; mode?: BrushMode } }
   | { trial: "run" } | { trial: "errand" };
-export type QuestIcon = "garden" | "park" | "paint" | "brush" | "studio" | "teacher" | "letter";
+export type QuestIcon = "garden" | "park" | "paint" | "brush" | "studio" | "teacher" | "letter" | "river";
 export interface QuestEntry {
   id: QuestId; state: QuestState; title: string; status: string; icon: QuestIcon; target: QuestTarget | null;
 }
 
 /** Story order, earliest beat first. Open entries sort by it within a state; done entries use it reversed. */
 export const questPriority: readonly QuestId[] =
-  ["mugi", "plant", "sprout", "homework", "trial", "studio", "park", "paint", "memo", "brush", "garden", "shop"];
+  ["mugi", "plant", "sprout", "homework", "trial", "studio", "park", "paint", "memo", "brush", "garden", "shop", "river"];
 
 // Copy from the content appendix (手帳 quest log copy), as rewritten in player-onboarding appendix B (approved 2026-12-04). Titles and statuses are HTML with ruby.
 const r = {
@@ -59,11 +60,12 @@ const titles: Record<QuestId, string> = {
   studio: `ペンキ${ruby("工房", "こうぼう")}で ${r.to}を ぬろう`,
   garden: `${r.hatake}の ${ruby("世話", "せわ")}`,
   shop: `むぎの ${ruby("納屋", "なや")}`,
+  river: `${ruby("川", "かわ")}で つり`,
 };
 
 const icons: Record<QuestId, QuestIcon> = {
   mugi: "garden", plant: "garden", sprout: "garden", park: "park", paint: "paint", brush: "brush", memo: "letter",
-  trial: "teacher", homework: "teacher", studio: "studio", garden: "garden", shop: "garden",
+  trial: "teacher", homework: "teacher", studio: "studio", garden: "garden", shop: "garden", river: "river",
 };
 
 const dash = "";
@@ -98,6 +100,12 @@ const statuses: Record<Exclude<QuestId, "homework">, Record<QuestState, string>>
     new: `むぎの ${ruby("納屋", "なや")}で ${ruby("買", "か")}い${ruby("物", "もの")} できるよ`, doing: dash, tomorrow: dash,
     done: `${ruby("初", "はじ")}めての ${ruby("買", "か")}い${ruby("物", "もの")}`,
   },
+  // The two `new` statuses are picked by the rule (`riverStatus`); this one is the done line.
+  river: { new: "", doing: dash, tomorrow: dash, done: `はじめての ${ruby("一", "いっ")}ぴき` },
+};
+const riverStatus = {
+  "buy-rod": `つり${ruby("具屋", "ぐや")}で つりざおを ${ruby("買", "か")}おう`,
+  try: `${ruby("川", "かわ")}で つってみよう`,
 };
 const gardenWater = (n: number): string => `${ruby("水", "みず")}が ほしい ${r.hatake}が ${n}つ`;
 const gardenRipe = `とれごろの ${r.hatake}が あるよ`;
@@ -113,7 +121,7 @@ const targets: Record<QuestId, QuestTarget | null> = {
   mugi: { place: "garden" }, plant: { place: "garden" }, sprout: { place: "garden" }, park: { place: "park" },
   paint: { place: "paint" }, brush: { brush: "study" }, memo: { place: "review" }, trial: { trial: "run" },
   homework: { trial: "errand" }, studio: { place: "studio" }, garden: { place: "garden" },
-  shop: { place: "garden" },
+  shop: { place: "garden" }, river: { place: "river" },
 };
 
 function entry(id: QuestId, state: QuestState, status: string): QuestEntry {
@@ -210,8 +218,15 @@ function gardenCare(p: Progress, day: number): Rule {
 function shop(p: Progress): Rule {
   if (!shopOpen(p.garden)) return null;
   if (p.wallet.spent > 0) return { state: "done" };
-  const unowned = shopOffers.filter((id) => catalog[id].kind === "seed" || !owns(p, id as ToolId | DecorationId));
+  const unowned = shops.mugi.filter((id) => !catalog[id].unique || !owns(p, id as ToolId | DecorationId));
   return unowned.some((id) => balance(p) >= (catalog[id].price ?? Infinity)) ? { state: "new" } : null;
+}
+
+/** 「川で つり」 (river fishing step 06): hidden until the river opens; done at the first cast (PD12). */
+function riverQuest(p: Progress): Rule {
+  const state = riverQuestState(p);
+  if (state === "hidden") return null;
+  return state === "done" ? { state: "done" } : { state: "new", status: riverStatus[state] };
 }
 
 function studio(p: Progress): Rule {
@@ -239,7 +254,7 @@ export function quests(p: Progress, day: number): QuestEntry[] {
   const rules: [Exclude<QuestId, "homework">, Rule][] = [
     ["mugi", mugi(p)], ["plant", plant(p)], ["sprout", sprout(p, day)], ["park", park(p, day)],
     ["paint", paint(p)], ["brush", brush(p, day)], ["garden", gardenCare(p, day)], ["memo", memo(p, day)],
-    ["trial", trial(p, day)], ["studio", studio(p)], ["shop", shop(p)],
+    ["trial", trial(p, day)], ["studio", studio(p)], ["shop", shop(p)], ["river", riverQuest(p)],
   ];
   const list: QuestEntry[] = [];
   for (const [id, rule] of rules) {

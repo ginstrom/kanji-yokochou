@@ -24,15 +24,17 @@ import type { SrsState } from "./scheduler";
 import { emptyRanks, minigames, validRanks } from "./ranks";
 import type { MinigameId, Ranks } from "./ranks";
 import {
-  emptyInventory, emptyWallet, frontSpots, knownDecoration, knownSeed, knownTool, knownToy, validGrantId, validGrants, validInventory,
-  validMemories, validToys, validWallet,
+  emptyInventory, emptyWallet, frontSpots, knownBait, knownDecoration, knownSeed, knownTool, knownToy, validGrantId, validGrants,
+  validInventory, validMemories, validToys, validWallet,
 } from "./catalog";
 import type { DecorationId, FrontSpot, GrantId, Inventory, Memory, Wallet } from "./catalog";
 import { validVisit } from "./visit";
+import { emptyFishing, sanitizeFishing, validFishing } from "./river";
+import type { Fishing } from "./river";
 
 export const saveKey = "kanji-no-sanpo:save";
 export const playtestSaveKey = "kanji-no-sanpo:playtest-save";
-export const places = ["garden", "park", "paint", "brush", "pond", "studio", "review", "trial"] as const;
+export const places = ["garden", "park", "paint", "brush", "pond", "studio", "review", "trial", "river"] as const;
 export type Place = (typeof places)[number];
 
 export interface Painting {
@@ -51,7 +53,7 @@ export interface Placements {
 }
 
 export interface Progress {
-  version: 7;
+  version: 8;
   garden: Garden;
   place: Place;
   mapOpen: boolean;
@@ -95,6 +97,8 @@ export interface Progress {
   pup: PupName | null;
   /** The 級 the player started at (v7); null until onboarding is finished. Not progress: `isBehind` ignores it. */
   start: GradeId | null;
+  /** River fishing (v8). Written only by `river.ts`; `casts` and `seen` are progress, `spot`, `last` and `dry` are not. */
+  fishing: Fishing;
 }
 
 /**
@@ -140,6 +144,7 @@ export function newProgress(day = 0, seed = seedFrom(`new:${day}`)): Progress {
     grabSeed: seed >>> 0,
     pup: null,
     start: null,
+    fishing: emptyFishing(),
   };
 }
 
@@ -304,7 +309,7 @@ export function validCurrent(value: unknown): boolean {
     validSrs(value.srs) && validRanks(value.ranks) && validGrants(value.grants) && validWallet(value.wallet) &&
     validInventory(inventory) && record(inventory) && validToys(inventory.toys) &&
     validGarden(value.garden) && validPlacements(value.placements) && validNotes(value.notes) &&
-    validMemories(value.memories) && validSeed(value.grabSeed);
+    validMemories(value.memories) && validSeed(value.grabSeed) && validFishing(value.fishing);
 }
 
 const knownItem = (id: string): boolean => itemById(id) !== undefined;
@@ -324,13 +329,15 @@ function sanitize(progress: Progress): boolean {
   const trialReset = progress.trial !== null && !progress.trial.order.every(knownItem);
   if (trialReset) progress.trial = null;
   progress.grants = Object.fromEntries(Object.entries(progress.grants).filter(([id]) => validGrantId(id)));
-  const { seeds, tools, decorations, toys } = progress.inventory;
+  const { seeds, tools, decorations, toys, bait } = progress.inventory;
   progress.inventory = {
     seeds: Object.fromEntries(Object.entries(seeds).filter(([id]) => knownSeed(id))),
     tools: tools.filter(knownTool),
     decorations: decorations.filter(knownDecoration),
     toys: Object.fromEntries(Object.entries(toys).filter(([id]) => knownToy(id))),
+    bait: Object.fromEntries(Object.entries(bait).filter(([id]) => knownBait(id))),
   };
+  progress.fishing = sanitizeFishing(progress.fishing);
   progress.memories = progress.memories.filter((memory) => knownToy(memory.toy));
   // Placement invariant (design 5.7): owned, in one place at most, never on a cell with a plot. The extras are dropped.
   const seen = new Set<string>();
@@ -406,8 +413,9 @@ function shownElsewhere(next: Progress, stored: Progress): boolean {
 }
 
 /**
- * True when writing `next` would lose progress that `stored` already holds: a grant, more どんぐり earned or spent,
- * more toys played (`memories`, step 23b), more committed card grades (step 02), more seeds sown or plants harvested (step 16; these are checked first), a badge, a later chapter, a finished
+ * True when writing `next` would lose progress that `stored` already holds: a grant, a tool or decoration (rods and the
+ * river gifts included), more toys played (`memories`, step 23b), more casts or a creature found (river fishing), more
+ * どんぐり earned or spent, more committed card grades (step 02), more seeds sown or plants harvested (step 16; these are checked first), a badge, a later chapter, a finished
  * trial run, an active trial run this tab is not in, more answered items in the same active run, or more errand
  * practice work (`errandBehind`). A stale second tab must adopt `stored` instead.
  */
@@ -416,7 +424,10 @@ export function isBehind(next: Progress, stored: Progress): boolean {
   // Rule 5a, tools and decorations only: they never leave the inventory, so a stored one this tab lacks is progress it
   // would lose. Step 22 checked it: the sprinkler and the trowel are never used up (garden.test.ts pins this). Step 23
   // checked it too: しまう only clears a placement and a placed decoration never leaves `inventory.decorations`, so the rule
-  // holds (rewards.test.ts pins it); placements are deliberately not progress.
+  // holds (rewards.test.ts pins it); placements are deliberately not progress. River fishing (v8) checked it again: the
+  // rods are tools that are never used up (the reel rod is added beside the bamboo rod, never in its place) and the
+  // こいのぼり and メダカの 水そう are decorations, so the rule covers them unchanged. Toys and worms do leave the
+  // inventory, so they are not in 5a: `memories` and `fishing.casts` are their records (below).
   if (stored.inventory.tools.some((id) => !next.inventory.tools.includes(id))) return true;
   if (stored.inventory.decorations.some((id) => !next.inventory.decorations.includes(id))) return true;
   // Toys are not in rule 5a (step 23b): a played toy leaves `inventory.toys`, so neither side's toy count is progress. A
@@ -425,6 +436,13 @@ export function isBehind(next: Progress, stored: Progress): boolean {
   // the toy never comes back. Equal counts with different toys can only come from two plays racing: the view calls
   // `storedAhead` before `useToy` (as the shop does before `buy`), which closes that gap (toys.test.ts pins both).
   if (stored.memories.length > next.memories.length) return true;
+  // River fishing (v8): a worm leaves `inventory.bait` only through a cast, which raises `fishing.casts`, so the worm
+  // count is not progress (buying worms raises `spent`, compared below) and more stored casts means another tab fished
+  // with a catch this tab never saw. `fishing.seen` only grows: a creature found in another tab must not be lost.
+  // `spot`, `last` and `dry` are not progress (last writer wins). Equal casts can only come from two casts racing: the
+  // river view calls `storedAhead` before `cast`, as the shop does before `buy`.
+  if (stored.fishing.casts > next.fishing.casts) return true;
+  if (Object.keys(stored.fishing.seen).some((id) => !(id in next.fishing.seen))) return true;
   if (stored.wallet.earned > next.wallet.earned) return true;
   if (stored.wallet.spent > next.wallet.spent) return true;
   if (stored.srs.done > next.srs.done) return true;
@@ -484,7 +502,7 @@ export function storedAhead(storage: Storage, key: string, progress: Progress, d
 }
 
 /** The save version this code writes. A stored save with a higher version came from newer code. */
-export const saveVersion = 7;
+export const saveVersion = 8;
 
 /** Thrown instead of overwriting a save written by newer code (step 16 review N1). */
 export class NewerSaveError extends Error {

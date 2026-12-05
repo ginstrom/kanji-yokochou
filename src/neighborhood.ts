@@ -6,6 +6,8 @@ import paintPin from "./assets/sprites/map_paint.png";
 import parkPin from "./assets/sprites/map_park.png";
 import pondPin from "./assets/sprites/map_pond.png";
 import studioPin from "./assets/sprites/map_studio.png";
+import riverPin from "./assets/sprites/map_river.png";
+import riverArt from "./assets/sprites/river_scene.png";
 import collarGlint from "./assets/sprites/collar_10__glint.png";
 import collarArt from "./assets/sprites/collar_10.png";
 import hanamaru from "./assets/sprites/stamp_hanamaru.png";
@@ -41,8 +43,10 @@ import { plantSprite } from "./plant-art";
 import type { Place, Progress } from "./progress";
 import { kanjivgHeader } from "./strokes";
 import { ruby } from "./scenes";
+import { riverOpen } from "./river";
 import { canVisit, studioIsNew } from "./street";
 import { memoriesHtml } from "./toy-view";
+import { assertNever } from "./assert-never";
 import type { Discovery } from "./street";
 import { gradeLabel } from "./chapters";
 import type { GradeId } from "./chapters";
@@ -57,8 +61,13 @@ const pins = {
   park: { art: parkPin, label: ruby("公園", "こうえん") },
   pond: { art: pondPin, label: `${ruby("池", "いけ")}の ほとり` },
   studio: { art: studioPin, label: `ペンキ${ruby("工房", "こうぼう")}` },
-} as const;
+  river: { art: riverPin, label: ruby("川", "かわ") },
+// review and trial are opened from elsewhere (the letter, the collar errand) and have no map pin; every other place needs one.
+} as const satisfies Record<Exclude<Place, "review" | "trial">, { art: string; label: string }>;
 type Pin = keyof typeof pins;
+
+/** The ruby HTML name of a place that has a map pin; the page title and the pin read the same words. */
+export const placeLabel = (place: Pin): string => pins[place].label;
 const pinIds = Object.keys(pins) as Pin[];
 
 /** `name` and `line` are static ruby HTML; the discovery button's `aria-label` uses `name` as bare kanji. */
@@ -124,6 +133,7 @@ export function mountNeighborhood(
   const doneFold = notebook.querySelector<HTMLDetailsElement>("#quest-done")!;
   const memories = notebook.querySelector<HTMLDetailsElement>("#notebook-memories")!;
   const coverageButton = notebook.querySelector<HTMLButtonElement>("#open-coverage")!;
+  const zukanButton = notebook.querySelector<HTMLButtonElement>("#open-zukan")!;
   const coverageMap = notebook.querySelector<HTMLElement>("#coverage-map")!;
   const greetingReplay = notebook.querySelector<HTMLButtonElement>("#replay-mugi")!;
   const found = notebook.querySelector<HTMLElement>("#notebook-discoveries")!;
@@ -132,6 +142,7 @@ export function mountNeighborhood(
 
   map.style.setProperty("--map-art", `url("${mapArt}")`);
   stage.style.setProperty("--street-art", `url("${worldArt}")`);
+  stage.style.setProperty("--river-art", `url("${riverArt}")`);
   arrival.style.setProperty("--street-art", `url("${worldArt}")`);
   arrival.innerHTML = `<div class="move-in-actor">${image(hachimakiPup, "move-in-pup")}<span class="move-in-box"></span></div>`;
   document.querySelector("#move-in-promise")!.innerHTML = `「${promise}」`;
@@ -230,10 +241,18 @@ export function mountNeighborhood(
       case "review":
         props = '<span class="scene-letter" aria-hidden="true"></span>';
         break;
+      case "river":
+        props = '<div id="river-scene" class="river-scene"></div>';
+        break;
+      case "brush":
+      case "trial":
+        break;
+      default:
+        return assertNever(place);
     }
     stage.dataset.place = place;
     stage.dataset.weather = rainy && place !== "studio" ? "rain" : "clear";
-    stage.innerHTML = `${props}${avatar}<div class="scene-rain" aria-hidden="true">${rain}</div>`;
+    stage.innerHTML = `${props}${place === "river" ? "" : avatar}<div class="scene-rain" aria-hidden="true">${rain}</div>`;
     if (hanging && place === "garden") paintInk(stage.querySelector("canvas")!, hanging.ink);
   }
 
@@ -280,7 +299,7 @@ export function mountNeighborhood(
 
   const questIcons: Record<QuestIcon, string> = {
     garden: image(gardenPin), park: image(parkPin), paint: image(paintPin), brush: image(brushPin), studio: image(studioPin),
-    teacher: image(teacherArt), letter: '<span class="quest-letter"></span>',
+    river: image(riverPin), teacher: image(teacherArt), letter: '<span class="quest-letter"></span>',
   };
   let shown: QuestEntry[] = [];
 
@@ -354,6 +373,7 @@ export function mountNeighborhood(
     toyMemories.innerHTML = memoriesHtml(state);
     toyMemories.parentElement!.hidden = state.memories.length === 0;
     coverageButton.hidden = !playtest;
+    zukanButton.hidden = !riverOpen(state);
     if (!coverageMap.hidden) coverageMap.innerHTML = coverageGrid();
     restore?.()?.focus({ preventScroll: true });
   }

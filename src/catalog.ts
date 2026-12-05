@@ -19,13 +19,22 @@ import sparklerArt from "./assets/sprites/toy_sparkler.png";
 import bubblesArt from "./assets/sprites/toy_bubbles.png";
 import pinwheelArt from "./assets/sprites/toy_pinwheel.png";
 import balloonArt from "./assets/sprites/toy_balloon.png";
+import rodBambooArt from "./assets/sprites/rod_bamboo.png";
+import rodReelArt from "./assets/sprites/rod_reel.png";
+import wormsArt from "./assets/sprites/worms.png";
+import koinoboriArt from "./assets/sprites/deco_koinobori.png";
+import medakaTankArt from "./assets/sprites/deco_medaka_tank.png";
 
 // Catalog IDs, grants, wallet and inventory shapes (contract C3). Step 02 defines IDs; step 15 adds entries, rates and grant specs.
 // Pure: no DOM, no saves.
 
 export const seedIds = ["flower", "komatsuna", "red-flower", "blue-flower", "daikon"] as const; export type SeedId = (typeof seedIds)[number];
-export const toolIds = ["sprinkler", "trowel"] as const; export type ToolId = (typeof toolIds)[number];
-export const decorationIds = ["scarecrow", "lantern", "tanuki", "lantern-hanamaru"] as const; export type DecorationId = (typeof decorationIds)[number];
+// River fishing (save v8) appended the rods, the two completion gifts and bait. A new ID here needs a save bump.
+export const toolIds = ["sprinkler", "trowel", "rod-bamboo", "rod-reel"] as const; export type ToolId = (typeof toolIds)[number];
+export const decorationIds = ["scarecrow", "lantern", "tanuki", "lantern-hanamaru", "koinobori", "medaka-tank"] as const;
+export type DecorationId = (typeof decorationIds)[number];
+/** Bait (river fishing): stacks as counts up to `rates.baitCap`; one leaves per cast through `rewards.takeBait`. */
+export const baitIds = ["worms"] as const; export type BaitId = (typeof baitIds)[number];
 /** Toys from the daily おたのしみ ぶくろ (step 23b): played once, then kept as a memory. */
 export const toyIds = ["sparkler", "bubbles", "pinwheel", "balloon"] as const; export type ToyId = (typeof toyIds)[number];
 /** Decoration spots in front of the house (placed in step 23). */
@@ -36,6 +45,8 @@ export interface Inventory {
   seeds: Partial<Record<SeedId, number>>; tools: ToolId[]; decorations: DecorationId[];
   /** Step 23b (save v6): toys stack as counts and leave when played. */
   toys: Partial<Record<ToyId, number>>;
+  /** River fishing (save v8): bait counts, never above `rates.baitCap`. Not progress: `fishing.casts` records worms used. */
+  bait: Partial<Record<BaitId, number>>;
 }
 /** A toy played on `day` (step 23b). `Progress.memories` only ever grows: it is the record of toys leaving `inventory`. */
 export interface Memory { toy: ToyId; day: number }
@@ -56,13 +67,14 @@ export const knownSeed = (id: string): id is SeedId => (seedIds as readonly stri
 export const knownTool = (id: string): id is ToolId => (toolIds as readonly string[]).includes(id);
 export const knownDecoration = (id: string): id is DecorationId => (decorationIds as readonly string[]).includes(id);
 export const knownToy = (id: string): id is ToyId => (toyIds as readonly string[]).includes(id);
+export const knownBait = (id: string): id is BaitId => (baitIds as readonly string[]).includes(id);
 
 export function emptyWallet(day: number): Wallet {
   return { earned: 0, spent: 0, today: { day, cards: [], bonus: false } };
 }
 
 export function emptyInventory(): Inventory {
-  return { seeds: {}, tools: [], decorations: [], toys: {} };
+  return { seeds: {}, tools: [], decorations: [], toys: {}, bait: {} };
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -88,11 +100,12 @@ export function validWallet(value: unknown): boolean {
 }
 
 /**
- * Counts must be ≥ 0 and IDs strings. Unknown seed, tool, decoration and toy IDs pass here: `sanitize` drops them.
+ * Counts must be ≥ 0 and IDs strings. Unknown seed, tool, decoration, toy and bait IDs pass here: `sanitize` drops them.
  */
 export function validInventory(value: unknown): boolean {
   return isRecord(value) && isRecord(value.seeds) && Object.values(value.seeds).every(count) &&
-    strings(value.tools) && strings(value.decorations) && validToys(value.toys);
+    strings(value.tools) && strings(value.decorations) && validToys(value.toys) &&
+    isRecord(value.bait) && Object.values(value.bait).every(count);
 }
 
 /** Toy counts: a record of counts ≥ 0. */
@@ -102,10 +115,18 @@ export const validToys = (value: unknown): boolean => isRecord(value) && Object.
 export const validMemories = (value: unknown): boolean => Array.isArray(value) &&
   value.every((m) => isRecord(m) && typeof m.toy === "string" && safeInt(m.day));
 
-export type CatalogId = SeedId | ToolId | DecorationId | ToyId;
+export type CatalogId = SeedId | ToolId | DecorationId | ToyId | BaitId;
+export type ItemKind = "seed" | "tool" | "decoration" | "toy" | "bait";
+export type ShopId = "mugi" | "tackle";
 export interface CatalogEntry {
-  id: CatalogId; kind: "seed" | "tool" | "decoration" | "toy"; name: string; art: string;
+  id: CatalogId; kind: ItemKind; name: string; art: string;
   stackable: boolean; unique: boolean; price: number | null; // name is ruby HTML (design A.4); price is どんぐり
+  /** Units added per purchase (worms: 5). Absent means 1. */
+  pack?: number;
+  /** Must be owned before this can be bought (rod-reel → rod-bamboo). */
+  requires?: CatalogId;
+  /** Given with the purchase (rod-bamboo: 3 worms). */
+  bonus?: { id: CatalogId; count: number }[];
 }
 
 // Turns the design's "花(はな)" notation into ruby HTML.
@@ -113,8 +134,11 @@ const rb = (text: string) => text.replace(/([一-龯々]+)\(([^)]+)\)/g, "<ruby>
 
 const seed = (id: SeedId, name: string, art: string, price: number): CatalogEntry =>
   ({ id, kind: "seed", name: rb(name), art, stackable: true, unique: false, price });
-const unique = (id: ToolId | DecorationId, kind: "tool" | "decoration", name: string, price: number | null, art = placeholderArt): CatalogEntry =>
-  ({ id, kind, name: rb(name), art, stackable: false, unique: true, price });
+const unique = (id: ToolId | DecorationId, kind: "tool" | "decoration", name: string, price: number | null, art = placeholderArt,
+  extra: Pick<CatalogEntry, "requires" | "bonus"> = {}): CatalogEntry =>
+  ({ id, kind, name: rb(name), art, stackable: false, unique: true, price, ...extra });
+const bait = (id: BaitId, name: string, art: string, price: number, pack: number): CatalogEntry =>
+  ({ id, kind: "bait", name: rb(name), art, stackable: true, unique: false, price, pack });
 
 // A toy is never sold (step 23b): it only comes from the daily pick.
 const toy = (id: ToyId, name: string, art: string): CatalogEntry =>
@@ -137,11 +161,26 @@ export const catalog: Record<CatalogId, CatalogEntry> = {
   bubbles: toy("bubbles", "シャボン玉(だま)", bubblesArt),
   pinwheel: toy("pinwheel", "かざぐるま", pinwheelArt),
   balloon: toy("balloon", "紙(かみ)ふうせん", balloonArt),
+  // River fishing (design 4.3, D7; Appendix A). The gifts are never sold: they come from completing the board.
+  "rod-bamboo": unique("rod-bamboo", "tool", "竹(たけ)の つりざお", 40, rodBambooArt, { bonus: [{ id: "worms", count: 3 }] }),
+  "rod-reel": unique("rod-reel", "tool", "リールの つりざお", 150, rodReelArt, { requires: "rod-bamboo" }),
+  worms: bait("worms", "みみず（5ひき）", wormsArt, 5, 5),
+  koinobori: unique("koinobori", "decoration", "こいのぼり", null, koinoboriArt),
+  "medaka-tank": unique("medaka-tank", "decoration", "メダカの 水(すい)そう", null, medakaTankArt),
 };
 
-// One table, tuned in playtest (design 5.9). Caps are enforced in step 19.
-export const rates: { visit: 1; dailyBonus: 5; rank: Record<PracticeRank, number>; harvest: 3 } = {
-  visit: 1, dailyBonus: 5, rank: { D: 3, C: 5, B: 8, A: 12, S: 20 }, harvest: 3,
+/**
+ * What each shop sells, in display order. Mugi's shed (design 4.5): seeds, then the sprinkler, then decorations; the
+ * trowel and the hanamaru lantern are never sold. つり具屋 (river-fishing 4.3): the rods, then worms.
+ */
+export const shops: Record<ShopId, readonly CatalogId[]> = {
+  mugi: ["flower", "komatsuna", "red-flower", "blue-flower", "daikon", "sprinkler", "scarecrow", "lantern", "tanuki"],
+  tackle: ["rod-bamboo", "rod-reel", "worms"],
+};
+
+// One table, tuned in playtest (design 5.9). Caps are enforced in step 19. `baitCap`: the most worms held (river PD4).
+export const rates: { visit: 1; dailyBonus: 5; rank: Record<PracticeRank, number>; harvest: 3; baitCap: 20 } = {
+  visit: 1, dailyBonus: 5, rank: { D: 3, C: 5, B: 8, A: 12, S: 20 }, harvest: 3, baitCap: 20,
 };
 
 export interface GrantSpec { items: { id: CatalogId; count: number }[]; acorns: number; line: string | null }
@@ -154,6 +193,9 @@ const direct: Record<string, GrantSpec> = {
   "quest:first-harvest": { items: one("trowel"), acorns: 0, line: rb("むぎ「植(う)え替(か)える ときは、これを 使(つか)ってね。」") },
   "badge:collar-10": { items: one("lantern-hanamaru"), acorns: 0, line: rb("先生(せんせい)「お祝(いわ)いの ちょうちんだよ。」") },
   "quest:park": { items: [], acorns: 0, line: null },
+  // River completion gifts (R10): decorations only; fishing never earns どんぐり (D6).
+  "quest:river-tier1": { items: one("koinobori"), acorns: 0, line: rb("つり具屋(ぐや)さん「すごいね！ お祝(いわ)いに こいのぼりを どうぞ。」") },
+  "quest:river-all": { items: one("medaka-tank"), acorns: 0, line: rb("つり具屋(ぐや)さん「ずかんの 魚(さかな)、ぜんぶ そろったね！ メダカの 水(すい)そうを どうぞ。」") },
 };
 
 /**

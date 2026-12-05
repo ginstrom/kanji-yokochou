@@ -287,6 +287,161 @@
       24
     ]
   },
+  "creature_amenbo": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      8,
+      22,
+      14
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "creature_amenbo.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          8,
+          22,
+          14
+        ],
+        "file": "creature_amenbo.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
+  "creature_kame": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      9,
+      23,
+      13
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "creature_kame.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          9,
+          23,
+          13
+        ],
+        "file": "creature_kame.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
+  "creature_kawasemi": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      4,
+      22,
+      18
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "creature_kawasemi.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          4,
+          22,
+          18
+        ],
+        "file": "creature_kawasemi.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
+  "creature_shirasagi": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      1,
+      22,
+      21
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "creature_shirasagi.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          1,
+          22,
+          21
+        ],
+        "file": "creature_shirasagi.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
+  "creature_tonbo": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      1,
+      21,
+      23
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "creature_tonbo.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          1,
+          21,
+          23
+        ],
+        "file": "creature_tonbo.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
   "daikon": {
     "anchor": [
       8,
@@ -316,6 +471,37 @@
     "size": [
       16,
       16
+    ]
+  },
+  "deco_koinobori": {
+    "anchor": [
+      12,
+      30
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      0,
+      23,
+      32
+    ],
+    "canvas": "deco",
+    "display_scale": 2,
+    "file": "deco_koinobori.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          0,
+          23,
+          32
+        ],
+        "file": "deco_koinobori.png"
+      }
+    },
+    "size": [
+      24,
+      32
     ]
   },
   "deco_lantern": {
@@ -373,6 +559,37 @@
           28
         ],
         "file": "deco_lantern_hanamaru.png"
+      }
+    },
+    "size": [
+      24,
+      32
+    ]
+  },
+  "deco_medaka_tank": {
+    "anchor": [
+      12,
+      30
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      13,
+      20,
+      19
+    ],
+    "canvas": "deco",
+    "display_scale": 2,
+    "file": "deco_medaka_tank.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          13,
+          20,
+          19
+        ],
+        "file": "deco_medaka_tank.png"
       }
     },
     "size": [
@@ -440,6 +657,347 @@
     "size": [
       24,
       32
+    ]
+  },
+  "fish_ayu": {
+    "anchor": [
+      16,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      3,
+      28,
+      10
+    ],
+    "canvas": "fish",
+    "display_scale": 2,
+    "file": "fish_ayu.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          3,
+          28,
+          10
+        ],
+        "file": "fish_ayu.png"
+      }
+    },
+    "size": [
+      32,
+      16
+    ]
+  },
+  "fish_dojo": {
+    "anchor": [
+      16,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      4,
+      31,
+      9
+    ],
+    "canvas": "fish",
+    "display_scale": 2,
+    "file": "fish_dojo.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          4,
+          31,
+          9
+        ],
+        "file": "fish_dojo.png"
+      }
+    },
+    "size": [
+      32,
+      16
+    ]
+  },
+  "fish_funa": {
+    "anchor": [
+      16,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      1,
+      32,
+      14
+    ],
+    "canvas": "fish",
+    "display_scale": 2,
+    "file": "fish_funa.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          1,
+          32,
+          14
+        ],
+        "file": "fish_funa.png"
+      }
+    },
+    "size": [
+      32,
+      16
+    ]
+  },
+  "fish_koi": {
+    "anchor": [
+      16,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      1,
+      32,
+      12
+    ],
+    "canvas": "fish",
+    "display_scale": 2,
+    "file": "fish_koi.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          1,
+          32,
+          12
+        ],
+        "file": "fish_koi.png"
+      }
+    },
+    "size": [
+      32,
+      16
+    ]
+  },
+  "fish_medaka": {
+    "anchor": [
+      16,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      8,
+      4,
+      16,
+      8
+    ],
+    "canvas": "fish",
+    "display_scale": 2,
+    "file": "fish_medaka.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          8,
+          4,
+          16,
+          8
+        ],
+        "file": "fish_medaka.png"
+      }
+    },
+    "size": [
+      32,
+      16
+    ]
+  },
+  "fish_namazu": {
+    "anchor": [
+      16,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      2,
+      32,
+      12
+    ],
+    "canvas": "fish",
+    "display_scale": 2,
+    "file": "fish_namazu.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          2,
+          32,
+          12
+        ],
+        "file": "fish_namazu.png"
+      }
+    },
+    "size": [
+      32,
+      16
+    ]
+  },
+  "fish_oikawa": {
+    "anchor": [
+      16,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      2,
+      28,
+      11
+    ],
+    "canvas": "fish",
+    "display_scale": 2,
+    "file": "fish_oikawa.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          2,
+          28,
+          11
+        ],
+        "file": "fish_oikawa.png"
+      }
+    },
+    "size": [
+      32,
+      16
+    ]
+  },
+  "fish_sawagani": {
+    "anchor": [
+      16,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      1,
+      32,
+      13
+    ],
+    "canvas": "fish",
+    "display_scale": 2,
+    "file": "fish_sawagani.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          1,
+          32,
+          13
+        ],
+        "file": "fish_sawagani.png"
+      }
+    },
+    "size": [
+      32,
+      16
+    ]
+  },
+  "fish_tenagaebi": {
+    "anchor": [
+      16,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      0,
+      32,
+      13
+    ],
+    "canvas": "fish",
+    "display_scale": 2,
+    "file": "fish_tenagaebi.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          0,
+          32,
+          13
+        ],
+        "file": "fish_tenagaebi.png"
+      }
+    },
+    "size": [
+      32,
+      16
+    ]
+  },
+  "fish_yamame": {
+    "anchor": [
+      16,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      2,
+      3,
+      28,
+      11
+    ],
+    "canvas": "fish",
+    "display_scale": 2,
+    "file": "fish_yamame.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          2,
+          3,
+          28,
+          11
+        ],
+        "file": "fish_yamame.png"
+      }
+    },
+    "size": [
+      32,
+      16
+    ]
+  },
+  "fish_zarigani": {
+    "anchor": [
+      16,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      0,
+      32,
+      16
+    ],
+    "canvas": "fish",
+    "display_scale": 2,
+    "file": "fish_zarigani.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          0,
+          32,
+          16
+        ],
+        "file": "fish_zarigani.png"
+      }
+    },
+    "size": [
+      32,
+      16
     ]
   },
   "fx_bubble": {
@@ -947,6 +1505,37 @@
       44
     ]
   },
+  "map_river": {
+    "anchor": [
+      30,
+      38
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      5,
+      59,
+      37
+    ],
+    "canvas": "landmark",
+    "display_scale": 2,
+    "file": "map_river.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          5,
+          59,
+          37
+        ],
+        "file": "map_river.png"
+      }
+    },
+    "size": [
+      60,
+      44
+    ]
+  },
   "map_studio": {
     "anchor": [
       30,
@@ -1266,6 +1855,55 @@
       24
     ]
   },
+  "pup_fish": {
+    "anchor": [
+      12,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      1,
+      23,
+      22
+    ],
+    "canvas": "resident",
+    "display_scale": 2,
+    "file": "pup_fish.png",
+    "frames": {
+      "cast": {
+        "bounds": [
+          1,
+          1,
+          21,
+          22
+        ],
+        "file": "pup_fish__cast.png"
+      },
+      "reel": {
+        "bounds": [
+          1,
+          2,
+          23,
+          21
+        ],
+        "file": "pup_fish__reel.png"
+      },
+      "wait": {
+        "bounds": [
+          1,
+          2,
+          23,
+          21
+        ],
+        "file": "pup_fish__wait.png"
+      }
+    },
+    "size": [
+      24,
+      24
+    ]
+  },
   "pup_raincoat": {
     "anchor": [
       8,
@@ -1414,6 +2052,201 @@
           14
         ],
         "file": "ripe_red_flower.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "river_bobber": {
+    "anchor": [
+      6,
+      6
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      1,
+      12,
+      11
+    ],
+    "canvas": "mini",
+    "display_scale": 2,
+    "file": "river_bobber.png",
+    "frames": {
+      "dip": {
+        "bounds": [
+          0,
+          3,
+          12,
+          9
+        ],
+        "file": "river_bobber__dip.png"
+      },
+      "float": {
+        "bounds": [
+          0,
+          1,
+          12,
+          11
+        ],
+        "file": "river_bobber__float.png"
+      }
+    },
+    "size": [
+      12,
+      12
+    ]
+  },
+  "river_hut": {
+    "anchor": [
+      30,
+      38
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      5,
+      59,
+      39
+    ],
+    "canvas": "landmark",
+    "display_scale": 2,
+    "file": "river_hut.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          5,
+          59,
+          39
+        ],
+        "file": "river_hut.png"
+      }
+    },
+    "size": [
+      60,
+      44
+    ]
+  },
+  "river_scene": {
+    "anchor": [
+      0,
+      0
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      0,
+      80,
+      104
+    ],
+    "canvas": "river",
+    "display_scale": 4,
+    "file": "river_scene.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          0,
+          80,
+          104
+        ],
+        "file": "river_scene.png"
+      }
+    },
+    "size": [
+      80,
+      104
+    ]
+  },
+  "river_sign": {
+    "anchor": [
+      16,
+      22
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      0,
+      32,
+      24
+    ],
+    "canvas": "sign",
+    "display_scale": 2,
+    "file": "river_sign.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          0,
+          32,
+          24
+        ],
+        "file": "river_sign.png"
+      }
+    },
+    "size": [
+      32,
+      24
+    ]
+  },
+  "rod_bamboo": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      1,
+      14,
+      14
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "rod_bamboo.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          1,
+          14,
+          14
+        ],
+        "file": "rod_bamboo.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "rod_reel": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      1,
+      1,
+      14,
+      14
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "rod_reel.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          1,
+          1,
+          14,
+          14
+        ],
+        "file": "rod_reel.png"
       }
     },
     "size": [
@@ -2074,6 +2907,37 @@
           16
         ],
         "file": "wind_bell.png"
+      }
+    },
+    "size": [
+      16,
+      16
+    ]
+  },
+  "worms": {
+    "anchor": [
+      8,
+      8
+    ],
+    "anims": {},
+    "bounds": [
+      0,
+      3,
+      16,
+      12
+    ],
+    "canvas": "icon",
+    "display_scale": 2,
+    "file": "worms.png",
+    "frames": {
+      "main": {
+        "bounds": [
+          0,
+          3,
+          16,
+          12
+        ],
+        "file": "worms.png"
       }
     },
     "size": [

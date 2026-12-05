@@ -173,6 +173,15 @@
 .map-pin[data-place="park"] { grid-area: park; }
 .map-pin[data-place="pond"] { grid-area: pond; }
 .map-pin[data-place="studio"] { grid-area: studio; }
+.map-pin[data-place="river"] { grid-area: river; }
+/* River fishing step 06: with the 川 pin shown the map gains a fourth row (the pin sits at the bottom right, by the river
+   drawn in the ground art). Before the shed opens the map is unchanged. */
+.map-pins:has(.map-pin[data-place="river"]:not([hidden])) {
+  grid-template-areas: "garden brush" "paint park" "pond studio" ". river";
+  grid-template-rows: repeat(4, minmax(106px, 1fr));
+  aspect-ratio: 192 / 262;
+  min-height: 460px;
+}
 
 .pin-illustration {
   display: block;
@@ -872,3 +881,30 @@ button.quest-row:active { transform: translateY(2px); box-shadow: none; }
   border: 1.5px solid #947057; border-radius: 6px; color: #4a5f45; font-weight: 700; text-decoration: underline;
 }
 #credits .credits-trademark { margin-top: 12px; padding-top: 10px; border-top: 1px solid #d8c9a6; font-size: .78rem; color: #68574a; }
+
+/* Short screens (river fishing overall review): on a place, ふりがな joins the toolbar row and the title 漢字横丁 stays
+   for screen readers only, so that a place's controls fit 320 x 568 (the river's 投げる and its 川の ずかん / つり具屋 row
+   on arrival). Every button keeps 44 px; the four fit 288 px with tighter padding and without the notebook's icon. */
+@media (max-height: 700px) {
+  .walk:has(> #place-toolbar:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 4px;
+    align-content: start;
+    padding-top: 4px;
+  }
+  .walk:has(> #place-toolbar:not([hidden])) > * { grid-column: 1 / -1; }
+  .walk:has(> #place-toolbar:not([hidden])) > .masthead { grid-row: 1; grid-column: 2; align-self: start; padding: 0; }
+  .walk:has(> #place-toolbar:not([hidden])) > .masthead h1 {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .walk:has(> #place-toolbar:not([hidden])) > #place-toolbar { grid-row: 1; grid-column: 1; gap: 4px; margin: 0 0 2px; }
+  #place-toolbar .place-options { gap: 4px; }
+  #place-toolbar button { min-width: 44px; }
+  #place-toolbar .quiet-button { padding-inline: 4px; }
+  #place-toolbar .sound-toggle, #place-toolbar .book-button { padding-inline: 4px; }
+  #place-toolbar .notebook-icon { display: none; }
+  #sound-state { white-space: nowrap; }
+  .walk:has(> #place-toolbar:not([hidden])) .furigana-toggle { padding-inline: 4px; font-size: 0.74rem; }
+  .walk:has(> #place-toolbar:not([hidden])) .furigana-toggle span { min-width: 2em; }
+}

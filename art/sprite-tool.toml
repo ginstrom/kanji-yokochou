@@ -44,6 +44,22 @@ size = [60, 44]
 anchor = [30, 38]
 display_scale = 2
 
+[canvas.fish]
+size = [32, 16]
+anchor = [16, 8]
+display_scale = 2
+outline = ["k"]
+
+[canvas.sign]
+size = [32, 24]
+anchor = [16, 22]
+display_scale = 2
+
+[canvas.river]
+size = [80, 104]
+anchor = [0, 0]
+display_scale = 4
+
 [[export]]
 type = "frames"
 out = "../src/assets/sprites"
