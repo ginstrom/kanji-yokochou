@@ -379,7 +379,7 @@ export function useTool(p: Progress, held: Held, cell: number, day: number, fres
       break;
     }
     case "sown":
-      if (!sow(p, cell, sowKind(g, cell, (held as { seed: SeedId }).seed))) return { hint: "needSeed" };
+      if (held?.tool !== "seed" || !sow(p, cell, sowKind(g, cell, held.seed))) return { hint: "needSeed" };
       break;
     case "puddle":
       markAttempt(p, "sprout", "retried");
