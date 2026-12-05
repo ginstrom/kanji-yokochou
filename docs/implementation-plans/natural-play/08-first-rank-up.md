@@ -117,3 +117,5 @@ Engineer record (step 08).
 - Deviation: adding `src/minigames/shuji.ts` to `copyFiles` surfaced three existing runs (`じゅうよっか`, `にじゅうよっか`, `の おけいこは おしまい`); allow-listed with reasons rather than changing existing copy. Step 07 had not added either file to `copyFiles`.
 - Browser: `.git/orchestrator/natural-step08-qa.mjs` (saves via `reports/natural-play/step08-entry.ts`), Pixel 7 Chromium and iPhone 13 WebKit, 390x844 and 320x568, furigana on/off, reduced motion on/off: 176/176 passed, 0 redraws; evidence `reports/natural-play/step08-results.json` and `step08-*-A.png` / `-B.png`.
 
+Review round 1 (reviewer sonnet): one nit, fixed. At 320 px R1 wrapped leaving 「プ！」 alone; `.clear-teacher-text p` gets `word-break: keep-all` (copy unchanged), so 「ランクアップ！」 stays together. Browser QA rerun 176/176; screenshot `reports/natural-play/step08-webkit-320-on-rm-A.png` checked.
+

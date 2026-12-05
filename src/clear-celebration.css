@@ -40,7 +40,7 @@
 .clear-teacher[hidden] { display: none; }
 .clear-teacher-art { flex: none; width: 32px; height: 32px; image-rendering: pixelated; }
 .clear-teacher-text { min-width: 0; }
-.clear-teacher-text p { margin: 0; font-size: .9rem; line-height: 1.7; }
+.clear-teacher-text p { margin: 0; font-size: .9rem; line-height: 1.7; word-break: keep-all; }
 .clear-ladder { display: flex; gap: 6px; margin-top: 4px; }
 /* Unlit medals are outlined only; the lit one keeps its metal fill. */
 .clear-ladder .rank-medal:not([data-lit])::before { background: none; box-shadow: none; }
