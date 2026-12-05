@@ -987,3 +987,17 @@ describe("tools: a tap with no tool (user decision D9, 2026-12-05)", () => {
     expect(plain(toolCopy.tapTool("can"))).toBe("じょうろを タップしてね。");
   });
 });
+
+describe("tools: the ripe, undelivered opening plant (user decision D13, 2026-12-05)", () => {
+  it("while the sprout opening's plant is ripe, the line is H25c (Mugi's note) and nothing glows; before that, the opening line", () => {
+    const p = met();
+    p.garden = {
+      opening: "sprout", openingSeed: "flower", openingCell: 4, plantedOn: D - 6, sown: 1, harvested: 0,
+      plots: [{ cell: 4, stage: "growing", seed: "flower", plantedOn: D - 6, wateredOn: D - 6, grewOn: D - 1, growth: 3 }],
+    };
+    expect(suggestion(p, D)).toEqual({ glow: null, line: "opening" });
+    p.garden.plots[0].growth = 4;
+    expect(suggestion(p, D)).toEqual({ glow: null, line: "openingNote" });
+    expect(plain(toolCopy.idle.openingNote)).toBe("むぎの メモを 読んでみよう。");
+  });
+});

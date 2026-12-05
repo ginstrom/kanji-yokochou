@@ -357,7 +357,8 @@ export function suggestion(p: Progress, day: number): { glow: Tool | "shop" | "r
     if (!plot) return { glow: "trowel", line: "openingDig" };
     return plot.stage === "hole" ? { glow: "seed", line: "openingSow" } : { glow: "can", line: "openingNote" };
   }
-  if (g.opening === "sprout") return { glow: null, line: "opening" };
+  // D13: a ripe opening plant cannot be picked before delivery; the line sends the player to Mugi's note (H25c).
+  if (g.opening === "sprout") return { glow: null, line: openingPlot(g)?.growth === 4 ? "openingNote" : "opening" };
   if (g.plots.some((plot) => pickable(g, plot))) return { glow: "ripe", line: "ripe" };
   const rain = gardenRain(p, day);
   if (g.plots.some((plot) => needsWater(g, plot, day, rain))) return { glow: "can", line: "water" };

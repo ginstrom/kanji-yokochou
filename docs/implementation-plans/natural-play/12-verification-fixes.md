@@ -17,6 +17,11 @@ Added mid-step by the user's decisions of 2026-12-05 (relayed by the coordinator
 6. D10: S4 reworded to 「はじめは お手本を なぞろう。上手に なったら、自分の 力で 書いてね。」
 7. D11: the PD1 suffixes 「、埋められる」「、植え替えられる」 are final.
 
+Added after the first report, the user's decisions on 4a and 4b (2026-12-05):
+
+8. D12: when a tap writes the status line and it is off screen, it scrolls into view (`block: "nearest"`; smooth, instant under reduced motion).
+9. D13: while the sprout opening's plant is ripe and undelivered, the idle line is H25c.
+
 ## Execution record
 
 **Fixes (commit `ae16f45`).**
@@ -49,5 +54,7 @@ Design records: §4.2 "Taps with no tool" note, §8 D9–D11, Appendix A.1 H28 (
 
 - `natural-fixes-qa.mjs` (new, outside the repo) 92/92 at 390 × 844 and 320 × 568: storage-event adoption puts 種 down (no 「×0」, a later tap sows nothing); the status line sits directly under the tool bar; a no-tool tap on empty soil and on a hole says H29, lights only that tool, keeps the cell selected, bounces with motion on and not under reduced motion, and saves nothing; a no-tool tap on the undelivered opening plant says H20b; 先生 page 4 shows S4 with no horizontal scroll. Screenshots `fixes-*.png` in `.git/orchestrator/reports/natural-play/`.
 - `natural-final-qa.mjs` (390 × 844, 375 × 667, 320 × 568; furigana and reduced motion on/off): sub 04 324/324, 05 465/465, 07 504/504 (page 4 expectation updated to 「なぞろう」), 08 264/264, 10 636/636; new cases 507/507.
+
+**D12 and D13.** `suggestion()` returns `openingNote` (H25c) in `sprout` when the opening plot has growth 4. `statusReveal(rect, viewHeight, reduced)` (exported from `garden-view.ts`) decides the scroll; `revealStatus()` runs after every cell tap and tool tap. Red: `plot-board.test.ts` 1 failed (`opening` for `openingNote`), and the `statusReveal` test failed to load (missing export), via `npx vitest`. Browser, `natural-fixes-qa.mjs` 108/108 (the earlier 92 plus, at 390 × 844 on both engines with motion on and off: sprout save opened at the top of the page, status line off screen before the tap, a no-tool tap on cell 0, then 「こてを タップしてね。」 on screen; with the opening plant hand-edited ripe, the idle line is H25c). The on-screen check allows 1 px for WebKit's sub-pixel layout (bottom 844.16 at a height of 844). Screenshots `fixes-d12-*.png`. The full `natural-final-qa.mjs` was not rerun for D12/D13. Neither change touches the paths it covers beyond the status line.
 
 **Commands at the committed head with a clean tree:** see log.md.

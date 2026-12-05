@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mountGarden } from "./garden-view";
+import { mountGarden, statusReveal } from "./garden-view";
 import type { GardenViewDeps } from "./garden-view";
 import { growOnVisit } from "./progress";
 import type { Progress } from "./progress";
@@ -240,5 +240,18 @@ describe("the ripe bounce (PD13)", () => {
     const t = setup(p, day);
     expect(t.arts.get(8)?.animations ?? []).toEqual([]);
     expect(t.html()).toContain("data-ripe");
+  });
+});
+
+// User decision D12 (2026-12-05): a board status line written by a tap scrolls into view when it is off screen.
+describe("statusReveal", () => {
+  it("does nothing while the line is fully on screen", () => {
+    expect(statusReveal({ top: 600, bottom: 640 }, 844, false)).toBeNull();
+    expect(statusReveal({ top: 0, bottom: 844 }, 844, false)).toBeNull();
+  });
+
+  it("scrolls the nearest way when the line is below or above the viewport, smooth unless reduced motion", () => {
+    expect(statusReveal({ top: 830, bottom: 870 }, 844, false)).toEqual({ block: "nearest", behavior: "smooth" });
+    expect(statusReveal({ top: -20, bottom: 20 }, 844, true)).toEqual({ block: "nearest", behavior: "instant" });
   });
 });

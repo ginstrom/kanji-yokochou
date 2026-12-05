@@ -98,6 +98,15 @@ function openingLine(garden: Garden, puddle: boolean): string {
   return "";
 }
 
+/**
+ * User decision D12: how to scroll a board status line, written by a tap, into view; null while it is fully on screen.
+ * The nearest way, smooth unless reduced motion.
+ */
+export function statusReveal(rect: { top: number; bottom: number }, viewHeight: number, reduced: boolean): ScrollIntoViewOptions | null {
+  if (rect.top >= 0 && rect.bottom <= viewHeight) return null;
+  return { block: "nearest", behavior: reduced ? "instant" : "smooth" };
+}
+
 const plainText = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 const reducedMotion = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -739,6 +748,11 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
 
   /** A tool-bar tap (natural-play §4.1): picks the tool up, puts it down, or swaps; 種 may open the seed sheet first. */
   function tapTool(tool: Tool): void {
+    pickUp(tool);
+    revealStatus();
+  }
+
+  function pickUp(tool: Tool): void {
     if (moving !== null || placing !== null) return;
     const progress = deps.current();
     selected = null;
@@ -789,7 +803,20 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
    * or gives H20b on the undelivered opening plant (D9).
    * Anything else can act, so it waits out the tap guard.
    */
+  /** D12: after a tap wrote the status line, an off-screen line scrolls into view. */
+  function revealStatus(): void {
+    const status = actions.querySelector<HTMLElement>("#board-status");
+    if (!status || typeof status.getBoundingClientRect !== "function") return;
+    const options = statusReveal(status.getBoundingClientRect(), window.innerHeight, reducedMotion());
+    if (options) status.scrollIntoView(options);
+  }
+
   function tapCell(index: number): void {
+    tapCellOnly(index);
+    revealStatus();
+  }
+
+  function tapCellOnly(index: number): void {
     if (moving !== null || placing !== null) {
       select(index);
       return;

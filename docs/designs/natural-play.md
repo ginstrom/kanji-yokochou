@@ -216,7 +216,7 @@ The single entry point is `useTool(p, held, cell, day, fresh)` (§5.2). Rows are
   - While planting, 種 on the opening hole sows `openingSeed` whatever kind is held, as `act` does today.
   - じょうろ on the covered opening plot gives `plantedOpening`.
   - In `sprout`, じょうろ on the opening cell gives `puddle`, as the cell's 水を やる does today.
-  - Before `delivered`, the opening plant cannot be lifted (hint H20b) or harvested. It cannot be ripe before then anyway.
+  - Before `delivered`, the opening plant cannot be lifted (hint H20b) or harvested. (It can ripen before then: the sprout's rain grows it. D13 gives the idle line for that case.)
 - **Rain days.** Watering a growing plot on a rain day is allowed, as today. The badge and the suggestion follow `needsWater`, which already skips rain.
 - **Wrong-tool hints** change nothing and persist nothing. The cell gives a small shake (§4.3), and the right tool glows for 2 s.
 - **Taps with no tool.** Selection works as today: the cell outline, `aria-pressed`, the status line. The action row shows only the decoration buttons (飾る, 動かす, しまう). The plot buttons are gone.
@@ -251,7 +251,7 @@ The single entry point is `useTool(p, held, cell, day, fresh)` (§5.2). Rows are
 | 1 | opening `planting`, no hole | こて | H25a 「こてで、植える 場所に 穴を 掘ろう。」 |
 | 2 | opening `planting`, hole | 種 | H24c 「種を 持って、穴に まこう。」 |
 | 3 | opening `planting`, sown | じょうろ | H25c 「むぎの メモを 読んでみよう。」 |
-| 4 | opening `sprout` | none | the existing opening line (the scene buttons ask) |
+| 4 | opening `sprout` | none | the existing opening line (the scene buttons ask); H25c while the opening plant is ripe (D13) |
 | 5 | a ripe plant | none, the plant itself glows | H24a 「とれごろの 畑を タップして、収穫しよう！」 |
 | 6 | a plot that `needsWater` | じょうろ | H24b 「じょうろで 水を やろう。」 |
 | 7 | a hole and a seed owned | 種 | H24c |
@@ -596,6 +596,8 @@ Each must pass `npm run sprites:check`.
 | D8 | 先生 scene replay | (a) a 手帳 思い出 button; (b) none (the desk's 「ランクの 見方」 fold remains) | **(a).** It is cheap and mirrors Mugi's replay. |
 | D9 | A tap with no tool (user decision 2026-12-05, after the simulated first-time player) | — | Decided: on a cell a tool would act on, the cell is still selected, the tool bounces (static highlight under reduced motion) and the status line says H29. Exceptions kept: a ripe plant harvests (D1); the undelivered opening plant gives H20b; cells no tool acts on still select (§4.2). |
 | D10 | S4 wording (user decision 2026-12-05) | — | Decided: 「はじめは お手本を なぞろう。上手に なったら、自分の 力で 書いてね。」 (Appendix A.2). |
+| D12 | The status line below the fold (user decision 2026-12-05, from the simulated first-time player at 390 × 844) | — | Decided: when a tap writes the board status line and it is off screen, it scrolls into view (`block: "nearest"`; smooth, instant under reduced motion). |
+| D13 | The ripe opening plant before delivery (user decision 2026-12-05) | — | Decided: while the sprout opening's plant is ripe and undelivered, the idle line is H25c 「むぎの メモを 読んでみよう。」 (§4.4 row 4). The sprout's rain grows it, so it can ripen before delivery. |
 | D11 | The PD1 suffixes 「、埋められる」 and 「、植え替えられる」 (user decision 2026-12-05) | — | Decided: approved as final (Appendix A.1, H28). |
 
 **Assumptions.**
@@ -652,7 +654,7 @@ Ruby is written 字(よみ), and `{…}` is a placeholder. No row is a pup line.
 | H24e | idle: no seeds, shop open | 種(たね)は むぎの 納屋(なや)で 買(か)えるよ。 |
 | H24f | idle: nothing to do | 明日(あした) また 見(み)に 来(こ)よう。 |
 | H25a | opening coach: no hole | こてで、植(う)える 場所(ばしょ)に 穴(あな)を 掘(ほ)ろう。 |
-| H25c | opening coach: sown | むぎの メモを 読(よ)んでみよう。 |
+| H25c | opening coach: sown; also the sprout opening with the plant ripe (D13) | むぎの メモを 読(よ)んでみよう。 |
 | H27 | first-harvest grant line (D3) | むぎ「初(はじ)めての 収穫(しゅうかく)、おめでとう！ 大根(だいこん)の 種(たね)を どうぞ。」 |
 | H28 | cell name suffixes (aria, bare kanji) | 、穴を 掘れる ・ 、種を まける ・ 、水を やれる ・ 、収穫 できる ・ 、埋められる ・ 、植え替えられる (the last two added by the plan as PD1, approved by the user 2026-12-05, D11) |
 | H29 | status, a tap with no tool on a cell a tool would act on (user decision 2026-12-05, D9) | {こて / 種(たね) / じょうろ}を タップしてね。 |
