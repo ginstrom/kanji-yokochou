@@ -96,3 +96,17 @@ Commands (worktree root):
 
 ## 7. Execution record
 
+**Outcome.** C1 exported as written: `Guide`, `guideSeenCap` (64), `guide?` on `Progress`, `sanitizeGuide`, `setGuideFlag`, `markNotebookSeen` in `src/progress.ts`; `normalizePlots` in `src/garden.ts`. `sanitize` (from `readSave`) now repairs `seeded` → `covered` and keeps only the valid parts of `guide` (deleting the key when none are left; an absent key stays absent). `saveVersion` is still 8; `validCurrent` (doc comment only), `isBehind`, `storedAhead`, `saveUnlessBehind`, `refuseNewerSave` unchanged. `validPlot` still accepts `"seeded"`. No UI, no copy: **no browser check** (nothing visible changes).
+
+**Commands (runlog, label `natural-play-01-engineer`).** Baseline `npm test` #2193 (1671 passed). Red: `npx vitest run src/progress.test.ts src/garden.test.ts` #2194 (20 failed: functions missing, seeded not repaired; the isBehind/saveUnlessBehind guide tests passed at red, as expected, since those functions are unchanged). #2195 and #2196: existing round-trip tests failed (see deviations). Green: `npm test` #2197 (1698 passed, 67 files), `npm run check` #2198 (exit 0), `npm run content:check` #2199 (ok).
+
+**Tests added.** `src/garden.test.ts` "normalizePlots (natural-play C1, R8)": cases 2 and 3. `src/progress.test.ts` "stored seeded plots (natural-play AC7, R8)" (case 1) and "guide (natural-play C1, D5)" (cases 4–9, plus `sanitizeGuide` never throwing on odd values).
+
+**Fixture.** `currentSaves.storedSeeded()` (PD10): delivered garden, cell 0 hole, cell 1 sown (flower) and covered, cell 2 sown (komatsuna) and then set to `"seeded"` by hand (the one hand edit, commented). The cast is `"seeded" as string as Plot["stage"]` so it keeps compiling after step 02 narrows `Plot.stage`; the same cast is used in the garden tests.
+
+**Deviations.**
+- `currentSaves.rich()` now covers its second sowing (`act(p, 0, "cover", day)`): reading repairs a stored `seeded` plot, so the round-trip tests (`reads every current fixture back unchanged`, the pup round-trip, `storedAhead`, `saveUnlessBehind … missing a grant`) failed on its uncovered komatsuna plot. A covered plot is also what sowing leaves after step 02.
+- `reads every current fixture back unchanged (AC7)` now expects `normalizePlots` of the written garden, and asserts the garden is the same object for every fixture except `garden planting` (whose opening plot the old sow leaves `seeded`). This is the deliberate behaviour change of D5, not a weakened check.
+
+**For later steps.** Step 02: remove the `act(p, 0, "cover", day)` line in `rich()` and the `act(p, 1, "cover", day)` line in `storedSeeded()` with the cover step (the latter is written to tolerate being a no-op; `rich()`'s uses `must`, so it will fail until removed); after step 02 the `garden planting` exception in the round-trip test is no longer needed (`normalizePlots` will return the same object) and may be dropped.
+

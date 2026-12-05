@@ -9,3 +9,4 @@ Run histories, measurements and review summaries for the [plan](index.md). Newes
 | Date | Step | Entry |
 | --- | --- | --- |
 | 2026-12-05 | plan | Plan written at `8a90822` on branch `natural-play`. Baseline: `npm test` 1671 passed, 67 files. |
+| 2026-12-05 | 01 | Engineer: guide flags and plot repair. Red #2194 (20 failed), green `npm test` #2197 1698 passed (67 files), `check` #2198, `content:check` #2199. |

@@ -3,7 +3,7 @@
 // that silently stopped short would weaken every test built on it.
 import type { Ink } from "../../brush";
 import type { Item } from "../../curriculum-items";
-import type { Opening } from "../../garden";
+import type { Opening, Plot } from "../../garden";
 import { act, choosePacket, deliver } from "../../plot-board";
 import { attempt, commit, openVisit } from "../../play";
 import { finishScene, growOnVisit, newProgress, promoteGarden } from "../../progress";
@@ -125,7 +125,7 @@ function openErrand(): Progress {
 }
 
 /**
- * A delivered garden with grants, どんぐり earned and spent, a memory, srs cards, a harvest and a second sowing, the trowel
+ * A delivered garden with grants, どんぐり earned and spent, a memory, srs cards, a harvest and a second (covered) sowing, the trowel
  * and a placed lantern.
  */
 function rich(): Progress {
@@ -145,6 +145,9 @@ function rich(): Progress {
   must(act(p, openingCell, "harvest", day) === "harvested", "harvest");
   must(grant(p, "quest:first-harvest", day) !== null, "quest:first-harvest");
   must(act(p, 0, "dig", day) === "dug" && act(p, 0, "sow", day, "komatsuna") === "sown", "the second sowing");
+  // Covered, as sowing leaves it once the cover step is gone (natural-play step 02): `readSave` repairs a stored `seeded`
+  // plot (D5), so a `seeded` plot here would not read back unchanged.
+  must(act(p, 0, "cover", day) === "covered", "covering the second sowing");
   must(buy(p, "lantern"), "buying the lantern");
   must(place(p, "lantern", { front: "door" }), "placing the lantern");
   const toy = pickGrab(p, day);
@@ -172,6 +175,27 @@ function angler(): Progress {
   return p;
 }
 
+/**
+ * A save as an older tab may still store it (natural-play AC7, PD10): a delivered garden plus a hole on cell 0, a sown and
+ * covered plot on cell 1 and a sown plot left uncovered on cell 2, all through the board actions. Cell 2's stage is then
+ * set to `"seeded"` by hand, the fixtures' one hand edit: once the cover step is gone (natural-play step 02) the game
+ * cannot produce `seeded`, but a stored v8 save written before then can still hold it, and `readSave` must repair it.
+ */
+function storedSeeded(): Progress {
+  const p = garden("delivered");
+  const day = startDay + 2;
+  must(act(p, 0, "dig", day) === "dug", "digging cell 0");
+  must(act(p, 1, "dig", day) === "dug" && act(p, 1, "sow", day, "flower") === "sown", "sowing cell 1");
+  act(p, 1, "cover", day); // Covers it while the cover step exists; a no-op once sowing covers (step 02).
+  must(p.garden.plots.find((plot) => plot.cell === 1)?.stage === "covered", "covering cell 1");
+  must(act(p, 2, "dig", day) === "dug" && act(p, 2, "sow", day, "komatsuna") === "sown", "sowing cell 2");
+  p.garden = {
+    ...p.garden,
+    plots: p.garden.plots.map((plot) => (plot.cell === 2 ? { ...plot, stage: "seeded" as string as Plot["stage"] } : plot)),
+  };
+  return p;
+}
+
 export const currentSaves = {
   fresh: (): Progress => newProgress(fixtureDay),
   garden,
@@ -180,6 +204,7 @@ export const currentSaves = {
   openErrand,
   rich,
   angler,
+  storedSeeded,
 };
 
 /** Every opening stage, in story order. */

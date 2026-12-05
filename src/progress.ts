@@ -1,4 +1,4 @@
-import { growGarden, newGarden, validGarden } from "./garden";
+import { growGarden, newGarden, normalizePlots, validGarden } from "./garden";
 import type { Garden } from "./garden";
 import { mugiGreeting } from "./dialogue";
 import { scheduleReview, skillIds } from "./reading";
@@ -99,6 +99,47 @@ export interface Progress {
   start: GradeId | null;
   /** River fishing (v8). Written only by `river.ts`; `casts` and `seen` are progress, `spot`, `last` and `dry` are not. */
   fishing: Fishing;
+  /** One-time guidance (natural-play). Not progress: `isBehind` ignores it. Absent on older saves. */
+  guide?: Guide;
+}
+
+/** One-time guidance (natural-play). Not progress: `isBehind` ignores it. Absent on older saves. */
+export interface Guide { shujiIntro?: true; notebookIntro?: true; notebookSeen?: string[] }
+
+/** The most attention keys `guide.notebookSeen` holds. */
+export const guideSeenCap = 64;
+
+/**
+ * Keeps `shujiIntro`/`notebookIntro` only when `=== true`, `notebookSeen` only when an array of strings with length ≤
+ * guideSeenCap (else the field is dropped, PD3). Unknown keys dropped. Returns undefined when nothing is kept or `value`
+ * is not a record. Never throws.
+ */
+export function sanitizeGuide(value: unknown): Guide | undefined {
+  if (!record(value)) return undefined;
+  const guide: Guide = {};
+  if (value.shujiIntro === true) guide.shujiIntro = true;
+  if (value.notebookIntro === true) guide.notebookIntro = true;
+  const seen = value.notebookSeen;
+  if (Array.isArray(seen) && seen.length <= guideSeenCap && seen.every((key) => typeof key === "string")) {
+    guide.notebookSeen = [...seen];
+  }
+  return Object.keys(guide).length > 0 ? guide : undefined;
+}
+
+/** Sets a one-time flag. True when it changed (the caller persists once). */
+export function setGuideFlag(p: Progress, flag: "shujiIntro" | "notebookIntro"): boolean {
+  if (p.guide?.[flag] === true) return false;
+  p.guide = { ...p.guide, [flag]: true };
+  return true;
+}
+
+/** Replaces `guide.notebookSeen` with `keys` (deduplicated, order kept, capped to the last guideSeenCap). True when it changed. */
+export function markNotebookSeen(p: Progress, keys: readonly string[]): boolean {
+  const next = [...new Set(keys)].slice(-guideSeenCap);
+  const current = p.guide?.notebookSeen ?? [];
+  if (next.length === current.length && next.every((key, i) => key === current[i])) return false;
+  p.guide = { ...p.guide, notebookSeen: next };
+  return true;
 }
 
 /**
@@ -298,7 +339,8 @@ function validPup(value: unknown): boolean {
 
 /**
  * The current save's full validation (player-onboarding PD6): every field `Progress` declares as required is present and
- * valid; only `daily` and `notes.backPayIds` may be absent. Unknown top-level keys are tolerated (and kept).
+ * valid; only `daily`, `notes.backPayIds` and `guide` may be absent. `guide` is not checked here: `sanitize` keeps its
+ * valid parts (natural-play D5). Unknown top-level keys are tolerated (and kept).
  */
 export function validCurrent(value: unknown): boolean {
   if (!record(value) || value.version !== saveVersion) return false;
@@ -315,10 +357,12 @@ export function validCurrent(value: unknown): boolean {
 const knownItem = (id: string): boolean => itemById(id) !== undefined;
 
 /**
- * Drops item IDs the current bank no longer has (design §4.4). Finished `trials` records are kept as they are.
+ * Drops item IDs the current bank no longer has (design §4.4). Finished `trials` records are kept as they are. Repairs
+ * stored `seeded` plots to `covered` and keeps only the valid parts of `guide` (natural-play C1); neither resets.
  * Returns true when an active run had to be discarded.
  */
 function sanitize(progress: Progress): boolean {
+  progress.garden = normalizePlots(progress.garden);
   progress.learning.items = Object.fromEntries(
     Object.entries(progress.learning.items).filter(([id]) => knownItem(id)),
   ) as LearningState["items"];
@@ -349,7 +393,16 @@ function sanitize(progress: Progress): boolean {
   const cells = (spot: string) => !progress.garden.plots.some((plot) => plot.cell === Number(spot));
   progress.placements = { garden: keep(progress.placements.garden, cells), front: keep(progress.placements.front, () => true) };
   sanitizeDaily(progress);
+  sanitizeGuideField(progress);
   return trialReset;
+}
+
+/** Keeps the valid parts of an optional `guide`; deletes the key when none are left. An absent key stays absent. */
+function sanitizeGuideField(progress: Progress): void {
+  if (!("guide" in progress)) return;
+  const guide = sanitizeGuide(progress.guide);
+  if (guide === undefined) delete progress.guide;
+  else progress.guide = guide;
 }
 
 const validCount = (value: unknown): boolean => record(value) && Number.isSafeInteger(value.day) &&

@@ -229,6 +229,7 @@ const day = (v: unknown): boolean => Number.isSafeInteger(v);
 const dayOrNull = (v: unknown): boolean => v === null || day(v);
 const count = (v: unknown): boolean => Number.isSafeInteger(v) && (v as number) >= 0;
 const openings: readonly string[] = ["choose", "planting", "planted", "sprout", "delivered"];
+// `seeded` stays valid: a stored v8 save may hold it (natural-play D5); `normalizePlots` repairs it on read.
 const stages: readonly string[] = ["hole", "seeded", "covered", "growing"];
 
 function validPlot(v: unknown): boolean {
@@ -240,6 +241,17 @@ function validPlot(v: unknown): boolean {
     (growingPlot
       ? day(plantedOn) && day(grewOn) && dayOrNull(wateredOn)
       : plantedOn === null && wateredOn === null && grewOn === null);
+}
+
+/**
+ * Rewrites every stored `seeded` plot to `covered`, every other field kept; the same object when there is none
+ * (natural-play C1, D5). A `seeded` plot is a hole with a seed that was never watered, and `sown` already counted the sow,
+ * so `covered` is its exact successor. Older tabs may still write `seeded`; `readSave` repairs it on every read.
+ */
+export function normalizePlots(g: Garden): Garden {
+  const seeded = (plot: Plot): boolean => (plot.stage as string) === "seeded";
+  if (!g.plots.some(seeded)) return g;
+  return { ...g, plots: g.plots.map((plot) => (seeded(plot) ? { ...plot, stage: "covered" } : plot)) };
 }
 
 /** Rejects, never repairs (design §5.11). Placements are checked by progress.ts, which also knows the inventory. */
