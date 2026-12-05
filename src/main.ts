@@ -41,6 +41,7 @@ import { startErrand } from "./trial";
 import type { QuestTarget } from "./quests";
 import { mountTrial } from "./trial-view";
 import { onboardingStep } from "./onboarding";
+import { notebookQuiet } from "./notebook-attention";
 import type { OnboardingStep } from "./onboarding";
 import { mountOnboarding, moveInLine, moveInStageLabel, pickerHtml, renamedLine } from "./onboarding-view";
 
@@ -163,7 +164,17 @@ const trialView = mountTrial(trialSection, {
   soundOn: () => soundEnabled,
   brush: (character, mode) => { follow({ brush: { focus: character, mode } }); },
 });
-const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, follow, talkToMugi, () => day, testEnabled, (spot) => gardenView.pickFront(spot));
+// Natural play step 10 (C10): the R15 quiet gate for the 手帳 wiggle. Called lazily, after the page is mounted.
+const notebookQuietNow = (): boolean => notebookQuiet(progress, {
+  onboarding: !replayingMoveIn && onboardingStep(progress, chapters, noneOwned) !== null,
+  replayingMoveIn,
+  greetingReplay: greetingReplay !== null,
+  teacherScene: teacherSceneShowing(),
+  dialogOpen: document.querySelector("dialog[open]") !== null,
+  reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+});
+const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, follow, talkToMugi, () => day, testEnabled,
+  (spot) => gardenView.pickFront(spot), notebookQuietNow);
 // The 手帳 re-renders when it opens (and its playtest map when toggled): mask it again while a write answer is hidden
 // (PD25). These listeners run after the neighborhood's own, which were added first.
 let notebookOpener: HTMLElement | null = null;

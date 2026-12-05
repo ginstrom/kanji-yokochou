@@ -69,7 +69,7 @@
 
       <dialog id="notebook" aria-labelledby="notebook-title">
         <header>
-          <h2 id="notebook-title"><ruby>漢字手帳<rt aria-hidden="true">かんじてちょう</rt></ruby></h2>
+          <h2 id="notebook-title" tabindex="-1"><ruby>漢字手帳<rt aria-hidden="true">かんじてちょう</rt></ruby></h2>
           <form method="dialog"><button type="submit" class="quiet-button"><ruby>閉<rt aria-hidden="true">と</rt></ruby>じる</button></form>
           <button type="button" id="rename-pup-quick" class="quiet-button"><span aria-hidden="true">✎</span> <ruby>名前<rt aria-hidden="true">なまえ</rt></ruby>を <ruby>変<rt aria-hidden="true">か</rt></ruby>える</button>
         </header>
@@ -77,6 +77,12 @@
           <h3><ruby>最初<rt aria-hidden="true">さいしょ</rt></ruby>の <ruby>約束<rt aria-hidden="true">やくそく</rt></ruby></h3>
           <p id="notebook-promise"></p>
           <p class="notebook-level"><span><ruby>今<rt aria-hidden="true">いま</rt></ruby>の <ruby>修行<rt aria-hidden="true">しゅぎょう</rt></ruby></span><span id="notebook-rank"></span><span id="notebook-stamp"></span></p>
+        </div>
+        <div id="notebook-intro" class="notebook-intro" hidden>
+          <p tabindex="-1"></p>
+          <p></p>
+          <p></p>
+          <button type="button" data-notebook-intro-ok></button>
         </div>
         <section class="quest-now">
           <h3 id="quest-now-title"></h3>

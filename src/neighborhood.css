@@ -795,6 +795,52 @@
   background: #d9583b;
   content: "";
 }
+/* Natural play step 10: a new key set wiggles the visible 手帳 button once (900 ms): two flashes to the dot colour and
+   three ±8° turns, ending at rest. Transform only, so nothing moves around it. The dot carries the state (R18). */
+.book-button.attention { animation: notebook-attention-turn 900ms ease-in-out, notebook-attention-flash 900ms ease-in-out; }
+@keyframes notebook-attention-turn {
+  0%, 100% { transform: none; }
+  8.33%, 41.67%, 75% { transform: rotate(8deg); }
+  25%, 58.33%, 91.67% { transform: rotate(-8deg); }
+}
+@keyframes notebook-attention-flash {
+  0%, 50%, 100% { background-color: #fff1ce; color: #5b4a37; }
+  25%, 75% { background-color: #d9583b; color: #fff8e5; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-button.attention { animation: none; }
+}
+/* The first-open explanation (R16): narration above 「今 やる こと」. */
+.notebook-intro {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 1px dashed #c08c5d;
+  border-radius: 6px;
+  background: #fffaf0;
+  color: #4e4037;
+  line-height: 1.6;
+}
+.notebook-intro[hidden] { display: none; }
+.notebook-intro p { margin: 0; overflow-wrap: anywhere; }
+.notebook-intro p:focus { outline: none; }
+.notebook-intro p:focus-visible { outline: 2px solid #c08c5d; outline-offset: 2px; }
+.notebook-intro button {
+  justify-self: end;
+  min-width: 96px;
+  min-height: 48px;
+  margin-top: 4px;
+  padding: 8px 14px;
+  border: 1px solid #c08c5d;
+  border-radius: 6px;
+  background: #ffe4a1;
+  box-shadow: 0 2px #b4936759;
+  color: #4e4037;
+  font: inherit;
+  font-weight: 750;
+}
+.notebook-intro button:active { transform: translateY(2px); box-shadow: none; }
 .notebook-page .notebook-level { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 .collar-stamp { width: 26px; height: 26px; image-rendering: pixelated; }
 .quest-now { margin-top: 12px; }
