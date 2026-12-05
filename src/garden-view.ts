@@ -1,6 +1,7 @@
 import soilTile from "./assets/sprites/plot_soil.png";
 import holeTile from "./assets/sprites/plot_hole.png";
 import coveredTile from "./assets/sprites/plot_covered.png";
+import seededTile from "./assets/sprites/plot_seeded.png";
 import waterBadge from "./assets/sprites/badge_water.png";
 import wateringCan from "./assets/sprites/watering_can.png";
 import digFrameA from "./assets/sprites/pup_dig__a.png";
@@ -24,7 +25,7 @@ import {
   frontName, fullBoardLine, growthLine, harvestLine, hintLine, moveCopy, moveName, moveState, needsWater, pickerSeeds, stageLabel, suggestion, toolCopy,
   toolSuffix, toolTargets, useTool,
 } from "./plot-board";
-import type { Held, Tool, ToolOutcome } from "./plot-board";
+import type { Held, Hint, Tool, ToolOutcome } from "./plot-board";
 import type { Progress } from "./progress";
 import { packets } from "./seed-packet";
 import { ruby, scenes } from "./scenes";
@@ -116,6 +117,15 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
    */
   let held: Held = null;
   let fresh: number | null = null;
+  /**
+   * Feedback state (natural-play §4.2, §4.4), in memory only. `hinted`: the tool a wrong-tool tap points at, glowing for 2 s
+   * (one timer, a new hint replaces it). `pulseSig`: the suggestion whose 2-cycle pulse already played. `ripeSig`: the ripe
+   * cells whose bounce already played.
+   */
+  let hinted: Tool | null = null;
+  let hintTimer: ReturnType<typeof setTimeout> | undefined;
+  let pulseSig = "";
+  let ripeSig = "";
   /** Move mode (step 22): the cell whose plant the trowel holds. View state only: a reload, a new day or a leave ends it. */
   let moving: number | null = null;
   /**
@@ -236,7 +246,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
    * The tool bar (natural-play §4.1, C4): こて, 種 and じょうろ as toggle buttons, and the sprinkler as a plain action when it
    * has something to water. In move or placement mode every button stays, disabled, so nothing shifts under a double tap.
    */
-  function toolBar(progress: Progress, day: number, rain: boolean, glow: Tool | null): string {
+  function toolBar(progress: Progress, day: number, rain: boolean, glow: Tool | null, pulse: boolean): string {
     const off = moving !== null || placing !== null ? " disabled" : "";
     const tools: Array<[Tool, string, string]> = [
       ["trowel", catalog.trowel.art, toolCopy.names.trowel],
@@ -245,7 +255,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     ];
     const buttons = tools.map(([tool, art, name]) => {
       const on = held?.tool === tool;
-      return `<button type="button" class="tool" data-tool="${tool}" aria-pressed="${on}"${on ? " data-held" : ""}${glow === tool ? " data-suggested" : ""}${off}>
+      return `<button type="button" class="tool" data-tool="${tool}" aria-pressed="${on}"${on ? " data-held" : ""}${glow === tool ? ` data-suggested${pulse ? " data-pulse" : ""}` : ""}${hinted === tool ? " data-hinted" : ""}${off}>
         <img src="${art}" width="32" height="32" alt=""><span class="tool-label">${name}</span></button>`;
     }).join("");
     const sprinkler = owns(progress, "sprinkler") && waterableCells(progress.garden, day, rain).length > 0
@@ -352,17 +362,28 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     const hint = garden.opening === "planting" && garden.openingCell === null ? " hint-doorstep" : "";
     const marks: Marks = { targets: held === null || modal ? [] : toolTargets(progress, held, day, fresh), ripe: !modal && next.glow === "ripe" };
     const glow = idle && next.glow !== "ripe" && next.glow !== "shop" ? next.glow : null;
+    // The pulse plays on the render where a glow first shows for this suggestion; later renders keep the static ring.
+    const signature = `${next.glow}|${next.line}`;
+    const lit = glow !== null || (idle && next.glow === "shop");
+    const pulse = lit && signature !== pulseSig;
+    if (lit) pulseSig = signature;
+    const ripeCells = marks.ripe ? Array.from({ length: gridCells }, (_, index) => index).filter((index) => pickable(garden, plotAt(garden, index))) : [];
+    const ripeNow = ripeCells.join(",");
+    if (ripeNow !== ripeSig) {
+      ripeSig = ripeNow;
+      if (ripeCells.length > 0) requestAnimationFrame(() => { for (const index of ripeCells) animate(index, "bounce"); });
+    }
     const top = `${letter ?? ""}${garden.opening === "sprout" ? choiceButtons(scenes.sprout.actions) : ""}
     <div class="board${hint}"${modal ? " data-moving" : ""}${held !== null ? ` data-tool="${held.tool}"` : ""} role="group" aria-label="${garden.opening === "planting" ? "どこに 植える？" : "畑"}">
       ${Array.from({ length: gridCells }, (_, index) => cell(progress, index, day, rain, marks)).join("")}
-    </div>${toolBar(progress, day, rain, glow)}`;
+    </div>${toolBar(progress, day, rain, glow, pulse)}`;
     const shown = shopOpen(garden);
     const coins = shown || progress.wallet.earned > 0 ? coin.html(balance(progress)) : "";
     const decorate = placing === null && picker === null && canDecorate(progress)
       ? `<button type="button" class="quiet-button inventory-button decorate-button" data-decorate-any>${decorationCopy.place}</button>` : "";
     const inventory = shown || coins
       ? `<div class="garden-tools">${shown ? `<button type="button" class="quiet-button inventory-button" data-inventory>${inventoryCopy.title}</button>`
-        + `<button type="button" class="quiet-button inventory-button shop-button" data-shop${idle && next.glow === "shop" ? " data-suggested" : ""}>${shopCopy.title}</button>` : ""}${decorate}${coins}</div>` : "";
+        + `<button type="button" class="quiet-button inventory-button shop-button" data-shop${idle && next.glow === "shop" ? ` data-suggested${pulse ? " data-pulse" : ""}` : ""}>${shopCopy.title}</button>` : ""}${decorate}${coins}</div>` : "";
     const standing = frontSpots.filter((spot) => front[spot] !== undefined);
     const frontRow = standing.length === 0 ? "" : `<div class="front-row" role="group" aria-label="${plainText(decorationCopy.frontLabel)}">${standing.map((spot) =>
       `<button type="button" class="front-item" data-front-select="${spot}" aria-pressed="${spot === selectedFront}"
@@ -405,6 +426,18 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
   function putToolDown(): void {
     held = null;
     fresh = null;
+    hint(null);
+  }
+
+  /** The wrong-tool glow (§4.2): the right tool's ring for 2 s. A new hint replaces the old one; no save is involved. */
+  function hint(tool: Tool | null): void {
+    clearTimeout(hintTimer);
+    hinted = tool;
+    if (tool === null) return;
+    hintTimer = setTimeout(() => {
+      hinted = null;
+      toolButton(tool)?.removeAttribute("data-hinted");
+    }, 2000);
   }
 
   function setStatus(html: string): void {
@@ -412,8 +445,20 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     if (status) status.innerHTML = html;
   }
 
-  /** Feedback animations: none at all under reduced motion; the state change is already on screen. */
-  function animate(index: number, kind: "dig" | "water" | "bounce"): void {
+  const sprite = (src: string, className = ""): HTMLImageElement => {
+    const img = document.createElement("img");
+    img.src = src;
+    img.alt = "";
+    img.className = className;
+    return img;
+  };
+
+  /**
+   * Feedback animations (natural-play §4.3), 200 to 520 ms: none at all under reduced motion, and none create an element
+   * then. The state change is already drawn by `refresh`; an overlay only plays on top of it and removes itself.
+   * `art` is the sprite the action carries: the sown packet, or the plant that was picked.
+   */
+  function animate(index: number, kind: "dig" | "fill" | "sow" | "water" | "harvest" | "bounce" | "shake", art?: string): void {
     const target = cellButton(index);
     if (!target || reducedMotion()) return;
     if (kind === "bounce") {
@@ -423,17 +468,49 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       );
       return;
     }
+    if (kind === "shake") {
+      target.animate([0, -3, 3, -3, 3, 0].map((x) => ({ transform: `translateX(${x === 0 ? "0" : `${x}px`})` })), { duration: 240, easing: "linear" });
+      return;
+    }
     const overlay = document.createElement("span");
-    overlay.className = kind === "dig" ? "cell-dig" : "cell-shimmer";
+    overlay.className = { dig: "cell-dig", fill: "cell-fill", sow: "cell-sow", water: "cell-shimmer", harvest: "cell-harvest" }[kind];
     overlay.setAttribute("aria-hidden", "true");
-    if (kind === "dig") overlay.innerHTML = `<img src="${digFrameA}" alt=""><img src="${digFrameB}" alt="">`;
-    target.append(overlay);
-    const run = kind === "dig"
-      ? overlay.lastElementChild!.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }, { opacity: 1 }, { opacity: 0 }],
-        { duration: 480, easing: "steps(1, end)" })
-      : overlay.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, offset: 0.3 }, { opacity: 0, transform: "translateY(6px)" }],
-        { duration: 520, easing: "ease-out" });
-    run.finished.then(() => overlay.remove(), () => overlay.remove());
+    const runs: Animation[] = [];
+    const dip = (img: HTMLElement, frames: Keyframe[], duration: number, easing = "ease-out"): void => { runs.push(img.animate(frames, { duration, easing })); };
+    if (kind === "dig") {
+      const frameB = sprite(digFrameB);
+      const trowel = sprite(catalog.trowel.art, "cell-tool");
+      overlay.append(sprite(digFrameA), frameB, trowel);
+      target.append(overlay);
+      dip(frameB, [{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }, { opacity: 1 }, { opacity: 0 }], 480, "steps(1, end)");
+      dip(trowel, [{ transform: "translateY(0)" }, { transform: "translateY(4px)" }, { transform: "translateY(0)" }], 480);
+    } else if (kind === "fill") {
+      const hole = sprite(holeTile, "cell-fx-tile");
+      overlay.append(hole);
+      target.append(overlay);
+      dip(hole, [{ opacity: 1 }, { opacity: 0 }], 200);
+    } else if (kind === "sow") {
+      const seeded = sprite(seededTile, "cell-fx-tile");
+      const packet = sprite(art ?? catalog.flower.art, "cell-packet");
+      overlay.append(seeded, packet);
+      target.append(overlay);
+      dip(packet, [{ transform: "translateY(-8px) rotate(0deg)", opacity: 1 }, { transform: "translateY(-2px) rotate(-70deg)", offset: 0.4 },
+        { transform: "translateY(2px) rotate(-70deg)", opacity: 0 }], 480);
+      dip(seeded, [{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], 480, "linear");
+    } else if (kind === "water") {
+      const can = sprite(wateringCan, "cell-can");
+      overlay.append(can);
+      target.append(overlay);
+      dip(overlay, [{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, offset: 0.3 }, { opacity: 0, transform: "translateY(6px)" }], 520);
+      dip(can, [{ transform: "rotate(0deg)" }, { transform: "rotate(-32deg)", offset: 0.4 }, { transform: "rotate(-32deg)", offset: 0.7 }, { transform: "rotate(0deg)" }], 520);
+    } else {
+      if (art === undefined) return;
+      const plant = sprite(art);
+      overlay.append(plant);
+      target.append(overlay);
+      dip(plant, [{ transform: "translateY(0)", opacity: 1 }, { transform: "translateY(-12px)", opacity: 0 }], 420);
+    }
+    void Promise.allSettled(runs.map((run) => run.finished)).then(() => overlay.remove());
   }
 
   function select(index: number): void {
@@ -722,6 +799,14 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     applyTool(index);
   }
 
+  /** The tool a wrong-tool hint points at: the one the cell needs, else the board's suggestion when that is a tool. */
+  function rightTool(why: Exclude<Hint, "noTool" | "locked" | "openingLocked">, progress: Progress, day: number): Tool | null {
+    if (why === "needHole") return "trowel";
+    if (why === "needSeed") return "seed";
+    const { glow } = suggestion(progress, day);
+    return glow === "trowel" || glow === "seed" || glow === "can" ? glow : null;
+  }
+
   /** The status line for a change (natural-play Appendix A.1). */
   function resultLine(outcome: Exclude<ToolOutcome, { hint: unknown }>, progress: Progress, day: number): string | null {
     switch (outcome) {
@@ -739,7 +824,9 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     const progress = deps.current();
     const day = deps.day();
     const tool = held;
-    const picked = plotAt(progress.garden, index)?.seed ?? null;
+    const plot = plotAt(progress.garden, index);
+    const picked = plot?.seed ?? null;
+    const plantArtSrc = plot?.stage === "growing" && plot.seed !== null ? plantSprite(plot.seed, plot.growth) ?? undefined : undefined;
     const before = balance(progress);
     const outcome = useTool(progress, tool, index, day, fresh);
     picking = false;
@@ -753,8 +840,10 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       selected = null;
       fresh = null;
       line = hintLine(outcome.hint);
+      if (outcome.hint !== "locked" && outcome.hint !== "openingLocked") hint(rightTool(outcome.hint, progress, day));
       refresh();
       cellButton(index)?.focus({ preventScroll: true });
+      animate(index, "shake");
       return;
     }
     selected = null;
@@ -764,6 +853,7 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       line = null;
       refresh();
       actions.querySelector<HTMLButtonElement>("[data-move-cancel]")?.focus({ preventScroll: true });
+      animate(index, "bounce");
       return;
     }
     fresh = outcome === "dug" ? index : null;
@@ -794,7 +884,10 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
     else refresh();
     cellButton(index)?.focus({ preventScroll: true });
     if (outcome === "dug") animate(index, "dig");
+    else if (outcome === "filled") animate(index, "fill");
+    else if (outcome === "sown") animate(index, "sow", tool?.tool === "seed" ? catalog[tool.seed].art : undefined);
     else if (outcome === "planted" || outcome === "watered") animate(index, "water");
+    else if (outcome === "harvested") animate(index, "harvest", plantArtSrc);
     else animate(index, "bounce");
   }
 

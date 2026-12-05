@@ -361,10 +361,18 @@ h2 {
   50% { outline-color: #f1c65926; }
 }
 
-.cell-dig, .cell-shimmer { position: absolute; inset: 0; pointer-events: none; }
+/* Action overlays (natural-play §4.3): absolute inside the cell, so no animation moves anything around it. */
+.cell-dig, .cell-shimmer, .cell-fill, .cell-sow, .cell-harvest { position: absolute; inset: 0; pointer-events: none; }
 .cell-dig { display: grid; place-items: center; }
 .cell-dig img { grid-area: 1 / 1; width: 48px; height: 48px; }
-.cell-dig img + img { opacity: 0; }
+.cell-dig img:nth-child(2) { opacity: 0; }
+.cell-dig .cell-tool { align-self: start; justify-self: end; width: 28px; height: 28px; margin: 2px 2px 0 0; }
+.cell-fx-tile { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cell-sow .cell-fx-tile { opacity: 0; }
+.cell-packet { position: absolute; top: 4px; left: calc(50% - 14px); width: 28px; height: 28px; }
+.cell-harvest { display: grid; place-items: center; }
+.cell-harvest img { width: 40px; height: 40px; margin-bottom: 12px; }
+.cell-can { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; transform-origin: 80% 80%; }
 
 .cell-shimmer {
   opacity: 0;
@@ -422,9 +430,16 @@ h2 {
 .tool:hover:not(:disabled) { background: #efe0c4; }
 .tool[aria-pressed="true"] { border-color: #2c241d; outline: 3px solid #2c241d; outline-offset: -1px; background: #fff3d7; box-shadow: 0 3px #57442040; transform: translateY(-2px); }
 .tool[aria-pressed="true"] img { transform: translateY(-2px); }
-.tool[data-suggested] { border-color: #f1c659; box-shadow: 0 0 0 3px #f1c659; }
+.tool[data-suggested], .tool[data-hinted] { border-color: #f1c659; box-shadow: 0 0 0 3px #f1c659; }
 .tool:disabled { opacity: 0.58; cursor: default; }
 .shop-button[data-suggested] { outline: 3px solid #f1c659; outline-offset: 1px; }
+/* The suggestion's first appearance: two soft pulses of the ring (1.2 s), then the static ring stays. Rings, not borders: no layout change. */
+@media (prefers-reduced-motion: no-preference) {
+  .tool[data-pulse] { animation: tool-pulse 0.6s ease-in-out 2; }
+  .shop-button[data-pulse] { animation: shop-pulse 0.6s ease-in-out 2; }
+}
+@keyframes tool-pulse { 50% { box-shadow: 0 0 0 7px #f1c65966; } }
+@keyframes shop-pulse { 50% { outline-offset: 4px; outline-color: #f1c65999; } }
 
 /*
  * With a tool held, the cells it can act on get a dashed inset outline in the tool's colour (static, motion or not).
@@ -435,6 +450,15 @@ h2 {
 .board[data-tool="trowel"] { --tool-ink: #f6d68e; }
 .board[data-tool="seed"] { --tool-ink: #9fe08a; }
 .board[data-tool="can"] { --tool-ink: #a6dcf5; }
+/*
+ * Mouse and pen only: the held tool's sprite is the cursor (16 px art shown at 32 px where image-set scaling is supported;
+ * the plain 16 px sprite otherwise). Touch phones get the pressed button and the target outlines.
+ */
+@media (hover: hover) and (pointer: fine) {
+  .board[data-tool="trowel"] .cell { cursor: url("./assets/sprites/trowel.png") 4 12, pointer; cursor: -webkit-image-set(url("./assets/sprites/trowel.png") 0.5x) 8 24, url("./assets/sprites/trowel.png") 4 12, pointer; }
+  .board[data-tool="seed"] .cell { cursor: url("./assets/sprites/seed_flower.png") 4 12, pointer; cursor: -webkit-image-set(url("./assets/sprites/seed_flower.png") 0.5x) 8 24, url("./assets/sprites/seed_flower.png") 4 12, pointer; }
+  .board[data-tool="can"] .cell { cursor: url("./assets/sprites/watering_can.png") 4 12, pointer; cursor: -webkit-image-set(url("./assets/sprites/watering_can.png") 0.5x) 8 24, url("./assets/sprites/watering_can.png") 4 12, pointer; }
+}
 /* A ripe plant the board suggests picking: a static sparkle in the corner (its bounce is step 05). */
 .cell[data-ripe]::before {
   position: absolute;
