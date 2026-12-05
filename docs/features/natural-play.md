@@ -14,8 +14,8 @@
 - **Design approved** by the user 2026-12-05 ("Approve all"): D1–D8 as recommended, Appendix A copy as written, including the R20 save-version exception (D5).
 - **Plan.** `docs/implementation-plans/natural-play/` (`9b35534`), 11 steps. Tiers engineer/reviewer: 01 opus/opus, 02 sonnet/opus, 03 opus/opus, 04 opus/opus, 05 sonnet/sonnet, 06 sonnet/sonnet, 07 opus/opus (reviewer raised to match), 08 sonnet/sonnet, 09 sonnet/sonnet, 10 opus/opus, 11 sonnet/opus. Overall review opus.
 - **Provisional (user may veto at report):** PD1 aria suffixes 「、埋められる」「、植え替えられる」.
-- **Progress.** Steps 01–07 done, each review clean after 1 round (see plan `log.md`; latest `4ef052a`). PR #1 merged.
-- **Next action.** Step 08 engineer (sonnet), wait id `natural-play-08-engineer-1`; then 09–11, overall review (opus), QA.
+- **Progress.** Steps 01–10 done and reviewed clean (10 took 2 rounds; see plan `log.md`; latest `35d25ec`). PR #1 merged.
+- **Next action.** Step 11 engineer (sonnet), wait id `natural-play-11-engineer-1`; then overall review (opus), QA, simulated user, report.
 - **Coming up for the user:** push/PR go-ahead at the end.
 - **Status thread.** `C0CMCLX2G8G`, ts `"1796431970.590729"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796431970590729
 - **Notes.** Never use port 4173. No attribution trailers. Leave the user's uncommitted `docs/feedback.md` alone in the main checkout.
