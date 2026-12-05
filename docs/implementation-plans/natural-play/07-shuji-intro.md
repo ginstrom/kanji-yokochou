@@ -153,13 +153,29 @@ Checks:
 
 ## 6. Completion criteria
 
-- [ ] `shujiIntroDue` and the scene, arrival, ending, silent flag and replay behave as in C7; unit tests red then green.
-- [ ] Exactly one persist on arrival, one on ending, one on a non-due first visit; zero during a replay (unit and browser evidence).
-- [ ] `#replay-teacher` in `index.html` with S8, toggled in `renderNotebook`.
-- [ ] `teacherSceneShowing()` available in `main.ts` for step 10.
-- [ ] Copy matches Appendix A exactly; any new copy file is in `copyFiles`.
-- [ ] `npm test`, `npm run check`, `npm run content:check`, `npm run build` green (runlog IDs recorded).
-- [ ] Browser check passes on Chromium and WebKit at both sizes, furigana on/off, reduced motion on (counts recorded; a WebKit preflight abort is recorded as environment).
-- [ ] Commit `Natural play 07: 習字 first-visit scene` on `natural-play`, no trailers; index row 07 updated with status and hash; log.md line added.
+- [x] `shujiIntroDue` and the scene, arrival, ending, silent flag and replay behave as in C7; unit tests red then green.
+- [x] Exactly one persist on arrival, one on ending, one on a non-due first visit; zero during a replay (unit and browser evidence).
+- [x] `#replay-teacher` in `index.html` with S8, toggled in `renderNotebook`.
+- [x] `teacherSceneShowing()` available in `main.ts` for step 10.
+- [x] Copy matches Appendix A exactly; any new copy file is in `copyFiles`.
+- [x] `npm test`, `npm run check`, `npm run content:check`, `npm run build` green (runlog IDs recorded).
+- [x] Browser check passes on Chromium and WebKit at both sizes, furigana on/off, reduced motion on (counts recorded; a WebKit preflight abort is recorded as environment).
+- [x] Commit `Natural play 07: 習字 first-visit scene` on `natural-play`, no trailers; index row 07 updated with status and hash; log.md line added.
 
 ## 7. Execution record
+
+**Engineer, 2026-12-05 (opus).** Built on `64f309f`; baseline `npm test` #2295 1800 passed (69 files).
+
+- `shujiIntroDue` and a DOM-free scene controller `createShujiIntro(deps, okeiko)` (`page`, `replaying`, `showing`, `arrive`, `resume`, `replay`, `next`, `skip`, `stop`; `IntroStep` = `"page" | "opened" | "replayEnded"`) in `src/minigames/shuji.ts`. `shuji.mount` now returns `DeskView` (`MinigameView` + `replayIntro(done)`, `stopIntro()`, `introShowing()`); `shuji` is `satisfies Minigame`.
+- `src/brush-desk.ts`: `introLadder`, `introCard(page, replay, pupLabel)` (all copy from `dialogue.ts`), `#shuji-intro` section (84 px `brush_teacher` beside the card; the 42 px heading sprite is hidden while it shows), `renderIntro()` (queue, wall, card, rest, empty, gallery, toast hidden; tabs `disabled`; never calls `okeiko.show()`). `open(target)` calls `intro.arrive()` first; `render()` calls `intro.resume()` first. Hiding the desk drops the page (MutationObserver), so the next arrival starts at page 1.
+- `src/main.ts`: `teacherReplay` view state, `#replay-teacher` handler, `endTeacherReplay()`, `showMap()` ends a teacher replay (戻る), `export const teacherSceneShowing = (): boolean => !desk.hidden && shujiView.introShowing()`. `goTo`/`follow` unchanged: the desk's `open` does the arrival decision.
+- `index.html` `#replay-teacher` (S8) after `#replay-mugi`; `renderNotebook` toggles it on `guide.shujiIntro`. CSS in `src/neighborhood.css` beside the dialogue styles; no animation (the S medal's existing shine is already reduced-motion gated).
+
+Tests: `src/minigames/shuji-intro.test.ts` (17). Red #2296 (14 failed: missing exports) and #2299 (3 failed: wiring), green #2298/#2301. Full verification at the committed head is in the plan log.
+
+Deviations: (1) `teacherReplay` in `main.ts` is a boolean; the page index lives in the desk's controller for both modes (one owner of the page). (2) A `{ focus }` or `wall` target on a due save is dropped; the scene's end opens おけいこ (`"study"`), as the task file suggested. (3) The flow tests drive the controller with `createOkeiko` and the real save path (`memoryStorage`), not `main.ts`; tabs-disabled and `teacherSceneShowing` are covered in the browser. (4) No copy added to `brush-desk.ts`/`shuji.ts`, so `copyFiles` is unchanged.
+
+Browser: `/Users/ryan/personal/kanji-yokochou/.git/orchestrator/natural-step07-qa.mjs` (saves from `reports/natural-play/step07-build.mjs`), runlog #2304: 360/360 on Pixel 7 Chromium and iPhone 13 WebKit, 390x844 and 320x568, furigana on/off, reduced motion on (plus motion on at 390 furigana on); WebKit preflight passed. Evidence `reports/natural-play/step07-results.json` and `step07-*-page1/page3/replay.png`.
+
+For step 10: `teacherSceneShowing` is exported from `main.ts`; `#replay-teacher` is toggled in `renderNotebook`.
+

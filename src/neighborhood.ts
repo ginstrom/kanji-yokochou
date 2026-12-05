@@ -136,6 +136,7 @@ export function mountNeighborhood(
   const zukanButton = notebook.querySelector<HTMLButtonElement>("#open-zukan")!;
   const coverageMap = notebook.querySelector<HTMLElement>("#coverage-map")!;
   const greetingReplay = notebook.querySelector<HTMLButtonElement>("#replay-mugi")!;
+  const teacherReplay = notebook.querySelector<HTMLButtonElement>("#replay-teacher")!;
   const found = notebook.querySelector<HTMLElement>("#notebook-discoveries")!;
   const toyMemories = notebook.querySelector<HTMLElement>("#notebook-toy-memories")!;
   const arrival = document.querySelector<HTMLElement>("#move-in-stage")!;
@@ -366,6 +367,7 @@ export function mountNeighborhood(
     fold(doneFold, done, questCopy.headings.done(done.length));
     memories.querySelector("summary")!.innerHTML = questCopy.headings.memories;
     greetingReplay.hidden = !state.street.metMugi;
+    teacherReplay.hidden = !state.guide?.shujiIntro;
     found.innerHTML = state.street.discoveries.map((id) =>
       `<li>${image(keepsakes[id].art)}<span>${keepsakes[id].name}</span></li>`).join("");
     found.parentElement!.hidden = state.street.discoveries.length === 0;

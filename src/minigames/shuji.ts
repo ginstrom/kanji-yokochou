@@ -16,6 +16,9 @@ import type { CardSource, QueueFilter } from "../scheduler";
 import { ruby } from "../scenes";
 import { writeAcceptScore } from "../trial";
 import type { Visit } from "../visit";
+import { teacherIntro } from "../dialogue";
+import { setGuideFlag } from "../progress";
+import type { Progress } from "../progress";
 import { content, shujiFilter, tasks } from "./shuji-content";
 import type { Minigame, MinigameDeps, MinigameTarget, MinigameView } from "./types";
 
@@ -368,13 +371,112 @@ export function createOkeiko(deps: MinigameDeps,
   };
 }
 
-export const shuji: Minigame = {
+/** The scene is due: no flag, no 習字 work (srs.done === 0 and no ranks.shuji entry). Natural play C7. */
+export function shujiIntroDue(p: Progress): boolean {
+  return !p.guide?.shujiIntro && p.srs.done === 0 && Object.keys(p.ranks.shuji ?? {}).length === 0;
+}
+
+/** What a page tap or >> did: showed the next page, ended the first visit on an open card, or ended a replay. */
+export type IntroStep = "page" | "opened" | "replayEnded";
+
+/**
+ * 先生's first-visit scene (natural play C7), without the DOM. The page is view state only: never saved, so a reload
+ * mid-scene starts again at page 1. A replay writes nothing.
+ */
+export interface ShujiIntro {
+  /** The page on screen (0–5), or null when the scene is not showing. */
+  page(): number | null;
+  replaying(): boolean;
+  showing(): boolean;
+  /**
+   * Arrival at the desk (the place is already set). Due: page 1 shows and the place is saved once; true. Otherwise
+   * the flag is set silently, unsaved, for the caller's open to save with its card; false.
+   */
+  arrive(): boolean;
+  /** Render path: true while the scene shows; a due save (a reload on the desk) starts it at page 1 and saves nothing. */
+  resume(): boolean;
+  /** The 手帳 replay: page 1 in replay mode. */
+  replay(): void;
+  /** 次へ / はじめる / 戻る. */
+  next(): IntroStep;
+  /** >>: ends the scene from any page. */
+  skip(): IntroStep;
+  /** Leaves a replay without its end (the back button). */
+  stop(): void;
+}
+
+export function createShujiIntro(deps: Pick<MinigameDeps, "current" | "persist">, okeiko: Pick<Okeiko, "open">): ShujiIntro {
+  let page: number | null = null;
+  let replay = false;
+  const last = teacherIntro.length - 1;
+
+  function end(): IntroStep {
+    page = null;
+    if (replay) {
+      replay = false;
+      return "replayEnded";
+    }
+    // One save for both: the flag and the first card (okeiko.open persists once).
+    setGuideFlag(deps.current(), "shujiIntro");
+    okeiko.open("study");
+    return "opened";
+  }
+
+  return {
+    page: () => page,
+    replaying: () => replay,
+    showing: () => page !== null,
+    arrive() {
+      replay = false;
+      if (shujiIntroDue(deps.current())) {
+        page = 0;
+        deps.persist();
+        return true;
+      }
+      page = null;
+      setGuideFlag(deps.current(), "shujiIntro");
+      return false;
+    },
+    resume() {
+      if (page === null && shujiIntroDue(deps.current())) page = 0;
+      return page !== null;
+    },
+    replay() {
+      page = 0;
+      replay = true;
+    },
+    next() {
+      if (page !== null && page < last) {
+        page++;
+        return "page";
+      }
+      return end();
+    },
+    skip: () => end(),
+    stop() {
+      page = null;
+      replay = false;
+    },
+  };
+}
+
+/** The desk's view, with the scene's controls for `main.ts` (C7). */
+export interface DeskView extends MinigameView {
+  /** Shows the scene in replay mode from page 1; `done` runs when its last page or >> ends it. Writes nothing. */
+  replayIntro(done: () => void): void;
+  /** Ends a replay without `done` (the back button). */
+  stopIntro(): void;
+  /** The scene (first visit or replay) is the desk's current screen. */
+  introShowing(): boolean;
+}
+
+export const shuji = {
   id: game,
   place: "brush",
   tasks,
   content,
-  mount(host: HTMLElement, deps: MinigameDeps): MinigameView {
+  mount(host: HTMLElement, deps: MinigameDeps): DeskView {
     const okeiko = createOkeiko(deps);
-    return mountDesk(host, okeiko, deps, shujiPlayable);
+    return mountDesk(host, okeiko, createShujiIntro(deps, okeiko), deps, shujiPlayable);
   },
-};
+} satisfies Minigame;

@@ -774,6 +774,14 @@
   font-weight: 750;
 }
 
+/* 先生's first-visit scene on the 習字 desk (natural play step 07): the sprite at 2× beside the card. No animation. */
+.shuji-intro { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; }
+.intro-teacher { flex: none; width: 84px; height: 84px; image-rendering: pixelated; }
+.shuji-intro-talk { flex: 1; min-width: 0; }
+.dialogue-page[data-speaker="teacher"] { border-color: #bbaa91; background: #fffaf0; }
+/* Page 3's ladder (PD4): the desk's rank medals in a row. */
+.dialogue-illustration { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 2px 4px; }
+
 /* 手帳 quest log (step 13) */
 .book-button { position: relative; }
 .book-button.has-new::after {
