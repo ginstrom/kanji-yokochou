@@ -197,4 +197,6 @@ Also confirm by grep:
 - [ ] Commit `Natural play 11: README and final verification` on branch `natural-play` (README and any evidence notes only; QA scripts and screenshots stay under `.git/orchestrator/`). No attribution trailers. No push.
 - [ ] The index row for step 11 is `done` with commit hashes, and a [log.md](log.md) row gives the pass counts per engine, the runlog IDs, the emulator outcome, and the provisional items still awaiting the user (PD1 and Appendix A's provisional marks).
 
+**Carried from step 05.** Verify that the held-tool cursor (`-webkit-image-set(... 0.5x) 8 24`, 16 px sprites shown at 32 px) renders in WebKit/Safari on a desktop mouse; step 05 only read the computed style in Chromium. If it does not, the plain `url(...) 4 12` fallback applies and is acceptable.
+
 ## 7. Execution record
