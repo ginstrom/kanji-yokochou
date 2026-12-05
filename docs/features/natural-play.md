@@ -2,7 +2,7 @@
 
 ## State
 
-- **Status.** Phase 4 Implementation, from 2026-12-05. Size: medium (no architecture). Branch `natural-play` in worktree `.claude/worktrees/natural-play`, based on `b58590a` (river-fishing PR #1 head; rebase onto main once PR #1 merges).
+- **Status.** Phase 4 Implementation, from 2026-12-05. Size: medium (no architecture). Branch `natural-play` in worktree `.claude/worktrees/natural-play`, based on `b58590a`, which is in main since PR #1 merged (`bd1e1b5`, 2026-12-05, user said merge without waiting for CRISP); no rebase needed.
 - **Request (user, `docs/feedback.md`, 2026-12-05, verbatim excerpts):**
   - "In the hatake, rather than clicking buttons I'd like to: click a trowel then dig a hole; click a seed packet and put seeds in the hole; watering the seeds; (don't worry about covering seeds with dirt). The point is to do more video-game like actions rather than clicking buttons."
   - "In the shuuji kyoushitsu, the progression and point should be more obvious. Maybe a quick cutscene on entering for the first time, and the first time you get a level up on a kanji, some type of explanation."
@@ -17,7 +17,6 @@
 - **Next action.** Step 01 engineer (opus), wait id `natural-play-01-engineer-1`.
 - **Coming up for the user:** push/PR go-ahead at the end.
 - **Status thread.** `C0CMCLX2G8G`, ts `"1796431970.590729"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796431970590729
-- **Watches.** `pr1-crisp-review` (PR #1 head now `b58590a`, the user merged origin/main into it).
 - **Notes.** Never use port 4173. No attribution trailers. Leave the user's uncommitted `docs/feedback.md` alone in the main checkout.
 
 ## Decision log
