@@ -48,6 +48,7 @@ Restated from the design:
   ```
   `guide` is not progress: `isBehind` ignores it.
 - **Step 07 (C7, consumed)** — `src/main.ts` exposes `const teacherSceneShowing = (): boolean`, true while 先生's scene (first visit or replay) is on screen. `index.html` has `#replay-teacher` in 思い出 beside `#replay-mugi`; step 07 already sets its visibility (`guide.shujiIntro`) in `renderNotebook`. Do not move it.
+  - **Carried from step 07 review.** `teacherSceneShowing()` has only a source-pattern test so far (`src/minigames/shuji-intro.test.ts`); nothing has exercised it behaviourally. This step must: the browser check confirms no wiggle while 先生's scene shows, both on a first visit and in the 手帳 replay, and that a withheld key wiggles after the scene ends.
 - **Step 09 (C9, consumed)** — `src/quests.ts`:
   ```ts
   /** One stable key per open `new` entry of quests(p, day), in list order (design §4.9). */

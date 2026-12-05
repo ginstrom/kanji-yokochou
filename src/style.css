@@ -961,6 +961,8 @@ h2 {
   font-size: .88rem;
   font-weight: 700;
 }
+/* Natural play step 07 (PD6): the tabs stay in view but disabled while 先生's scene shows. */
+.desk-tabs .desk-tab:disabled { border-color: #bbaa91; background: #eadcc4; color: #8a7a66; cursor: default; }
 .okeiko-queue { margin: 6px 0 4px; color: #455844; font-size: .84rem; font-weight: 700; }
 .okeiko-card { min-width: 0; }
 .card-header {
