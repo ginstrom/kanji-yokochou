@@ -143,7 +143,7 @@ const shujiView = shuji.mount(desk, {
   credits: () => { neighborhood.openCredits(); maskChrome(); },
 });
 /** 先生's scene (first visit or replay) is on screen: step 10 keeps the 手帳 quiet while it is (C7). */
-export const teacherSceneShowing = (): boolean => !desk.hidden && shujiView.introShowing();
+const teacherSceneShowing = (): boolean => !desk.hidden && shujiView.introShowing();
 // The second tap of a double tap on the trial's leave button (「くびわを つける」) must not land on the map that replaces
 // it, for example on the new ペンキ工房 pin. Same 400 ms settle as inside the trial view.
 let mapSettleUntil = 0;

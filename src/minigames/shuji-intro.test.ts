@@ -220,8 +220,8 @@ describe("the 手帳 replay button and main.ts wiring (C7)", () => {
     expect(source).toMatch(/teacherReplay\.hidden = !state\.guide\?\.shujiIntro;/);
   });
 
-  it("exports teacherSceneShowing from main.ts for step 10", async () => {
+  it("defines teacherSceneShowing in main.ts for step 10", async () => {
     const { default: source } = await import("../main.ts?raw");
-    expect(source).toMatch(/export const teacherSceneShowing = \(\): boolean =>/);
+    expect(source).toMatch(/^const teacherSceneShowing = \(\): boolean =>/m);
   });
 });
