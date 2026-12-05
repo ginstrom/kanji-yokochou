@@ -2,7 +2,7 @@
 
 ## State
 
-- **Status.** Phase 3 Planning, from 2026-12-05. Size: medium (no architecture). Branch `natural-play` in worktree `.claude/worktrees/natural-play`, based on `b58590a` (river-fishing PR #1 head; rebase onto main once PR #1 merges).
+- **Status.** Phase 4 Implementation, from 2026-12-05. Size: medium (no architecture). Branch `natural-play` in worktree `.claude/worktrees/natural-play`, based on `b58590a` (river-fishing PR #1 head; rebase onto main once PR #1 merges).
 - **Request (user, `docs/feedback.md`, 2026-12-05, verbatim excerpts):**
   - "In the hatake, rather than clicking buttons I'd like to: click a trowel then dig a hole; click a seed packet and put seeds in the hole; watering the seeds; (don't worry about covering seeds with dirt). The point is to do more video-game like actions rather than clicking buttons."
   - "In the shuuji kyoushitsu, the progression and point should be more obvious. Maybe a quick cutscene on entering for the first time, and the first time you get a level up on a kanji, some type of explanation."
@@ -12,7 +12,9 @@
 - **Program order (user, 2026-12-05):** A natural-play (this) → B kentei drills (`kentei-drills`) → C seasons and park events, with the paint shop becoming the general store (`seasons-and-events`). Seasons follow the real calendar.
 - **Design.** `docs/designs/natural-play.md`.
 - **Design approved** by the user 2026-12-05 ("Approve all"): D1–D8 as recommended, Appendix A copy as written, including the R20 save-version exception (D5).
-- **Next action.** Planner (opus) writing `docs/implementation-plans/natural-play/`. Then assign tiers and start implementation on branch `natural-play`.
+- **Plan.** `docs/implementation-plans/natural-play/` (`9b35534`), 11 steps. Tiers engineer/reviewer: 01 opus/opus, 02 sonnet/opus, 03 opus/opus, 04 opus/opus, 05 sonnet/sonnet, 06 sonnet/sonnet, 07 opus/opus (reviewer raised to match), 08 sonnet/sonnet, 09 sonnet/sonnet, 10 opus/opus, 11 sonnet/opus. Overall review opus.
+- **Provisional (user may veto at report):** PD1 aria suffixes 「、埋められる」「、植え替えられる」.
+- **Next action.** Step 01 engineer (opus), wait id `natural-play-01-engineer-1`.
 - **Coming up for the user:** push/PR go-ahead at the end.
 - **Status thread.** `C0CMCLX2G8G`, ts `"1796431970.590729"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796431970590729
 - **Watches.** `pr1-crisp-review` (PR #1 head now `b58590a`, the user merged origin/main into it).
