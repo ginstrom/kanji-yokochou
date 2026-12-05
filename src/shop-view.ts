@@ -79,7 +79,6 @@ const mugiOffers = (kind: "seed" | "tool" | "decoration"): CatalogId[] => shops.
 /** Mugi's thanks after a purchase (design §4.5). */
 const mugiBoughtLine = (id: CatalogId): string =>
   `むぎ「${catalog[id].kind === "decoration" ? shopCopy.boughtDecoration : shopCopy.boughtOther}」`;
-export const boughtLine = mugiBoughtLine;
 
 export const mugiShop: ShopConfig = {
   id: "mugi",
@@ -112,7 +111,7 @@ export const tackleShop: ShopConfig = {
 /** Ruby HTML to the words an `aria-label` uses: bare kanji, no readings. */
 const bare = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 
-/** True when `id` is on offer, not held (unless it stacks) and affordable: exactly the cases `buy` accepts. */
+/** True when `buyCheck` says "ok" (on offer at `shop`, not held, prerequisite owned, bait cap not crossed, affordable): exactly the cases `buy` accepts. */
 export function canBuy(p: Progress, id: CatalogId, shop: ShopId = "mugi"): boolean {
   return buyCheck(p, id, shop) === "ok";
 }

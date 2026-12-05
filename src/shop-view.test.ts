@@ -4,7 +4,7 @@ import { newProgress } from "./progress";
 import type { Progress } from "./progress";
 import { baitCount, balance as balanceOf, buy, pickGrab } from "./rewards";
 import { shops } from "./catalog";
-import { boughtLine, canBuy, mountShop, mugiShop, shopCopy, shopHtml, tackleShop } from "./shop-view";
+import { canBuy, mountShop, mugiShop, shopCopy, shopHtml, tackleShop } from "./shop-view";
 import type { ShopDeps } from "./shop-view";
 import type { ShopState } from "./shop-view";
 
@@ -113,17 +113,17 @@ describe("むぎの 納屋 sheet (step 21)", () => {
   it("Mugi thanks the player in place of her greeting, and the balance can show 「−n」", () => {
     const p = rich(60);
     buy(p, "scarecrow");
-    const html = shopHtml(p, { confirm: null, line: boughtLine("scarecrow"), pop: -60, grab: null }, 10);
+    const html = shopHtml(p, { confirm: null, line: mugiShop.boughtLine("scarecrow"), pop: -60, grab: null }, 10);
     expect(plain(html)).toContain("むぎ「まいど！ 畑に 飾ってみてね。」");
     expect(plain(html)).not.toContain("何か いる？");
     expect(html).toContain('<span class="balance-pop" aria-hidden="true">−60</span>');
-    expect(plain(boughtLine("flower"))).toBe("むぎ「大事に 使ってね。」");
-    expect(plain(boughtLine("sprinkler"))).toBe("むぎ「大事に 使ってね。」");
+    expect(plain(mugiShop.boughtLine("flower"))).toBe("むぎ「大事に 使ってね。」");
+    expect(plain(mugiShop.boughtLine("sprinkler"))).toBe("むぎ「大事に 使ってね。」");
   });
 
   it("names no write-card target outside ruby, so the chrome mask can hide it", () => {
     // The mask turns ruby whose base holds the target into its reading; every kanji here is inside ruby.
-    noBareKanji(shopHtml(rich(500), { confirm: "red-flower", line: boughtLine("flower"), pop: -10, grab: null }, 10));
+    noBareKanji(shopHtml(rich(500), { confirm: "red-flower", line: mugiShop.boughtLine("flower"), pop: -10, grab: null }, 10));
   });
 
   it("holds the appendix copy", () => {
@@ -279,7 +279,7 @@ describe("characterization: the shed's HTML is fixed (river fishing 05)", () => 
     ["confirm card open", rich(60), { ...idle, confirm: "scarecrow" }],
     ["bag ask card", rich(60), { ...idle, grab: "ask" }],
     ["bag result card", rich(60), { ...idle, grab: { toy: "balloon" } }],
-    ["bought line with a pop", rich(60), { confirm: null, line: boughtLine("flower"), pop: -10, grab: null }],
+    ["bought line with a pop", rich(60), { confirm: null, line: mugiShop.boughtLine("flower"), pop: -10, grab: null }],
     ["today's pick taken", (() => { const p = rich(60); pickGrab(p, 10); return p; })(), idle],
   ];
   for (const [name, p, state] of states) {
