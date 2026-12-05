@@ -16,7 +16,7 @@ import { needsWater } from "./plot-board";
 import { buy } from "./rewards";
 import { currentSaves } from "./test-support/fixtures/saves";
 import { ruby } from "./scenes";
-import { hasNewQuest, practiceQuest, questCopy, questPriority, quests } from "./quests";
+import { attentionKeys, practiceQuest, questCopy, questPriority, quests, unseenKeys } from "./quests";
 import type { QuestEntry, QuestId, QuestState } from "./quests";
 
 const D = 100;
@@ -48,23 +48,23 @@ const ranTrial = (p: Progress, passedOn: number | null = null, finished = D): vo
   p.trials[trialId] = { runs: 1, lastFinishedOn: finished, passedOn, last: null, variantsSeen: {}, lastRun: null };
 };
 
-const fixtures: Record<string, { p: () => Progress; day: number; open: string[]; done: string[]; dot: boolean }> = {
-  F1: { p: () => newProgress(), day: D, open: ["mugi"], done: [], dot: true },
+const fixtures: Record<string, { p: () => Progress; day: number; open: string[]; done: string[] }> = {
+  F1: { p: () => newProgress(), day: D, open: ["mugi"], done: [] },
   F2: {
     p: () => { const p = newProgress(); p.street.metMugi = true; return p; }, day: D,
-    open: ["plant"], done: ["mugi"], dot: true,
+    open: ["plant"], done: ["mugi"],
   },
   F3: {
     p: () => planted(), day: D,
-    open: ["trial", "park", "paint", "brush", "sprout:tomorrow"], done: ["plant", "mugi"], dot: true,
+    open: ["trial", "park", "paint", "brush", "sprout:tomorrow"], done: ["plant", "mugi"],
   },
   F4: {
     p: () => planted(), day: D + 1,
-    open: ["sprout", "trial", "park", "paint", "brush"], done: ["plant", "mugi"], dot: true,
+    open: ["sprout", "trial", "park", "paint", "brush"], done: ["plant", "mugi"],
   },
   F5: {
     p: () => { const p = planted(); p.evidence.parkClosed = { variant: "parkClosed", day: D, hinted: false, retried: false } as never; return p; },
-    day: D, open: ["trial", "paint", "brush", "sprout:tomorrow", "park:tomorrow"], done: ["plant", "mugi"], dot: true,
+    day: D, open: ["trial", "paint", "brush", "sprout:tomorrow", "park:tomorrow"], done: ["plant", "mugi"],
   },
   F6: {
     p: () => {
@@ -75,19 +75,19 @@ const fixtures: Record<string, { p: () => Progress; day: number; open: string[];
       p.trial!.responses[b] = { outcome: "correct", answer: "", score: null, day: D };
       return p;
     },
-    day: D, open: ["trial:doing", "park", "paint", "brush", "sprout:tomorrow"], done: ["plant", "mugi"], dot: true,
+    day: D, open: ["trial:doing", "park", "paint", "brush", "sprout:tomorrow"], done: ["plant", "mugi"],
   },
   F7: {
     p: () => { const p = planted(); ranTrial(p); p.errand = errand(); return p; }, day: D,
-    open: ["homework", "park", "paint", "brush", "sprout:tomorrow", "trial:tomorrow"], done: ["plant", "mugi"], dot: true,
+    open: ["homework", "park", "paint", "brush", "sprout:tomorrow", "trial:tomorrow"], done: ["plant", "mugi"],
   },
   F8: {
     p: () => { const p = planted(); ranTrial(p); p.errand = errand({ done: true }); return p; }, day: D,
-    open: ["trial", "park", "paint", "brush", "sprout:tomorrow"], done: ["homework", "plant", "mugi"], dot: true,
+    open: ["trial", "park", "paint", "brush", "sprout:tomorrow"], done: ["homework", "plant", "mugi"],
   },
   F9: {
     p: () => { const p = withBadge(planted()); ranTrial(p, D); return p; }, day: D,
-    open: ["studio", "park", "paint", "brush", "sprout:tomorrow"], done: ["trial", "plant", "mugi"], dot: true,
+    open: ["studio", "park", "paint", "brush", "sprout:tomorrow"], done: ["trial", "plant", "mugi"],
   },
   F10: {
     p: () => {
@@ -101,7 +101,7 @@ const fixtures: Record<string, { p: () => Progress; day: number; open: string[];
       p.homeDoor = "red";
       return p;
     },
-    day: D + 5, open: ["brush", "river"], done: ["paint", "park", "studio", "trial", "sprout", "plant", "mugi"], dot: true,
+    day: D + 5, open: ["brush", "river"], done: ["paint", "park", "studio", "trial", "sprout", "plant", "mugi"],
   },
 };
 
@@ -113,7 +113,6 @@ describe("AC8 fixtures", () => {
       expect(done(list)).toEqual(fx.done);
       // one array: open entries first, then done entries
       expect(list.map((e) => e.state === "done")).toEqual([...list].map((e) => e.state === "done").sort((a, b) => +a - +b));
-      expect(hasNewQuest(fx.p(), fx.day)).toBe(fx.dot);
     });
   }
 
@@ -150,23 +149,23 @@ describe("states of single entries", () => {
     expect(find(quests(p, D), "mugi")!.state).toBe("doing");
   });
 
-  it("plant is doing at seeds and covered", () => {
+  it("plant is doing once the opening plot is covered", () => {
     const p = newProgress();
     p.street.metMugi = true;
-    for (const garden of [openingGarden("seeds"), openingGarden("covered")]) {
+    for (const garden of [openingGarden("covered")]) {
       p.garden = garden;
       expect(find(quests(p, D), "plant")!.state).toBe("doing");
       expect(plain(find(quests(p, D), "plant")!.status)).toBe("むぎの メモを 読んでね");
     }
   });
 
-  it("plant asks for planting until the opening plot is seeded (design §5.12)", () => {
+  it("plant asks for planting until the opening plot is sown (design §5.12)", () => {
     const p = newProgress();
     p.street.metMugi = true;
     const hole = { cell: 2, stage: "hole" as const, seed: null, plantedOn: null, wateredOn: null, grewOn: null, growth: 0 as const };
     for (const garden of [
-      { ...openingGarden("seeds"), openingCell: null, plots: [], sown: 0 },
-      { ...openingGarden("seeds"), openingCell: 2, plots: [hole], sown: 0 },
+      { ...openingGarden("covered"), openingCell: null, plots: [], sown: 0 },
+      { ...openingGarden("covered"), openingCell: 2, plots: [hole], sown: 0 },
     ]) {
       p.garden = garden;
       expect(find(quests(p, D), "plant")!.state).toBe("doing");
@@ -352,16 +351,6 @@ describe("brush", () => {
     }
   });
 
-  it("hasNewQuest follows the brush entry", () => {
-    const p = queued(streetOpen(), D, 3);
-    p.evidence.paint = { variant: "paint", day: D, hinted: false, retried: false } as never;
-    p.evidence.parkClosed = { variant: "parkClosed", day: D, hinted: false, retried: false } as never;
-    ranTrial(p);
-    expect(hasNewQuest(p, D)).toBe(true);
-    for (const card of Object.values(p.srs.cards)) card!.due = D + 1;
-    expect(find(quests(p, D), "brush")!.state).toBe("tomorrow");
-    expect(hasNewQuest(p, D)).toBe(false);
-  });
 });
 
 describe("targets and invariants", () => {
@@ -386,7 +375,6 @@ describe("targets and invariants", () => {
       const before = structuredClone(p);
       const json = JSON.stringify(p);
       quests(p, fx.day);
-      hasNewQuest(p, fx.day);
       expect(p).toEqual(before);
       expect(JSON.stringify(p)).toBe(json);
     }
@@ -399,27 +387,6 @@ describe("targets and invariants", () => {
     expect(find(quests(p, D), "studio")).toBeUndefined();
     p.painterPreview = true;
     expect(find(quests(p, D), "studio")).toBeUndefined();
-  });
-
-  it("hasNewQuest ignores tomorrow entries", () => {
-    const p = planted();
-    p.evidence.parkClosed = { variant: "parkClosed", day: D, hinted: false, retried: false } as never;
-    p.evidence.paint = { variant: "paint", day: D, hinted: false, retried: false } as never;
-    p.raincoat.earned = false;
-    queued(p, D, 2);
-    for (const card of Object.values(p.srs.cards)) card!.due = D + 1;
-    ranTrial(p);
-    p.errand = errand();
-    p.errand.done = false;
-    // trial is tomorrow, park tomorrow, sprout tomorrow, homework still new
-    expect(hasNewQuest(p, D)).toBe(true);
-    p.errand = null;
-    p.trials = {};
-    p.badges[collarBadge] = { day: D, run: 1 };
-    p.chapter = "9";
-    p.homeDoor = "red";
-    expect(summary(open(quests(p, D)))).toEqual(["sprout:tomorrow", "park:tomorrow", "brush:tomorrow"]);
-    expect(hasNewQuest(p, D)).toBe(false);
   });
 
   it("questPriority is the specified order", () => {
@@ -563,7 +530,7 @@ describe("garden quest (step 18)", () => {
 
   it("counts a covered plot every day, but not a seeded plot, a hole or the rain-watered plants", () => {
     const covered = plot(5, 0, null, { stage: "covered", plantedOn: null, grewOn: null });
-    const seeded = { ...covered, cell: 6, stage: "seeded" } as Plot;
+    const seeded = { ...covered, cell: 6, stage: "seeded" as string } as unknown as Plot; // stored shape only
     const hole = { ...covered, cell: 7, stage: "hole", seed: null } as Plot;
     expect(plain(garden(withPlots(covered, seeded, hole))!.status)).toBe("水が ほしい 畑が 1つ");
     const rainy = withPlots(plot(2, 1, T - 1), covered);
@@ -590,7 +557,6 @@ describe("garden quest (step 18)", () => {
   it("is ordered after brush and lights the 手帳 dot", () => {
     expect(questPriority.slice(-4)).toEqual(["brush", "garden", "shop", "river"]); // step 21 appends shop, river fishing 06 river
     const p = withPlots(plot(2, 1, T - 1));
-    expect(hasNewQuest(p, T)).toBe(true);
     const list = summary(open(quests(p, T)));
     expect(list.indexOf("garden:new")).toBeGreaterThan(list.indexOf("brush:new"));
   });
@@ -618,7 +584,6 @@ describe("shop quest (step 21)", () => {
     expect(plain(entry!.title)).toBe("むぎの 納屋");
     expect(plain(entry!.status)).toBe("むぎの 納屋で 買い物 できるよ");
     expect(entry!.target).toEqual({ place: "garden" });
-    expect(hasNewQuest(delivered(10), T)).toBe(true);
   });
 
   it("is done after the first purchase, whatever the balance", () => {
@@ -666,7 +631,6 @@ describe("river quest (river fishing step 06)", () => {
     expect(entry.status).toBe(`つり${ruby("具屋", "ぐや")}で つりざおを ${ruby("買", "か")}おう`);
     expect(entry.icon).toBe("river");
     expect(entry.target).toEqual({ place: "river" });
-    expect(hasNewQuest(sprout(), 50)).toBe(true);
   });
 
   it("is new with the try status once a rod is owned", () => {
@@ -687,5 +651,125 @@ describe("river quest (river fishing step 06)", () => {
 
   it("sorts right after the shop entry in the priority list", () => {
     expect(questPriority.indexOf("river")).toBe(questPriority.indexOf("shop") + 1);
+  });
+});
+
+describe("attention keys (natural play step 09)", () => {
+  const keys = (p: Progress, day = D): string[] => attentionKeys(p, day);
+  const closed = { variant: "parkClosed", day: D, hinted: false, retried: false } as never;
+  const reviewReady = (): Progress => {
+    const p = planted();
+    p.evidence.sprout = { variant: "sprout", day: D, hinted: false, retried: false } as never;
+    p.activeReview = "reviewDry";
+    return p;
+  };
+  const T = 200;
+  const growing = (cell: number, growth: Growth, wateredOn: number | null): Plot =>
+    ({ cell, stage: "growing", seed: "komatsuna", plantedOn: T - 9, wateredOn, grewOn: T - 9, growth });
+  const gardenWith = (...plots: Plot[]): Progress => {
+    const p = planted();
+    p.garden = { ...openingGarden("delivered", "flower", T - 20), plots };
+    return p;
+  };
+
+  it("gives one key per new entry in list order, and none for tomorrow, doing or done", () => {
+    const p = fixtures.F3.p();
+    const newIds = quests(p, D).filter((e) => e.state === "new").map((e) => e.id);
+    expect(newIds).toEqual(["trial", "park", "paint", "brush"]);
+    expect(keys(p)).toEqual(["trial:0", "park:1", "paint", `brush@${D}`]);
+    expect(keys(fixtures.F6.p())).not.toContain("trial:0");
+    expect(keys(newProgress(), D)).toEqual(["mugi"]);
+    expect(attentionKeys(fixtures.F10.p(), D + 5)).toEqual([`brush@${D + 5}`, "river:buy-rod"]);
+  });
+
+  it("uses the id for one-time story beats", () => {
+    expect(keys(newProgress())).toEqual(["mugi"]);
+    expect(keys(fixtures.F2.p())).toEqual(["plant"]);
+    expect(keys(fixtures.F4.p(), D + 1)).toContain("sprout");
+    expect(keys(fixtures.F3.p())).toContain("paint");
+    expect(keys(fixtures.F9.p())).toContain("studio");
+    const shop = fixtures.F10.p();
+    shop.wallet.earned = 10;
+    expect(keys(shop, D + 5)).toContain("shop");
+  });
+
+  it("gives a brush key per day", () => {
+    expect(keys(planted(), D)).toContain(`brush@${D}`);
+    expect(keys(planted(), D + 1)).toContain(`brush@${D + 1}`);
+    expect(keys(planted(), D + 1)).not.toContain(`brush@${D}`);
+  });
+
+  it("gives a memo key for the day", () => {
+    expect(keys(reviewReady(), D + 1)).toContain(`memo@${D + 1}`);
+  });
+
+  it("gives park:1 until the park closed, then park:2", () => {
+    expect(keys(planted(), D)).toContain("park:1");
+    const p = planted();
+    p.evidence.parkClosed = closed;
+    expect(keys(p, D + 1)).toContain("park:2");
+    expect(keys(p, D + 1)).not.toContain("park:1");
+  });
+
+  it("keys the trial by its run count", () => {
+    expect(keys(planted(), D)).toContain("trial:0");
+    const p = planted();
+    ranTrial(p, null, D);
+    expect(find(quests(p, D + 1), "trial")!.state).toBe("new");
+    expect(keys(p, D + 1)).toContain("trial:1");
+  });
+
+  it("keys homework by the errand's creation day", () => {
+    const a = planted();
+    ranTrial(a);
+    a.errand = errand({ createdOn: D });
+    expect(keys(a)).toContain(`homework@${D}`);
+    const b = planted();
+    ranTrial(b);
+    b.errand = errand({ createdOn: D + 3 });
+    expect(keys(b, D + 3)).toContain(`homework@${D + 3}`);
+    expect(keys(b, D + 3)).not.toContain(`homework@${D}`);
+  });
+
+  it("keys the garden by day and kind, water first", () => {
+    expect(keys(gardenWith(growing(2, 1, T - 1)), T)).toContain(`garden@${T}:water`);
+    const ripe = gardenWith(growing(2, 4, T - 1), growing(3, 1, T));
+    expect(keys(ripe, T)).toContain(`garden@${T}:ripe`);
+    expect(keys(ripe, T)).not.toContain(`garden@${T}:water`);
+    const both = gardenWith(growing(2, 4, T - 1), growing(3, 1, T - 1));
+    expect(keys(both, T)).toContain(`garden@${T}:water`);
+    expect(keys(both, T)).not.toContain(`garden@${T}:ripe`);
+  });
+
+  it("keys the river step, and none once done or hidden", () => {
+    const sprout = (): Progress => { const p = currentSaves.garden("sprout"); p.wallet.earned = 40; return p; };
+    expect(keys(sprout(), 50)).toContain("river:buy-rod");
+    const p = sprout();
+    expect(buy(p, "rod-bamboo", "tackle")).toBe(true);
+    expect(keys(p, 50)).toContain("river:try");
+    expect(keys(p, 50)).not.toContain("river:buy-rod");
+    expect(keys(currentSaves.angler(), 50).filter((k) => k.startsWith("river"))).toEqual([]);
+    expect(keys(newProgress(), 50).filter((k) => k.startsWith("river"))).toEqual([]);
+  });
+
+  it("unseenKeys subtracts guide.notebookSeen and ignores stale keys", () => {
+    const p = fixtures.F3.p();
+    expect(unseenKeys(p, D)).toEqual(attentionKeys(p, D));
+    p.guide = { notebookSeen: ["park:1", "gone@1"] };
+    expect(unseenKeys(p, D)).toEqual(["trial:0", "paint", `brush@${D}`]);
+    p.guide = { notebookSeen: attentionKeys(p, D) };
+    expect(unseenKeys(p, D)).toEqual([]);
+  });
+
+  it("holds the first-open intro copy N1 to N4", () => {
+    expect(questCopy.intro.lines.map(plain)).toEqual([
+      "この 手帳には、今 やる ことが 書いて あるよ。",
+      "タップすると、その 場所へ 行けるよ。",
+      "新しい お知らせが 来ると、手帳が 動くよ。",
+    ]);
+    expect(plain(questCopy.intro.ok)).toBe("わかった");
+    for (const html of [...questCopy.intro.lines, questCopy.intro.ok]) {
+      expect(html.replace(/<ruby>.*?<\/ruby>/g, "")).not.toMatch(/[一-鿿]/);
+    }
   });
 });

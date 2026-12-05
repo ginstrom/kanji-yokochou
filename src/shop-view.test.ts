@@ -42,10 +42,10 @@ describe("むぎの 納屋 sheet (step 21)", () => {
     noBareKanji(html);
   });
 
-  it("lists the offers in shops.mugi order, then the trowel; never the hanamaru lantern", () => {
+  it("lists the offers in shops.mugi order, never the trowel or the hanamaru lantern", () => {
     const html = shopHtml(rich(0), idle, 10);
     const order = [...html.matchAll(/data-item="([a-z-]+)"/g)].map((m) => m[1]);
-    expect(order).toEqual([...shops.mugi.slice(0, 6), "trowel", ...shops.mugi.slice(6)]);
+    expect(order).toEqual([...shops.mugi]);
     expect(html).not.toContain("lantern-hanamaru");
     expect(plain(html)).not.toContain("花丸");
   });
@@ -82,12 +82,12 @@ describe("むぎの 納屋 sheet (step 21)", () => {
     expect(row(html, "flower")).not.toContain("disabled");
   });
 
-  it("the trowel row is information only: the harvest hint, then 「持っている」", () => {
+  it("has no trowel row, owned or not (the こて is everyone's, D3)", () => {
     const p = rich(500);
-    expect(row(shopHtml(p, idle, 10), "trowel")).not.toContain("<button");
-    expect(plain(row(shopHtml(p, idle, 10), "trowel"))).toBe("こて 初めて 収穫 すると もらえるよ");
+    expect(shopHtml(p, idle, 10)).not.toContain('data-item="trowel"');
     p.inventory.tools.push("trowel");
-    expect(plain(row(shopHtml(p, idle, 10), "trowel"))).toBe("こて 持っている");
+    expect(shopHtml(p, idle, 10)).not.toContain('data-item="trowel"');
+    expect("trowelHint" in shopCopy).toBe(false);
   });
 
   it("the confirm card asks 「{item}を どんぐり {n}で 買う？」, with 買う left of やめる and the list inert", () => {
@@ -130,7 +130,6 @@ describe("むぎの 納屋 sheet (step 21)", () => {
     expect(plain(shopCopy.title)).toBe("むぎの 納屋");
     expect(plain(shopCopy.back)).toBe("‹ 畑へ");
     expect(plain(shopCopy.pickerLine)).toBe("むぎの 納屋でも 買えるよ。");
-    expect(plain(shopCopy.trowelHint)).toBe("初めて 収穫 すると もらえるよ");
     expect(plain(shopCopy.owned)).toBe("持っている");
     expect(plain(shopCopy.short(3))).toBe("あと 3");
   });

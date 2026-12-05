@@ -26,6 +26,8 @@ export const copyFiles: readonly string[] = [
   "src/zukan-view.ts",
   // Verification fixes (overall review N2): the onboarding modules that hold §A.6 copy.
   "src/onboarding-view.ts", "src/pup-name.ts", "src/chapters.ts",
+  // Natural play step 08: the first rank-up note.
+  "src/clear-celebration.ts", "src/minigames/shuji.ts",
 ];
 
 /**
@@ -38,6 +40,9 @@ export const allowList: readonly { file: string; run: string; reason: string }[]
   { file: "src/shop-view.ts", run: "ひき おまけつき", reason: "approved Appendix A copy: 3ひき counter and おまけ are kana in children's books" },
   { file: "src/shop-view.ts", run: "で ためして ごらん", reason: "approved Appendix A copy: ためす and ごらん are kana in children's books" },
   { file: "src/shop-view.ts", run: "さん「たくさん つれると いいね", reason: "approved Appendix A copy: たくさん, つれる and いい are kana in children's books" },
+  { file: "src/minigames/shuji.ts", run: "じゅうよっか", reason: "existing day-of-month reading table (十四日): irregular readings kept in kana, not new copy (natural play 08)" },
+  { file: "src/minigames/shuji.ts", run: "にじゅうよっか", reason: "existing day-of-month reading table (二十四日): irregular readings kept in kana, not new copy (natural play 08)" },
+  { file: "src/minigames/shuji.ts", run: "の おけいこは おしまい", reason: "existing 先生 closing line: おけいこ is the desk's kana name and おしまい is kana in children's books (natural play 08)" },
   { file: "src/quests.ts", run: "で つりざおを", reason: "approved Appendix A copy (river fishing): つりざお is kana in children's books" },
   { file: "src/quests.ts", run: "で つってみよう", reason: "approved Appendix A copy: つる and auxiliary ～てみる are kana in children's books" },
   { file: "src/river-view.ts", run: "が きらきら して いる", reason: "approved Appendix A copy: きらきら and the auxiliary いる are kana in children's books" },
@@ -95,7 +100,6 @@ export const allowList: readonly { file: string; run: string; reason: string }[]
   { file: "src/toy-view.ts", run: "が ふいて、かざぐるまが くるくる", reason: "ふく (吹 is not an elementary kanji), かざぐるま (a kana item name) and onomatopoeia" },
   { file: "src/toy-view.ts", run: "かざぐるまを", reason: "かざぐるま is a kana item name (catalog.ts)" },
   { file: "src/catalog.ts", run: "の ちょうちん", reason: "ちょうちん is a §A kana word" },
-  { file: "src/catalog.ts", run: "える ときは、これを", reason: "okurigana of 植え替える, the formal noun とき (§A) and これ" },
   { file: "src/catalog.ts", run: "いの ちょうちんだよ", reason: "okurigana of お祝い; ちょうちん is a §A kana word" },
   { file: "src/catalog.ts", run: "さん「すごいね！ お", reason: "river-fishing Appendix A grant line (approved): the さん of つり具屋さん, すごい and お祝い" },
   { file: "src/catalog.ts", run: "いに こいのぼりを どうぞ", reason: "river-fishing Appendix A grant line (approved): okurigana of お祝い; こいのぼり is a kana word (design §A)" },
@@ -105,12 +109,9 @@ export const allowList: readonly { file: string; run: string; reason: string }[]
   { file: "src/plot-board.ts", run: "いている ところが ないよ", reason: "okurigana of 空いている, the formal noun ところ (§A) and ない" },
   { file: "src/plot-board.ts", run: "するか、こてで", reason: "する and こて (a §A kana word)" },
   { file: "src/plot-board.ts", run: "を しまったよ", reason: "しまう is kana in children's books" },
-  { file: "src/garden-view.ts", run: "いてきた！ むぎが", reason: "okurigana of 浮いて, ～てくる and the name むぎ" },
-  { file: "src/garden-view.ts", run: "せてくれたよ", reason: "okurigana of 寄せて and the auxiliary ～てくれる (§A)" },
   { file: "src/garden-view.ts", run: "えたよ。むぎが にっこり", reason: "okurigana of 植えた, the name むぎ and the onomatopoeia にっこり" },
   { file: "src/garden-view.ts", run: "を のぞいてみよう", reason: "のぞく (覗 is not a school kanji) and auxiliary ～てみる (§A)" },
   { file: "src/shop-view.ts", run: "か いる？ ゆっくり", reason: "いる and ゆっくり are kana in children's books" },
-  { file: "src/shop-view.ts", run: "すると もらえるよ", reason: "する and もらう are kana in children's books" },
   { file: "src/credits.ts", run: "けたものではありません", reason: "trademark notice, not converted (§A exception)" },
   { file: "src/credits.ts", run: "を もとに しています", reason: "KanjiVG attribution, out of scope (§A.3)" },
   { file: "src/credits.ts", run: "して あります", reason: "KanjiVG attribution, out of scope (§A.3)" },

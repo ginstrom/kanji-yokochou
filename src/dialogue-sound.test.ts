@@ -111,3 +111,12 @@ describe("river cues (river fishing step 07)", () => {
     }
   });
 });
+
+describe("teacher cue (natural play step 06, PD5)", () => {
+  it("has no notes and plays no oscillator", async () => {
+    expect(Object.keys(cueNotes)).not.toContain("teacher");
+    const oscillators = fakeAudio();
+    await makeDialogueSound().play("teacher");
+    expect(oscillators).toHaveLength(0);
+  });
+});

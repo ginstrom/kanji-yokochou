@@ -31,7 +31,8 @@ import { paintInk } from "./ink-pad";
 import { pupName } from "./pup-name";
 import type { PupName } from "./pup-name";
 import { splitQuests } from "./notebook-layout";
-import { hasNewQuest, questCopy, quests } from "./quests";
+import { questCopy, quests } from "./quests";
+import { mountNotebookAttention, mountNotebookIntro } from "./notebook-attention";
 import type { QuestEntry, QuestIcon, QuestTarget } from "./quests";
 import type { Speaker } from "./dialogue";
 import { mailboxArt } from "./paint";
@@ -117,6 +118,8 @@ export function mountNeighborhood(
   playtest: boolean,
   /** Step 23: a tap on a house-front spot while the garden is in placement mode. */
   placeFront: (spot: FrontSpot) => void = () => {},
+  /** Natural play step 10 (C10): main's R15 gate. While true, the 手帳 button does not wiggle (its dot still shows). */
+  quiet: () => boolean = () => false,
 ) {
   const map = document.querySelector<HTMLElement>("#map-pins")!;
   const stage = document.querySelector<HTMLElement>("#destination-art")!;
@@ -136,8 +139,32 @@ export function mountNeighborhood(
   const zukanButton = notebook.querySelector<HTMLButtonElement>("#open-zukan")!;
   const coverageMap = notebook.querySelector<HTMLElement>("#coverage-map")!;
   const greetingReplay = notebook.querySelector<HTMLButtonElement>("#replay-mugi")!;
+  const teacherReplay = notebook.querySelector<HTMLButtonElement>("#replay-teacher")!;
   const found = notebook.querySelector<HTMLElement>("#notebook-discoveries")!;
   const toyMemories = notebook.querySelector<HTMLElement>("#notebook-toy-memories")!;
+  const openers = (): NodeListOf<HTMLElement> => document.querySelectorAll<HTMLElement>("[data-open-notebook]");
+  const attention = mountNotebookAttention({
+    current, day, quiet, openers, persist,
+    label: questCopy.dotLabel.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, ""),
+  });
+  const introBlock = notebook.querySelector<HTMLElement>("#notebook-intro")!;
+  const intro = mountNotebookIntro({
+    block: introBlock,
+    lines: [...introBlock.querySelectorAll<HTMLElement>("p")],
+    ok: introBlock.querySelector<HTMLElement>("[data-notebook-intro-ok]")!,
+    dialog: notebook,
+    afterOk: () => nowList.querySelector<HTMLElement>("button.quest-row") ?? focusableTitle(),
+  }, current, persist);
+  /** The 手帳 heading, focusable only while わかった's focus sits on it (no quest row to go to); showModal still focuses 閉じる. */
+  function focusableTitle(): HTMLElement {
+    const title = notebook.querySelector<HTMLElement>("#notebook-title")!;
+    title.tabIndex = -1;
+    // Only for this focus: a later plain open must still focus 閉じる.
+    title.addEventListener("blur", () => title.removeAttribute("tabindex"), { once: true });
+    return title;
+  }
+  // A key that arrived while another dialog (shop, 持ち物) was open can wiggle once it closes. `close` does not bubble.
+  document.addEventListener("close", () => attention.refresh(), true);
   const arrival = document.querySelector<HTMLElement>("#move-in-stage")!;
 
   map.style.setProperty("--map-art", `url("${mapArt}")`);
@@ -358,6 +385,7 @@ export function mountNeighborhood(
     notebookStamp.innerHTML = state.badges["collar-10"] ? collarStamp() : "";
     shown = [];
     const { visible, more, done } = splitQuests(quests(state, day()));
+    intro.render();
     nowTitle.innerHTML = questCopy.headings.now;
     nowList.innerHTML = visible.map(questRow).join("");
     nowEmpty.hidden = visible.length > 0;
@@ -366,6 +394,7 @@ export function mountNeighborhood(
     fold(doneFold, done, questCopy.headings.done(done.length));
     memories.querySelector("summary")!.innerHTML = questCopy.headings.memories;
     greetingReplay.hidden = !state.street.metMugi;
+    teacherReplay.hidden = !state.guide?.shujiIntro;
     found.innerHTML = state.street.discoveries.map((id) =>
       `<li>${image(keepsakes[id].art)}<span>${keepsakes[id].name}</span></li>`).join("");
     found.parentElement!.hidden = state.street.discoveries.length === 0;
@@ -378,21 +407,22 @@ export function mountNeighborhood(
     restore?.()?.focus({ preventScroll: true });
   }
 
-  /** Recomputes the 手帳 dot on both buttons and refreshes the page when it is open. Call after every save and render. */
+  /**
+   * Recomputes the 手帳 dot on both buttons (unseen keys, D6), schedules the wiggle for a new key set (R13) and refreshes
+   * the page when it is open. Call after every save and render.
+   */
   function refreshNotebook(): void {
-    const fresh = hasNewQuest(current(), day());
-    for (const opener of document.querySelectorAll<HTMLElement>("[data-open-notebook]")) {
-      opener.classList.toggle("has-new", fresh);
-      if (fresh) opener.setAttribute("aria-label", questCopy.dotLabel.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, ""));
-      else opener.removeAttribute("aria-label");
-    }
+    attention.refresh();
     if (notebook.open) renderNotebook();
   }
 
-  for (const opener of document.querySelectorAll("[data-open-notebook]")) {
+  for (const opener of openers()) {
     opener.addEventListener("click", () => {
+      // Every current key is seen, in one save (R14). persist() may adopt another tab's save: render from current() after.
+      attention.open();
       renderNotebook();
       notebook.showModal();
+      intro.focus();
     });
   }
   notebook.querySelector("#notebook-promise")!.innerHTML = `「${promise}」`;

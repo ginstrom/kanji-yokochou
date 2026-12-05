@@ -3,8 +3,8 @@
 // that silently stopped short would weaken every test built on it.
 import type { Ink } from "../../brush";
 import type { Item } from "../../curriculum-items";
-import type { Opening } from "../../garden";
-import { act, choosePacket, deliver } from "../../plot-board";
+import type { Opening, Plot } from "../../garden";
+import { choosePacket, deliver, useTool } from "../../plot-board";
 import { attempt, commit, openVisit } from "../../play";
 import { finishScene, growOnVisit, newProgress, promoteGarden } from "../../progress";
 import type { Progress } from "../../progress";
@@ -61,16 +61,15 @@ function metMugi(): Progress {
   return p;
 }
 
-/** The opening reached through the board actions the garden view calls, as on the days a player would play them. */
+/** The opening reached through the tools the garden view applies (`useTool`), as on the days a player would play them. */
 function garden(opening: Opening): Progress {
   const p = metMugi();
   if (opening === "choose") return p;
   must(choosePacket(p, "flower", startDay), "choosePacket");
-  must(act(p, openingCell, "dig", startDay) === "dug", "dig");
-  must(act(p, openingCell, "sow", startDay) === "sown", "sow");
+  must(useTool(p, { tool: "trowel" }, openingCell, startDay, null) === "dug", "dig");
+  must(useTool(p, { tool: "seed", seed: "flower" }, openingCell, startDay, null) === "sown", "sow");
   if (opening === "planting") return p;
-  must(act(p, openingCell, "cover", startDay) === "covered", "cover");
-  must(act(p, openingCell, "water", startDay) === "plantedOpening", "water");
+  must(useTool(p, { tool: "can" }, openingCell, startDay, null) === "plantedOpening", "water");
   finishScene(p, "plant", startDay);
   if (opening === "planted") return p;
   must(promoteGarden(p, startDay + 1), "promoteGarden");
@@ -125,8 +124,8 @@ function openErrand(): Progress {
 }
 
 /**
- * A delivered garden with grants, どんぐり earned and spent, a memory, srs cards, a harvest and a second sowing, the trowel
- * and a placed lantern.
+ * A delivered garden with grants, どんぐり earned and spent, a memory, srs cards, a harvest and a second (covered) sowing, a placed lantern
+ * (no tool: the first harvest gives a 大根 packet since natural-play D3).
  */
 function rich(): Progress {
   const p = garden("delivered");
@@ -139,12 +138,13 @@ function rich(): Progress {
   // The opening plant grows with a daily watering until it is ripe, then it is picked.
   while (p.garden.plots[0].growth < 4) {
     growOnVisit(p, day);
-    if (p.garden.plots[0].growth < 4) act(p, openingCell, "water", day);
+    if (p.garden.plots[0].growth < 4) useTool(p, { tool: "can" }, openingCell, day, null);
     day++;
   }
-  must(act(p, openingCell, "harvest", day) === "harvested", "harvest");
+  must(useTool(p, null, openingCell, day, null) === "harvested", "harvest");
   must(grant(p, "quest:first-harvest", day) !== null, "quest:first-harvest");
-  must(act(p, 0, "dig", day) === "dug" && act(p, 0, "sow", day, "komatsuna") === "sown", "the second sowing");
+  must(useTool(p, { tool: "trowel" }, 0, day, null) === "dug" && useTool(p, { tool: "seed", seed: "komatsuna" }, 0, day, 0) === "sown", "the second sowing");
+  // Sowing covers the seed (natural-play R3), so this plot is `covered`.
   must(buy(p, "lantern"), "buying the lantern");
   must(place(p, "lantern", { front: "door" }), "placing the lantern");
   const toy = pickGrab(p, day);
@@ -172,6 +172,26 @@ function angler(): Progress {
   return p;
 }
 
+/**
+ * A save as an older tab may still store it (natural-play AC7, PD10): a delivered garden plus a hole on cell 0, a sown and
+ * covered plot on cell 1 and a sown plot left uncovered on cell 2, all through the tools. Cell 2's stage is then
+ * set to `"seeded"` by hand, the fixtures' one hand edit: once the cover step is gone (natural-play step 02) the game
+ * cannot produce `seeded`, but a stored v8 save written before then can still hold it, and `readSave` must repair it.
+ */
+function storedSeeded(): Progress {
+  const p = garden("delivered");
+  const day = startDay + 2;
+  must(useTool(p, { tool: "trowel" }, 0, day, null) === "dug", "digging cell 0");
+  must(useTool(p, { tool: "trowel" }, 1, day, 0) === "dug" && useTool(p, { tool: "seed", seed: "flower" }, 1, day, 1) === "sown", "sowing cell 1");
+  must(p.garden.plots.find((plot) => plot.cell === 1)?.stage === "covered", "covering cell 1");
+  must(useTool(p, { tool: "trowel" }, 2, day, null) === "dug" && useTool(p, { tool: "seed", seed: "komatsuna" }, 2, day, 2) === "sown", "sowing cell 2");
+  p.garden = {
+    ...p.garden,
+    plots: p.garden.plots.map((plot) => (plot.cell === 2 ? { ...plot, stage: "seeded" as string as Plot["stage"] } : plot)),
+  };
+  return p;
+}
+
 export const currentSaves = {
   fresh: (): Progress => newProgress(fixtureDay),
   garden,
@@ -180,6 +200,7 @@ export const currentSaves = {
   openErrand,
   rich,
   angler,
+  storedSeeded,
 };
 
 /** Every opening stage, in story order. */

@@ -49,7 +49,9 @@ function setup(adopt: boolean) {
     view.handle("", { dataset, hasAttribute: (a: string) => a === attribute } as unknown as HTMLButtonElement);
   };
   const status = (): string => plain(/id="board-status"[^>]*>(.*?)<\/p>/s.exec(view.render())?.[1] ?? "");
-  return { view, press, status, focusPage, actions, current: () => progress };
+  /** Another tab's save arrives through the `storage` event: main.ts adopts it, tells the view, and re-renders. */
+  const adoptStored = (next: Progress): void => { progress = next; view.adopted(); actions.innerHTML = view.render(); };
+  return { view, press, status, focusPage, actions, current: () => progress, adoptStored };
 }
 
 describe("garden actions after another tab's save was adopted (step 23 review N1)", () => {
@@ -69,16 +71,16 @@ describe("garden actions after another tab's save was adopted (step 23 review N1
 
   it("dig: no 「穴」 success state and focus handed to the page", () => {
     const t = setup(true);
+    t.press({ tool: "trowel" });
     t.press({ cell: "5" });
-    t.press({ board: "dig" });
     expect(t.focusPage).toHaveBeenCalledTimes(1);
     expect(t.current().garden.plots.some((p) => p.cell === 5)).toBe(false);
   });
 
   it("trowel put-down: no 「移したよ」 line, no stale selection, focus handed to the page", () => {
     const t = setup(true);
+    t.press({ tool: "trowel" });
     t.press({ cell: "1" });
-    t.press({ board: "move" });
     t.press({ cell: "7" });
     expect(t.focusPage).toHaveBeenCalledTimes(1);
     expect(t.status()).not.toContain("移したよ");
@@ -87,10 +89,36 @@ describe("garden actions after another tab's save was adopted (step 23 review N1
 
   it("trowel put-down without adoption still says 移したよ", () => {
     const t = setup(false);
+    t.press({ tool: "trowel" });
     t.press({ cell: "1" });
-    t.press({ board: "move" });
     t.press({ cell: "7" });
     expect(t.focusPage).not.toHaveBeenCalled();
     expect(t.status()).toBe("8番に 移したよ。");
+  });
+});
+
+describe("a save adopted through the storage event puts the held tool down (natural-play §4.1)", () => {
+  it("another tab sowed the last 花 seed: 種 is no longer held and the board shows no 「花×0」", () => {
+    const t = setup(false);
+    t.current().inventory.seeds = { flower: 1 };
+    t.press({ tool: "seed" });
+    expect(t.view.render()).toContain('data-tool="seed"');
+    const other = garden();
+    other.inventory.seeds = {};
+    other.garden.sown += 1;
+    t.adoptStored(other);
+    const html = t.view.render();
+    expect(html).not.toContain("data-held");
+    expect(html).not.toMatch(/class="board[^"]*"[^>]*data-tool=/);
+    expect(plain(html)).not.toContain("×0");
+  });
+
+  it("a held こて is put down too, with no fresh hole remembered", () => {
+    const t = setup(false);
+    t.press({ tool: "trowel" });
+    t.press({ cell: "5" });
+    expect(t.view.render()).toContain("data-held");
+    t.adoptStored(garden());
+    expect(t.view.render()).not.toContain("data-held");
   });
 });

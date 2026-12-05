@@ -27,7 +27,6 @@ export const shopCopy = {
   short: (n: number): string => `あと ${n}`,
   boughtDecoration: `まいど！ ${ruby("畑", "はたけ")}に ${ruby("飾", "かざ")}ってみてね。`,
   boughtOther: `${ruby("大事", "だいじ")}に ${ruby("使", "つか")}ってね。`,
-  trowelHint: `${ruby("初", "はじ")}めて ${ruby("収穫", "しゅうかく")} すると もらえるよ`,
   /** The seed picker's empty state adds this line once the shop is open (design §4.4). */
   pickerLine: `むぎの ${ruby("納屋", "なや")}でも ${ruby("買", "か")}えるよ。`,
 } as const;
@@ -70,8 +69,6 @@ export interface ShopConfig {
   boughtLine: (id: CatalogId) => string;
   /** The おたのしみ ぶくろ section and card (Mugi only). */
   grabBag: boolean;
-  /** Rows added to a section after its offers (Mugi: the trowel's information row). */
-  extraRows?: (p: Progress, sectionId: string) => string[];
 }
 
 const mugiOffers = (kind: "seed" | "tool" | "decoration"): CatalogId[] => shops.mugi.filter((id) => catalog[id].kind === kind);
@@ -92,7 +89,6 @@ export const mugiShop: ShopConfig = {
   ],
   boughtLine: mugiBoughtLine,
   grabBag: true,
-  extraRows: (p, sectionId) => (sectionId === "shop-tools" ? [trowelRow(p)] : []),
 };
 
 export const tackleShop: ShopConfig = {
@@ -147,14 +143,6 @@ function offerRow(p: Progress, id: CatalogId, shop: ShopId): string {
     + `<span class="shop-price"><img src="${acorn}" width="16" height="16" alt="どんぐり">${n}</span>${button}</li>`;
 }
 
-/** The こて: never sold (D5), shown so the player knows how to get it. */
-function trowelRow(p: Progress): string {
-  const { art, name } = catalog.trowel;
-  return `<li class="shop-row shop-info" data-item="trowel"><img class="shop-art" src="${art}" width="32" height="32" alt="">`
-    + `<span class="shop-name">${name}</span>`
-    + `<span class="shop-note">${owns(p, "trowel") ? shopCopy.owned : shopCopy.trowelHint}</span></li>`;
-}
-
 function section(id: string, heading: string, rows: string[]): string {
   return `<section aria-labelledby="${id}"><h3 id="${id}">${heading}</h3><ul class="shop-list">${rows.join("")}</ul></section>`;
 }
@@ -164,7 +152,7 @@ function section(id: string, heading: string, rows: string[]): string {
  * once today's pick is taken. The bag comes first (step 23b): it is free, once a day.
  */
 export function shopHtml(p: Progress, state: ShopState, day: number, config: ShopConfig = mugiShop): string {
-  const sections = config.sections.map((s) => section(s.id, s.heading, [...s.offers.map((id) => offerRow(p, id, config.id)), ...(config.extraRows?.(p, s.id) ?? [])]));
+  const sections = config.sections.map((s) => section(s.id, s.heading, s.offers.map((id) => offerRow(p, id, config.id))));
   const confirm = state.confirm !== null && canBuy(p, state.confirm, config.id) ? state.confirm : null;
   const grab = config.grabBag && !(state.grab === "ask" && grabTaken(p, day)) ? state.grab : null;
   const card = grab !== null ? bagCardHtml(grab) : confirm === null ? "" : `<div class="shop-confirm" role="alertdialog" aria-modal="true" aria-labelledby="shop-ask">

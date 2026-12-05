@@ -41,6 +41,7 @@ import { startErrand } from "./trial";
 import type { QuestTarget } from "./quests";
 import { mountTrial } from "./trial-view";
 import { onboardingStep } from "./onboarding";
+import { notebookQuiet } from "./notebook-attention";
 import type { OnboardingStep } from "./onboarding";
 import { mountOnboarding, moveInLine, moveInStageLabel, pickerHtml, renamedLine } from "./onboarding-view";
 
@@ -55,6 +56,7 @@ const onboardingSection = document.querySelector<HTMLElement>("#onboarding")!;
 const continueMoveIn = document.querySelector<HTMLButtonElement>("#move-in-continue")!;
 const replayMoveIn = document.querySelector<HTMLButtonElement>("#replay-move-in")!;
 const replayMugi = document.querySelector<HTMLButtonElement>("#replay-mugi")!;
+const replayTeacher = document.querySelector<HTMLButtonElement>("#replay-teacher")!;
 const notebook = document.querySelector<HTMLDialogElement>("#notebook")!;
 const toolbar = document.querySelector<HTMLElement>("#place-toolbar")!;
 const backToMap = document.querySelector<HTMLButtonElement>("#back-to-map")!;
@@ -98,6 +100,8 @@ let showFurigana = true;
 let soundEnabled = true;
 let replayingMoveIn = false;
 let greetingReplay: number | null = null;
+/** 先生's scene replayed from 手帳 (natural play C7): the desk shows it whatever `progress.place` is; the page lives in the desk. */
+let teacherReplay = false;
 let replayScroll = 0;
 
 let trialReset = false;
@@ -138,6 +142,8 @@ const shujiView = shuji.mount(desk, {
   // Step 12: `neighborhood` is created after the adapter, so pass a closure. The credits panel is chrome over the desk, so it is masked like the rest of the chrome while a write card is open.
   credits: () => { neighborhood.openCredits(); maskChrome(); },
 });
+/** 先生's scene (first visit or replay) is on screen: step 10 keeps the 手帳 quiet while it is (C7). */
+const teacherSceneShowing = (): boolean => !desk.hidden && shujiView.introShowing();
 // The second tap of a double tap on the trial's leave button (「くびわを つける」) must not land on the map that replaces
 // it, for example on the new ペンキ工房 pin. Same 400 ms settle as inside the trial view.
 let mapSettleUntil = 0;
@@ -158,7 +164,17 @@ const trialView = mountTrial(trialSection, {
   soundOn: () => soundEnabled,
   brush: (character, mode) => { follow({ brush: { focus: character, mode } }); },
 });
-const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, follow, talkToMugi, () => day, testEnabled, (spot) => gardenView.pickFront(spot));
+// Natural play step 10 (C10): the R15 quiet gate for the 手帳 wiggle. Called lazily, after the page is mounted.
+const notebookQuietNow = (): boolean => notebookQuiet(progress, {
+  onboarding: !replayingMoveIn && onboardingStep(progress, chapters, noneOwned) !== null,
+  replayingMoveIn,
+  greetingReplay: greetingReplay !== null,
+  teacherScene: teacherSceneShowing(),
+  dialogOpen: document.querySelector("dialog[open]") !== null,
+  reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+});
+const neighborhood = mountNeighborhood(() => progress, chapter, persist, goTo, follow, talkToMugi, () => day, testEnabled,
+  (spot) => gardenView.pickFront(spot), notebookQuietNow);
 // The 手帳 re-renders when it opens (and its playtest map when toggled): mask it again while a write answer is hidden
 // (PD25). These listeners run after the neighborhood's own, which were added first.
 let notebookOpener: HTMLElement | null = null;
@@ -371,6 +387,7 @@ function persist(force = false): boolean {
  */
 function adoptStored(loaded: Pick<LoadedSave, "progress" | "trialReset">): void {
   adopt(loaded.progress);
+  gardenView.adopted(); // natural-play §4.1: an adopted save puts the held tool down
   const resumed = resumeVisit();
   if (loaded.trialReset) persistTrialReset();
   else if (resumed) persist();
@@ -401,7 +418,7 @@ function activeScene(): SceneId | null {
     case "garden": {
       const { garden } = progress;
       const plot = openingPlot(garden)?.stage;
-      if (garden.opening === "planting" && (plot === "seeded" || plot === "covered")) return "plant";
+      if (garden.opening === "planting" && plot === "covered") return "plant";
       return garden.opening === "sprout" ? "sprout" : null;
     }
     case "park":
@@ -517,9 +534,10 @@ function renderView(): void {
   onboarding.hide();
   shownOnboarding = null;
   const opening = !progress.introSeen || replayingMoveIn;
-  const conversationReplay = greetingReplay !== null;
+  const conversationReplay = greetingReplay !== null || teacherReplay;
   const onMap = !conversationReplay && (progress.mapOpen || !canVisit(progress.place, progress, chapter()));
-  const brushing = !onMap && !conversationReplay && progress.place === "brush";
+  // The 先生 replay shows the desk without touching `progress.place`.
+  const brushing = teacherReplay || (!onMap && !conversationReplay && progress.place === "brush");
   const trialing = !onMap && !conversationReplay && progress.place === "trial";
   const { garden } = progress;
   if (onMap || conversationReplay || progress.place !== "garden") gardenView.leave();
@@ -650,6 +668,11 @@ function showMap(): void {
     returnFromReplay();
     return;
   }
+  if (teacherReplay) {
+    shujiView.stopIntro();
+    endTeacherReplay();
+    return;
+  }
   progress.mapOpen = true;
   persist();
   render();
@@ -667,6 +690,13 @@ function returnFromReplay(): void {
   const view = map.hidden ? toolbar : map;
   view.querySelector<HTMLElement>("[data-open-notebook]")!.focus({ preventScroll: true });
   window.scrollTo(0, replayScroll);
+}
+
+/** The 先生 replay's end (its last page, >> or 戻る): back where the player was, nothing written. */
+function endTeacherReplay(): void {
+  teacherReplay = false;
+  speechSound.stop();
+  returnFromReplay();
 }
 
 function showGreeting(index: number): void {
@@ -933,6 +963,16 @@ replayMugi.addEventListener("click", () => {
   greetingReplay = 0;
   window.scrollTo(0, 0);
   showGreeting(0);
+});
+replayTeacher.addEventListener("click", () => {
+  replayScroll = window.scrollY;
+  notebook.close();
+  speechSound.stop();
+  teacherReplay = true;
+  shujiView.replayIntro(endTeacherReplay);
+  window.scrollTo(0, 0);
+  render();
+  desk.querySelector<HTMLElement>("#shuji-intro .dialogue-page")!.focus({ preventScroll: true });
 });
 replayMoveIn.addEventListener("click", () => {
   replayScroll = window.scrollY;

@@ -1,35 +1,24 @@
 import { catalog, frontSpots, seedIds } from "./catalog";
 import type { DecorationId, FrontSpot, SeedId } from "./catalog";
-import { cover, dig, fill, harvest, moveTargets, needsWater, plotAt, shopOpen, sow, water } from "./garden";
+import { dig, fill, gardenRain, gridCells, harvest, moveTargets, needsWater, openingPlot, plotAt, shopOpen, sow, water } from "./garden";
 import type { Garden, Plot, Seed } from "./garden";
 import { markAttempt } from "./progress";
 import type { Progress } from "./progress";
-import { grant, owns, seedCount, unplacedDecorations } from "./rewards";
+import { grant, seedCount, unplacedDecorations } from "./rewards";
 import { ruby } from "./scenes";
 
-// The plot board's rules (step 17, design §4.4), DOM-free: what each cell shows and offers, and the board actions.
-// Every action goes through a C14 function in garden.ts; the view persists once per action that changed something.
+// The plot board's rules (step 17, design §4.4), DOM-free: what each cell shows and offers, and the tools that act on it
+// (natural-play C3, below). Every change goes through a C14 function in garden.ts; the view persists once per change.
 
-export type BoardAction = "dig" | "fill" | "sow" | "cover" | "water" | "harvest";
-export type ButtonAction = BoardAction | "move" | "decorate" | "shift" | "stow";
+/** A selected cell's decoration buttons (natural-play step 04: the plot buttons became the tools). */
+export type ButtonAction = "decorate" | "shift" | "stow";
 export interface ActionButton { action: ButtonAction; label: string; disabled: boolean }
-/** "plantedOpening": the opening plant went in; the caller completes the `plant` scene. "puddle": the sprout scene's water. */
-export type Outcome = "dug" | "filled" | "sown" | "covered" | "float" | "planted" | "plantedOpening" | "watered" | "puddle" | "harvested" | "none";
 export type OpeningPacket = "flower" | "komatsuna";
 
 const plainText = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 
-const labels = {
-  dig: `${ruby("穴", "あな")}を ${ruby("掘", "ほ")}る`,
-  fill: `${ruby("埋", "う")}める`,
-  sow: `${ruby("種", "たね")}を まく`,
-  cover: `${ruby("土", "つち")}を かぶせる`,
-  water: `${ruby("水", "みず")}を やる`,
-  watered: `${ruby("今日", "きょう")}は もう ${ruby("水", "みず")}を あげたよ`,
-};
 const flowers: readonly Seed[] = ["flower", "red-flower", "blue-flower"];
 const flowerLike = (seed: Seed | null): boolean => seed !== null && flowers.includes(seed);
-const harvestLabels = { vegetable: `${ruby("収穫", "しゅうかく")} する`, flower: `${ruby("花", "はな")}を つむ` };
 const growthLabels = [ruby("種", "たね"), ruby("芽", "め"), `${ruby("葉", "は")}っぱ`, "つぼみ", "とれごろ"];
 
 /** The one-word label under a cell's sprite (ruby HTML); "" for an empty cell. */
@@ -37,7 +26,6 @@ export function stageLabel(plot: Plot | undefined): string {
   switch (plot?.stage) {
     case undefined: return "";
     case "hole": return ruby("穴", "あな");
-    case "seeded": return ruby("種", "たね");
     case "covered": return ruby("土", "つち");
     case "growing": return growthLabels[plot.growth];
   }
@@ -61,25 +49,6 @@ export const cellName = (g: Garden, cell: number, day: number, rain = false): st
 export const cellLocked = (g: Garden, cell: number): boolean =>
   g.opening === "planting" && g.openingCell !== null && cell !== g.openingCell;
 
-const button = (action: Exclude<BoardAction, "harvest">, disabled = false): ActionButton => ({ action, label: labels[action], disabled });
-
-/** What the cell can do now, in the §4.4 order. Empty for a locked cell. */
-export function cellActions(g: Garden, cell: number, day: number): ActionButton[] {
-  if (cellLocked(g, cell)) return [];
-  const plot = plotAt(g, cell);
-  switch (plot?.stage) {
-    case undefined: return [button("dig")];
-    case "hole": return [button("sow"), button("fill")];
-    case "seeded": return [button("cover"), button("water")];
-    case "covered": return [button("cover", true), button("water")];
-    case "growing":
-      if (plot.growth === 4) return [{ action: "harvest", label: harvestLabels[flowerLike(plot.seed) ? "flower" : "vegetable"], disabled: false }];
-      return plot.wateredOn === day && !(g.opening === "sprout" && cell === g.openingCell)
-        ? [{ action: "water", label: labels.watered, disabled: true }]
-        : [button("water")];
-  }
-}
-
 /** 「小松菜が とれたよ！ 種も 一つ とれた。」 or, for flowers, 「花を つんだよ！ …」 (design §4.4; provisional copy for the other seeds). */
 export function harvestLine(seed: Seed): string {
   const name = catalog[seed].name;
@@ -96,59 +65,6 @@ export function choosePacket(p: Progress, seed: OpeningPacket, day: number): boo
   p.garden = { ...p.garden, opening: "planting", openingSeed: seed, openingCell: null };
   grant(p, "story:first-packets", day);
   return true;
-}
-
-const isOpeningCell = (g: Garden, cell: number): boolean => g.openingCell === cell;
-
-/**
- * One board action on `cell`. `seed` is the picker's choice; the opening cell sows the opening packet instead.
- * Returns "none" (nothing changed) for anything not allowed, including any action on a locked cell.
- */
-export function act(p: Progress, cell: number, action: BoardAction, day: number, seed?: Seed): Outcome {
-  const g = p.garden;
-  if (cellLocked(g, cell)) return "none";
-  const planting = g.opening === "planting";
-  switch (action) {
-    case "dig": {
-      const dug = dig(g, cell, p.placements.garden[cell] !== undefined);
-      if (dug === g) return "none";
-      p.garden = planting && g.openingCell === null ? { ...dug, openingCell: cell } : dug;
-      return "dug";
-    }
-    case "fill": {
-      const filled = fill(g, cell);
-      if (filled === g) return "none";
-      p.garden = planting && isOpeningCell(g, cell) ? { ...filled, openingCell: null } : filled;
-      return "filled";
-    }
-    case "sow": {
-      const chosen = planting && isOpeningCell(g, cell) ? g.openingSeed : seed;
-      return chosen && sow(p, cell, chosen) ? "sown" : "none";
-    }
-    case "cover": {
-      const covered = cover(g, cell);
-      if (covered === g) return "none";
-      p.garden = covered;
-      return "covered";
-    }
-    case "harvest":
-      return harvest(p, cell, day) === null ? "none" : "harvested";
-    case "water": {
-      if (g.opening === "sprout" && isOpeningCell(g, cell)) {
-        markAttempt(p, "sprout", "retried");
-        return "puddle";
-      }
-      const { garden, result } = water(g, cell, day);
-      if (result === "float" && planting && isOpeningCell(g, cell)) markAttempt(p, "plant", "retried");
-      if (result === "none" || result === "float") return result;
-      if (result === "planted" && planting && isOpeningCell(g, cell)) {
-        p.garden = { ...garden, opening: "planted", plantedOn: day };
-        return "plantedOpening";
-      }
-      p.garden = garden;
-      return result;
-    }
-  }
 }
 
 /** 「むぎに 苗を届ける」: the opening is delivered and the rain counts as watering the plant today. False unless sprouting. */
@@ -172,7 +88,6 @@ export function pickerSeeds(p: Progress): PickerSeed[] {
 
 /** Copy: design §A.4 (provisional) plus the step 22 additions (C15): the cell-name suffix and the success line. */
 export const moveCopy = {
-  start: ruby("植", "う") + "え" + ruby("替", "か") + "える",
   prompt: `どこに ${ruby("移", "うつ")}す？`,
   quit: "やめる",
   target: "、ここに 移せる",
@@ -180,20 +95,14 @@ export const moveCopy = {
   moved: (cell: number): string => `${cell + 1}${ruby("番", "ばん")}に ${ruby("移", "うつ")}したよ。`,
 };
 
-/** none: no trowel or no plant here; locked: the opening plot before it was delivered; full: no empty cell; ok. */
+/** none: no plant here; locked: the opening plot before it was delivered; full: no empty cell; ok. */
 export type MoveState = "none" | "locked" | "full" | "ok";
 
 export function moveState(p: Progress, cell: number): MoveState {
   const { garden } = p;
-  if (!owns(p, "trowel") || plotAt(garden, cell)?.stage !== "growing" || cellLocked(garden, cell)) return "none";
+  if (plotAt(garden, cell)?.stage !== "growing" || cellLocked(garden, cell)) return "none";
   if (cell === garden.openingCell && garden.opening !== "delivered") return "locked";
   return moveTargets(p).length === 0 ? "full" : "ok";
-}
-
-/** 「植え替える」: null when the cell has nothing to move; disabled while locked or with no empty cell. */
-export function moveButton(p: Progress, cell: number): ActionButton | null {
-  const state = moveState(p, cell);
-  return state === "none" ? null : { action: "move", label: moveCopy.start, disabled: state !== "ok" };
 }
 
 /** The full-board line (design §4.4), shown when a plant is selected and no cell is free. */
@@ -242,19 +151,220 @@ export const decorationName = (p: Progress, cell: number): string =>
 export const canDecorate = (p: Progress): boolean => shopOpen(p.garden) && unplacedDecorations(p).length > 0;
 
 /**
- * Every button of a cell: its plot actions (or, with a decoration, 動かす and しまう) and, on an empty cell, 飾る when an
- * owned decoration is unplaced. The trowel's button is added by the view.
+ * A selected cell's buttons (natural-play step 04): 動かす and しまう on a decoration, 飾る on an empty cell when an owned
+ * decoration is unplaced, else none. Plots are worked with the tools.
  */
-export function cellButtons(p: Progress, cell: number, day: number): ActionButton[] {
+export function cellButtons(p: Progress, cell: number): ActionButton[] {
   if (cellLocked(p.garden, cell)) return [];
   if (cellDecoration(p, cell) !== undefined) {
     return [{ action: "shift", label: decorationCopy.move, disabled: false }, { action: "stow", label: decorationCopy.putAway, disabled: false }];
   }
-  const buttons = cellActions(p.garden, cell, day);
-  return !plotAt(p.garden, cell) && canDecorate(p) ? [...buttons, { action: "decorate", label: decorationCopy.place, disabled: false }] : buttons;
+  return !plotAt(p.garden, cell) && canDecorate(p) ? [{ action: "decorate", label: decorationCopy.place, disabled: false }] : [];
 }
 
 /** Where a decoration can go: the free garden cells (no plant, no decoration) and the free house-front spots. */
 export function decorationTargets(p: Progress): { cells: number[]; front: FrontSpot[] } {
   return { cells: moveTargets(p), front: frontSpots.filter((spot) => p.placements.front[spot] === undefined) };
+}
+
+// The 畑 tools (natural-play step 03, contract C3, design §4.2, §4.4, Appendix A.1). Which tool is held is view state;
+// these are the rules: what a held tool (or none) does to a cell, which cells it can act on, and the board's next step.
+
+export type Tool = "trowel" | "seed" | "can";
+export type Held = { tool: "trowel" } | { tool: "seed"; seed: SeedId } | { tool: "can" } | null;
+export type Hint = "needHole" | "needSeed" | "freshHole" | "alreadyWatered" | "planted" | "decorated" | "locked"
+  | "openingLocked" | "full" | "noTool";
+export type ToolOutcome =
+  | "dug" | "filled" | "sown" | "planted" | "plantedOpening" | "watered" | "puddle" | "harvested" | "lifted"
+  | { hint: Hint };   // nothing changed
+export type IdleKey = "openingDig" | "openingSow" | "openingNote" | "opening" | "ripe" | "water" | "sow" | "dig" | "shop" | "rest";
+type Change = Exclude<ToolOutcome, { hint: Hint }>;
+
+const seedWord = ruby("種", "たね");
+const holeWord = ruby("穴", "あな");
+const digWord = ruby("掘", "ほ");
+const fieldWord = ruby("畑", "はたけ");
+const waterWord = ruby("水", "みず");
+const tomorrow = ruby("明日", "あした");
+
+/** Appendix A.1 (H1–H29) plus the PD1 suffixes (approved 2026-12-05, D11). Ruby HTML, except the bare-kanji aria strings `group` and `suffix`. */
+export const toolCopy = {
+  group: "どうぐ",
+  names: { trowel: "こて", seed: seedWord, can: "じょうろ" },
+  seedHeld: (name: string, n: number): string => `${name}×${n}`,
+  pick: {
+    trowel: `こてで、${fieldWord}に ${holeWord}を ${digWord}ろう。`,
+    seed: (name: string): string => `${name}の ${seedWord}。${holeWord}に まこう。`,
+    can: `じょうろで、${fieldWord}に ${waterWord}を やろう。`,
+  },
+  sheet: `どの ${seedWord}を まく？`,
+  dug: `${holeWord}を ${digWord}ったよ。`,
+  freshHole: `${holeWord}が できたよ。${seedWord}を まこう！`,
+  filled: `${holeWord}を ${ruby("埋", "う")}めたよ。`,
+  sown: `${seedWord}を まいたよ。`,
+  watered: `${waterWord}を やったよ。`,
+  wateredAll: `${ruby("今日", "きょう")}の ${waterWord}やりは ${ruby("終", "お")}わり。${tomorrow}が ${ruby("楽", "たの")}しみ！`,
+  alreadyWatered: `${ruby("今日", "きょう")}は もう ${waterWord}を あげたよ`,
+  needHole: `まず こてで ${holeWord}を ${digWord}ろう。`,
+  needSeed: `${ruby("先", "さき")}に ${seedWord}を まこう。`,
+  planted: `もう ${ruby("植", "う")}えて あるよ。`,
+  openingLocked: `むぎに ${ruby("届", "とど")}ける ${ruby("苗", "なえ")}だよ。`,
+  decorated: `ここは ${ruby("飾", "かざ")}りの ${ruby("場所", "ばしょ")}だよ。`,
+  ranOut: (name: string): string => `${name}の ${seedWord}を ${ruby("全部", "ぜんぶ")} まいたよ。`,
+  locked: `まずは ${ruby("一", "ひと")}つ ${ruby("植", "う")}えてみよう`,
+  idle: {
+    openingDig: `こてで、${ruby("植", "う")}える ${ruby("場所", "ばしょ")}に ${holeWord}を ${digWord}ろう。`,
+    openingSow: `${seedWord}を ${ruby("持", "も")}って、${holeWord}に まこう。`,
+    openingNote: `むぎの メモを ${ruby("読", "よ")}んでみよう。`,
+    opening: "",
+    ripe: `とれごろの ${fieldWord}を タップして、${ruby("収穫", "しゅうかく")}しよう！`,
+    water: `じょうろで ${waterWord}を やろう。`,
+    sow: `${seedWord}を ${ruby("持", "も")}って、${holeWord}に まこう。`,
+    dig: `こてで ${holeWord}を ${digWord}って、${seedWord}を まこう。`,
+    shop: `${seedWord}は むぎの ${ruby("納屋", "なや")}で ${ruby("買", "か")}えるよ。`,
+    rest: `${tomorrow} また ${ruby("見", "み")}に ${ruby("来", "こ")}よう。`,
+  } satisfies Record<IdleKey, string>,
+  /** A tap with no tool on a cell a tool would act on (user decision D9, H29): 「{こて/種/じょうろ}を タップしてね。」 */
+  tapTool: (tool: Tool): string => `${{ trowel: "こて", seed: seedWord, can: "じょうろ" }[tool]}を タップしてね。`,
+  suffix: { dig: "、穴を 掘れる", sow: "、種を まける", water: "、水を やれる", harvest: "、収穫 できる", fill: "、埋められる", lift: "、植え替えられる" },
+};
+
+const suffixes: Record<Change, string> = {
+  dug: toolCopy.suffix.dig, sown: toolCopy.suffix.sow, planted: toolCopy.suffix.water, plantedOpening: toolCopy.suffix.water,
+  watered: toolCopy.suffix.water, puddle: toolCopy.suffix.water, harvested: toolCopy.suffix.harvest, filled: toolCopy.suffix.fill,
+  lifted: toolCopy.suffix.lift,
+};
+
+/** The status line for a hint; null for `noTool`, which the view turns into a selection. */
+export function hintLine(h: Hint): string | null {
+  switch (h) {
+    case "full": return moveCopy.full;
+    case "noTool": return null;
+    default: return toolCopy[h];
+  }
+}
+
+/** A ripe plant `harvest` would pick: not the opening plant before it was delivered (R4). */
+export const pickable = (g: Garden, plot: Plot | undefined): boolean =>
+  plot?.stage === "growing" && plot.growth === 4 && plot.seed !== null && !(plot.cell === g.openingCell && g.opening !== "delivered");
+
+/** The kind a 種 tap sows: the opening hole always takes the opening packet (R7). */
+const sowKind = (g: Garden, cell: number, held: SeedId): SeedId =>
+  g.opening === "planting" && cell === g.openingCell && g.openingSeed !== null ? g.openingSeed : held;
+
+/** The §4.2 rules, first match wins, without changing anything: what `held` would do to `cell`. */
+function judge(p: Progress, held: Held, cell: number, day: number, fresh: number | null): ToolOutcome {
+  const g = p.garden;
+  if (cellLocked(g, cell)) return { hint: "locked" };
+  const plot = plotAt(g, cell);
+  if (plot?.stage === "growing" && plot.growth === 4) return pickable(g, plot) ? "harvested" : { hint: "openingLocked" };
+  if (held === null) return { hint: "noTool" };
+  if (cellDecoration(p, cell) !== undefined) return { hint: "decorated" };
+  switch (held.tool) {
+    case "trowel": {
+      if (!plot) return "dug";
+      if (plot.stage === "hole") return cell === fresh ? { hint: "freshHole" } : "filled";
+      if (plot.stage === "covered") return { hint: "planted" };
+      const state = moveState(p, cell);
+      return state === "ok" ? "lifted" : { hint: state === "full" ? "full" : "openingLocked" };
+    }
+    case "seed":
+      if (!plot) return { hint: "needHole" };
+      if (plot.stage !== "hole") return { hint: "planted" };
+      return seedCount(p, sowKind(g, cell, held.seed)) > 0 ? "sown" : { hint: "needSeed" };
+    case "can":
+      if (!plot) return { hint: "needHole" };
+      if (plot.stage === "hole") return { hint: "needSeed" };
+      if (g.opening === "sprout" && cell === g.openingCell) return "puddle";
+      if (plot.stage === "covered") return g.opening === "planting" && cell === g.openingCell ? "plantedOpening" : "planted";
+      return plot.wateredOn === day ? { hint: "alreadyWatered" } : "watered";
+  }
+}
+
+/** Applies `held` to `cell`. Mutates `p` only for non-hint outcomes other than "lifted". `fresh` is the cell dug by the view's last action. */
+export function useTool(p: Progress, held: Held, cell: number, day: number, fresh: number | null): ToolOutcome {
+  const outcome = judge(p, held, cell, day, fresh);
+  if (typeof outcome === "object" || outcome === "lifted") return outcome;
+  const g = p.garden;
+  const planting = g.opening === "planting";
+  switch (outcome) {
+    case "dug": {
+      const dug = dig(g, cell, false);
+      p.garden = planting && g.openingCell === null ? { ...dug, openingCell: cell } : dug;
+      break;
+    }
+    case "filled": {
+      const filled = fill(g, cell);
+      p.garden = planting && cell === g.openingCell ? { ...filled, openingCell: null } : filled;
+      break;
+    }
+    case "sown":
+      if (held?.tool !== "seed" || !sow(p, cell, sowKind(g, cell, held.seed))) return { hint: "needSeed" };
+      break;
+    case "puddle":
+      markAttempt(p, "sprout", "retried");
+      break;
+    case "planted":
+    case "watered":
+      p.garden = water(g, cell, day).garden;
+      break;
+    case "plantedOpening":
+      p.garden = { ...water(g, cell, day).garden, opening: "planted", plantedOn: day };
+      break;
+    case "harvested":
+      if (harvest(p, cell, day) === null) return { hint: "openingLocked" };
+      break;
+  }
+  return outcome;
+}
+
+const allCells = Array.from({ length: gridCells }, (_, cell) => cell);
+
+/** The cells `held` would change (non-hint outcomes, "lifted" included), ascending. `fresh` as in useTool (PD2). */
+export function toolTargets(p: Progress, held: Exclude<Held, null>, day: number, fresh: number | null = null): number[] {
+  return allCells.filter((cell) => typeof judge(p, held, cell, day, fresh) === "string");
+}
+
+/** The accessible-name suffix (bare kanji) for `cell` under `held`, or "" (null held, or not a target). */
+export function toolSuffix(p: Progress, held: Held, cell: number, day: number, fresh: number | null = null): string {
+  if (held === null) return "";
+  const outcome = judge(p, held, cell, day, fresh);
+  return typeof outcome === "string" ? suffixes[outcome] : "";
+}
+
+/**
+ * A tap with no tool on a cell with nothing to pick (user decision D9): the tool that would act there, so the view can
+ * point at it; "openingLocked" for the opening plant before delivery (H20b); null where no tool acts (a locked cell, a
+ * decoration, a hole with no seeds, a plant watered today), which stays a selection.
+ */
+export function tapNudge(p: Progress, cell: number, day: number): Tool | "openingLocked" | null {
+  const g = p.garden;
+  if (cell === g.openingCell && (g.opening === "planted" || g.opening === "sprout")) return "openingLocked";
+  if (cellLocked(g, cell) || cellDecoration(p, cell) !== undefined) return null;
+  const seed = g.opening === "planting" && g.openingSeed !== null ? g.openingSeed : pickerSeeds(p)[0]?.id;
+  const acts = (held: Held, outcomes: readonly ToolOutcome[]): boolean => outcomes.includes(judge(p, held, cell, day, null));
+  if (acts({ tool: "can" }, ["planted", "plantedOpening", "watered"])) return "can";
+  if (seed !== undefined && acts({ tool: "seed", seed }, ["sown"])) return "seed";
+  if (acts({ tool: "trowel" }, ["dug"])) return "trowel";
+  return null;
+}
+
+/** The board's next step (design §4.4 table, first match wins). */
+export function suggestion(p: Progress, day: number): { glow: Tool | "shop" | "ripe" | null; line: IdleKey } {
+  const g = p.garden;
+  if (g.opening === "planting") {
+    const plot = openingPlot(g);
+    if (!plot) return { glow: "trowel", line: "openingDig" };
+    return plot.stage === "hole" ? { glow: "seed", line: "openingSow" } : { glow: "can", line: "openingNote" };
+  }
+  // D13: a ripe opening plant cannot be picked before delivery; the line sends the player to Mugi's note (H25c).
+  if (g.opening === "sprout") return { glow: null, line: openingPlot(g)?.growth === 4 ? "openingNote" : "opening" };
+  if (g.plots.some((plot) => pickable(g, plot))) return { glow: "ripe", line: "ripe" };
+  const rain = gardenRain(p, day);
+  if (g.plots.some((plot) => needsWater(g, plot, day, rain))) return { glow: "can", line: "water" };
+  const seeds = pickerSeeds(p).length > 0;
+  if (seeds && g.plots.some((plot) => plot.stage === "hole")) return { glow: "seed", line: "sow" };
+  if (seeds && moveTargets(p).length > 0) return { glow: "trowel", line: "dig" };
+  if (!seeds && shopOpen(g)) return { glow: "shop", line: "shop" };
+  return { glow: null, line: "rest" };
 }

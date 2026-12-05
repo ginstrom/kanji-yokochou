@@ -40,14 +40,15 @@ const placedDecorations = (p: Progress): Set<string> => {
 };
 
 /**
- * The dialog's inner HTML. Seeds with a count of 0 are left out; the watering can is always listed (it is never stored).
+ * The dialog's inner HTML. Seeds with a count of 0 are left out; the watering can and the こて are always listed (neither is stored for everyone; a stored trowel is not listed twice).
  * `playable`: toys get an あそぶ button (the garden); elsewhere the list stays read-only.
  */
 export function inventoryHtml(p: Progress, playable = false): string {
   const seeds = seedIds.filter((id) => seedCount(p, id) > 0)
     .map((id) => item(catalog[id].art, catalog[id].name, `<span class="inventory-count">×${seedCount(p, id)}</span>`));
   const tools = [item(wateringCan, inventoryCopy.wateringCan),
-    ...p.inventory.tools.map((id: ToolId) => item(catalog[id].art, catalog[id].name))];
+    item(catalog.trowel.art, catalog.trowel.name),
+    ...p.inventory.tools.filter((id: ToolId) => id !== "trowel").map((id: ToolId) => item(catalog[id].art, catalog[id].name))];
   const placed = placedDecorations(p);
   const decorations = p.inventory.decorations.map((id: DecorationId) =>
     item(catalog[id].art, catalog[id].name, placed.has(id) ? `<span class="inventory-placed">${inventoryCopy.placed}</span>` : ""));

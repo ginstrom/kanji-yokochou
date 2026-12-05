@@ -9,8 +9,8 @@ import { writeAcceptScore } from "./trial";
 import { guideFor } from "./strokes";
 import type { Kanji10 } from "./curriculum";
 import { attachInkInput, drawInk, paintInk } from "./ink-pad";
-import type { MinigameDeps, MinigameView } from "./minigames/types";
-import type { Okeiko } from "./minigames/shuji";
+import type { MinigameDeps } from "./minigames/types";
+import type { DeskView, Okeiko, ShujiIntro } from "./minigames/shuji";
 import { balancePop } from "./balance-view";
 import { chipFor, clearedLine, emptyLine, queueLine } from "./minigames/shuji";
 import { writeCopy, writePrompt } from "./minigames/write-card";
@@ -22,6 +22,8 @@ import { animateValue, holdMs, rankBar } from "./rank-bar";
 import type { BarChange, RankBar } from "./rank-bar";
 import { ruby } from "./scenes";
 import { mountWall, wallCopy } from "./kanji-wall";
+import { dialogueCard, teacherCopy, teacherIntro } from "./dialogue";
+import { pupName } from "./pup-name";
 
 /** Step 02 (Q1): tracing clears D and C only. Plan copy (C15), provisional. */
 export const traceCapHint = `B からは、なぞらずに ${ruby("書", "か")}いてみよう。`;
@@ -84,6 +86,19 @@ export const deskCopy = {
 } as const;
 type CopyKey = keyof typeof deskCopy;
 
+/** Page 3's illustration (PD4): the five rank medals D C B A S in a row; `dialogueCard` marks it aria-hidden. */
+export const introLadder = practiceRanks.map((rank) => `<span class="rank-medal" data-rank="${rank}">${rank}</span>`).join("");
+
+/** One page of 先生's scene (natural play C7): 次へ, then はじめる (or 戻る in a replay), on the desk's own actions. */
+export function introCard(page: number, replay: boolean, pupLabel: string): string {
+  return dialogueCard(teacherIntro, page, {
+    last: replay ? teacherCopy.back : teacherCopy.start,
+    pupLabel,
+    illustration: page === 2 ? introLadder : undefined,
+    actions: { next: "shuji-intro-next", skip: "shuji-intro-skip" },
+  });
+}
+
 /** The desk markup: structure and copy keys only, no Japanese text (so nothing escapes the mask). */
 export function deskTemplate(): string {
   return `
@@ -97,6 +112,10 @@ export function deskTemplate(): string {
     </div>
     <p id="okeiko-queue" class="okeiko-queue" role="status"></p>
     <section id="kanji-wall" aria-labelledby="brush-title" hidden></section>
+    <section id="shuji-intro" class="shuji-intro" aria-labelledby="brush-title" hidden>
+      <img class="intro-teacher" src="${teacher}" width="84" height="84" alt="">
+      <div class="shuji-intro-talk"></div>
+    </section>
     <section id="okeiko-card" class="okeiko-card" aria-labelledby="card-heading">
       <div class="card-header">
         <span id="card-chip" class="card-chip"></span>
@@ -215,8 +234,8 @@ function drawGuide(context: CanvasRenderingContext2D, character: BrushCharacter,
   numbers.forEach((at, index) => context.fillText(String(index + 1), at.x, at.y));
 }
 
-export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
-  playable: (kanji: Kanji10) => boolean = () => true): MinigameView {
+export function mountDesk(desk: HTMLElement, okeiko: Okeiko, intro: ShujiIntro, deps: MinigameDeps,
+  playable: (kanji: Kanji10) => boolean = () => true): DeskView {
   const brushOf = () => deps.current().brush;
   desk.innerHTML = deskTemplate();
 
@@ -270,6 +289,11 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
   const tabButtons = desk.querySelectorAll<HTMLButtonElement>("[data-tab]");
   const toggle = $(".focus-toggle");
   const focusActions = $(".focus-actions");
+  const introHost = $("#shuji-intro");
+  const introTalk = $(".shuji-intro-talk");
+  const deskTeacher = $(".desk-teacher");
+  /** The replay's way back to `main.ts`, while a replay shows. */
+  let replayDone: (() => void) | null = null;
 
   // The wall is a view, not saved state: `tab` resets to おけいこ on every page load.
   let tab: "okeiko" | "wall" = "okeiko";
@@ -300,7 +324,12 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
     onNext: () => goNext(),
   });
   // Leaving the desk (地図へ, the map pins, any other place) with the panel open leaves no panel, Escape listener or confetti.
-  new MutationObserver(() => { if (desk.hidden) celebrate.hide(); }).observe(desk, { attributes: true, attributeFilter: ["hidden"] });
+  // Leaving mid-scene drops the page too (it is never saved): the next arrival starts at page 1.
+  new MutationObserver(() => {
+    if (!desk.hidden) return;
+    celebrate.hide();
+    intro.stop();
+  }).observe(desk, { attributes: true, attributeFilter: ["hidden"] });
 
   let active: Stroke | null = null;
   let coaching: BrushCoaching | undefined;
@@ -527,7 +556,26 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
     card.classList.add("card-slide");
   }
 
+  /**
+   * 先生's scene in place of the おけいこ card (C7): heading visible, tabs shown but disabled (PD6), nothing else of the
+   * desk on screen. It never calls `okeiko.show()`, so no card opens and nothing is saved while it shows.
+   */
+  function renderIntro(): void {
+    celebrate.hide();
+    stopPeek();
+    stopBar();
+    if (maskedFor === undefined) maskFor(null);   // paints the heading and tabs on a first render
+    tabButtons.forEach((button) => { button.disabled = true; });
+    for (const part of [queue, wallHost, card, rest, empty, gallery, toast, deskTeacher]) part.hidden = true;
+    introHost.hidden = false;
+    put(introTalk, introCard(intro.page()!, intro.replaying(), pupName(deps.current())));
+  }
+
   function render(change: BarChange | null = null): void {
+    introHost.hidden = true;
+    deskTeacher.hidden = false;
+    toast.hidden = false;
+    tabButtons.forEach((button) => { button.disabled = false; });
     const screen = okeiko.screen();
     maskFor(screen === "card" ? okeiko.hiddenTarget() : null);
     const onWall = tab === "wall";
@@ -733,6 +781,27 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
     render();
     $("#brush-title").focus({ preventScroll: true });
   });
+  introTalk.addEventListener("click", (event) => {
+    const action = (event.target as Element).closest<HTMLElement>("[data-action]")?.dataset.action;
+    if (action !== "shuji-intro-next" && action !== "shuji-intro-skip") return;
+    const step = action === "shuji-intro-skip" ? intro.skip() : intro.next();
+    if (step === "page") {
+      renderIntro();
+      const page = introTalk.querySelector<HTMLElement>(".dialogue-page")!;
+      page.focus({ preventScroll: true });
+      if (page.getBoundingClientRect().bottom > innerHeight) page.scrollIntoView({ block: "nearest" });
+    } else if (step === "opened") {
+      // The flag and the first card were saved together; the desk shows the card as after any open.
+      tab = "okeiko";
+      render();
+      renderGallery();
+      (okeiko.screen() === "card" ? heading : $("#brush-title")).focus({ preventScroll: true });
+    } else {
+      const done = replayDone;
+      replayDone = null;
+      done?.();
+    }
+  });
   $("#okeiko-rest-leave").addEventListener("click", () => deps.leave());
   $("#okeiko-empty-leave").addEventListener("click", () => deps.leave());
 
@@ -741,6 +810,13 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
       celebrate.hide();
       reset();
       wallToast = false;
+      // A due save shows 先生's scene (one save, no card; a `focus` or `wall` target is dropped, the end opens おけいこ).
+      // Otherwise the flag is set silently and saved with this open's own single save.
+      if (intro.arrive()) {
+        tab = "okeiko";
+        renderIntro();
+        return;
+      }
       tab = target === "wall" ? "wall" : "okeiko";
       if (target === "wall") {
         okeiko.sync();
@@ -751,10 +827,25 @@ export function mountDesk(desk: HTMLElement, okeiko: Okeiko, deps: MinigameDeps,
     },
     render(): void {
       reset();
+      if (intro.resume()) {
+        renderIntro();
+        return;
+      }
       if (tab === "wall") okeiko.sync();
       else okeiko.show();
       render();
       renderGallery();
     },
+    replayIntro(done): void {
+      reset();
+      replayDone = done;
+      intro.replay();
+      renderIntro();
+    },
+    stopIntro(): void {
+      replayDone = null;
+      intro.stop();
+    },
+    introShowing: () => intro.showing(),
   };
 }

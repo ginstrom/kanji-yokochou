@@ -41,13 +41,13 @@ describe("もちもの dialog (step 18)", () => {
     expect(plain(section(inventoryHtml(newProgress(0)), "inventory-seeds"))).toContain("種が ないよ。収穫 すると 種が とれるよ。");
   });
 
-  it("always shows じょうろ and adds the sprinkler and trowel when owned", () => {
+  it("always shows じょうろ and こて, adds the sprinkler when owned, and lists a stored trowel once", () => {
     const p = newProgress(0);
-    expect(plain(section(inventoryHtml(p), "inventory-tools"))).toContain("じょうろ");
-    expect(plain(section(inventoryHtml(p), "inventory-tools"))).not.toContain("こて");
+    expect(plain(section(inventoryHtml(p), "inventory-tools"))).toMatch(/じょうろ.*こて$/s);
     p.inventory.tools.push("trowel", "sprinkler");
     const tools = plain(section(inventoryHtml(p), "inventory-tools"));
-    expect(tools).toMatch(/じょうろ.*スプリンクラー.*こて|じょうろ.*こて.*スプリンクラー/s);
+    expect(tools).toMatch(/じょうろ.*こて.*スプリンクラー/s);
+    expect(tools.match(/こて/g)).toHaveLength(1);
   });
 
   it("lists owned decorations and marks the placed ones 飾っている", () => {

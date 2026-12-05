@@ -190,7 +190,7 @@ const direct: Record<string, GrantSpec> = {
   "story:first-packets": { items: one("flower", "komatsuna"), acorns: 0, line: rb("「もう 一(ひと)つの 袋(ふくろ)は ポケットに 入(い)れたよ。」") },
   "quest:sprout": { items: one("flower", "komatsuna"), acorns: 0, line: rb("むぎ「お礼(れい)に、種(たね)を どうぞ。」") },
   "quest:paint": { items: one("red-flower"), acorns: 0, line: rb("ペンキ屋(や)さん「お礼(れい)に、赤(あか)い 花(はな)の 種(たね)を どうぞ。」") },
-  "quest:first-harvest": { items: one("trowel"), acorns: 0, line: rb("むぎ「植(う)え替(か)える ときは、これを 使(つか)ってね。」") },
+  "quest:first-harvest": { items: one("daikon"), acorns: 0, line: rb("むぎ「初(はじ)めての 収穫(しゅうかく)、おめでとう！ 大根(だいこん)の 種(たね)を どうぞ。」") },
   "badge:collar-10": { items: one("lantern-hanamaru"), acorns: 0, line: rb("先生(せんせい)「お祝(いわ)いの ちょうちんだよ。」") },
   "quest:park": { items: [], acorns: 0, line: null },
   // River completion gifts (R10): decorations only; fishing never earns どんぐり (D6).

@@ -216,7 +216,7 @@ describe("grantSpec", () => {
       items: [{ id: "red-flower", count: 1 }], acorns: 0, line: "ペンキ屋(や)さん「お礼(れい)に、赤(あか)い 花(はな)の 種(たね)を どうぞ。」",
     });
     expect(spec("quest:first-harvest")).toEqual({
-      items: [{ id: "trowel", count: 1 }], acorns: 0, line: "むぎ「植(う)え替(か)える ときは、これを 使(つか)ってね。」",
+      items: [{ id: "daikon", count: 1 }], acorns: 0, line: "むぎ「初(はじ)めての 収穫(しゅうかく)、おめでとう！ 大根(だいこん)の 種(たね)を どうぞ。」",
     });
     expect(spec("badge:collar-10")).toEqual({
       items: [{ id: "lantern-hanamaru", count: 1 }], acorns: 0, line: "先生(せんせい)「お祝(いわ)いの ちょうちんだよ。」",

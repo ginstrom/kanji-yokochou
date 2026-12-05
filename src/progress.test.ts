@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   isBehind, newProgress, places, playtestSaveKey, promoteGarden, readProgress, readSave, saveKey, seedFrom, saveUnlessBehind,
   storedAhead, validCurrent, writeProgress, NewerSaveError, refuseNewerSave, saveVersion, growOnVisit,
+  guideSeenCap, markNotebookSeen, sanitizeGuide, setGuideFlag,
 } from "./progress";
-import type { Progress } from "./progress";
+import type { Guide, Progress } from "./progress";
 import progressSource from "./progress.ts?raw";
 import { openingGarden } from "./test-support/fixtures/gardens";
-import { act } from "./plot-board";
+import { normalizePlots } from "./garden";
+import { useTool } from "./plot-board";
 import { attempt, commit, openVisit } from "./play";
 import { buy, earn, grant, pickGrab, takeBait, useToy } from "./rewards";
 import { emptyFishing } from "./river";
@@ -143,7 +145,7 @@ describe("save fixtures (contract C2)", () => {
     expect(Object.keys(rich.srs.cards).length).toBeGreaterThan(0);
     expect(rich.garden.sown).toBeGreaterThan(1);
     expect(rich.garden.harvested).toBe(1);
-    expect(rich.inventory.tools.length).toBeGreaterThan(0);
+    expect(rich.inventory.seeds.daikon).toBe(1); // the first-harvest packet
     expect(rich.inventory.decorations.length).toBeGreaterThan(0);
     expect(Object.keys(rich.placements.front).length).toBe(1);
   });
@@ -236,8 +238,10 @@ describe("readSave (design §5.0)", () => {
     for (const [name, make] of builders) {
       for (const key of [saveKey, playtestSaveKey]) {
         const storage = memoryStorage();
-        const progress = make();
-        writeProgress(storage, key, progress);
+        const written = make();
+        writeProgress(storage, key, written);
+        // Sowing covers (natural-play R3), so every game-built fixture reads back exactly as written.
+        const progress = written;
         expect(readSave(storage, key, fixtureDay + 3), name).toEqual({ progress, trialReset: false, reset: false });
         expect(readProgress(storage, key, fixtureDay), name).toEqual(progress);
       }
@@ -735,8 +739,8 @@ describe("isBehind between two tabs of one current save", () => {
       expect(commit(p, fixtureDay, emptySession())).not.toBeNull();
     }],
     ["a seed sown", currentSaves.rich, (p) => {
-      expect(act(p, 1, "dig", fixtureDay)).toBe("dug");
-      expect(act(p, 1, "sow", fixtureDay, "flower")).toBe("sown");
+      expect(useTool(p, { tool: "trowel" }, 1, fixtureDay, null)).toBe("dug");
+      expect(useTool(p, { tool: "seed", seed: "flower" }, 1, fixtureDay, 1)).toBe("sown");
     }],
     ["a badge and chapter 9", currentSaves.activeTrial, (p) => playRun(p, fixtureDay)],
     ["a finished, failed run", () => currentSaves.garden("planted"), (p) => {
@@ -766,10 +770,10 @@ describe("isBehind between two tabs of one current save", () => {
     let day = 192;
     while (ahead.garden.plots[0].growth < 4) {
       growOnVisit(ahead, day);
-      act(ahead, 8, "water", day);
+      if (ahead.garden.plots[0].growth < 4) useTool(ahead, { tool: "can" }, 8, day, null); // じょうろ on a ripe plant would pick it
       day++;
     }
-    expect(act(ahead, 8, "harvest", day)).toBe("harvested");
+    expect(useTool(ahead, null, 8, day, null)).toBe("harvested");
     expect(isBehind(stale, ahead)).toBe(true);
     expect(isBehind(ahead, stale)).toBe(false);
   });
@@ -806,8 +810,8 @@ describe("isBehind field rules", () => {
 
   it("is true when the stored save holds a tool, a decoration or more memories this tab lacks", () => {
     const stored = rich();
+    stored.inventory.tools = ["sprinkler"]; // the first harvest no longer gives a tool, so the fixture has none
     const tool = rich();
-    tool.inventory.tools = [];
     expect(isBehind(tool, stored)).toBe(true);
     const decoration = rich();
     decoration.inventory.decorations = [];
@@ -1148,5 +1152,157 @@ describe("progress.ts source", () => {
     for (const word of ["upgradeTo", "Legacy", "readGarden", "normalize(", "stripLegacyKeys", "backupUnreadableSave", "unreadable"]) {
       expect(progressSource, word).not.toContain(word);
     }
+  });
+});
+
+describe("stored seeded plots (natural-play AC7, R8)", () => {
+  it("load without a reset, the seeded plot covered and nothing else changed", () => {
+    const stored = currentSaves.storedSeeded();
+    const plot = (p: Progress, cell: number) => p.garden.plots.find((entry) => entry.cell === cell)!;
+    expect(plot(stored, 2).stage as string).toBe("seeded");
+    expect(plot(stored, 0).stage).toBe("hole");
+    expect(plot(stored, 1).stage).toBe("covered");
+    const loaded = load(stored);
+    expect(loaded.reset).toBe(false);
+    expect(loaded.progress.version).toBe(8);
+    expect(plot(loaded.progress, 2)).toEqual({ ...plot(stored, 2), stage: "covered" });
+    expect(loaded.progress.garden).toEqual({
+      ...stored.garden,
+      plots: stored.garden.plots.map((entry) => (entry.cell === 2 ? { ...entry, stage: "covered" } : entry)),
+    });
+    expect(loaded.progress.garden.sown).toBe(stored.garden.sown);
+  });
+});
+
+describe("guide (natural-play C1, D5)", () => {
+  const withGuide = (guide: unknown): Record<string, unknown> => ({ ...currentSaves.rich(), guide });
+
+  it("is absent from a new save, and a save without it loads without it", () => {
+    expect("guide" in newProgress(fixtureDay)).toBe(false);
+    const loaded = load(currentSaves.rich());
+    expect(loaded.reset).toBe(false);
+    expect("guide" in loaded.progress).toBe(false);
+    expect(saveVersion).toBe(8);
+  });
+
+  it("round-trips a valid guide unchanged", () => {
+    const guide: Guide = { shujiIntro: true, notebookIntro: true, notebookSeen: ["mugi", "brush@60"] };
+    const loaded = load(withGuide(guide));
+    expect(loaded.reset).toBe(false);
+    expect(loaded.progress.guide).toEqual(guide);
+  });
+
+  const seen = (n: number): string[] => Array.from({ length: n }, (_, i) => `k${i}`);
+  const invalid: [string, unknown, Guide | undefined][] = [
+    ["a string", "x", undefined],
+    ["null", null, undefined],
+    ["an array", [], undefined],
+    ["flags that are not true", { shujiIntro: false, notebookIntro: 1 }, undefined],
+    ["a seen list with a number", { shujiIntro: true, notebookSeen: [1, "a"] }, { shujiIntro: true }],
+    ["a seen list over the cap", { notebookIntro: true, notebookSeen: seen(guideSeenCap + 1) }, { notebookIntro: true }],
+    ["a seen list that is not an array", { notebookSeen: "a" }, undefined],
+    ["an unknown key", { shujiIntro: true, extra: 3 }, { shujiIntro: true }],
+    ["a seen list at the cap", { notebookSeen: seen(guideSeenCap) }, { notebookSeen: seen(guideSeenCap) }],
+  ];
+  for (const [name, guide, kept] of invalid) {
+    it(`loads a save whose guide is ${name} without a reset, keeping only the valid parts`, () => {
+      expect(sanitizeGuide(guide)).toEqual(kept);
+      const loaded = load(withGuide(guide));
+      expect(loaded.reset).toBe(false);
+      if (kept === undefined) expect("guide" in loaded.progress).toBe(false);
+      else expect(loaded.progress.guide).toEqual(kept);
+    });
+  }
+
+  it("is capped at 64 seen keys", () => {
+    expect(guideSeenCap).toBe(64);
+  });
+
+  it("sanitizeGuide never throws", () => {
+    for (const value of [undefined, 0, true, () => 1, Object.create(null), { notebookSeen: [null] }, { notebookSeen: { length: 1 } }]) {
+      expect(() => sanitizeGuide(value)).not.toThrow();
+    }
+  });
+
+  describe("is not progress (R19): isBehind ignores it", () => {
+    const pairs: [string, Guide | undefined, Guide | undefined][] = [
+      ["set on one side only", { shujiIntro: true, notebookIntro: true, notebookSeen: ["a"] }, undefined],
+      ["different seen lists", { notebookSeen: ["a", "b"] }, { notebookSeen: ["c"] }],
+      ["different flags", { shujiIntro: true }, { notebookIntro: true }],
+    ];
+    for (const [name, a, b] of pairs) {
+      it(`with guides ${name}`, () => {
+        const one = currentSaves.rich();
+        const two = copy(one);
+        if (a) one.guide = a;
+        if (b) two.guide = b;
+        expect(isBehind(one, two)).toBe(false);
+        expect(isBehind(two, one)).toBe(false);
+      });
+    }
+
+    it("saveUnlessBehind writes over a stored save that differs only in its guide", () => {
+      const stored = currentSaves.rich();
+      stored.guide = { shujiIntro: true, notebookIntro: true, notebookSeen: ["a"] };
+      const storage = memoryStorage({ [saveKey]: JSON.stringify(stored) });
+      const next = currentSaves.rich();
+      next.guide = { notebookSeen: ["b"] };
+      expect(saveUnlessBehind(storage, saveKey, next, fixtureDay)).toBeNull();
+      expect(JSON.parse(storage.getItem(saveKey)!).guide).toEqual({ notebookSeen: ["b"] });
+      expect(storedAhead(storage, saveKey, currentSaves.rich(), fixtureDay)).toBeNull();
+    });
+  });
+
+  describe("setGuideFlag", () => {
+    it("creates the guide, sets the flag once and reports the change", () => {
+      const p = newProgress(fixtureDay);
+      expect(setGuideFlag(p, "shujiIntro")).toBe(true);
+      expect(p.guide).toEqual({ shujiIntro: true });
+      expect(setGuideFlag(p, "shujiIntro")).toBe(false);
+      expect(p.guide).toEqual({ shujiIntro: true });
+    });
+
+    it("keeps the other fields", () => {
+      const p = newProgress(fixtureDay);
+      p.guide = { shujiIntro: true, notebookSeen: ["a"] };
+      expect(setGuideFlag(p, "notebookIntro")).toBe(true);
+      expect(p.guide).toEqual({ shujiIntro: true, notebookIntro: true, notebookSeen: ["a"] });
+    });
+  });
+
+  describe("markNotebookSeen", () => {
+    it("stores the keys once each, in order, and reports the change", () => {
+      const p = newProgress(fixtureDay);
+      expect(markNotebookSeen(p, ["a", "b", "a"])).toBe(true);
+      expect(p.guide).toEqual({ notebookSeen: ["a", "b"] });
+      expect(markNotebookSeen(p, ["a", "b"])).toBe(false);
+      expect(markNotebookSeen(p, ["a", "a", "b"])).toBe(false);
+      expect(p.guide).toEqual({ notebookSeen: ["a", "b"] });
+    });
+
+    it("writes nothing for no keys on an absent guide", () => {
+      const p = newProgress(fixtureDay);
+      expect(markNotebookSeen(p, [])).toBe(false);
+      expect("guide" in p).toBe(false);
+      p.guide = { shujiIntro: true };
+      expect(markNotebookSeen(p, [])).toBe(false);
+      expect(p.guide).toEqual({ shujiIntro: true });
+    });
+
+    it("keeps the last 64 of more keys", () => {
+      const p = newProgress(fixtureDay);
+      const keys = Array.from({ length: 70 }, (_, i) => `k${i}`);
+      expect(markNotebookSeen(p, keys)).toBe(true);
+      expect(p.guide?.notebookSeen).toEqual(keys.slice(6));
+    });
+
+    it("replaces the list, dropping keys no longer given, and keeps the flags", () => {
+      const p = newProgress(fixtureDay);
+      p.guide = { notebookIntro: true, notebookSeen: ["a", "b"] };
+      expect(markNotebookSeen(p, ["b", "c"])).toBe(true);
+      expect(p.guide).toEqual({ notebookIntro: true, notebookSeen: ["b", "c"] });
+      expect(markNotebookSeen(p, [])).toBe(true);
+      expect(p.guide).toEqual({ notebookIntro: true, notebookSeen: [] });
+    });
   });
 });

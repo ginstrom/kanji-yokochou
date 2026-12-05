@@ -16,10 +16,10 @@ describe("celebration (CN0, CN5)", () => {
   it("names the tier, the kanji and picks the buttons by where the visit came from", () => {
     for (const source of ["queue", "new"] as const) {
       expect(celebration({ cleared: "C", capped: false, acorns: 0 }, visit(source), shown))
-        .toEqual({ kanji: "雨", rank: "C", showKanji: true, wall: "wall", next: "next" });
+        .toEqual({ kanji: "雨", rank: "C", showKanji: true, wall: "wall", next: "next", firstClear: false });
     }
     expect(celebration({ cleared: "D", capped: false, acorns: 0 }, visit("focus"), shown))
-      .toEqual({ kanji: "雨", rank: "D", showKanji: true, wall: "back", next: "return" });
+      .toEqual({ kanji: "雨", rank: "D", showKanji: true, wall: "back", next: "return", firstClear: false });
   });
   it("shows the kanji on a write card only once the desk shows it", () => {
     const write = visit("queue", "雨:write");
@@ -59,7 +59,47 @@ describe("panelContent (review round 2, finding 1)", () => {
     expect(open.label).toContain("雨");
     expect(open.heading).toContain("雨");
     const none = panelContent(null);
-    expect(none).toEqual({ label: "", heading: "", badge: "", rank: "", wall: "", next: "" });
+    expect(none).toEqual({ label: "", heading: "", badge: "", rank: "", wall: "", next: "", teacher: "" });
     expect(JSON.stringify(none)).not.toMatch(/\p{Script=Han}/u);
+  });
+});
+
+describe("first rank-up note (natural play C8, R11)", () => {
+  const cleared = { cleared: "D", capped: false, acorns: 0 } as const;
+  const plain = (html: string) => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+
+  it("carries firstClear, false unless told", () => {
+    expect(celebration(cleared, visit("queue"), shown)?.firstClear).toBe(false);
+    expect(celebration(cleared, visit("queue"), shown, true)?.firstClear).toBe(true);
+    expect(celebration({ cleared: null, capped: false, acorns: 0 }, visit("queue"), shown, true)).toBeNull();
+  });
+  it("shows no note unless it is the first clear of the game", () => {
+    expect(panelContent(null).teacher).toBe("");
+    expect(panelContent(celebration(cleared, visit("queue"), shown)).teacher).toBe("");
+  });
+  it("shows three lines and a lit ladder on the first clear", () => {
+    const content = panelContent(celebration(cleared, visit("queue"), shown, true));
+    const text = plain(content.teacher);
+    expect(text).toContain("先生「はじめての ランクアップ！」");
+    expect(text).toContain("同じ 字を また 書くと、次の ランクに 進めるよ。");
+    expect(text).toContain("字の 壁で、全部の 字の ランクが 見られるよ。");
+    expect([...content.teacher.matchAll(/class="rank-medal" data-rank="(\w)"/g)].map((m) => m[1])).toEqual(["D", "C", "B", "A", "S"]);
+    expect(content.teacher.match(/data-lit/g)).toHaveLength(1);
+    expect(content.teacher).toContain('data-rank="D" data-lit');
+    expect(content.teacher).toContain('role="img" aria-label="ランク D、C、B、A、S。今は D"');
+    expect(content.teacher).toMatch(/<img [^>]*alt=""/);
+  });
+  it("lights the cleared rank and keeps the other fields", () => {
+    const c = celebration({ ...cleared, cleared: "C" }, visit("queue"), shown, true)!;
+    expect(panelContent(c).teacher).toContain('data-rank="C" data-lit');
+    const base = panelContent({ ...c, firstClear: false });
+    const on = panelContent(c);
+    expect({ ...on, teacher: "" }).toEqual(base);
+  });
+  it("labels the ladder bare and gives every kanji ruby", () => {
+    expect(celebrationCopy.teacher.ladderLabel("D")).toBe("ランク D、C、B、A、S。今は D");
+    for (const line of celebrationCopy.teacher.lines) {
+      expect(line.replace(/<ruby>.*?<\/ruby>/g, "")).not.toMatch(/\p{Script=Han}/u);
+    }
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  cover, dig, doorstepCells, fill, gardenRain, gridCells, growGarden, growPlots, harvest, lastRainBefore, newGarden, openingPlot,
-  move, needsWater, plotAt, sow, validGarden, water, waterAll, waterableCells, waterGrowing,
+  dig, doorstepCells, fill, gardenRain, gridCells, growGarden, growPlots, harvest, lastRainBefore, newGarden, openingPlot,
+  move, needsWater, normalizePlots, plotAt, sow, validGarden, water, waterAll, waterableCells, waterGrowing,
 } from "./garden";
 import { shopAvailable } from "./garden";
 import type { Garden, Growth, Plot } from "./garden";
@@ -84,7 +84,7 @@ describe("sow", () => {
     p.garden = dig(p.garden, 4, false);
     const before = p.garden;
     expect(sow(p, 4, "flower")).toBe(true);
-    expect(plotAt(p.garden, 4)).toMatchObject({ stage: "seeded", seed: "flower", growth: 0 });
+    expect(plotAt(p.garden, 4)).toMatchObject({ stage: "covered", seed: "flower", growth: 0 });
     expect(seedCount(p, "flower")).toBe(1);
     expect(p.garden.sown).toBe(1);
     expect(plotAt(before, 4)?.stage).toBe("hole");
@@ -107,25 +107,15 @@ describe("sow", () => {
   });
 });
 
-describe("cover and water", () => {
-  const seeded = (): Garden => withPlots({ ...growing(8), stage: "seeded", plantedOn: null, wateredOn: null, grewOn: null });
+describe("water", () => {
+  const covered = (): Garden => withPlots({ ...growing(8), stage: "covered", plantedOn: null, wateredOn: null, grewOn: null });
 
-  it("covers a seeded plot and refuses others", () => {
-    const g = seeded();
-    expect(plotAt(cover(g, 8), 8)?.stage).toBe("covered");
-    const covered = cover(g, 8);
-    expect(cover(covered, 8)).toBe(covered);
-    expect(cover(g, 3)).toBe(g);
-  });
-
-  it("floats the seeds when a seeded plot is watered (unchanged)", () => {
-    const g = seeded();
-    expect(water(g, 8, P)).toEqual({ garden: g, result: "float" });
-    expect(water(g, 8, P).garden).toBe(g);
+  it("has no cover step: sowing covers, and the module exports no cover", async () => {
+    expect("cover" in (await import("./garden"))).toBe(false);
   });
 
   it("plants a covered plot: plantedOn = wateredOn = grewOn = day, growth 0", () => {
-    const g = cover(seeded(), 8);
+    const g = covered();
     const { garden, result } = water(g, 8, P);
     expect(result).toBe("planted");
     expect(plotAt(garden, 8)).toEqual({
@@ -154,7 +144,7 @@ describe("growPlots (AC8)", () => {
   const stage = (g: Garden): Growth => plotAt(g, 0)!.growth;
 
   it("grows one stage on a visit day after watering, and waits when unwatered", () => {
-    let g = water(cover(withPlots({ ...growing(0), stage: "seeded", plantedOn: null, wateredOn: null, grewOn: null }), 0), 0, P).garden;
+    let g = water(withPlots({ ...growing(0), stage: "covered", plantedOn: null, wateredOn: null, grewOn: null }), 0, P).garden;
     g = water(g, 0, P).garden;
     g = growPlots(g, P + 1).garden;
     expect(stage(g)).toBe(1);
@@ -223,7 +213,8 @@ describe("harvest", () => {
 describe("validGarden", () => {
   const opening: Garden = {
     opening: "planting", openingSeed: "flower", openingCell: 8, plantedOn: null, sown: 1, harvested: 0,
-    plots: [{ cell: 8, stage: "seeded", seed: "flower", plantedOn: null, wateredOn: null, grewOn: null, growth: 0 }],
+    // A stored `seeded` plot still validates (natural-play C1); the game itself no longer produces one.
+    plots: [{ cell: 8, stage: "seeded" as string as Plot["stage"], seed: "flower", plantedOn: null, wateredOn: null, grewOn: null, growth: 0 }],
   };
   const bad: [string, unknown][] = [
     ["not an object", null],
@@ -413,7 +404,7 @@ describe("waterGrowing (review watering)", () => {
   it("waters every growing plot not watered today and nothing else", () => {
     const covered: Plot = { cell: 4, stage: "covered", seed: "flower", plantedOn: null, wateredOn: null, grewOn: null, growth: 0 };
     const hole: Plot = { cell: 5, stage: "hole", seed: null, plantedOn: null, wateredOn: null, grewOn: null, growth: 0 };
-    const seeded: Plot = { ...covered, cell: 6, stage: "seeded" };
+    const seeded: Plot = { ...covered, cell: 6, stage: "seeded" as string as Plot["stage"] };
     const g = withPlots(growing(1, { wateredOn: P - 3 }), growing(2, { wateredOn: P + 5 }), growing(3, { wateredOn: null }), covered, hole, seeded);
     const out = waterGrowing(g, P + 5);
     expect(out.plots.map((plot) => plot.wateredOn)).toEqual([P + 5, P + 5, P + 5, null, null, null]);
@@ -469,7 +460,7 @@ describe("shopAvailable (step 21 review B1)", () => {
 });
 
 describe("waterAll (sprinkler, step 22)", () => {
-  const seededPlot = (cell: number): Plot => ({ ...growing(cell), stage: "seeded", plantedOn: null, wateredOn: null, grewOn: null });
+  const seededPlot = (cell: number): Plot => ({ ...growing(cell), stage: "seeded" as string as Plot["stage"], plantedOn: null, wateredOn: null, grewOn: null });
   const covered = (cell: number): Plot => ({ ...seededPlot(cell), stage: "covered" });
   const hole = (cell: number): Plot => ({ ...seededPlot(cell), stage: "hole", seed: null });
   const mixed = (): Garden => ({
@@ -570,22 +561,21 @@ describe("move (trowel, step 22)", () => {
     expect(plotAt(p.garden, 0)).toEqual({ ...ripe(2), cell: 0 });
   });
 
-  it("is refused, changing nothing, without the trowel", () => {
+  it("works without the trowel: it is everyone's (natural-play D3)", () => {
     const p = owned(growing(1));
-    p.inventory.tools = ["sprinkler"];
-    const before = structuredClone(p);
-    expect(move(p, 1, 2)).toBe(false);
-    expect(p).toEqual(before);
+    p.inventory.tools = [];
+    expect(move(p, 1, 2)).toBe(true);
+    expect(plotAt(p.garden, 2)).toEqual({ ...growing(1), cell: 2 });
+    expect(p.inventory.tools).toEqual([]);
   });
 
   it("is refused onto an occupied cell, a decoration, the same cell, out of range, or from a non-plant", () => {
     const hole = { ...growing(3), stage: "hole", seed: null, plantedOn: null, wateredOn: null, grewOn: null } as Plot;
-    const seeded = { ...hole, cell: 4, stage: "seeded", seed: "flower" } as Plot;
-    const cov = { ...seeded, cell: 5, stage: "covered" } as Plot;
-    const p = owned(growing(1), growing(2), hole, seeded, cov);
+    const cov = { ...hole, cell: 5, stage: "covered", seed: "flower" } as Plot;
+    const p = owned(growing(1), growing(2), hole, cov);
     p.placements.garden = { 6: "scarecrow" };
     const before = structuredClone(p);
-    for (const [from, to] of [[1, 2], [1, 3], [1, 6], [1, 1], [1, 12], [1, -1], [1, 1.5], [0, 7], [3, 7], [4, 7], [5, 7], [9, 7]]) {
+    for (const [from, to] of [[1, 2], [1, 3], [1, 6], [1, 1], [1, 12], [1, -1], [1, 1.5], [0, 7], [3, 7], [5, 7], [9, 7]]) {
       expect(move(p, from, to)).toBe(false);
     }
     expect(p).toEqual(before);
@@ -628,5 +618,36 @@ describe("move (trowel, step 22)", () => {
     expect(growPlots(moved.garden, P).grew).toBe(1);
     const staying = growPlots(withPlots(base), P).garden.plots[0];
     expect(growPlots(moved.garden, P).garden.plots[0]).toEqual({ ...staying, cell: 7 });
+  });
+});
+
+describe("normalizePlots (natural-play C1, R8)", () => {
+  const hole = (cell: number): Plot => ({ cell, stage: "hole", seed: null, plantedOn: null, wateredOn: null, grewOn: null, growth: 0 });
+  /** A stored `seeded` plot (an older tab's save; the stage is cast so the test keeps compiling once step 02 drops it). */
+  const seeded = (cell: number, seed: Plot["seed"] = "flower"): Plot =>
+    ({ ...hole(cell), stage: "seeded" as string as Plot["stage"], seed });
+  const covered = (cell: number): Plot => ({ ...hole(cell), stage: "covered", seed: "komatsuna" });
+
+  it("validGarden still accepts a stored seeded plot", () => {
+    expect(validGarden(withPlots(seeded(0)))).toBe(true);
+  });
+
+  it("turns every seeded plot into a covered one, keeping every other field and the plot order", () => {
+    const g: Garden = { ...withPlots(seeded(0), hole(1), covered(2), seeded(3, "komatsuna"), growing(4, { growth: 2 })), sown: 5 };
+    const before = structuredClone(g);
+    const fixed = normalizePlots(g);
+    expect(fixed.plots).toEqual([
+      { ...seeded(0), stage: "covered" }, hole(1), covered(2), { ...seeded(3, "komatsuna"), stage: "covered" }, growing(4, { growth: 2 }),
+    ]);
+    expect({ ...fixed, plots: [] }).toEqual({ ...before, plots: [] });
+    expect(g).toEqual(before);
+    expect(validGarden(fixed)).toBe(true);
+  });
+
+  it("returns the same garden when no plot is seeded", () => {
+    const g = withPlots(hole(0), covered(1), growing(2));
+    expect(normalizePlots(g)).toBe(g);
+    const empty = newGarden();
+    expect(normalizePlots(empty)).toBe(empty);
   });
 });

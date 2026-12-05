@@ -1,7 +1,7 @@
 import { knownSeed } from "./catalog";
 import type { SeedId } from "./catalog";
 import type { Progress } from "./progress";
-import { addSeeds, earn, owns, takeSeed } from "./rewards";
+import { addSeeds, earn, takeSeed } from "./rewards";
 
 // The garden (contract C14, design §5.6): an opening story beat plus up to 12 plots on a fixed 4×3 grid.
 // Actions are pure: they return a new Garden, or the same object when the move is not allowed. `sow` and `harvest`
@@ -11,7 +11,7 @@ export type Seed = SeedId;
 export type Opening = "choose" | "planting" | "planted" | "sprout" | "delivered";
 export type Growth = 0 | 1 | 2 | 3 | 4; // たね, め, はっぱ, つぼみ, とれごろ
 export interface Plot {
-  cell: number; stage: "hole" | "seeded" | "covered" | "growing"; seed: Seed | null;
+  cell: number; stage: "hole" | "covered" | "growing"; seed: Seed | null;
   plantedOn: number | null; wateredOn: number | null; grewOn: number | null; growth: Growth;
 }
 export interface Garden {
@@ -50,29 +50,21 @@ export function fill(g: Garden, cell: number): Garden {
   return plotAt(g, cell)?.stage === "hole" ? without(g, cell) : g;
 }
 
-/** Hole + one seed from the inventory → seeded; `sown++`. False (nothing changed) without a hole or a seed. */
+/** Hole + one seed from the inventory → covered (sowing covers the seed; natural-play R3); `sown++`. False (nothing changed) without a hole or a seed. */
 export function sow(p: Progress, cell: number, seed: Seed): boolean {
   const plot = plotAt(p.garden, cell);
   if (plot?.stage !== "hole" || !knownSeed(seed) || !takeSeed(p, seed)) return false;
-  p.garden = { ...withPlot(p.garden, { ...plot, stage: "seeded", seed }), sown: p.garden.sown + 1 };
+  p.garden = { ...withPlot(p.garden, { ...plot, stage: "covered", seed }), sown: p.garden.sown + 1 };
   return true;
-}
-
-/** Seeded → covered. */
-export function cover(g: Garden, cell: number): Garden {
-  const plot = plotAt(g, cell);
-  return plot?.stage === "seeded" ? withPlot(g, { ...plot, stage: "covered" }) : g;
 }
 
 /**
  * Covered → growing ("planted"); growing → watered today ("watered", or "none" when already watered today);
- * seeded → unchanged ("float": the caller shows the seeds floating up); a hole or empty cell → "none".
+ * a hole or empty cell → "none".
  */
-export function water(g: Garden, cell: number, day: number): { garden: Garden; result: "planted" | "watered" | "float" | "none" } {
+export function water(g: Garden, cell: number, day: number): { garden: Garden; result: "planted" | "watered" | "none" } {
   const plot = plotAt(g, cell);
   switch (plot?.stage) {
-    case "seeded":
-      return { garden: g, result: "float" };
     case "covered":
       return {
         garden: withPlot(g, { ...plot, stage: "growing", plantedOn: day, wateredOn: day, grewOn: day, growth: 0 }),
@@ -192,7 +184,7 @@ export function waterableCells(g: Garden, day: number, rain = false): number[] {
 
 /**
  * The sprinkler (step 22): every plot that asks for water (`needsWater`) gets `water`'s own transition: a covered plot is
- * planted, a growing one is watered today. Hole and seeded plots, ripe plants, the opening plot while its scenes own the
+ * planted, a growing one is watered today. Hole plots, ripe plants, the opening plot while its scenes own the
  * watering, and (with `rain`) growing plots, which the rain already waters, are left alone. The same object and a count
  * of 0 when nothing changes. The caller checks ownership. Watering is never repeated on one day, so a plant cannot grow
  * twice: `growPlots` still advances a plot at most once a day.
@@ -205,14 +197,14 @@ export function waterAll(g: Garden, day: number, rain = false): { garden: Garden
 }
 
 /**
- * The trowel (step 22): a growing or ripe plant goes to an empty cell with every field but `cell`, so its stage, dates and
- * watered state are untouched. Refused (false, nothing changed) without the trowel, for a plot that is not growing, onto
+ * Moving a plant (step 22; the trowel is everyone's since natural-play D3): a growing or ripe plant goes to an empty cell
+ * with every field but `cell`, so its stage, dates and watered state are untouched. Refused (false, nothing changed) for a plot that is not growing, onto
  * the same, an occupied, a decorated or an out-of-range cell, and for the opening plot before it was delivered.
  */
 export function move(p: Progress, from: number, to: number): boolean {
   const g = p.garden;
   const plot = plotAt(g, from);
-  if (!owns(p, "trowel") || plot?.stage !== "growing" || !inGrid(to) || to === from) return false;
+  if (plot?.stage !== "growing" || !inGrid(to) || to === from) return false;
   if (plotAt(g, to) || p.placements.garden[to] !== undefined) return false;
   if (from === g.openingCell && g.opening !== "delivered") return false;
   const plots = g.plots.map((q) => (q === plot ? { ...plot, cell: to } : q)).sort((a, b) => a.cell - b.cell);
@@ -229,6 +221,7 @@ const day = (v: unknown): boolean => Number.isSafeInteger(v);
 const dayOrNull = (v: unknown): boolean => v === null || day(v);
 const count = (v: unknown): boolean => Number.isSafeInteger(v) && (v as number) >= 0;
 const openings: readonly string[] = ["choose", "planting", "planted", "sprout", "delivered"];
+// `seeded` stays valid: a stored v8 save may hold it (natural-play D5); `normalizePlots` repairs it on read.
 const stages: readonly string[] = ["hole", "seeded", "covered", "growing"];
 
 function validPlot(v: unknown): boolean {
@@ -240,6 +233,17 @@ function validPlot(v: unknown): boolean {
     (growingPlot
       ? day(plantedOn) && day(grewOn) && dayOrNull(wateredOn)
       : plantedOn === null && wateredOn === null && grewOn === null);
+}
+
+/**
+ * Rewrites every stored `seeded` plot to `covered`, every other field kept; the same object when there is none
+ * (natural-play C1, D5). A `seeded` plot is a hole with a seed that was never watered, and `sown` already counted the sow,
+ * so `covered` is its exact successor. Older tabs may still write `seeded`; `readSave` repairs it on every read.
+ */
+export function normalizePlots(g: Garden): Garden {
+  const seeded = (plot: Plot): boolean => (plot.stage as string) === "seeded";
+  if (!g.plots.some(seeded)) return g;
+  return { ...g, plots: g.plots.map((plot) => (seeded(plot) ? { ...plot, stage: "covered" } : plot)) };
 }
 
 /** Rejects, never repairs (design §5.11). Placements are checked by progress.ts, which also knows the inventory. */
