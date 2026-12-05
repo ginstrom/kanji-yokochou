@@ -52,8 +52,6 @@ export function dialogueCard(script: readonly Line[], index: number, opts: Dialo
   </div>`;
 }
 
-
-
 export function greetingCard(index: number, replaying: boolean, pupLabel: string): string {
   const last = replaying ? `${ruby("戻", "もど")}る` : `${ruby("種", "たね")}を ${ruby("選", "えら")}ぶ`;
   return dialogueCard(mugiGreeting, index, { last, pupLabel });

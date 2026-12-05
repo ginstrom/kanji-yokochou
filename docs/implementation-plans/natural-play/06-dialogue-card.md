@@ -123,3 +123,5 @@ Characterization of `greetingCard` (indexes 0-3 x replaying, plain and ruby pup 
 - `dialogueCard` illustration element: `<span class="dialogue-illustration" aria-hidden="true">` inside the page button between nameplate and line; step 07 needs CSS for `.dialogue-illustration`.
 - `teacher` cue returns early in `play` and is excluded from `NoteCue`; `cueNotes` unchanged.
 - No deviations; only the four files named plus plan docs changed.
+
+**Review round 1 (reviewer sonnet, clean; runlog #2291 test 1800, #2292 check, #2293 content:check at `ad8a28f`).** Found: stray blank lines before `greetingCard` in `src/dialogue.ts`. Fixed; no disputes.
