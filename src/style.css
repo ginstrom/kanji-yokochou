@@ -391,9 +391,62 @@ h2 {
 
 .board[data-moving] .cell[aria-pressed="true"] .cell-tile { filter: none; opacity: 1; }
 
-/* The sprinkler's 「全部 水やり」 button sits above the board. */
-.sprinkler-button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 8px; }
-.sprinkler-button img { image-rendering: pixelated; }
+/*
+ * The tool bar (natural-play §4.1, C4): directly under the board, こて, 種 and じょうろ (and the sprinkler when it has work)
+ * as 56 px+ buttons, a 32 px sprite above a one-word label. Four fit 320 px. The held tool is raised with an ink outline;
+ * the suggested one has a static ring (its pulse is step 05). Disabled, not removed, in move and placement mode.
+ */
+.tool-bar { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+.tool {
+  display: flex;
+  flex: 1 1 56px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 56px;
+  max-width: 84px;
+  min-height: 56px;
+  padding: 4px 2px;
+  border: 2px solid #c7b9a2;
+  border-radius: 8px;
+  background: #f6ecda;
+  color: #3c3428;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.tool img { width: 32px; height: 32px; image-rendering: pixelated; pointer-events: none; }
+.tool-label { white-space: nowrap; }
+.tool.sprinkler-button { flex: 0 1 auto; max-width: none; padding-inline: 6px; }
+.tool:hover:not(:disabled) { background: #efe0c4; }
+.tool[aria-pressed="true"] { border-color: #2c241d; outline: 3px solid #2c241d; outline-offset: -1px; background: #fff3d7; box-shadow: 0 3px #57442040; transform: translateY(-2px); }
+.tool[aria-pressed="true"] img { transform: translateY(-2px); }
+.tool[data-suggested] { border-color: #f1c659; box-shadow: 0 0 0 3px #f1c659; }
+.tool:disabled { opacity: 0.58; cursor: default; }
+.shop-button[data-suggested] { outline: 3px solid #f1c659; outline-offset: 1px; }
+
+/*
+ * With a tool held, the cells it can act on get a dashed inset outline in the tool's colour (static, motion or not).
+ * Light tints, so the dashes read on the brown soil: こて tan, 種 green, じょうろ blue.
+ */
+/* On the tile itself: the cell's own outline would be painted under its positioned tile image. */
+.board[data-tool] .cell[data-tool-target] .cell-tile { outline: 3px dashed var(--tool-ink); outline-offset: -6px; }
+.board[data-tool="trowel"] { --tool-ink: #f6d68e; }
+.board[data-tool="seed"] { --tool-ink: #9fe08a; }
+.board[data-tool="can"] { --tool-ink: #a6dcf5; }
+/* A ripe plant the board suggests picking: a static sparkle in the corner (its bounce is step 05). */
+.cell[data-ripe]::before {
+  position: absolute;
+  z-index: 1;
+  top: 3px;
+  left: 4px;
+  color: #f1c659;
+  font-size: 0.9rem;
+  line-height: 1;
+  text-shadow: 0 0 2px #2c241d;
+  content: "✦";
+}
 .keep { white-space: nowrap; }
 
 .seed-sheet {

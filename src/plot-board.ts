@@ -7,28 +7,18 @@ import type { Progress } from "./progress";
 import { grant, seedCount, unplacedDecorations } from "./rewards";
 import { ruby } from "./scenes";
 
-// The plot board's rules (step 17, design §4.4), DOM-free: what each cell shows and offers, and the board actions.
-// Every action goes through a C14 function in garden.ts; the view persists once per action that changed something.
+// The plot board's rules (step 17, design §4.4), DOM-free: what each cell shows and offers, and the tools that act on it
+// (natural-play C3, below). Every change goes through a C14 function in garden.ts; the view persists once per change.
 
-export type BoardAction = "dig" | "fill" | "sow" | "water" | "harvest";
-export type ButtonAction = BoardAction | "move" | "decorate" | "shift" | "stow";
+/** A selected cell's decoration buttons (natural-play step 04: the plot buttons became the tools). */
+export type ButtonAction = "decorate" | "shift" | "stow";
 export interface ActionButton { action: ButtonAction; label: string; disabled: boolean }
-/** "plantedOpening": the opening plant went in; the caller completes the `plant` scene. "puddle": the sprout scene's water. */
-export type Outcome = "dug" | "filled" | "sown" | "planted" | "plantedOpening" | "watered" | "puddle" | "harvested" | "none";
 export type OpeningPacket = "flower" | "komatsuna";
 
 const plainText = (html: string): string => html.replace(/<rt[^>]*>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
 
-const labels = {
-  dig: `${ruby("穴", "あな")}を ${ruby("掘", "ほ")}る`,
-  fill: `${ruby("埋", "う")}める`,
-  sow: `${ruby("種", "たね")}を まく`,
-  water: `${ruby("水", "みず")}を やる`,
-  watered: `${ruby("今日", "きょう")}は もう ${ruby("水", "みず")}を あげたよ`,
-};
 const flowers: readonly Seed[] = ["flower", "red-flower", "blue-flower"];
 const flowerLike = (seed: Seed | null): boolean => seed !== null && flowers.includes(seed);
-const harvestLabels = { vegetable: `${ruby("収穫", "しゅうかく")} する`, flower: `${ruby("花", "はな")}を つむ` };
 const growthLabels = [ruby("種", "たね"), ruby("芽", "め"), `${ruby("葉", "は")}っぱ`, "つぼみ", "とれごろ"];
 
 /** The one-word label under a cell's sprite (ruby HTML); "" for an empty cell. */
@@ -59,24 +49,6 @@ export const cellName = (g: Garden, cell: number, day: number, rain = false): st
 export const cellLocked = (g: Garden, cell: number): boolean =>
   g.opening === "planting" && g.openingCell !== null && cell !== g.openingCell;
 
-const button = (action: Exclude<BoardAction, "harvest">, disabled = false): ActionButton => ({ action, label: labels[action], disabled });
-
-/** What the cell can do now, in the §4.4 order. Empty for a locked cell. */
-export function cellActions(g: Garden, cell: number, day: number): ActionButton[] {
-  if (cellLocked(g, cell)) return [];
-  const plot = plotAt(g, cell);
-  switch (plot?.stage) {
-    case undefined: return [button("dig")];
-    case "hole": return [button("sow"), button("fill")];
-    case "covered": return [button("water")];
-    case "growing":
-      if (plot.growth === 4) return [{ action: "harvest", label: harvestLabels[flowerLike(plot.seed) ? "flower" : "vegetable"], disabled: false }];
-      return plot.wateredOn === day && !(g.opening === "sprout" && cell === g.openingCell)
-        ? [{ action: "water", label: labels.watered, disabled: true }]
-        : [button("water")];
-  }
-}
-
 /** 「小松菜が とれたよ！ 種も 一つ とれた。」 or, for flowers, 「花を つんだよ！ …」 (design §4.4; provisional copy for the other seeds). */
 export function harvestLine(seed: Seed): string {
   const name = catalog[seed].name;
@@ -93,52 +65,6 @@ export function choosePacket(p: Progress, seed: OpeningPacket, day: number): boo
   p.garden = { ...p.garden, opening: "planting", openingSeed: seed, openingCell: null };
   grant(p, "story:first-packets", day);
   return true;
-}
-
-const isOpeningCell = (g: Garden, cell: number): boolean => g.openingCell === cell;
-
-/**
- * One board action on `cell`. `seed` is the picker's choice; the opening cell sows the opening packet instead.
- * Returns "none" (nothing changed) for anything not allowed, including any action on a locked cell.
- */
-export function act(p: Progress, cell: number, action: BoardAction, day: number, seed?: Seed): Outcome {
-  const g = p.garden;
-  if (cellLocked(g, cell)) return "none";
-  const planting = g.opening === "planting";
-  switch (action) {
-    case "dig": {
-      const dug = dig(g, cell, p.placements.garden[cell] !== undefined);
-      if (dug === g) return "none";
-      p.garden = planting && g.openingCell === null ? { ...dug, openingCell: cell } : dug;
-      return "dug";
-    }
-    case "fill": {
-      const filled = fill(g, cell);
-      if (filled === g) return "none";
-      p.garden = planting && isOpeningCell(g, cell) ? { ...filled, openingCell: null } : filled;
-      return "filled";
-    }
-    case "sow": {
-      const chosen = planting && isOpeningCell(g, cell) ? g.openingSeed : seed;
-      return chosen && sow(p, cell, chosen) ? "sown" : "none";
-    }
-    case "harvest":
-      return harvest(p, cell, day) === null ? "none" : "harvested";
-    case "water": {
-      if (g.opening === "sprout" && isOpeningCell(g, cell)) {
-        markAttempt(p, "sprout", "retried");
-        return "puddle";
-      }
-      const { garden, result } = water(g, cell, day);
-      if (result === "none") return result;
-      if (result === "planted" && planting && isOpeningCell(g, cell)) {
-        p.garden = { ...garden, opening: "planted", plantedOn: day };
-        return "plantedOpening";
-      }
-      p.garden = garden;
-      return result;
-    }
-  }
 }
 
 /** 「むぎに 苗を届ける」: the opening is delivered and the rain counts as watering the plant today. False unless sprouting. */
@@ -162,7 +88,6 @@ export function pickerSeeds(p: Progress): PickerSeed[] {
 
 /** Copy: design §A.4 (provisional) plus the step 22 additions (C15): the cell-name suffix and the success line. */
 export const moveCopy = {
-  start: ruby("植", "う") + "え" + ruby("替", "か") + "える",
   prompt: `どこに ${ruby("移", "うつ")}す？`,
   quit: "やめる",
   target: "、ここに 移せる",
@@ -178,12 +103,6 @@ export function moveState(p: Progress, cell: number): MoveState {
   if (plotAt(garden, cell)?.stage !== "growing" || cellLocked(garden, cell)) return "none";
   if (cell === garden.openingCell && garden.opening !== "delivered") return "locked";
   return moveTargets(p).length === 0 ? "full" : "ok";
-}
-
-/** 「植え替える」: null when the cell has nothing to move; disabled while locked or with no empty cell. */
-export function moveButton(p: Progress, cell: number): ActionButton | null {
-  const state = moveState(p, cell);
-  return state === "none" ? null : { action: "move", label: moveCopy.start, disabled: state !== "ok" };
 }
 
 /** The full-board line (design §4.4), shown when a plant is selected and no cell is free. */
@@ -232,16 +151,15 @@ export const decorationName = (p: Progress, cell: number): string =>
 export const canDecorate = (p: Progress): boolean => shopOpen(p.garden) && unplacedDecorations(p).length > 0;
 
 /**
- * Every button of a cell: its plot actions (or, with a decoration, 動かす and しまう) and, on an empty cell, 飾る when an
- * owned decoration is unplaced. The trowel's button is added by the view.
+ * A selected cell's buttons (natural-play step 04): 動かす and しまう on a decoration, 飾る on an empty cell when an owned
+ * decoration is unplaced, else none. Plots are worked with the tools.
  */
-export function cellButtons(p: Progress, cell: number, day: number): ActionButton[] {
+export function cellButtons(p: Progress, cell: number): ActionButton[] {
   if (cellLocked(p.garden, cell)) return [];
   if (cellDecoration(p, cell) !== undefined) {
     return [{ action: "shift", label: decorationCopy.move, disabled: false }, { action: "stow", label: decorationCopy.putAway, disabled: false }];
   }
-  const buttons = cellActions(p.garden, cell, day);
-  return !plotAt(p.garden, cell) && canDecorate(p) ? [...buttons, { action: "decorate", label: decorationCopy.place, disabled: false }] : buttons;
+  return !plotAt(p.garden, cell) && canDecorate(p) ? [{ action: "decorate", label: decorationCopy.place, disabled: false }] : [];
 }
 
 /** Where a decoration can go: the free garden cells (no plant, no decoration) and the free house-front spots. */
@@ -286,7 +204,7 @@ export const toolCopy = {
   sown: `${seedWord}を まいたよ。`,
   watered: `${waterWord}を やったよ。`,
   wateredAll: `${ruby("今日", "きょう")}の ${waterWord}やりは ${ruby("終", "お")}わり。${tomorrow}が ${ruby("楽", "たの")}しみ！`,
-  alreadyWatered: labels.watered,
+  alreadyWatered: `${ruby("今日", "きょう")}は もう ${waterWord}を あげたよ`,
   needHole: `まず こてで ${holeWord}を ${digWord}ろう。`,
   needSeed: `${ruby("先", "さき")}に ${seedWord}を まこう。`,
   planted: `もう ${ruby("植", "う")}えて あるよ。`,

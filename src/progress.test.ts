@@ -8,7 +8,7 @@ import type { Guide, Progress } from "./progress";
 import progressSource from "./progress.ts?raw";
 import { openingGarden } from "./test-support/fixtures/gardens";
 import { normalizePlots } from "./garden";
-import { act } from "./plot-board";
+import { useTool } from "./plot-board";
 import { attempt, commit, openVisit } from "./play";
 import { buy, earn, grant, pickGrab, takeBait, useToy } from "./rewards";
 import { emptyFishing } from "./river";
@@ -739,8 +739,8 @@ describe("isBehind between two tabs of one current save", () => {
       expect(commit(p, fixtureDay, emptySession())).not.toBeNull();
     }],
     ["a seed sown", currentSaves.rich, (p) => {
-      expect(act(p, 1, "dig", fixtureDay)).toBe("dug");
-      expect(act(p, 1, "sow", fixtureDay, "flower")).toBe("sown");
+      expect(useTool(p, { tool: "trowel" }, 1, fixtureDay, null)).toBe("dug");
+      expect(useTool(p, { tool: "seed", seed: "flower" }, 1, fixtureDay, 1)).toBe("sown");
     }],
     ["a badge and chapter 9", currentSaves.activeTrial, (p) => playRun(p, fixtureDay)],
     ["a finished, failed run", () => currentSaves.garden("planted"), (p) => {
@@ -770,10 +770,10 @@ describe("isBehind between two tabs of one current save", () => {
     let day = 192;
     while (ahead.garden.plots[0].growth < 4) {
       growOnVisit(ahead, day);
-      act(ahead, 8, "water", day);
+      if (ahead.garden.plots[0].growth < 4) useTool(ahead, { tool: "can" }, 8, day, null); // じょうろ on a ripe plant would pick it
       day++;
     }
-    expect(act(ahead, 8, "harvest", day)).toBe("harvested");
+    expect(useTool(ahead, null, 8, day, null)).toBe("harvested");
     expect(isBehind(stale, ahead)).toBe(true);
     expect(isBehind(ahead, stale)).toBe(false);
   });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dig, gardenRain, growGarden, growPlots, openingPlot, plotAt, sow, water } from "./garden";
 import type { Garden, Growth, Plot } from "./garden";
-import { act, cellActions, cellButtons, decorationCopy, decorationName, decorationTargets, frontName, canDecorate, cellDecoration, growthLine, harvestLine, cellLocked, cellName, cellStatus, choosePacket, deliver, fullBoardLine, moveButton, moveCopy, moveName, moveState, needsWater, pickerSeeds, stageLabel, hintLine, suggestion, toolCopy, toolSuffix, toolTargets, useTool } from "./plot-board";
+import { cellButtons, decorationCopy, decorationName, decorationTargets, frontName, canDecorate, cellDecoration, growthLine, harvestLine, cellLocked, cellName, cellStatus, choosePacket, deliver, fullBoardLine, moveCopy, moveName, moveState, needsWater, pickerSeeds, stageLabel, hintLine, suggestion, toolCopy, toolSuffix, toolTargets, useTool } from "./plot-board";
 import type { Held, Hint, ToolOutcome } from "./plot-board";
 import { seedIds } from "./catalog";
 import type { SeedId } from "./catalog";
@@ -19,8 +19,8 @@ const growing = (cell: number, growth: Growth, wateredOn: number | null, seed: P
 const board = (...plots: Plot[]): Garden => ({
   opening: "delivered", openingSeed: "flower", openingCell: 11, plantedOn: null, plots, sown: plots.length, harvested: 0,
 });
-const summary = (g: Garden, cell: number, day = D): string[] =>
-  cellActions(g, cell, day).map(({ action, label, disabled }) => `${action}${disabled ? "(off)" : ""}:${plain(label)}`);
+const trowel = { tool: "trowel" } as const;
+const can = { tool: "can" } as const;
 
 /** A fresh save that has met Mugi. */
 function met(): Progress {
@@ -29,33 +29,8 @@ function met(): Progress {
   return p;
 }
 
-describe("cell actions (design §4.4 table)", () => {
-  const sown = (g: Garden, cell: number): Garden => {
-    const p = met();
-    p.garden = dig(g, cell, false);
-    addSeeds(p, "flower", 1);
-    expect(sow(p, cell, "flower")).toBe(true);
-    return p.garden;
-  };
-
-  it("offers only what each cell can do", () => {
-    const g = board(growing(0, 2, D - 1), growing(1, 1, D));
-    const withHole = dig(g, 4, false);
-    const withSoil = sown(g, 6);
-    expect(summary(g, 3)).toEqual(["dig:穴を 掘る"]);
-    expect(summary(withHole, 4)).toEqual(["sow:種を まく", "fill:埋める"]);
-    expect(summary(withSoil, 6)).toEqual(["water:水を やる"]);
-    expect(summary(g, 0)).toEqual(["water:水を やる"]);
-    expect(summary(g, 1)).toEqual(["water(off):今日は もう 水を あげたよ"]);
-  });
-
-  it("offers only the harvest on a ripe plot, named for the plant (step 18)", () => {
-    expect(summary(board(growing(2, 4, D - 1)), 2)).toEqual(["harvest:収穫 する"]);
-    expect(summary(board(growing(2, 4, D, "daikon")), 2)).toEqual(["harvest:収穫 する"]);
-    for (const seed of ["flower", "red-flower", "blue-flower"] as const) {
-      expect(summary(board(growing(2, 4, D - 1, seed)), 2)).toEqual(["harvest:花を つむ"]);
-    }
-    expect(cellActions(board(growing(2, 4, D - 1)), 2, D)[0].label).toContain("<rt aria-hidden=\"true\">しゅうかく</rt>");
+describe("cell states (design §4.4 table)", () => {
+  it("labels a ripe plot とれごろ (step 18)", () => {
     expect(plain(stageLabel(growing(2, 4, D - 1)))).toBe("とれごろ");
   });
 
@@ -69,7 +44,6 @@ describe("cell actions (design §4.4 table)", () => {
     const g = board(growing(2, 3, D - 1), growing(3, 3, D));
     expect(needsWater(g, plotAt(g, 2), D)).toBe(true);
     expect(needsWater(g, plotAt(g, 3), D)).toBe(false);
-    expect(summary(g, 3)).toEqual(["water(off):今日は もう 水を あげたよ"]);
   });
 
   it("labels every stage with ruby", () => {
@@ -101,12 +75,12 @@ describe("cell names", () => {
   });
 
   // Review round 1, N2, and the coordinator's rain decision: rain waters every growing plot, so nothing asks for water.
-  // 水を やる stays offered and is harmless: growth is still at most one stage a day (see the next describe).
-  it("does not ask for water on a rain day, but still offers 水を やる", () => {
+  // じょうろ still waters it and is harmless: growth is still at most one stage a day (see the rain describe).
+  it("does not ask for water on a rain day, but じょうろ still waters", () => {
     const g = board(growing(2, 2, D - 1));
     expect(cellName(g, 2, D, true)).toBe("3番：小松菜、葉っぱ");
     expect(cellStatus(g, 2, D, true)).not.toContain("ほしい");
-    expect(summary(g, 2)).toEqual(["water:水を やる"]);
+    expect(water(g, 2, D).result).toBe("watered");
   });
 });
 
@@ -133,7 +107,8 @@ describe("covered plots ask for water", () => {
   it("except the opening cell while the opening is planted", () => {
     const p = met();
     choosePacket(p, "flower", D);
-    for (const action of ["dig", "sow"] as const) act(p, 9, action, D);
+    useTool(p, trowel, 9, D, null);
+    useTool(p, { tool: "seed", seed: "flower" }, 9, D, 9);
     expect(needsWater(p.garden, plotAt(p.garden, 9), D)).toBe(false);
     expect(cellName(p.garden, 9, D)).toBe("10番：花、土");
   });
@@ -168,33 +143,33 @@ describe("the opening on the board (design §4.4 steps 2–8)", () => {
   it("lets any cell be dug first; the first dig becomes the opening cell and locks the others", () => {
     const p = chosen();
     expect(Array.from({ length: 12 }, (_, cell) => cellLocked(p.garden, cell)).some(Boolean)).toBe(false);
-    expect(act(p, 2, "dig", D)).toBe("dug");
+    expect(useTool(p, trowel, 2, D, null)).toBe("dug");
     expect(p.garden.openingCell).toBe(2);
     expect(cellLocked(p.garden, 2)).toBe(false);
     expect(cellLocked(p.garden, 9)).toBe(true);
-    expect(cellActions(p.garden, 9, D)).toEqual([]);
+    expect(toolTargets(p, trowel, D)).toEqual([2]);
     const before = structuredClone(p);
-    expect(act(p, 9, "dig", D)).toBe("none");
+    expect(useTool(p, trowel, 9, D, null)).toEqual({ hint: "locked" });
     expect(p).toEqual(before);
   });
 
   it("filling the opening hole frees the opening cell", () => {
     const p = chosen();
-    act(p, 2, "dig", D);
-    expect(act(p, 2, "fill", D)).toBe("filled");
+    useTool(p, trowel, 2, D, null);
+    expect(useTool(p, trowel, 2, D, null)).toBe("filled");
     expect(p.garden).toMatchObject({ openingCell: null, plots: [] });
-    expect(act(p, 10, "dig", D)).toBe("dug");
+    expect(useTool(p, trowel, 10, D, null)).toBe("dug");
     expect(p.garden.openingCell).toBe(10);
   });
 
   it("sows the chosen packet (covered at once), then the first watering plants it (AC7)", () => {
     const p = chosen();
-    act(p, 2, "dig", D);
-    expect(act(p, 2, "sow", D)).toBe("sown");
+    useTool(p, trowel, 2, D, null);
+    expect(useTool(p, { tool: "seed", seed: "flower" }, 2, D, 2)).toBe("sown");
     expect(plotAt(p.garden, 2)).toMatchObject({ stage: "covered", seed: "flower" });
     expect([seedCount(p, "flower"), seedCount(p, "komatsuna"), p.garden.sown]).toEqual([0, 1, 1]);
 
-    expect(act(p, 2, "water", D)).toBe("plantedOpening");
+    expect(useTool(p, can, 2, D, null)).toBe("plantedOpening");
     expect(p.attempts.plant).toBeUndefined(); // no float, so no retry mark
     expect(p.garden).toMatchObject({ opening: "planted", plantedOn: D, openingCell: 2 });
     finishScene(p, "plant", D); // main.ts complete("plant")
@@ -202,32 +177,34 @@ describe("the opening on the board (design §4.4 steps 2–8)", () => {
     expect(isStreetOpen(p.garden)).toBe(true);
 
     // The rest of the board unlocks; the second packet goes in the same day.
-    expect(act(p, 9, "dig", D)).toBe("dug");
-    expect(act(p, 9, "sow", D, "komatsuna")).toBe("sown");
-    expect(act(p, 9, "water", D)).toBe("planted");
+    expect(useTool(p, trowel, 9, D, null)).toBe("dug");
+    expect(useTool(p, { tool: "seed", seed: "komatsuna" }, 9, D, 9)).toBe("sown");
+    expect(useTool(p, can, 9, D, null)).toBe("planted");
     expect(p.garden.sown).toBe(2);
     expect(p.garden.openingCell).toBe(2);
   });
 
   it("does nothing when the opening packet is gone (no seed is taken, no state changes)", () => {
     const p = chosen();
-    act(p, 2, "dig", D);
+    useTool(p, trowel, 2, D, null);
     p.inventory.seeds.flower = 0;
     const before = structuredClone(p);
-    expect(act(p, 2, "sow", D)).toBe("none");
+    expect(useTool(p, { tool: "seed", seed: "flower" }, 2, D, 2)).toEqual({ hint: "needSeed" });
     expect(p).toEqual(before);
   });
 
   it("next day: sprout; the opening cell's water is the puddle retry; delivering waters it and keeps the plot", () => {
     const p = chosen();
-    for (const action of ["dig", "sow", "water"] as const) act(p, 8, action, D);
+    useTool(p, trowel, 8, D, null);
+    useTool(p, { tool: "seed", seed: "flower" }, 8, D, 8);
+    useTool(p, can, 8, D, null);
     finishScene(p, "plant", D);
     expect(promoteGarden(p, D + 1)).toBe(true);
     expect(p.garden.opening).toBe("sprout");
     expect(openingPlot(p.garden)).toMatchObject({ growth: 1, wateredOn: D });
 
     const plot = structuredClone(openingPlot(p.garden));
-    expect(act(p, 8, "water", D + 1)).toBe("puddle");
+    expect(useTool(p, can, 8, D + 1, null)).toBe("puddle");
     expect(openingPlot(p.garden)).toEqual(plot);
     expect(p.attempts.sprout).toEqual({ hinted: false, retried: true });
 
@@ -244,13 +221,13 @@ describe("watering outside the opening", () => {
     p.garden = board(growing(0, 1, D - 1));
     p.garden = dig(p.garden, 4, false);
     addSeeds(p, "komatsuna", 1);
-    expect(act(p, 4, "sow", D, "komatsuna")).toBe("sown");
+    expect(useTool(p, { tool: "seed", seed: "komatsuna" }, 4, D, null)).toBe("sown");
     expect(plotAt(p.garden, 4)?.stage).toBe("covered");
-    expect(act(p, 4, "water", D)).toBe("planted");
+    expect(useTool(p, can, 4, D, null)).toBe("planted");
     expect(p.attempts).toEqual({});
-    expect(act(p, 0, "water", D)).toBe("watered");
+    expect(useTool(p, can, 0, D, null)).toBe("watered");
     const before = structuredClone(p);
-    expect(act(p, 0, "water", D)).toBe("none");
+    expect(useTool(p, can, 0, D, null)).toEqual({ hint: "alreadyWatered" });
     expect(p).toEqual(before);
     expect(water(p.garden, 0, D).result).toBe("none");
   });
@@ -259,7 +236,7 @@ describe("watering outside the opening", () => {
     const p = met();
     p.garden = board();
     p.placements.garden[3] = "scarecrow";
-    expect(act(p, 3, "dig", D)).toBe("none");
+    expect(useTool(p, trowel, 3, D, null)).toEqual({ hint: "decorated" });
     expect(p.garden.plots).toEqual([]);
   });
 });
@@ -283,8 +260,8 @@ describe("a saved opening on the board", () => {
     const p = currentSaves.garden("planting");
     expect(p.garden).toMatchObject({ opening: "planting", openingCell: 8 });
     expect(cellLocked(p.garden, 9)).toBe(true);
-    expect(cellActions(p.garden, 8, D).map((b) => b.action)).toEqual(["water"]);
-    expect(act(p, 8, "water", D)).toBe("plantedOpening");
+    expect(toolTargets(p, can, D)).toEqual([8]);
+    expect(useTool(p, can, 8, D, null)).toBe("plantedOpening");
     expect(p.garden).toMatchObject({ opening: "planted", plantedOn: D });
   });
 
@@ -307,7 +284,7 @@ describe("rain on the garden (the scene's rain, design §5.6 rainy-scene rule)",
     p.garden = { ...p.garden, plots: [{ ...p.garden.plots[0], grewOn: D - 1 }] };
     p.evidence.parkClosed = { variant: "park-closed-01", day: D, hinted: false, retried: false };
     const rainOnly = growGarden(p, D + 1).garden;
-    expect(act(p, 2, "water", D)).toBe("watered");
+    expect(useTool(p, can, 2, D, null)).toBe("watered");
     const watered = plotAt(growGarden(p, D + 1).garden, 2)!;
     expect([watered.growth, watered.grewOn]).toEqual([plotAt(rainOnly, 2)!.growth, plotAt(rainOnly, 2)!.grewOn]);
     expect(plotAt(rainOnly, 2)!.growth).toBe(2);
@@ -338,12 +315,12 @@ describe("harvest (step 18)", () => {
 
   it("empties the cell (no hole), counts the harvest and adds one seed of the same kind", () => {
     const p = ripe("komatsuna");
-    expect(act(p, 2, "harvest", D)).toBe("harvested");
+    expect(useTool(p, null, 2, D, null)).toBe("harvested");
     expect(plotAt(p.garden, 2)).toBeUndefined();
     expect(p.garden.harvested).toBe(1);
     expect(seedCount(p, "komatsuna")).toBe(1);
-    expect(summary(p.garden, 2)).toEqual(["dig:穴を 掘る"]);
-    expect(act(p, 2, "harvest", D)).toBe("none"); // nothing left to pick
+    expect(toolTargets(p, trowel, D)).toContain(2);
+    expect(useTool(p, null, 2, D, null)).toEqual({ hint: "noTool" }); // nothing left to pick
     expect(seedCount(p, "komatsuna")).toBe(1);
   });
 
@@ -354,7 +331,7 @@ describe("harvest (step 18)", () => {
     sprout.garden = { ...board(growing(8, 4, D - 1, "flower")), opening: "sprout", openingCell: 8 };
     for (const p of [young, sprout, met()]) {
       const before = structuredClone(p);
-      expect(act(p, p === sprout ? 8 : 2, "harvest", D)).toBe("none");
+      expect(typeof useTool(p, null, p === sprout ? 8 : 2, D, null)).toBe("object");
       expect(p).toEqual(before);
     }
   });
@@ -387,7 +364,7 @@ describe("growth line (PD11)", () => {
   });
 });
 
-describe("the trowel's 「植え替える」 button and move mode (step 22)", () => {
+describe("lifting a plant with こて: move mode (step 22, natural-play §4.6)", () => {
   const withTrowel = (g: Garden, tools: Progress["inventory"]["tools"] = ["trowel"]): Progress => {
     const p = met();
     p.inventory.tools = [...tools];
@@ -396,31 +373,28 @@ describe("the trowel's 「植え替える」 button and move mode (step 22)", ()
   };
   const full = (): Garden => board(...Array.from({ length: 12 }, (_, cell) => growing(cell, 1, D - 1)));
 
-  it("shows without the trowel too (D3), on growing (watered or not) and ripe plots", () => {
+  it("can move growing plants (watered or not) and ripe ones, without owning the trowel (D3)", () => {
     const g = board(growing(0, 2, D - 1), growing(1, 1, D), growing(2, 4, D - 1), growing(3, 1, D - 1));
     const p = withTrowel(g);
-    for (const cell of [0, 1, 2, 3]) expect(moveButton(p, cell)).toEqual({ action: "move", label: moveCopy.start, disabled: false });
-    expect(plain(moveCopy.start)).toBe("植え替える");
-    for (const cell of [0, 2]) expect(moveButton(withTrowel(g, []), cell)).toEqual({ action: "move", label: moveCopy.start, disabled: false });
-    expect(moveButton(withTrowel(g, ["sprinkler"]), 0)?.disabled).toBe(false);
-    expect(moveButton(p, 7)).toBeNull();
+    for (const cell of [0, 1, 2, 3]) expect(moveState(p, cell)).toBe("ok");
+    for (const cell of [0, 2]) expect(moveState(withTrowel(g, []), cell)).toBe("ok");
+    expect(moveState(withTrowel(g, ["sprinkler"]), 0)).toBe("ok");
+    expect(moveState(p, 7)).toBe("none");
   });
 
-  it("is absent on a hole and a covered plot", () => {
+  it("has nothing to move on a hole and a covered plot", () => {
     const hole = { ...growing(4, 0, null), stage: "hole", seed: null, plantedOn: null, grewOn: null } as Plot;
     const p = withTrowel(board(hole, { ...hole, cell: 6, stage: "covered", seed: "flower" }), []);
-    for (const cell of [4, 6]) expect(moveButton(p, cell)).toBeNull();
+    for (const cell of [4, 6]) expect(moveState(p, cell)).toBe("none");
   });
 
-  it("is disabled on the opening plot until delivered, and when no cell is empty", () => {
+  it("is locked on the opening plot until delivered, and full when no cell is empty", () => {
     for (const opening of ["planted", "sprout"] as const) {
       const g = { ...board(growing(11, 1, D - 1)), opening };
       expect(moveState(withTrowel(g), 11)).toBe("locked");
-      expect(moveButton(withTrowel(g), 11)?.disabled).toBe(true);
     }
     expect(moveState(withTrowel(board(growing(11, 1, D - 1))), 11)).toBe("ok");
     expect(moveState(withTrowel(full()), 0)).toBe("full");
-    expect(moveButton(withTrowel(full()), 0)?.disabled).toBe(true);
   });
 
   it("counts a decorated cell as not empty", () => {
@@ -445,7 +419,7 @@ describe("the trowel's 「植え替える」 button and move mode (step 22)", ()
 describe("tool copy (step 22): every kanji has furigana", () => {
   const bare = (html: string): string => html.replace(/<ruby>.*?<\/ruby>/g, "").replace(/<[^>]+>/g, "");
   it("wraps each kanji in ruby", () => {
-    for (const html of [moveCopy.start, moveCopy.prompt, moveCopy.quit, moveCopy.full, moveCopy.moved(4)]) {
+    for (const html of [moveCopy.prompt, moveCopy.quit, moveCopy.full, moveCopy.moved(4)]) {
       expect(bare(html)).not.toMatch(/[一-鿿]/);
     }
     expect(plain(moveCopy.prompt)).toBe("どこに 移す？");
@@ -461,16 +435,17 @@ describe("decorations on the board (step 23)", () => {
     p.inventory.decorations = ["scarecrow", "lantern"];
     return p;
   }
-  const names = (p: Progress, cell: number): string[] => cellButtons(p, cell, D).map(({ action, label, disabled }) => `${action}${disabled ? "(off)" : ""}:${plain(label)}`);
+  const names = (p: Progress, cell: number): string[] => cellButtons(p, cell).map(({ action, label, disabled }) => `${action}${disabled ? "(off)" : ""}:${plain(label)}`);
 
-  it("an empty cell offers 穴を 掘る and, with an unplaced decoration, 飾る", () => {
+  it("an empty cell offers 飾る while a decoration is unplaced, and no plot buttons (natural-play C4)", () => {
     const p = home();
-    expect(names(p, 3)).toEqual(["dig:穴を 掘る", "decorate:飾る"]);
+    expect(names(p, 3)).toEqual(["decorate:飾る"]);
     place(p, "scarecrow", { cell: 4 });
-    expect(names(p, 3)).toEqual(["dig:穴を 掘る", "decorate:飾る"]);
+    expect(names(p, 3)).toEqual(["decorate:飾る"]);
     place(p, "lantern", { front: "door" });
     expect(canDecorate(p)).toBe(false);
-    expect(names(p, 3)).toEqual(["dig:穴を 掘る"]);
+    expect(names(p, 3)).toEqual([]);
+    expect(names(p, 1)).toEqual([]);
   });
 
   it("offers no 飾る before the shop opens (opening not yet sprouted) or on a plot", () => {
@@ -481,12 +456,12 @@ describe("decorations on the board (step 23)", () => {
     expect(names(p, 1)).not.toContain("decorate:飾る");
   });
 
-  it("a decoration cell offers 動かす and しまう, never 穴を 掘る (AC10)", () => {
+  it("a decoration cell offers 動かす and しまう; こて does not dig there (AC10)", () => {
     const p = home();
     place(p, "scarecrow", { cell: 3 });
     expect(names(p, 3)).toEqual(["shift:動かす", "stow:しまう"]);
     expect(cellDecoration(p, 3)).toBe("scarecrow");
-    expect(act(p, 3, "dig", D)).toBe("none");
+    expect(useTool(p, trowel, 3, D, null)).toEqual({ hint: "decorated" });
     expect(plotAt(p.garden, 3)).toBeUndefined();
   });
 
@@ -494,9 +469,9 @@ describe("decorations on the board (step 23)", () => {
     const p = home();
     place(p, "scarecrow", { cell: 3 });
     place(p, "scarecrow", { cell: 5 });
-    expect(act(p, 3, "dig", D)).toBe("dug");
+    expect(useTool(p, trowel, 3, D, null)).toBe("dug");
     expect(plotAt(p.garden, 3)?.stage).toBe("hole");
-    expect(act(p, 5, "dig", D)).toBe("none");
+    expect(useTool(p, trowel, 5, D, null)).toEqual({ hint: "decorated" });
   });
 
   it("names a decoration cell 「{n}番：{名前}」", () => {

@@ -69,16 +69,16 @@ describe("garden actions after another tab's save was adopted (step 23 review N1
 
   it("dig: no 「穴」 success state and focus handed to the page", () => {
     const t = setup(true);
+    t.press({ tool: "trowel" });
     t.press({ cell: "5" });
-    t.press({ board: "dig" });
     expect(t.focusPage).toHaveBeenCalledTimes(1);
     expect(t.current().garden.plots.some((p) => p.cell === 5)).toBe(false);
   });
 
   it("trowel put-down: no 「移したよ」 line, no stale selection, focus handed to the page", () => {
     const t = setup(true);
+    t.press({ tool: "trowel" });
     t.press({ cell: "1" });
-    t.press({ board: "move" });
     t.press({ cell: "7" });
     expect(t.focusPage).toHaveBeenCalledTimes(1);
     expect(t.status()).not.toContain("移したよ");
@@ -87,8 +87,8 @@ describe("garden actions after another tab's save was adopted (step 23 review N1
 
   it("trowel put-down without adoption still says 移したよ", () => {
     const t = setup(false);
+    t.press({ tool: "trowel" });
     t.press({ cell: "1" });
-    t.press({ board: "move" });
     t.press({ cell: "7" });
     expect(t.focusPage).not.toHaveBeenCalled();
     expect(t.status()).toBe("8番に 移したよ。");
