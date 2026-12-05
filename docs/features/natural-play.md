@@ -1,0 +1,26 @@
+# Natural play: hatake tools, 習字 intro, 手帳 attention
+
+## State
+
+- **Status.** Phase 2 Design, from 2026-12-05. Size: medium (no architecture). Branch `natural-play` in worktree `.claude/worktrees/natural-play`, based on `b58590a` (river-fishing PR #1 head; rebase onto main once PR #1 merges).
+- **Request (user, `docs/feedback.md`, 2026-12-05, verbatim excerpts):**
+  - "In the hatake, rather than clicking buttons I'd like to: click a trowel then dig a hole; click a seed packet and put seeds in the hole; watering the seeds; (don't worry about covering seeds with dirt). The point is to do more video-game like actions rather than clicking buttons."
+  - "In the shuuji kyoushitsu, the progression and point should be more obvious. Maybe a quick cutscene on entering for the first time, and the first time you get a level up on a kanji, some type of explanation."
+  - "The main idea is for the game to be natural to play and self explanatory, so a player seeing the game for the first time will intuitively know what to do, and what to do next, but without too many buttons to click."
+  - "One example of guidance is to make the techou flash and maybe wiggle once to call attention to itself. Maybe some sort of explanation on first opening."
+  - "the android and iphone dev emulators Android Studio and X-Code are installed; they can be used for testing." (`npm run android` / `npm run ios`)
+- **Program order (user, 2026-12-05):** A natural-play (this) → B kentei drills (`kentei-drills`) → C seasons and park events, with the paint shop becoming the general store (`seasons-and-events`). Seasons follow the real calendar.
+- **Design.** `docs/designs/natural-play.md`.
+- **Next action.** Designer (opus) writing `docs/designs/natural-play.md`. Then the user's design approval gate.
+- **Coming up for the user:** design approval; push/PR go-ahead at the end.
+- **Status thread.** `C0CMCLX2G8G`, ts `"1796431970.590729"`, https://recursiveai.slack.com/archives/C0CMCLX2G8G/p1796431970590729
+- **Watches.** `natural-play-design-designer-1` (deadline +90 min); `pr1-crisp-review` (PR #1 head now `b58590a`, the user merged origin/main into it).
+- **Notes.** Never use port 4173. No attribution trailers. Leave the user's uncommitted `docs/feedback.md` alone in the main checkout.
+
+## Decision log
+
+| Decision | By | Alternatives | Reason |
+|---|---|---|---|
+| Order A→B→C | user 2026-12-05 | B first; A,C,B; one feature | First impressions touch every new player and are smallest |
+| Paint shop → general store (in C) | user 2026-12-05 | minigame; both; drop | Gives it content at every level, room for seasonal stock |
+| Seasons follow real calendar (in C) | user 2026-12-05 | in-game days | Reason to come back; real-date events |
