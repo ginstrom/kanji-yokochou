@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountNotebookAttention, mountNotebookIntro, notebookQuiet } from "./notebook-attention";
 import type { QuietView } from "./notebook-attention";
-import { attentionKeys, hasNewQuest, questCopy, unseenKeys } from "./quests";
+import { attentionKeys, questCopy, unseenKeys } from "./quests";
 import { isBehind, readSave, writeProgress } from "./progress";
 import type { Progress } from "./progress";
 import { currentSaves, fixtureDay } from "./test-support/fixtures/saves";
@@ -65,10 +65,9 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe("the 手帳 dot (D6)", () => {
-  it("follows unseen keys, not hasNewQuest", () => {
+  it("follows unseen keys", () => {
     const p = open();
     p.guide = { notebookSeen: attentionKeys(p, D) };
-    expect(hasNewQuest(p, D)).toBe(true);
     const t = setup(p);
     t.attention.refresh();
     for (const o of t.openers) {

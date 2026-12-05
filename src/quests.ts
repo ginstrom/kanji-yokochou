@@ -283,11 +283,6 @@ export function quests(p: Progress, day: number): QuestEntry[] {
   });
 }
 
-/** The 手帳 dot: only `new` entries count, never `tomorrow`. */
-export function hasNewQuest(p: Progress, day: number): boolean {
-  return quests(p, day).some((e) => e.state === "new");
-}
-
 /** The attention key of one `new` entry (design §4.9): it changes only when the entry is news again. */
 function attentionKey(p: Progress, day: number, id: QuestId): string {
   switch (id) {
