@@ -239,6 +239,8 @@ export function createOkeiko(deps: MinigameDeps,
       const kanji = kanjiOf(visit);
       const entry = deps.current().ranks[game][kanji];
       const before = { ...rankOf(deps.current().ranks, game, kanji) };
+      // Natural play R11: the clear that takes the whole game from no cleared tier to one.
+      const firstOfGame = Object.values(deps.current().ranks.shuji).every((r) => r === undefined || r.cleared === 0);
       // A write card is the じぶんで mode: never traced (PD3); correct at the trial's accept score.
       const result = isWrite(visit)
         ? session().attempt({ score: scored, correct: scored !== null && scored >= writeAcceptScore, mode: "recall", peeked: visit.peeked })
@@ -250,7 +252,7 @@ export function createOkeiko(deps: MinigameDeps,
       }
       const first = isFirstAttempt(entry, scored, welcomed.has(kanji));
       change = barChange(before, rankOf(deps.current().ranks, game, kanji), result, okeiko.capHint(), game, first);
-      celebrate = celebration(result, visit, { kanji: !hidden(visit) });
+      celebrate = celebration(result, visit, { kanji: !hidden(visit) }, firstOfGame);
       // One cue per check: a clear, else the first-attempt welcome, else a praised personal best.
       if (celebrate) {
         deps.cue?.("clear");

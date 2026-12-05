@@ -110,3 +110,10 @@ Browser check: script `/Users/ryan/personal/kanji-yokochou/.git/orchestrator/nat
 
 ## 7. Execution record
 
+Engineer record (step 08).
+- Red: runlog 2315 (11 failures: new tests, `firstClear`/`teacher` absent). Green after implementing C8 as written.
+- `celebration(..., firstClear = false)`, `celebrationCopy.teacher`, `teacherNote(rank)` (exported pure helper), `PanelContent.teacher`, `.clear-teacher` slot in `mountCelebration`; `check()` computes `firstOfGame` from `ranks.shuji` before the attempt. No new persist or save key.
+- Existing tests updated deliberately: two `celebration` `toEqual`s gain `firstClear: false`; `panelContent(null)` gains `teacher: ""`.
+- Deviation: adding `src/minigames/shuji.ts` to `copyFiles` surfaced three existing runs (`じゅうよっか`, `にじゅうよっか`, `の おけいこは おしまい`); allow-listed with reasons rather than changing existing copy. Step 07 had not added either file to `copyFiles`.
+- Browser: `.git/orchestrator/natural-step08-qa.mjs` (saves via `reports/natural-play/step08-entry.ts`), Pixel 7 Chromium and iPhone 13 WebKit, 390x844 and 320x568, furigana on/off, reduced motion on/off: 176/176 passed, 0 redraws; evidence `reports/natural-play/step08-results.json` and `step08-*-A.png` / `-B.png`.
+

@@ -1,7 +1,9 @@
 import "./clear-celebration.css";
+import teacher from "./assets/sprites/brush_teacher.png";
 import { kanjiReading } from "./curriculum";
 import type { Kanji10 } from "./curriculum";
 import type { AttemptResult } from "./play";
+import { practiceRanks } from "./ranks";
 import type { PracticeRank } from "./ranks";
 import { ruby } from "./scenes";
 import type { Visit } from "./visit";
@@ -18,6 +20,8 @@ export interface ClearCelebration {
   showKanji: boolean;
   wall: "wall" | "back";
   next: "next" | "return";
+  /** True on the clear that takes the save from no cleared tier to one (natural play R11). */
+  firstClear: boolean;
 }
 
 /** Copy (design §A.1, step 07b CN5), provisional. The wall and return labels are the desk's existing ones. */
@@ -28,6 +32,15 @@ export const celebrationCopy = {
   keep: `もう ${ruby("少", "すこ")}し ${ruby("練習", "れんしゅう")}`,
   next: `${ruby("次", "つぎ")}へ`,
   nextReturn: `おけいこに ${ruby("戻", "もど")}る ›`,
+  /** First rank-up note (natural play Appendix A.2 R1-R4); the ladder label is bare for `aria-label`. */
+  teacher: {
+    lines: [
+      `${ruby("先生", "せんせい")}「はじめての ランクアップ！」`,
+      `${ruby("同", "おな")}じ ${ruby("字", "じ")}を また ${ruby("書", "か")}くと、${ruby("次", "つぎ")}の ランクに ${ruby("進", "すす")}めるよ。`,
+      `${ruby("字", "じ")}の ${ruby("壁", "かべ")}で、${ruby("全部", "ぜんぶ")}の ${ruby("字", "じ")}の ランクが ${ruby("見", "み")}られるよ。`,
+    ],
+    ladderLabel: (rank: PracticeRank) => `ランク D、C、B、A、S。今は ${rank}`,
+  },
 } as const;
 
 /** The heading html: 「{字} {R} クリア！」 (the kanji only when the desk already shows it). */
@@ -41,24 +54,37 @@ export function celebrationLabel(c: ClearCelebration): string {
 }
 
 /** The panel for a check, or null when it cleared nothing (a capped, unscorable or no-clear check). */
-export function celebration(result: AttemptResult, visit: Visit, shown: { kanji: boolean }): ClearCelebration | null {
+export function celebration(result: AttemptResult, visit: Visit, shown: { kanji: boolean }, firstClear = false): ClearCelebration | null {
   if (result.cleared === null) return null;
   const focus = visit.source === "focus";
   return {
     kanji: visit.card.split(":")[0] as Kanji10, rank: result.cleared, showKanji: shown.kanji,
     wall: focus ? "back" : "wall", next: focus ? "return" : "next",
+    firstClear,
   };
 }
 
-export interface PanelContent { label: string; heading: string; badge: string; rank: string; wall: string; next: string }
+export interface PanelContent { label: string; heading: string; badge: string; rank: string; wall: string; next: string;
+  /** The first rank-up note, or "" unless `c.firstClear`. */
+  teacher: string }
+
+/** 先生's note and the D-S ladder with `rank` lit: the first-clear block of the panel. */
+export function teacherNote(rank: PracticeRank): string {
+  const medals = practiceRanks
+    .map((r) => `<span class="rank-medal" data-rank="${r}"${r === rank ? " data-lit" : ""}>${r}</span>`).join("");
+  return `<img class="clear-teacher-art" src="${teacher}" width="32" height="32" alt="">` +
+    `<div class="clear-teacher-text">${celebrationCopy.teacher.lines.map((l) => `<p>${l}</p>`).join("")}` +
+    `<div class="clear-ladder" role="img" aria-label="${celebrationCopy.teacher.ladderLabel(rank)}">${medals}</div></div>`;
+}
 
 /** Everything the panel shows for `c`, or nothing at all for null: a hidden panel must not keep a kanji in the DOM. */
 export function panelContent(c: ClearCelebration | null): PanelContent {
-  if (!c) return { label: "", heading: "", badge: "", rank: "", wall: "", next: "" };
+  if (!c) return { label: "", heading: "", badge: "", rank: "", wall: "", next: "", teacher: "" };
   return {
     label: celebrationLabel(c), heading: celebrationHeading(c), badge: c.rank, rank: c.rank,
     wall: c.wall === "back" ? celebrationCopy.wallBack : celebrationCopy.wall,
     next: c.next === "return" ? celebrationCopy.nextReturn : celebrationCopy.next,
+    teacher: c.firstClear ? teacherNote(c.rank) : "",
   };
 }
 
@@ -101,6 +127,7 @@ export function mountCelebration(host: HTMLElement, deps: CelebrationDeps) {
         <p class="clear-sub">${celebrationCopy.sub}</p>
       </div>
     </div>
+    <div class="clear-teacher" hidden></div>
     <div class="clear-choices">
       <button type="button" class="clear-wall"></button>
       <button type="button" class="clear-keep">${celebrationCopy.keep}</button>
@@ -110,6 +137,7 @@ export function mountCelebration(host: HTMLElement, deps: CelebrationDeps) {
   const $ = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const badge = $("span.clear-badge");
   const heading = $("h3.clear-heading");
+  const teacherSlot = $("div.clear-teacher");
   let layer: HTMLElement | null = null;
   let timer: number | undefined;
 
@@ -147,6 +175,8 @@ export function mountCelebration(host: HTMLElement, deps: CelebrationDeps) {
     badge.textContent = content.badge;
     if (content.rank) badge.dataset.rank = content.rank; else delete badge.dataset.rank;
     heading.innerHTML = content.heading;
+    teacherSlot.innerHTML = content.teacher;
+    teacherSlot.hidden = content.teacher === "";
     $("button.clear-wall").innerHTML = content.wall;
     $("button.clear-next").innerHTML = content.next;
   }

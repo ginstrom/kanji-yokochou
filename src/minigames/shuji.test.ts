@@ -1155,3 +1155,51 @@ describe("step 07b: celebration, bar and cues", () => {
     expect(a.cues).toEqual(["clear", "progress"]);
   });
 });
+
+describe("first clear of the game (natural play C8)", () => {
+  let restore = () => {};
+  beforeEach(() => { restore = registerGuidesForTest(Object.fromEntries(newlyServed.map((k) => [k, null]))); });
+  afterEach(() => restore());
+
+  function firstCheck(setup: (p: Progress) => void) {
+    const p = planted();
+    setup(p);
+    const { state, deps } = harness(p);
+    const desk = createOkeiko(deps, { score: () => 95 });
+    desk.open({ focus: "雨" });
+    draw(state.p, guide("雨"));
+    return { state, desk };
+  }
+
+  it("is true for the first clearing check of an empty save", () => {
+    const { desk } = firstCheck(() => {});
+    expect(desk.check()).toMatchObject({ cleared: "D" });
+    expect(desk.celebration()?.firstClear).toBe(true);
+  });
+  it("is true when earlier entries have cleared nothing", () => {
+    const { desk } = firstCheck((p) => { p.ranks.shuji.土 = { cleared: 0, best: 20 }; });
+    desk.check();
+    expect(desk.celebration()?.firstClear).toBe(true);
+  });
+  it("is false once any kanji has cleared a tier", () => {
+    const { desk } = firstCheck((p) => { p.ranks.shuji.土 = { cleared: 1, best: 0 }; });
+    desk.check();
+    expect(desk.celebration()).toMatchObject({ rank: "D", firstClear: false });
+  });
+  it("is false for the second clear after a first one", () => {
+    const { desk } = firstCheck(() => {});
+    desk.check();
+    expect(desk.celebration()?.firstClear).toBe(true);
+    desk.check();   // leave the checked state
+    expect(desk.check()).toMatchObject({ cleared: "C" });
+    expect(desk.celebration()?.firstClear).toBe(false);
+  });
+  it("persists as before and adds no save key", () => {
+    const { desk, state } = firstCheck(() => {});
+    const keys = Object.keys(state.p).sort();
+    const writes = state.writes;
+    desk.check();
+    expect(state.writes - writes).toBe(1);
+    expect(Object.keys(state.p).sort()).toEqual(keys);
+  });
+});

@@ -26,6 +26,8 @@ export const copyFiles: readonly string[] = [
   "src/zukan-view.ts",
   // Verification fixes (overall review N2): the onboarding modules that hold §A.6 copy.
   "src/onboarding-view.ts", "src/pup-name.ts", "src/chapters.ts",
+  // Natural play step 08: the first rank-up note.
+  "src/clear-celebration.ts", "src/minigames/shuji.ts",
 ];
 
 /**
@@ -38,6 +40,9 @@ export const allowList: readonly { file: string; run: string; reason: string }[]
   { file: "src/shop-view.ts", run: "ひき おまけつき", reason: "approved Appendix A copy: 3ひき counter and おまけ are kana in children's books" },
   { file: "src/shop-view.ts", run: "で ためして ごらん", reason: "approved Appendix A copy: ためす and ごらん are kana in children's books" },
   { file: "src/shop-view.ts", run: "さん「たくさん つれると いいね", reason: "approved Appendix A copy: たくさん, つれる and いい are kana in children's books" },
+  { file: "src/minigames/shuji.ts", run: "じゅうよっか", reason: "existing day-of-month reading table (十四日): irregular readings kept in kana, not new copy (natural play 08)" },
+  { file: "src/minigames/shuji.ts", run: "にじゅうよっか", reason: "existing day-of-month reading table (二十四日): irregular readings kept in kana, not new copy (natural play 08)" },
+  { file: "src/minigames/shuji.ts", run: "の おけいこは おしまい", reason: "existing 先生 closing line: おけいこ is the desk's kana name and おしまい is kana in children's books (natural play 08)" },
   { file: "src/quests.ts", run: "で つりざおを", reason: "approved Appendix A copy (river fishing): つりざお is kana in children's books" },
   { file: "src/quests.ts", run: "で つってみよう", reason: "approved Appendix A copy: つる and auxiliary ～てみる are kana in children's books" },
   { file: "src/river-view.ts", run: "が きらきら して いる", reason: "approved Appendix A copy: きらきら and the auxiliary いる are kana in children's books" },
