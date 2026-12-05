@@ -110,3 +110,4 @@ Commands (worktree root):
 
 **For later steps.** Step 02: remove the `act(p, 0, "cover", day)` line in `rich()` and the `act(p, 1, "cover", day)` line in `storedSeeded()` with the cover step (the latter is written to tolerate being a no-op; `rich()`'s uses `must`, so it will fail until removed); after step 02 the `garden planting` exception in the round-trip test is no longer needed (`normalizePlots` will return the same object) and may be dropped.
 
+**Review.** Reviewer (opus): clean after 1 round at `d84127b` (runlog #2200 `npm test` 1698 passed, #2201 `check`, #2202 `content:check`). Optional nit taken: the `guide?` field's doc comment, which repeated `Guide`'s, now says "See `Guide`" (comment only). Index row set to done with `d84127b`.

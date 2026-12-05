@@ -99,7 +99,7 @@ export interface Progress {
   start: GradeId | null;
   /** River fishing (v8). Written only by `river.ts`; `casts` and `seen` are progress, `spot`, `last` and `dry` are not. */
   fishing: Fishing;
-  /** One-time guidance (natural-play). Not progress: `isBehind` ignores it. Absent on older saves. */
+  /** See `Guide`. */
   guide?: Guide;
 }
 
