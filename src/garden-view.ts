@@ -785,8 +785,8 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
 
   /**
    * A cell tap (natural-play §5.3). In move or placement mode it puts the plant or decoration down. With no tool on a
-   * cell with nothing to pick it points at the tool that would act there, or gives H20b on the undelivered opening plant
-   * (D9), else selects (all unguarded: none of these saves).
+   * cell with nothing to pick it selects (unguarded: nothing is saved) and, where a tool would act, points at that tool,
+   * or gives H20b on the undelivered opening plant (D9).
    * Anything else can act, so it waits out the tap guard.
    */
   function tapCell(index: number): void {
@@ -808,11 +808,11 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
 
   /**
    * A tap with no tool on a cell a tool would act on (user decision D9): the line says to tap that tool, which is
-   * highlighted for 2 s and bounces (no motion under reduced motion). The undelivered opening plant gives H20b. Nothing
-   * is selected or saved, and focus stays on the cell.
+   * highlighted for 2 s and bounces (no motion under reduced motion). The undelivered opening plant gives H20b. The cell
+   * is still selected (its outline, and the decoration row's 飾る), nothing is saved, and focus stays on the cell.
    */
   function pointAt(index: number, nudge: Tool | "openingLocked"): void {
-    selected = null;
+    selected = index;
     selectedFront = null;
     picker = null;
     picking = false;

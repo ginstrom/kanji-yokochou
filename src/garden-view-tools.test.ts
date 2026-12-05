@@ -308,11 +308,11 @@ describe("tools on cells (AC1, AC2, R2)", () => {
     expect(pressed(t)).toEqual(["trowel"]);
   });
 
-  it("with no tool, a tap on a cell a tool would act on points at that tool (D9): its line, its highlight, no selection, no save", () => {
+  it("with no tool, a tap on a cell a tool would act on selects it and points at that tool (D9): its line, its highlight, no save", () => {
     const t = setup(currentSaves.garden("delivered"));
     step = 10;
     t.tapCell(0);
-    expect(t.cell(0)).toContain('aria-pressed="false"');
+    expect(t.cell(0)).toContain('aria-pressed="true"');
     expect(t.status()).toBe("こてを タップしてね。");
     expect(t.toolButton("trowel")).toContain("data-hinted");
     // Only the tool the line names is lit: the board's own suggestion (種, for the delivered garden's holes or seeds) waits.
@@ -458,7 +458,7 @@ describe("the undelivered opening plant (R4, step 04 review)", () => {
     step = 10;
     t.tapCell(8);
     expect(t.status()).toBe(plain(toolCopy.openingLocked));
-    expect(t.cell(8)).toContain('aria-pressed="false"');
+    expect(t.cell(8)).toContain('aria-pressed="true"');
     expect(plotAt(t.current().garden, 8)).toBeDefined();
     expect(t.persists()).toBe(0);
   });
