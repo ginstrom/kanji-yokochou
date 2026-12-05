@@ -4,7 +4,7 @@ Run histories, measurements and review summaries for the [plan](index.md). Newes
 
 ## Awaiting the user's approval
 
-- PD1 provisional aria suffixes: `、埋められる` (こて on an old hole) and `、植え替えられる` (こて on a growing plant).
+- ~~PD1 provisional aria suffixes~~: `、埋められる` and `、植え替えられる` approved by the user 2026-12-05 (design D11).
 
 | Date | Step | Entry |
 | --- | --- | --- |

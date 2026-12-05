@@ -187,7 +187,7 @@ const fieldWord = ruby("畑", "はたけ");
 const waterWord = ruby("水", "みず");
 const tomorrow = ruby("明日", "あした");
 
-/** Appendix A.1 (H1–H28) plus the PD1 suffixes (provisional). Ruby HTML, except the bare-kanji aria strings `group` and `suffix`. */
+/** Appendix A.1 (H1–H29) plus the PD1 suffixes (approved 2026-12-05, D11). Ruby HTML, except the bare-kanji aria strings `group` and `suffix`. */
 export const toolCopy = {
   group: "どうぐ",
   names: { trowel: "こて", seed: seedWord, can: "じょうろ" },
@@ -224,6 +224,8 @@ export const toolCopy = {
     shop: `${seedWord}は むぎの ${ruby("納屋", "なや")}で ${ruby("買", "か")}えるよ。`,
     rest: `${tomorrow} また ${ruby("見", "み")}に ${ruby("来", "こ")}よう。`,
   } satisfies Record<IdleKey, string>,
+  /** A tap with no tool on a cell a tool would act on (user decision D9, H29): 「{こて/種/じょうろ}を タップしてね。」 */
+  tapTool: (tool: Tool): string => `${{ trowel: "こて", seed: seedWord, can: "じょうろ" }[tool]}を タップしてね。`,
   suffix: { dig: "、穴を 掘れる", sow: "、種を まける", water: "、水を やれる", harvest: "、収穫 できる", fill: "、埋められる", lift: "、植え替えられる" },
 };
 
@@ -328,6 +330,23 @@ export function toolSuffix(p: Progress, held: Held, cell: number, day: number, f
   if (held === null) return "";
   const outcome = judge(p, held, cell, day, fresh);
   return typeof outcome === "string" ? suffixes[outcome] : "";
+}
+
+/**
+ * A tap with no tool on a cell with nothing to pick (user decision D9): the tool that would act there, so the view can
+ * point at it; "openingLocked" for the opening plant before delivery (H20b); null where no tool acts (a locked cell, a
+ * decoration, a hole with no seeds, a plant watered today), which stays a selection.
+ */
+export function tapNudge(p: Progress, cell: number, day: number): Tool | "openingLocked" | null {
+  const g = p.garden;
+  if (cell === g.openingCell && (g.opening === "planted" || g.opening === "sprout")) return "openingLocked";
+  if (cellLocked(g, cell) || cellDecoration(p, cell) !== undefined) return null;
+  const seed = g.opening === "planting" && g.openingSeed !== null ? g.openingSeed : pickerSeeds(p)[0]?.id;
+  const acts = (held: Held, outcomes: readonly ToolOutcome[]): boolean => outcomes.includes(judge(p, held, cell, day, null));
+  if (acts({ tool: "can" }, ["planted", "plantedOpening", "watered"])) return "can";
+  if (seed !== undefined && acts({ tool: "seed", seed }, ["sown"])) return "seed";
+  if (acts({ tool: "trowel" }, ["dug"])) return "trowel";
+  return null;
 }
 
 /** The board's next step (design §4.4 table, first match wins). */

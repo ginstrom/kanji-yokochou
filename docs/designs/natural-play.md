@@ -220,6 +220,7 @@ The single entry point is `useTool(p, held, cell, day, fresh)` (§5.2). Rows are
 - **Rain days.** Watering a growing plot on a rain day is allowed, as today. The badge and the suggestion follow `needsWater`, which already skips rain.
 - **Wrong-tool hints** change nothing and persist nothing. The cell gives a small shake (§4.3), and the right tool glows for 2 s.
 - **Taps with no tool.** Selection works as today: the cell outline, `aria-pressed`, the status line. The action row shows only the decoration buttons (飾る, 動かす, しまう). The plot buttons are gone.
+  - *Changed by the user 2026-12-05 (D9).* On a cell a tool would act on (こて on empty soil, 種 on a hole while a seed is owned, じょうろ on a covered or thirsty plot), a tap with no tool selects nothing. The status line says H29 for that tool, which is highlighted for 2 s and bounces once (no motion under reduced motion; the highlight still shows). The undelivered opening plant gives H20b. A ripe plant still harvests (D1). Cells no tool acts on (a decoration, a locked cell, a hole with no seeds, a plant watered today) still select as above. Nothing is saved.
 - **Harvest.** After a harvest, focus stays on the now-empty cell, and the held tool stays held. The first-harvest grant card shows as today (contents per D3).
 
 ### 4.3 Showing the held tool, and feedback
@@ -593,6 +594,9 @@ Each must pass `npm run sprites:check`.
 | D6 | The 手帳 dot | (a) dot = unseen new keys, cleared by opening; (b) keep the dot = any `new` entry, and wiggle on unseen keys only | **(a).** A dot that is always on teaches the player to ignore it. |
 | D7 | When the wiggle starts | (a) from `isStreetOpen` (after the opening plant is in); (b) from the start | **(a).** During the opening Mugi and the coach lines already guide. The first wiggle comes as the street opens, the first real "what next?" moment. |
 | D8 | 先生 scene replay | (a) a 手帳 思い出 button; (b) none (the desk's 「ランクの 見方」 fold remains) | **(a).** It is cheap and mirrors Mugi's replay. |
+| D9 | A tap with no tool (user decision 2026-12-05, after the simulated first-time player) | — | Decided: on a cell a tool would act on, the tool bounces (static highlight under reduced motion) and the status line says H29; no selection. Exceptions kept: a ripe plant harvests (D1); the undelivered opening plant gives H20b; cells no tool acts on still select (§4.2). |
+| D10 | S4 wording (user decision 2026-12-05) | — | Decided: 「はじめは お手本を なぞろう。上手に なったら、自分の 力で 書いてね。」 (Appendix A.2). |
+| D11 | The PD1 suffixes 「、埋められる」 and 「、植え替えられる」 (user decision 2026-12-05) | — | Decided: approved as final (Appendix A.1, H28). |
 
 **Assumptions.**
 
@@ -650,7 +654,8 @@ Ruby is written 字(よみ), and `{…}` is a placeholder. No row is a pup line.
 | H25a | opening coach: no hole | こてで、植(う)える 場所(ばしょ)に 穴(あな)を 掘(ほ)ろう。 |
 | H25c | opening coach: sown | むぎの メモを 読(よ)んでみよう。 |
 | H27 | first-harvest grant line (D3) | むぎ「初(はじ)めての 収穫(しゅうかく)、おめでとう！ 大根(だいこん)の 種(たね)を どうぞ。」 |
-| H28 | cell name suffixes (aria, bare kanji) | 、穴を 掘れる ・ 、種を まける ・ 、水を やれる ・ 、収穫 できる |
+| H28 | cell name suffixes (aria, bare kanji) | 、穴を 掘れる ・ 、種を まける ・ 、水を やれる ・ 、収穫 できる ・ 、埋められる ・ 、植え替えられる (the last two added by the plan as PD1, approved by the user 2026-12-05, D11) |
+| H29 | status, a tap with no tool on a cell a tool would act on (user decision 2026-12-05, D9) | {こて / 種(たね) / じょうろ}を タップしてね。 |
 | — | removed | 土(つち)を かぶせる; 穴(あな)を 掘(ほ)る; 埋(う)める; 種(たね)を まく (button); 収穫(しゅうかく) する; 花(はな)を つむ; 植(う)え替(か)える (button); the float line; shop trowelHint 「初めて 収穫 すると もらえるよ」 |
 
 ### A.2 習字 (Part 2)
@@ -661,7 +666,7 @@ Ruby is written 字(よみ), and `{…}` is a placeholder. No row is a pup line.
 | S1 | page 1 | ようこそ、習字(しゅうじ)の 教室(きょうしつ)へ。毎日(まいにち) 少(すこ)しずつ、字(じ)を 書(か)いて 覚(おぼ)えようね。 |
 | S2 | page 2 | 新(あたら)しい 字(じ)は 1日(にち) 5つ。前(まえ)に 書(か)いた 字(じ)も、また 出(で)てくるよ。 |
 | S3 | page 3 (ladder shown) | 上手(じょうず)に 書(か)けると、字(じ)の ランクが 上(あ)がるよ。D から 始(はじ)まって、一番(いちばん) 上(うえ)は S！ |
-| S4 | page 4 | なぞって 書(か)くのは C まで。B からは、自分(じぶん)の 力(ちから)で 書(か)いてね。 |
+| S4 | page 4 (reworded by the user 2026-12-05, D10) | はじめは お手本(てほん)を なぞろう。上手(じょうず)に なったら、自分(じぶん)の 力(ちから)で 書(か)いてね。 |
 | S5 | page 5 | どんぐりも、書(か)くと 増(ふ)えるよ。書(か)いた 字(じ)は 「字(じ)の 壁(かべ)」で 見(み)られるよ。 |
 | S6 | page 6 | さあ、書(か)いてみよう！ |
 | S7 | last-page button | はじめる |

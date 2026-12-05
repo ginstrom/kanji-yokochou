@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dig, gardenRain, growGarden, growPlots, openingPlot, plotAt, sow, water } from "./garden";
 import type { Garden, Growth, Plot } from "./garden";
-import { cellButtons, decorationCopy, decorationName, decorationTargets, frontName, canDecorate, cellDecoration, growthLine, harvestLine, cellLocked, cellName, cellStatus, choosePacket, deliver, fullBoardLine, moveCopy, moveName, moveState, needsWater, pickerSeeds, stageLabel, hintLine, suggestion, toolCopy, toolSuffix, toolTargets, useTool } from "./plot-board";
+import { cellButtons, decorationCopy, decorationName, decorationTargets, frontName, canDecorate, cellDecoration, growthLine, harvestLine, cellLocked, cellName, cellStatus, choosePacket, deliver, fullBoardLine, moveCopy, moveName, moveState, needsWater, pickerSeeds, stageLabel, hintLine, suggestion, tapNudge, toolCopy, toolSuffix, toolTargets, useTool } from "./plot-board";
 import type { Held, Hint, ToolOutcome } from "./plot-board";
 import { seedIds } from "./catalog";
 import type { SeedId } from "./catalog";
@@ -932,5 +932,58 @@ describe("tools: copy (Appendix A.1)", () => {
       full: moveCopy.full, noTool: null,
     };
     for (const [h, line] of Object.entries(lines)) expect(hintLine(h as Hint)).toBe(line);
+  });
+});
+
+describe("tools: a tap with no tool (user decision D9, 2026-12-05)", () => {
+  const hole = (cell: number): Plot => ({ cell, stage: "hole", seed: null, plantedOn: null, wateredOn: null, grewOn: null, growth: 0 });
+  const covered = (cell: number): Plot => ({ cell, stage: "covered", seed: "komatsuna", plantedOn: D, wateredOn: null, grewOn: null, growth: 0 });
+  const delivered = (...plots: Plot[]): Progress => {
+    const p = met();
+    p.garden = { ...board(...plots), plantedOn: D - 10 };
+    addSeeds(p, "komatsuna", 2);
+    return p;
+  };
+
+  it("names the tool the cell needs: こて on empty soil, 種 on a hole, じょうろ on a thirsty plot", () => {
+    const p = delivered(hole(1), covered(2), growing(3, 1, D - 1));
+    expect(tapNudge(p, 0, D)).toBe("trowel");
+    expect(tapNudge(p, 1, D)).toBe("seed");
+    expect(tapNudge(p, 2, D)).toBe("can");
+    expect(tapNudge(p, 3, D)).toBe("can");
+  });
+
+  it("falls back to selection (null) where no tool would act: a hole with no seeds, a plant watered today, a decoration", () => {
+    const p = delivered(hole(1), growing(3, 1, D));
+    p.inventory.seeds = {};
+    expect(tapNudge(p, 1, D)).toBeNull();
+    expect(tapNudge(p, 3, D)).toBeNull();
+    const q = delivered();
+    q.inventory.decorations = ["scarecrow"] as never;
+    q.placements.garden[5] = "scarecrow" as never;
+    expect(tapNudge(q, 5, D)).toBeNull();
+  });
+
+  it("the opening: こて, then the opening packet, then じょうろ; locked cells select; the undelivered plant gives H20b", () => {
+    const p = met();
+    choosePacket(p, "flower", D);
+    expect(tapNudge(p, 4, D)).toBe("trowel");
+    useTool(p, trowel, 4, D, null);
+    expect(tapNudge(p, 4, D)).toBe("seed");
+    expect(tapNudge(p, 5, D)).toBeNull();
+    useTool(p, { tool: "seed", seed: "flower" }, 4, D, null);
+    expect(tapNudge(p, 4, D)).toBe("can");
+    useTool(p, can, 4, D, null);
+    expect(p.garden.opening).toBe("planted");
+    expect(tapNudge(p, 4, D)).toBe("openingLocked");
+    p.garden = { ...p.garden, opening: "sprout" };
+    expect(tapNudge(p, 4, D + 1)).toBe("openingLocked");
+  });
+
+  it("the line names the tool with ruby on 種", () => {
+    expect(plain(toolCopy.tapTool("trowel"))).toBe("こてを タップしてね。");
+    expect(plain(toolCopy.tapTool("seed"))).toBe("種を タップしてね。");
+    expect(toolCopy.tapTool("seed")).toContain(ruby("種", "たね"));
+    expect(plain(toolCopy.tapTool("can"))).toBe("じょうろを タップしてね。");
   });
 });

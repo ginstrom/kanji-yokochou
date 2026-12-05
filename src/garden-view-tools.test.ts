@@ -308,15 +308,28 @@ describe("tools on cells (AC1, AC2, R2)", () => {
     expect(pressed(t)).toEqual(["trowel"]);
   });
 
-  it("with no tool, a cell tap selects (unguarded) and shows its status; no plot buttons are offered", () => {
+  it("with no tool, a tap on a cell a tool would act on points at that tool (D9): its line, its highlight, no selection, no save", () => {
     const t = setup(currentSaves.garden("delivered"));
     step = 10;
     t.tapCell(0);
-    expect(t.cell(0)).toContain('aria-pressed="true"');
-    t.tapCell(8);
-    expect(t.cell(8)).toContain('aria-pressed="true"');
-    expect(t.status()).toContain("9番：");
+    expect(t.cell(0)).toContain('aria-pressed="false"');
+    expect(t.status()).toBe("こてを タップしてね。");
+    expect(t.toolButton("trowel")).toContain("data-hinted");
+    expect(pressed(t)).toEqual([]);
+    expect(t.lastFocus()).toBe('.cell[data-cell="0"]');
     expect(t.html()).not.toContain("data-board=");
+    expect(t.persists()).toBe(0);
+  });
+
+  it("with no tool, a cell no tool acts on still selects (unguarded) and shows its status", () => {
+    const p = currentSaves.garden("delivered");
+    expect(useTool(p, { tool: "trowel" }, 0, D, null)).toBe("dug");
+    p.inventory.seeds = {};
+    const t = setup(p);
+    step = 10;
+    t.tapCell(0);
+    expect(t.cell(0)).toContain('aria-pressed="true"');
+    expect(t.status()).toContain("1番：");
     expect(t.persists()).toBe(0);
   });
 });
@@ -435,15 +448,16 @@ describe("what next (AC5, R6)", () => {
 });
 
 describe("the undelivered opening plant (R4, step 04 review)", () => {
-  it("a tap with no tool selects it (unguarded) rather than trying to pick it", () => {
+  it("a tap with no tool gives H20b rather than trying to pick it (D9 keeps the exception)", () => {
     const p = currentSaves.garden("sprout");
     // The one hand edit: the opening plant ripe before delivery, which play reaches only by waiting past the sprout day.
     p.garden = { ...p.garden, plots: p.garden.plots.map((plot) => (plot.cell === 8 ? { ...plot, growth: 4 as const } : plot)) };
     const t = setup(p, { day: 191 });
     step = 10;
     t.tapCell(8);
-    expect(t.cell(8)).toContain('aria-pressed="true"');
-    expect(t.status()).toContain("9番：");
+    expect(t.status()).toBe(plain(toolCopy.openingLocked));
+    expect(t.cell(8)).toContain('aria-pressed="false"');
+    expect(plotAt(t.current().garden, 8)).toBeDefined();
     expect(t.persists()).toBe(0);
   });
 });

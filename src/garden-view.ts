@@ -23,7 +23,7 @@ import type { Garden, Plot } from "./garden";
 import {
   canDecorate, cellButtons, cellDecoration, cellLocked, cellName, cellStatus, choosePacket, decorationCopy, decorationName, decorationTargets, deliver,
   frontName, fullBoardLine, growthLine, harvestLine, hintLine, moveCopy, moveName, moveState, needsWater, pickerSeeds, stageLabel, suggestion, toolCopy,
-  toolSuffix, toolTargets, useTool,
+  tapNudge, toolSuffix, toolTargets, useTool,
 } from "./plot-board";
 import type { Held, Hint, Tool, ToolOutcome } from "./plot-board";
 import type { Progress } from "./progress";
@@ -784,7 +784,8 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
 
   /**
    * A cell tap (natural-play §5.3). In move or placement mode it puts the plant or decoration down. With no tool on a
-   * cell with nothing to pick (the undelivered opening plant included) it selects (unguarded, as before).
+   * cell with nothing to pick it points at the tool that would act there, or gives H20b on the undelivered opening plant
+   * (D9), else selects (all unguarded: none of these saves).
    * Anything else can act, so it waits out the tap guard.
    */
   function tapCell(index: number): void {
@@ -792,13 +793,38 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
       select(index);
       return;
     }
-    const { garden } = deps.current();
+    const progress = deps.current();
+    const { garden } = progress;
     if (held === null && !pickable(garden, plotAt(garden, index))) {
-      select(index);
+      const nudge = tapNudge(progress, index, deps.day());
+      if (nudge === null) select(index);
+      else pointAt(index, nudge);
       return;
     }
     if (!guard.allow()) return;
     applyTool(index);
+  }
+
+  /**
+   * A tap with no tool on a cell a tool would act on (user decision D9): the line says to tap that tool, which is
+   * highlighted for 2 s and bounces (no motion under reduced motion). The undelivered opening plant gives H20b. Nothing
+   * is selected or saved, and focus stays on the cell.
+   */
+  function pointAt(index: number, nudge: Tool | "openingLocked"): void {
+    selected = null;
+    selectedFront = null;
+    picker = null;
+    picking = false;
+    line = nudge === "openingLocked" ? toolCopy.openingLocked : toolCopy.tapTool(nudge);
+    hint(nudge === "openingLocked" ? null : nudge);
+    refresh();
+    cellButton(index)?.focus({ preventScroll: true });
+    if (nudge !== "openingLocked" && !reducedMotion()) {
+      toolButton(nudge)?.animate(
+        [{ transform: "translateY(0)" }, { transform: "translateY(-8px)", offset: 0.3 }, { transform: "translateY(0)", offset: 0.6 }, { transform: "translateY(-3px)", offset: 0.8 }, { transform: "translateY(0)" }],
+        { duration: 480, easing: "ease-out" },
+      );
+    }
   }
 
   /** The tool a wrong-tool hint points at: the one the cell needs, else the board's suggestion when that is a tool. */
