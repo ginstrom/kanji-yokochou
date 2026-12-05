@@ -292,6 +292,53 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
 
   const statusElement = (html: string): string => `<p id="board-status" class="board-status" role="status">${html}</p>`;
 
+  type Suggestion = ReturnType<typeof suggestion>;
+
+  /**
+   * The suggestion's glow for this draw, and whether its pulse plays now. While a tool is pointed at (D9, a hint's 2 s)
+   * it is the only one lit: the suggestion's glow waits for the next draw. The pulse plays on the render where a glow
+   * first shows for this suggestion; later renders keep the static ring.
+   */
+  function glowFor(next: Suggestion, idle: boolean): { glow: Tool | null; pulse: boolean } {
+    const glow = idle && hinted === null && next.glow !== "ripe" && next.glow !== "shop" ? next.glow : null;
+    const signature = `${next.glow}|${next.line}`;
+    const lit = glow !== null || (idle && next.glow === "shop");
+    const pulse = lit && signature !== pulseSig;
+    if (lit) pulseSig = signature;
+    return { glow, pulse };
+  }
+
+  /** Bounces the ripe plants once, when the set of ripe cells changes and the board marks them. */
+  function bounceNewRipe(progress: Progress, marks: Marks): void {
+    const { garden } = progress;
+    const ripeCells = marks.ripe ? Array.from({ length: gridCells }, (_, index) => index).filter((index) => pickable(garden, plotAt(garden, index))) : [];
+    const ripeNow = ripeCells.join(",");
+    if (ripeNow === ripeSig) return;
+    ripeSig = ripeNow;
+    if (ripeCells.length > 0) requestAnimationFrame(() => { for (const index of ripeCells) animate(index, "bounce"); });
+  }
+
+  /** The decorations standing in front of the garden, as selectable buttons. */
+  function frontRowHtml(progress: Progress): string {
+    const { front } = progress.placements;
+    const standing = frontSpots.filter((spot) => front[spot] !== undefined);
+    return standing.length === 0 ? "" : `<div class="front-row" role="group" aria-label="${plainText(decorationCopy.frontLabel)}">${standing.map((spot) =>
+      `<button type="button" class="front-item" data-front-select="${spot}" aria-pressed="${spot === selectedFront}"
+        aria-label="${plainText(frontName(spot))}：${plainText(catalog[front[spot]!].name)}">
+        <img src="${catalog[front[spot]!].art}" width="24" height="32" alt=""><span class="front-item-text"><small>${frontName(spot)}</small>${catalog[front[spot]!].name}</span></button>`).join("")}</div>`;
+  }
+
+  /** The inventory, shop and decorate buttons and the coin count; the shop button carries the suggestion's mark. */
+  function toolsRowHtml(progress: Progress, shopSuggested: boolean, pulse: boolean): string {
+    const shown = shopOpen(progress.garden);
+    const coins = shown || progress.wallet.earned > 0 ? coin.html(balance(progress)) : "";
+    const decorate = placing === null && picker === null && canDecorate(progress)
+      ? `<button type="button" class="quiet-button inventory-button decorate-button" data-decorate-any>${decorationCopy.place}</button>` : "";
+    return shown || coins
+      ? `<div class="garden-tools">${shown ? `<button type="button" class="quiet-button inventory-button" data-inventory>${inventoryCopy.title}</button>`
+        + `<button type="button" class="quiet-button inventory-button shop-button" data-shop${shopSuggested ? ` data-suggested${pulse ? " data-pulse" : ""}` : ""}>${shopCopy.title}</button>` : ""}${decorate}${coins}</div>` : "";
+  }
+
   /** The garden as a string, or, for the board, the parts around the status line (which `refresh` keeps in place). */
   function parts(): string | { top: string; status: string; bottom: string } {
     const progress = deps.current();
@@ -368,36 +415,13 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
         + (full === null ? "" : ` ${full}`) : idleLine);
     const hint = garden.opening === "planting" && garden.openingCell === null ? " hint-doorstep" : "";
     const marks: Marks = { targets: held === null || modal ? [] : toolTargets(progress, held, day, fresh), ripe: !modal && next.glow === "ripe" };
-    // While a tool is pointed at (D9, a hint's 2 s), it is the only one lit: the suggestion's glow waits for the next draw.
-    const glow = idle && hinted === null && next.glow !== "ripe" && next.glow !== "shop" ? next.glow : null;
-    // The pulse plays on the render where a glow first shows for this suggestion; later renders keep the static ring.
-    const signature = `${next.glow}|${next.line}`;
-    const lit = glow !== null || (idle && next.glow === "shop");
-    const pulse = lit && signature !== pulseSig;
-    if (lit) pulseSig = signature;
-    const ripeCells = marks.ripe ? Array.from({ length: gridCells }, (_, index) => index).filter((index) => pickable(garden, plotAt(garden, index))) : [];
-    const ripeNow = ripeCells.join(",");
-    if (ripeNow !== ripeSig) {
-      ripeSig = ripeNow;
-      if (ripeCells.length > 0) requestAnimationFrame(() => { for (const index of ripeCells) animate(index, "bounce"); });
-    }
+    const { glow, pulse } = glowFor(next, idle);
+    bounceNewRipe(progress, marks);
     const top = `${letter ?? ""}${garden.opening === "sprout" ? choiceButtons(scenes.sprout.actions) : ""}
     <div class="board${hint}"${modal ? " data-moving" : ""}${held !== null ? ` data-tool="${held.tool}"` : ""} role="group" aria-label="${garden.opening === "planting" ? "どこに 植える？" : "畑"}">
       ${Array.from({ length: gridCells }, (_, index) => cell(progress, index, day, rain, marks)).join("")}
     </div>${toolBar(progress, day, rain, glow, pulse)}`;
-    const shown = shopOpen(garden);
-    const coins = shown || progress.wallet.earned > 0 ? coin.html(balance(progress)) : "";
-    const decorate = placing === null && picker === null && canDecorate(progress)
-      ? `<button type="button" class="quiet-button inventory-button decorate-button" data-decorate-any>${decorationCopy.place}</button>` : "";
-    const inventory = shown || coins
-      ? `<div class="garden-tools">${shown ? `<button type="button" class="quiet-button inventory-button" data-inventory>${inventoryCopy.title}</button>`
-        + `<button type="button" class="quiet-button inventory-button shop-button" data-shop${idle && next.glow === "shop" ? ` data-suggested${pulse ? " data-pulse" : ""}` : ""}>${shopCopy.title}</button>` : ""}${decorate}${coins}</div>` : "";
-    const standing = frontSpots.filter((spot) => front[spot] !== undefined);
-    const frontRow = standing.length === 0 ? "" : `<div class="front-row" role="group" aria-label="${plainText(decorationCopy.frontLabel)}">${standing.map((spot) =>
-      `<button type="button" class="front-item" data-front-select="${spot}" aria-pressed="${spot === selectedFront}"
-        aria-label="${plainText(frontName(spot))}：${plainText(catalog[front[spot]!].name)}">
-        <img src="${catalog[front[spot]!].art}" width="24" height="32" alt=""><span class="front-item-text"><small>${frontName(spot)}</small>${catalog[front[spot]!].name}</span></button>`).join("")}</div>`;
-    const bottom = `${frontRow}${actionRow(progress, day)}${inventory}
+    const bottom = `${frontRowHtml(progress)}${actionRow(progress, day)}${toolsRowHtml(progress, idle && next.glow === "shop", pulse)}
     ${garden.opening === "planted" ? `<div class="teacher-invite">
       <p>${ruby("先生", "せんせい")}「あら。${ruby("雨", "あめ")}の ${ruby("字", "じ")}に、ほんとの ${ruby("雨", "あめ")}。」</p>
       <button type="button" class="quiet-button" data-action="visit-teacher">${ruby("習字", "しゅうじ")}を のぞく</button>
