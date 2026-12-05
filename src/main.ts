@@ -278,7 +278,6 @@ const riverView = mountRiver(() => document.querySelector<HTMLElement>("#river-s
 let zukanOpener = "#open-zukan";
 const zukan = mountZukan(document.querySelector<HTMLDialogElement>("#zukan")!, {
   current: () => progress,
-  day: () => day,
   playable: shujiPlayable, // the 字の 壁's predicate (`shuji.mount`): an unserved kanji is locked and says 準備中
   open: (kanji) => { zukan.close(); notebook.close(); follow({ brush: { focus: kanji } }); },
   opener: () => visibleOr(zukanOpener),

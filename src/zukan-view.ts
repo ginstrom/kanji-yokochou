@@ -99,7 +99,7 @@ export function zukanHtml(p: Progress, status: string | null, playable: (kanji: 
 }
 
 export interface ZukanDeps {
-  current: () => Progress; day: () => number;
+  current: () => Progress;
   /** The same predicate the 字の 壁 uses. */
   playable: (kanji: Kanji10) => boolean;
   /** follow({ brush: { focus: kanji } }) and close the sheet. */
