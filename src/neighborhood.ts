@@ -153,8 +153,16 @@ export function mountNeighborhood(
     lines: [...introBlock.querySelectorAll<HTMLElement>("p")],
     ok: introBlock.querySelector<HTMLElement>("[data-notebook-intro-ok]")!,
     dialog: notebook,
-    afterOk: () => nowList.querySelector<HTMLElement>("button.quest-row") ?? notebook.querySelector<HTMLElement>("#notebook-title"),
+    afterOk: () => nowList.querySelector<HTMLElement>("button.quest-row") ?? focusableTitle(),
   }, current, persist);
+  /** The 手帳 heading, made focusable only when わかった has no quest row to go to (showModal still focuses 閉じる). */
+  function focusableTitle(): HTMLElement {
+    const title = notebook.querySelector<HTMLElement>("#notebook-title")!;
+    title.tabIndex = -1;
+    return title;
+  }
+  // A key that arrived while another dialog (shop, 持ち物) was open can wiggle once it closes. `close` does not bubble.
+  document.addEventListener("close", () => attention.refresh(), true);
   const arrival = document.querySelector<HTMLElement>("#move-in-stage")!;
 
   map.style.setProperty("--map-art", `url("${mapArt}")`);
