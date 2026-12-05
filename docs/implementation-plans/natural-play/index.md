@@ -35,7 +35,7 @@ Model tiers are suggestions for the coordinator (engineer / reviewer).
 | 08 | [08-first-rank-up.md](08-first-rank-up.md) | `firstClear` from the shuji check; the celebration's `.clear-teacher` block with R1–R3 and the D–S ladder strip (C8) | — (sequenced after 07) | no | sonnet / sonnet | done (`6bc5e99`; review clean after 1 round) |
 | 09 | [09-attention-keys.md](09-attention-keys.md) | `attentionKeys`, `unseenKeys` and the 手帳 intro copy in `quests.ts` (C9) | 01 | no | sonnet / sonnet | done (96e0ed1; review clean after 1 round) |
 | 10 | [10-notebook-attention.md](10-notebook-attention.md) | 手帳 dot from unseen keys, one wiggle per new key set with the R15 quiet gate, seen-marking on open (one save), first-open intro with わかった (C10) | 07, 09 | **yes** (gating, persists on open, two tabs) | opus / opus | done (ec15d8c; review clean after 2 rounds) |
-| 11 | [11-final-verification.md](11-final-verification.md) | README rewritten for tools, 先生 and 手帳; whole-feature browser QA on Chromium and WebKit at three sizes, reduced motion and furigana on/off, stale tab, stored `seeded` save; emulator and screen-reader checks; full command pass | 10 (and 05, 08) | no | sonnet / opus | pending |
+| 11 | [11-final-verification.md](11-final-verification.md) | README rewritten for tools, 先生 and 手帳; whole-feature browser QA on Chromium and WebKit at three sizes, reduced motion and furigana on/off, stale tab, stored `seeded` save; emulator and screen-reader checks; full command pass | 10 (and 05, 08) | no | sonnet / opus | done (README `c3a4f8b`, record commit follows; no verification fixes; review pending) |
 
 **Execution order.** 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11.
 
