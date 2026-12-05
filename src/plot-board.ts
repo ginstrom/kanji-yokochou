@@ -245,8 +245,8 @@ export function hintLine(h: Hint): string | null {
 }
 
 /** A ripe plant `harvest` would pick: not the opening plant before it was delivered (R4). */
-const pickable = (g: Garden, plot: Plot): boolean =>
-  plot.stage === "growing" && plot.growth === 4 && plot.seed !== null && !(plot.cell === g.openingCell && g.opening !== "delivered");
+export const pickable = (g: Garden, plot: Plot | undefined): boolean =>
+  plot?.stage === "growing" && plot.growth === 4 && plot.seed !== null && !(plot.cell === g.openingCell && g.opening !== "delivered");
 
 /** The kind a 種 tap sows: the opening hole always takes the opening packet (R7). */
 const sowKind = (g: Garden, cell: number, held: SeedId): SeedId =>

@@ -23,7 +23,7 @@ import type { Garden, Plot } from "./garden";
 import {
   canDecorate, cellButtons, cellDecoration, cellLocked, cellName, cellStatus, choosePacket, decorationCopy, decorationName, decorationTargets, deliver,
   frontName, fullBoardLine, growthLine, harvestLine, hintLine, moveCopy, moveName, moveState, needsWater, pickerSeeds, stageLabel, suggestion, toolCopy,
-  tapNudge, toolSuffix, toolTargets, useTool,
+  pickable, tapNudge, toolSuffix, toolTargets, useTool,
 } from "./plot-board";
 import type { Held, Hint, Tool, ToolOutcome } from "./plot-board";
 import type { Progress } from "./progress";
@@ -178,10 +178,6 @@ export function mountGarden(actions: HTMLElement, deps: GardenViewDeps): GardenV
 
   /** What the board shows for the held tool and the next step, computed once per draw. */
   interface Marks { targets: readonly number[]; ripe: boolean }
-
-  /** A plant `useTool` would pick: ripe, and not the opening plant before it was delivered (R4). */
-  const pickable = (garden: Garden, plot: Plot | undefined): boolean =>
-    plot?.stage === "growing" && plot.growth === 4 && !(plot.cell === garden.openingCell && garden.opening !== "delivered");
 
   function cell(progress: Progress, index: number, day: number, rain: boolean, marks: Marks): string {
     const { garden } = progress;
