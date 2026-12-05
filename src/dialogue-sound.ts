@@ -5,7 +5,7 @@ import type { ToyId } from "./catalog";
 /** The river's cues (river fishing step 07): the cast's plop, the bite and the release splash. */
 export type RiverCue = "cast" | "bite" | "splash";
 type Cue = Speaker | "seed" | MinigameCue | ToyId | RiverCue;
-type NoteCue = Exclude<Cue, "progress" | "start">;
+type NoteCue = Exclude<Cue, "progress" | "start" | "teacher">;
 
 const notes: Record<NoteCue, readonly number[]> = {
   mugi: [294, 330, 294],
@@ -58,6 +58,7 @@ export function makeDialogueSound() {
       const audio = context ??= new AudioContext();
       if (audio.state !== "running") await audio.resume();
       if (audio.state !== "running" || current !== sequence) return;
+      if (cue === "teacher") return;   // 先生 has no voice (PD5)
       const start = audio.currentTime + 0.01;
 
       if (cue === "progress" || cue === "start") {

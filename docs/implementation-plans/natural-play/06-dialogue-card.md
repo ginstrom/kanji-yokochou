@@ -117,3 +117,9 @@ Shared constraints that apply here: Vitest in environment `node`, tests beside t
 - [ ] Index row 06 status and commit hash updated; deviations recorded below.
 
 ## 7. Execution record
+
+Characterization of `greetingCard` (indexes 0-3 x replaying, plain and ruby pup label) is two vitest inline snapshots written on the unchanged code (green, runlog 2281/2282) and untouched by the refactor. Red run for the new tests: runlog 2283 (6 failed). Green after implementing; one test-only fix (my "no dialogue-next" assertion matched the `dialogue-next` class; now checks `data-action`). Final test/check/content:check ids are in the step's report (clean tree at the commit).
+
+- `dialogueCard` illustration element: `<span class="dialogue-illustration" aria-hidden="true">` inside the page button between nameplate and line; step 07 needs CSS for `.dialogue-illustration`.
+- `teacher` cue returns early in `play` and is excluded from `NoteCue`; `cueNotes` unchanged.
+- No deviations; only the four files named plus plan docs changed.
