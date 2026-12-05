@@ -16,7 +16,9 @@
     "test": "vitest run",
     "content:check": "node scripts/content-check.mjs",
     "content:release-check": "node scripts/content-check.mjs --release",
-    "kanjivg:import": "node scripts/kanjivg-import.mjs"
+    "kanjivg:import": "node scripts/kanjivg-import.mjs",
+    "android": "bash scripts/android.sh",
+    "ios": "bash scripts/ios.sh"
   },
   "devDependencies": {
     "typescript": "6.0.3",

@@ -52,6 +52,48 @@ Open [localhost:5173](http://localhost:5173/). Tap a labeled place on the map to
 
 Test mode stores its own walk and date offset. **テスト：9級の ちず** is a preview only: it shows the workshop pin and never earns the badge or changes the chapter. Only the trial grants the collar. The normal game uses the phone’s real date. Each browser and server origin has its own save.
 
+## Android emulator
+
+The emulator is for layout, debugging and TalkBack checks. It does not replace a real phone for finger writing, audio or performance.
+
+One-time setup (Apple Silicon):
+
+```sh
+brew install openjdk@17
+brew install --cask android-commandlinetools
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
+export ANDROID_HOME=~/Library/Android/sdk
+yes | sdkmanager --sdk_root=$ANDROID_HOME --licenses
+sdkmanager --sdk_root=$ANDROID_HOME "cmdline-tools;latest" emulator platform-tools \
+  "system-images;android-35;google_apis_playstore;arm64-v8a"
+```
+
+Then start the dev server (`npm run dev`) and run `npm run android`. The script creates the AVDs on first use, boots one, maps the emulator's `localhost:5173` to the Mac with `adb reverse`, and opens `http://localhost:5173/?playtest` in its Chrome. Options:
+
+- On a new AVD's first boot, Chrome shows its welcome screen instead of the game. Tap **Use without an account**, then run `npm run android` again.
+- `npm run android -- small` boots a 320 × 568 dp phone, the narrowest layout.
+- `PORT=4173 npm run android` opens the preview build (`npm run preview -- --port 4173 --strictPort`).
+- Open `chrome://inspect` in desktop Chrome for DevTools on the emulator's page.
+- Turn on TalkBack in the emulator's Settings → Accessibility to check that furigana is not read.
+
+## iOS Simulator
+
+The Simulator runs real Mobile Safari, so it is a closer iPhone check than Playwright's WebKit. Like the Android emulator, it does not replace a real phone for finger writing, audio or performance.
+
+One-time setup: install Xcode from the App Store, open it once, then:
+
+```sh
+sudo xcode-select -s /Applications/Xcode.app
+xcodebuild -downloadPlatform iOS
+```
+
+Then start the dev server (`npm run dev`) and run `npm run ios`. The script creates the simulators on the newest installed iOS runtime on first use, boots one, and opens `http://localhost:5173/?playtest` in its Safari. The Simulator shares the Mac's network, so no port mapping is needed. The window opens in DeviceHub on Xcode 27 and later, and in Simulator on older Xcodes. The first Safari launch on a new simulator takes about 15 seconds. Options:
+
+- `npm run ios -- small` boots an iPhone SE (375 × 667 pt). The Simulator has no 320 pt phone, so use `npm run android -- small` for the narrowest layout.
+- `PORT=4173 npm run ios` opens the preview build (`npm run preview -- --port 4173 --strictPort`).
+- For Web Inspector, turn on Safari → Settings → Advanced → "Show features for web developers", then use Develop → Simulator.
+- The Simulator has no VoiceOver. Use Xcode's Accessibility Inspector, or a real iPhone, for screen reader checks.
+
 ## 習字 おけいこ
 
 - **習字** is a spaced おけいこ: each card is one kanji's 書き順 (`order`) or a kana prompt to write the kanji (`write`). Check your sheet, then tap **次へ**; the toast says when the card comes back. **次へ** with no check skips the card and changes nothing. A card you missed returns after 3 other cards.
